@@ -96,6 +96,7 @@ export function Face3Provider({ children }) {
     wakeFace3Device,
     wakeFace3ForAi,
     requestAiSession,
+    onAiSessionState,
     viewFace3Device,
     synthesizeFace3Speech,
   } = gFace3;
@@ -192,6 +193,7 @@ export function Face3Provider({ children }) {
     panelDeviceId: aiPanelDeviceId,
     liveDeviceId: liveUUID,
     request: requestAiSession,
+    onSessionState: onAiSessionState,
     wake: wakeFace3ForAi,
     onError: showAiError,
   });

@@ -13,7 +13,8 @@ import { useCallbacks } from '../hooks/useCallbacks.js';
  *     op: 'issue'    设备侧调用，签发一张券        —— 手机不会用到
  *     op: 'wake'     本 hook 调用，唤醒设备开始推流（云端下发给设备的 action 为 face3Wake）
  *     op: 'viewer'   本 hook 调用，按 mode 取观看端凭证（KVS 临时凭证 / LiveKit token）
- *     op: 'aiSession' 启动、查询或停止设备的共享 AI 会话
+ *     op: 'aiSession' 启动、查询或停止设备的共享 AI 会话；status 同时订阅该设备的会话状态
+ *     op: 'aiSessionState' 云端推送：订阅过的设备 AI 会话阶段变化（data: { deviceId, session }）
  *
  * 刻意不在消息体里带 subUUID：云端从 face3_ws_connections[connectionId]
  * 取当前登录用户，请求体里报什么都不作数。这样"我是谁"由已鉴权的连接决定，
@@ -101,6 +102,13 @@ const useFace3 = () => {
       recordingRequests.current.request('welcomeVidSet', { deviceId: deviceUUID.toUpperCase(), welcomeVid }, signal),
     []
   );
+
+  /* AI 会话状态推送的监听者，由 useFace3AiSession 注册。 */
+  const aiSessionListeners = useRef(new Set());
+  const onAiSessionState = useCallback((listener) => {
+    aiSessionListeners.current.add(listener);
+    return () => aiSessionListeners.current.delete(listener);
+  }, []);
 
   const requestAiSession = useCallback(
     (deviceId, operation, fields, signal) =>
@@ -210,6 +218,9 @@ const useFace3 = () => {
                 }));
               }
               break;
+            case 'aiSessionState':
+              if (message.data?.deviceId) aiSessionListeners.current.forEach((listener) => listener(message.data));
+              break;
             default:
               break;
           }
@@ -236,6 +247,7 @@ const useFace3 = () => {
     wakeFace3Device,
     wakeFace3ForAi,
     requestAiSession,
+    onAiSessionState,
     viewFace3Device,
   };
 };

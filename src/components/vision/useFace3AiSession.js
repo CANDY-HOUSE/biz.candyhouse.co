@@ -1,16 +1,31 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import WebSocketManager, { WS_STATUS } from '@/websocket/WebSocketManager.ts';
 import { biz3utils } from '@/utils/biz3utils';
 
-const POLL_INTERVAL_MS = 4000;
-// 启动中、停止中按 1 秒查询，开关尽快落到最终状态。
-const TRANSITION_POLL_MS = 1000;
+/* 状态由云端推送（op:'aiSessionState'）：status 请求同时订阅该设备，之后阶段变化直接推过来。
+   启动中、停止中超过这么久没有变化时补查一次，兜住云端写入成功但推送丢失的情况；冷启动出画约 25～30 秒。 */
+const TRANSITION_RECHECK_MS = 45000;
 const EMPTY = {};
+const PHASE_RANK = { PREPARING: 0, STOPPING: 2, ENDED: 3 };
 
 export const isFace3AiActive = (session) => Boolean(session && session.state !== 'ENDED');
 const isTransitional = (session) => session?.state === 'PREPARING' || session?.state === 'STOPPING';
+const phaseRank = (session) => PHASE_RANK[session.state] ?? 1;
 
-export function useFace3AiSession({ accountId, panelDeviceId, liveDeviceId, request, wake, onError }) {
-  const scope = useMemo(() => ({ pending: new Set(), revision: new Map(), startIds: new Map() }), [accountId]);
+/* 推送、status 回包、启停回包可能乱序到达，按同一规则合并：
+   不同会话取 createdAt 较新的；同一会话阶段只进不退，同阶段取后到的。
+   云端有过会话后 status 不会再回 null，所以已有会话时忽略 null。 */
+const mergeSession = (before, after) => {
+  if (!after) return before || after;
+  if (!before) return after;
+  if (before.sessionId !== after.sessionId) {
+    return before.createdAt && after.createdAt && before.createdAt > after.createdAt ? before : after;
+  }
+  return phaseRank(after) < phaseRank(before) ? before : after;
+};
+
+export function useFace3AiSession({ accountId, panelDeviceId, liveDeviceId, request, onSessionState, wake, onError }) {
+  const scope = useMemo(() => ({ pending: new Set(), startIds: new Map() }), [accountId]);
   const currentScope = useRef(null);
   currentScope.current = scope;
   const [view, setView] = useState(null);
@@ -24,7 +39,7 @@ export function useFace3AiSession({ accountId, panelDeviceId, liveDeviceId, requ
         const current = previous?.scope === scope ? previous : { scope, sessions: EMPTY, pending: EMPTY };
         if ('session' in changes) {
           const before = current.sessions[deviceId];
-          const after = changes.session;
+          const after = mergeSession(before, changes.session);
           if (
             before === after ||
             (before &&
@@ -49,50 +64,61 @@ export function useFace3AiSession({ accountId, panelDeviceId, liveDeviceId, requ
     return () => lifetime.abort();
   }, [scope]);
 
+  const devices = useMemo(
+    () => [...new Set([panelDeviceId, liveDeviceId].filter(Boolean))],
+    [panelDeviceId, liveDeviceId]
+  );
+  const watched = accountId && devices.length > 0;
+
+  // 订阅：查一次 status（云端记下这条连接）。连接重建后 connectionId 会变，需要重新订阅。
+  const subscribeRef = useRef(null);
   useEffect(() => {
-    const devices = [...new Set([panelDeviceId, liveDeviceId].filter(Boolean))];
-    if (!accountId || devices.length === 0) return undefined;
+    if (!watched) return undefined;
     const controller = new AbortController();
     const { signal } = controller;
-    let timer;
-    let running = false;
-    let soon = false;
-    const schedule = (ms) => {
-      clearTimeout(timer);
-      timer = setTimeout(sync, ms);
+    const subscribe = (targets = devices) =>
+      targets.forEach((deviceId) => {
+        request(deviceId, 'status', {}, signal).then(
+          (response) => {
+            if (!signal.aborted && response.success) update(deviceId, { session: response.data.session });
+          },
+          () => {}
+        );
+      });
+    subscribeRef.current = subscribe;
+    subscribe();
+
+    let lastStatus = null;
+    const offStatus = WebSocketManager.onStatusChange((status) => {
+      if (status === WS_STATUS.CONNECTED && lastStatus !== null && lastStatus !== WS_STATUS.CONNECTED) subscribe();
+      lastStatus = status;
+    });
+    const offConnectionId = WebSocketManager.onConnectionIdChange(() => subscribe());
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') subscribe();
     };
-    const sync = async () => {
-      running = true;
-      soon = false;
-      let transitional = false;
-      await Promise.all(
-        devices.map(async (deviceId) => {
-          if (scope.pending.has(deviceId)) return;
-          const revision = scope.revision.get(deviceId);
-          const response = await request(deviceId, 'status', {}, signal);
-          if (!signal.aborted && response.success && revision === scope.revision.get(deviceId)) {
-            if (isTransitional(response.data.session)) transitional = true;
-            update(deviceId, { session: response.data.session });
-          }
-        })
-      );
-      running = false;
-      if (!signal.aborted) schedule(transitional || soon ? TRANSITION_POLL_MS : POLL_INTERVAL_MS);
-    };
-    // 启停请求返回过渡状态后提前下一次查询；查询进行中则让它结束后按短间隔续上，避免并行两条轮询。
-    const pollSoon = () => {
-      if (signal.aborted) return;
-      if (running) soon = true;
-      else schedule(TRANSITION_POLL_MS);
-    };
-    scope.pollSoon = pollSoon;
-    sync();
+    document.addEventListener('visibilitychange', onVisible);
+    const offPush = onSessionState(({ deviceId, session }) => {
+      const target = devices.find((id) => id.toUpperCase() === deviceId.toUpperCase());
+      if (target) update(target, { session });
+    });
     return () => {
       controller.abort();
-      clearTimeout(timer);
-      if (scope.pollSoon === pollSoon) scope.pollSoon = undefined;
+      offStatus();
+      offConnectionId();
+      document.removeEventListener('visibilitychange', onVisible);
+      offPush();
+      if (subscribeRef.current === subscribe) subscribeRef.current = null;
     };
-  }, [accountId, liveDeviceId, panelDeviceId, request, scope, update]);
+  }, [devices, onSessionState, request, update, watched]);
+
+  // 过渡态补查：会话状态每变一次就重新计时，所以只在 45 秒内没有任何变化时才查。
+  useEffect(() => {
+    const stale = devices.filter((deviceId) => isTransitional(sessions[deviceId]));
+    if (!watched || stale.length === 0) return undefined;
+    const timer = setTimeout(() => subscribeRef.current?.(stale), TRANSITION_RECHECK_MS);
+    return () => clearTimeout(timer);
+  }, [devices, sessions, watched]);
 
   const toggle = useCallback(
     async (deviceId, prepareForStart) => {
@@ -101,7 +127,6 @@ export function useFace3AiSession({ accountId, panelDeviceId, liveDeviceId, requ
       const cancelled = () => signal.aborted || currentScope.current !== scope;
       const expected = sessions[deviceId];
       scope.pending.add(deviceId);
-      scope.revision.set(deviceId, (scope.revision.get(deviceId) || 0) + 1);
       update(deviceId, { pending: true });
       let resume;
       try {
@@ -136,10 +161,8 @@ export function useFace3AiSession({ accountId, panelDeviceId, liveDeviceId, requ
           if (result.code && result.code < 500) scope.startIds.delete(deviceId);
         }
         if (cancelled() || !result) return;
-        if (result.success) {
-          update(deviceId, { session: result.data.session });
-          if (isTransitional(result.data.session)) scope.pollSoon?.();
-        } else onError(result.message);
+        if (result.success) update(deviceId, { session: result.data.session });
+        else onError(result.message);
       } catch (error) {
         if (!cancelled()) onError(error.message);
       } finally {
