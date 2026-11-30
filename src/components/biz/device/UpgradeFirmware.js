@@ -53,7 +53,10 @@ const UpgradeFirmware = ({ device: currentDevice, Hub3DeviceUUID, bleAvailable =
     isAppHome && (isAppLockModel(currentDevice.deviceModel) || isBotModel(currentDevice.deviceModel) || peripheral);
   const appHub = isAppHome && ['hub_3', 'hub_3_pro'].includes(currentDevice.deviceModel);
   const [nativeUpdating, setNativeUpdating] = useState(false);
-  const { gIot, gManageDevice, setSnackbarValue } = useContext(GlobalStateContext);
+  const { gIot, gManageDevice, gFace3, setSnackbarValue } = useContext(GlobalStateContext);
+  /* Face3 在 Biz 网页上走云端 otaStart（Face3#22）：门铃收到后走与本机设置页「开始升级」同一套流程 */
+  const face3Remote = !isAppHome && currentDevice.deviceModel === gConfig.sesameDeviceModel.sesame_face_3;
+  const face3OtaPending = useRef(false);
   const { t } = useTranslation();
   const [drawerOpen, setDrawerOpen] = useState(false);
   // updateProgress: UI 实际显示的（动画）值； reportedProgress: 设备上报的原始值/状态码
@@ -523,6 +526,29 @@ const UpgradeFirmware = ({ device: currentDevice, Hub3DeviceUUID, bleAvailable =
     }
   };
 
+  const startFace3Ota = async () => {
+    if (readOnly || face3OtaPending.current) return;
+    face3OtaPending.current = true;
+    const res = await gFace3.requestFace3Ota(currentDevice.deviceUUID);
+    face3OtaPending.current = false;
+    if (res?.success) {
+      setSnackbarValue({ open: true, msg: t('face3.ota.sent'), severity: 'info' });
+      return;
+    }
+    const msg = {
+      device_asleep: 'face3.ota.asleep',
+      no_permission: 'face3.ota.noPermission',
+      not_bound: 'face3.ota.noPermission',
+    }[res?.message];
+    setSnackbarValue({
+      logScope: 'components/biz/device/UpgradeFirmware.startFace3Ota',
+      logReason: res?.message || 'unknown',
+      severity: msg ? 'info' : 'error',
+      open: true,
+      msg: t(msg || 'face3.ota.failed'),
+    });
+  };
+
   const isLatestVer = useMemo(() => {
     if (updateProgress !== null) {
       return false;
@@ -543,6 +569,7 @@ const UpgradeFirmware = ({ device: currentDevice, Hub3DeviceUUID, bleAvailable =
         onClick={() => {
           if (readOnly) return;
           if (
+            !face3Remote &&
             !isAppHome &&
             !gUtils.isWifiModel(currentDevice.deviceModel) &&
             (isAppLockModel(currentDevice.deviceModel) || isBotModel(currentDevice.deviceModel) || peripheral) &&
@@ -592,7 +619,9 @@ const UpgradeFirmware = ({ device: currentDevice, Hub3DeviceUUID, bleAvailable =
             <ListItem
               onClick={() => {
                 setDrawerOpen(false);
-                if (appLock) {
+                if (face3Remote) {
+                  startFace3Ota();
+                } else if (appLock) {
                   startAppUpdate();
                 } else if (bleAvailable) {
                   requestDeviceFWUpgradeFromApp();

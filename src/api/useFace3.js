@@ -110,6 +110,14 @@ const useFace3 = () => {
     return () => aiSessionListeners.current.delete(listener);
   }, []);
 
+  /* Biz 远程触发门铃 OTA（Face3#22）：门铃须醒着（WS 连着），回 200 只代表命令已送达门铃；
+   * device_asleep / no_permission / not_bound 由调用方提示。 */
+  const requestFace3Ota = useCallback(
+    (deviceUUID, signal) =>
+      recordingRequests.current.request('otaStart', { deviceId: deviceUUID.toUpperCase() }, signal),
+    []
+  );
+
   const requestAiSession = useCallback(
     (deviceId, operation, fields, signal) =>
       recordingRequests.current.request('aiSession', { deviceId, operation, ...fields }, signal, 'clientRequestId'),
@@ -248,6 +256,7 @@ const useFace3 = () => {
     wakeFace3ForAi,
     requestAiSession,
     onAiSessionState,
+    requestFace3Ota,
     viewFace3Device,
   };
 };

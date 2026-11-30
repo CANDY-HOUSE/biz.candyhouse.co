@@ -157,6 +157,12 @@
       "busy": "Another AI session is running. Try again after it ends.",
       "requestFailed": "Could not update the AI session. Try again."
     },
-    "addNewDevice": "Add New Device"
+    "addNewDevice": "Add New Device",
+    "ota": {
+      "sent": "The doorbell has been told to start updating. Do not cut its power during the update.",
+      "asleep": "The doorbell is in standby. Wake it up first (stand in front of it or open the live view), then update.",
+      "noPermission": "Only the owner or an administrator can update the doorbell software.",
+      "failed": "Could not reach the doorbell to start the update. Please try again later."
+    }
   }
 }
