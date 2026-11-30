@@ -29,7 +29,7 @@ function CmChooseRadio({
           fontFamily: "'Noto Sans JP', sans-serif",
           fontSize: '22px',
           fontWeight: 600,
-          color: 'black',
+          color: 'text.primary',
           lineHeight: '30px',
           letterSpacing: '0.06em',
           textAlign: 'left',

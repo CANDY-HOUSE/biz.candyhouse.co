@@ -19,7 +19,7 @@ const CheckMember = ({ btnClose, btnSure, tags }) => {
           <FormLabel
             sx={{
               mr: '15px',
-              color: 'rgba(0, 0, 0, 0.6)',
+              color: 'text.secondary',
               '&.Mui-focused': {
                 color: '#28aeb1',
               },

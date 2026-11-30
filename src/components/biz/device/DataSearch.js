@@ -4,6 +4,7 @@ import ClearIcon from '@mui/icons-material/Clear';
 import SearchIcon from '@mui/icons-material/Search';
 import React, { useRef, useEffect } from 'react';
 import { debounce } from 'lodash';
+import { ios } from '@/theme/appHomeStyle';
 
 export const DataSearch = ({ callSearch, initialValue = '', placeholder, sx }) => {
   const { t } = useTranslation();
@@ -39,7 +40,7 @@ export const DataSearch = ({ callSearch, initialValue = '', placeholder, sx }) =
         alignItems: 'center',
         width: '100%',
         position: 'relative',
-        background: '#FAFAFA',
+        background: ios.field,
         borderRadius: '32px',
         height: '40px',
         ...sx,

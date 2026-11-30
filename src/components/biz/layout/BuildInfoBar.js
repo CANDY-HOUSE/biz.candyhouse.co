@@ -1,5 +1,6 @@
 import React, { useEffect, useState, memo } from 'react';
 import { Box, Stack, Typography } from '@mui/material';
+import { ios } from '@/theme/appHomeStyle';
 
 let versionInfo = null;
 
@@ -70,7 +71,7 @@ const BuildInfoBar = () => {
           <Typography
             sx={{
               fontSize: 'clamp(0.7rem, 1.2vw, 0.75rem)',
-              color: 'rgba(0,0,0,0.25)',
+              color: ios.tertiaryLabel,
               whiteSpace: 'nowrap',
             }}
           >

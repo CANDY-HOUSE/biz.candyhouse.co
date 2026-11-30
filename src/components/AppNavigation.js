@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { appTabBarHeight, appTabPaths } from '@/services/appNavigation';
 import { navIconMap } from './biz/layout/navIcons';
 import { PATHS } from '@/routes/manifest';
+import { ios } from '@/theme/appHomeStyle';
 
 const tabInset = 5;
 const tabs = [
@@ -49,10 +50,10 @@ export default function AppNavigation() {
           height: appTabBarHeight - 16,
           p: `${tabInset}px`,
           borderRadius: '32px',
-          bgcolor: 'rgba(255,255,255,0.72)',
+          bgcolor: ios.tabBar,
           backdropFilter: 'blur(20px) saturate(180%)',
           WebkitBackdropFilter: 'blur(20px) saturate(180%)',
-          border: '0.5px solid rgba(255,255,255,0.8)',
+          border: `0.5px solid ${ios.tabBarBorder}`,
           boxShadow: '0 6px 24px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.04)',
           pointerEvents: 'auto',
         }}
@@ -66,7 +67,7 @@ export default function AppNavigation() {
             left: tabInset,
             width: `calc((100% - ${tabInset * 2}px) / ${tabs.length})`,
             borderRadius: '27px',
-            bgcolor: 'rgba(0,0,0,0.05)',
+            bgcolor: ios.tabSelected,
             transform: `translateX(${selectedIndex * 100}%)`,
             transition: 'transform 0.45s cubic-bezier(0.32, 0.72, 0, 1)',
           }}

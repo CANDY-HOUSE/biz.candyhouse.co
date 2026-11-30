@@ -227,7 +227,7 @@ export default function MobileHub3RemoteList({ deviceUUID, editable = true, devi
         <Box sx={{ width: '100%', '& .MuiListItem-root': { justifyContent: 'center' } }}>
           <List>
             <ListItem>
-              <Typography sx={{ color: 'rgb(204, 204, 204)', ...singleLineTextSx }}>
+              <Typography sx={{ color: 'info.light', ...singleLineTextSx }}>
                 {selectedRemote?.alias || `Remote ${selectedIndex + 1}`}
               </Typography>
             </ListItem>

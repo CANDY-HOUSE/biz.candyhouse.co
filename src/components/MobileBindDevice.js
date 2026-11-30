@@ -195,7 +195,7 @@ const MobileBindDevice = ({ device: currentDevice, editable = true }) => {
         <Box sx={{ width: '100%', '& .MuiListItem-root': { justifyContent: 'center' } }}>
           <List>
             <ListItem>
-              <Typography sx={{ color: 'rgb(204, 204, 204)', ...singleLineTextSx }}>
+              <Typography sx={{ color: 'info.light', ...singleLineTextSx }}>
                 {selectedDevice?.deviceName || selectedDevice?.deviceUUID}
               </Typography>
             </ListItem>

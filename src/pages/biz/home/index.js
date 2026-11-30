@@ -25,8 +25,8 @@ const BizHomePage = () => {
         p: '18px 20px 14px',
         transition: 'background-color 0.2s ease',
         '& > p:first-of-type': { fontSize: 15, color: ios.secondaryLabel },
-        '&:active': { bgcolor: '#E5E5EA' },
-        ...hoverSx({ bgcolor: '#F9F9FB' }),
+        '&:active': { bgcolor: ios.pressedCard },
+        ...hoverSx({ bgcolor: ios.hover }),
       }
     : {
         width: gMediaType.isMobile ? '100%' : '220px',

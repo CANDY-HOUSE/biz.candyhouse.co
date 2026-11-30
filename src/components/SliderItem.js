@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ListItem, ListItemText, Slider } from '@mui/material';
+import { ios } from '@/theme/appHomeStyle';
 
 export default function SliderItem({ text, value = 0, onChangeCommitted }) {
   const [sliderValue, setSliderValue] = useState(value);
@@ -31,7 +32,7 @@ export default function SliderItem({ text, value = 0, onChangeCommitted }) {
             transition: 'none !important',
           },
           '& .MuiSlider-rail': {
-            bgcolor: '#E5E5EA',
+            bgcolor: ios.pressedCard,
             opacity: 1,
           },
         }}

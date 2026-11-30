@@ -76,7 +76,7 @@ const SortableContactItem = ({ index, user, callRowClick, enableDrag, selected }
           borderRadius: isDragging ? '14px' : 0,
           boxShadow: isDragging ? '0 8px 24px rgba(0,0,0,0.14)' : 'none',
           cursor: 'pointer',
-          '&:active': { bgcolor: isDragging ? ios.card : '#E5E5EA' },
+          '&:active': { bgcolor: isDragging ? ios.card : ios.pressedCard },
           ...hoverSx({ bgcolor: isDragging ? ios.card : ios.background }),
           '&:not(:last-of-type)::after': {
             content: '""',

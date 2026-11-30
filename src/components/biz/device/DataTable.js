@@ -1,6 +1,6 @@
 import theme from '@/theme/theme';
 import BackButton from '@/components/BackButton';
-import { createTheme, ThemeProvider } from '@mui/material/styles';
+import { createTheme, ThemeProvider, useTheme } from '@mui/material/styles';
 import MUIDataTable from 'mui-datatables';
 import AddCircleIcon from '@mui/icons-material/AddCircle';
 import LinkIcon from '@mui/icons-material/Link';
@@ -16,6 +16,7 @@ import TablePagination from '@mui/material/TablePagination';
 import { Box, Stack, IconButton, Menu, MenuItem, Tooltip, Typography } from '@mui/material';
 import CredentialExportMenu from './CredentialExportMenu';
 import { useTranslation } from 'react-i18next';
+import { ios } from '@/theme/appHomeStyle';
 
 const CustomPagination = ({
   hasNext,
@@ -181,9 +182,15 @@ export default function DataTable({
     setAnchorEl(null);
   };
 
+  const outerTheme = useTheme();
+
   const getMuiTheme = (_len) =>
     createTheme({
       palette: {
+        mode: outerTheme.palette.mode,
+        background: outerTheme.palette.background,
+        text: outerTheme.palette.text,
+        divider: outerTheme.palette.divider,
         primary: {
           main: '#28aeb1',
         },
@@ -363,7 +370,7 @@ export default function DataTable({
                       <BackButton
                         size="small"
                         onClick={onBack || (() => window.history.back())}
-                        sx={{ color: 'rgba(0, 0, 0, 0.87)' }}
+                        sx={{ color: 'text.primary' }}
                       ></BackButton>
                     )}
 
@@ -406,7 +413,7 @@ export default function DataTable({
                           if (callAdd) callAdd();
                         }}
                       >
-                        <AddCircleIcon fontSize="small" style={{ color: 'rgba(0, 0, 0, 0.54)' }} />
+                        <AddCircleIcon fontSize="small" style={{ color: ios.secondaryLabel }} />
                       </IconButton>
                     )}
                     {isBind && (
@@ -416,7 +423,7 @@ export default function DataTable({
                             if (callBind) callBind();
                           }}
                         >
-                          <LinkIcon fontSize="small" sx={{ color: 'rgba(0, 0, 0, 0.54)' }} />
+                          <LinkIcon fontSize="small" sx={{ color: 'action.active' }} />
                         </IconButton>
                       </Tooltip>
                     )}
@@ -430,7 +437,7 @@ export default function DataTable({
                           onMouseDown={(event) => event.stopPropagation()}
                           onMouseUp={(event) => event.stopPropagation()}
                         >
-                          <KeyIcon fontSize="small" sx={{ color: 'rgba(0, 0, 0, 0.54)' }} />
+                          <KeyIcon fontSize="small" sx={{ color: 'action.active' }} />
                         </IconButton>
                       </Tooltip>
                     )}
@@ -447,7 +454,7 @@ export default function DataTable({
                               gUtils.csvUtils.downloadLists(sortableData);
                             }}
                           >
-                            <CloudDownloadIcon fontSize="small" sx={{ color: 'rgba(0, 0, 0, 0.54)' }} />
+                            <CloudDownloadIcon fontSize="small" sx={{ color: 'action.active' }} />
                           </IconButton>
                         </Tooltip>
                         <Tooltip title={t('bizui.table.excelDownload')}>
@@ -460,7 +467,7 @@ export default function DataTable({
                               gUtils.csvUtils.downloadLists(sortableData, false);
                             }}
                           >
-                            <SimCardDownloadIcon fontSize="small" sx={{ color: 'rgba(0, 0, 0, 0.54)' }} />
+                            <SimCardDownloadIcon fontSize="small" sx={{ color: 'action.active' }} />
                           </IconButton>
                         </Tooltip>
                       </>
@@ -476,14 +483,14 @@ export default function DataTable({
                           onMouseDown={(event) => event.stopPropagation()}
                           onMouseUp={(event) => event.stopPropagation()}
                         >
-                          <DeleteIcon fontSize="small" sx={{ color: 'rgba(0, 0, 0, 0.54)' }} />
+                          <DeleteIcon fontSize="small" sx={{ color: 'action.active' }} />
                         </IconButton>
                       </Tooltip>
                     )}
                     {callRefresh && (
                       <Tooltip title={t('bizui.table.refresh')}>
                         <IconButton onClick={callRefresh}>
-                          <RefreshOutlinedIcon sx={{ color: 'rgba(0, 0, 0, 0.54)' }} />
+                          <RefreshOutlinedIcon sx={{ color: 'action.active' }} />
                         </IconButton>
                       </Tooltip>
                     )}

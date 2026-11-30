@@ -99,7 +99,7 @@ const GroupShare = () => {
   return (
     <>
       <Box>
-        <Box sx={{ mb: '15px', bgcolor: 'white', borderRadius: '5px' }}>
+        <Box sx={{ mb: '15px', bgcolor: 'background.paper', borderRadius: '5px' }}>
           <Box
             sx={{
               display: 'flex',
@@ -109,7 +109,7 @@ const GroupShare = () => {
             }}
           >
             <BackButton size="small" onClick={() => window.history.back()}>
-              <Typography variant="h2" sx={{ ml: '5px', color: 'black' }}>
+              <Typography variant="h2" sx={{ ml: '5px', color: 'text.primary' }}>
                 {t('manage.share.selectedDevices')}
               </Typography>
             </BackButton>

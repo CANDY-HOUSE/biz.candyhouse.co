@@ -21,7 +21,7 @@ export default function AppBotMode({ deviceUUID }) {
         }}
       >
         <ListItemText primary={t('botSettings.mode')} />
-        <Typography sx={{ color: '#999' }}>{t(`botSettings.modes.${settings.botMode}`)}</Typography>
+        <Typography sx={{ color: 'title.other' }}>{t(`botSettings.modes.${settings.botMode}`)}</Typography>
       </ListItemButton>
       <Divider variant="middle" sx={{ opacity: 0.4 }} />
     </Box>

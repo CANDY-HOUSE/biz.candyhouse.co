@@ -27,7 +27,10 @@ export const LoadingPage = ({ left = true, right = true }) => {
   ) : (
     <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: '100%' }}>
       {/* AppBar */}
-      <AppBar position="static" sx={{ bgcolor: '#F1F1F1', boxShadow: 'none', display: isFromApp ? 'none' : 'block' }}>
+      <AppBar
+        position="static"
+        sx={{ bgcolor: 'secondary.main', boxShadow: 'none', display: isFromApp ? 'none' : 'block' }}
+      >
         <Toolbar
           sx={{
             width: '100%',
@@ -107,7 +110,7 @@ export const LoadingPage = ({ left = true, right = true }) => {
                     sx={{
                       mb: 1.5,
                       p: 1.5,
-                      bgcolor: 'white',
+                      bgcolor: 'background.paper',
                       borderRadius: '4px',
                     }}
                   >
@@ -120,7 +123,9 @@ export const LoadingPage = ({ left = true, right = true }) => {
               </Box>
             ) : (
               /* 桌面端表格 */
-              <Table sx={{ '& .MuiTableCell-root': { border: 'none', backgroundColor: 'white', paddingLeft: 2 } }}>
+              <Table
+                sx={{ '& .MuiTableCell-root': { border: 'none', backgroundColor: 'background.paper', paddingLeft: 2 } }}
+              >
                 <TableHead>
                   <TableRow>
                     <TableCell padding="checkbox">

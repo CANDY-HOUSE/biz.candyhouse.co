@@ -269,7 +269,7 @@ export default function AddEmployee({ tags, completionCallback, grouped = false 
               sx={
                 contactForm
                   ? { pl: '28px', pr: '16px', pt: '12px', flex: 1 }
-                  : { bgcolor: gStripe.isFromApp ? 'secondary.light' : 'white', p: 2, flex: 1 }
+                  : { bgcolor: gStripe.isFromApp ? 'secondary.light' : 'background.paper', p: 2, flex: 1 }
               }
             >
               <Typography

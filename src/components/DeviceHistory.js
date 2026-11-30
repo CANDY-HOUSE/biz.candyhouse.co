@@ -170,12 +170,12 @@ export default function DeviceHistory({
         <Box sx={fill ? { flexShrink: 0 } : { display: 'contents' }}>
           <Tooltip title={t('csv.history.csvDownload')}>
             <IconButton onClick={() => downloadDeviceHistory(true)}>
-              <CloudDownloadIcon fontSize="small" sx={{ color: 'rgba(0, 0, 0, 0.54)' }} />
+              <CloudDownloadIcon fontSize="small" sx={{ color: 'action.active' }} />
             </IconButton>
           </Tooltip>
           <Tooltip title={t('csv.history.excelDownload')}>
             <IconButton onClick={() => downloadDeviceHistory(false)}>
-              <SimCardDownloadIcon fontSize="small" sx={{ color: 'rgba(0, 0, 0, 0.54)' }} />
+              <SimCardDownloadIcon fontSize="small" sx={{ color: 'action.active' }} />
             </IconButton>
           </Tooltip>
         </Box>

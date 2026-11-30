@@ -133,7 +133,7 @@ const DeviceShare = () => {
                   sx: {
                     '& .MuiTableRow-root': {
                       borderTop: 'none',
-                      borderBottom: gMediaType.isMobile ? 'solid 1px rgba(0, 0, 0, 0.10)' : 'none',
+                      borderBottom: gMediaType.isMobile ? `solid 1px ${ios.separator}` : 'none',
                     },
                     '& .MuiTableCell-root': {
                       borderBottom: 'none',

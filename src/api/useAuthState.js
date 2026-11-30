@@ -9,6 +9,7 @@ import { Auth } from '@aws-amplify/auth';
 import { Hub } from '@aws-amplify/core';
 import { biz3utils } from '../utils/biz3utils';
 import { PATHS } from '@/routes/manifest';
+import { saveAppearance } from '@/theme/appearance';
 
 // App 内桥接调用：复用 biz3utils.triggerBridge + window[callbackName] 回调机制
 // 返回 false 表示不在 App 内（无 bridge），object 为 native 回调结果，null 为超时
@@ -194,6 +195,7 @@ export const useAuthState = () => {
     WebSocketManager.closeConnection(true);
     if (isAppHome) preserveRemovedDevices(() => preserveGuestDevices(() => localStorage.clear()));
     else localStorage.clear();
+    saveAppearance();
   };
 
   const autoLogin = (jwtToken) => {

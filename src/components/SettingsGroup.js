@@ -13,7 +13,12 @@ export const iosSwitchSx = {
     '&.Mui-disabled + .MuiSwitch-track': { opacity: 0.5 },
   },
   '& .MuiSwitch-thumb': { width: 27, height: 27, boxShadow: '0 3px 8px rgba(0,0,0,0.15), 0 1px 1px rgba(0,0,0,0.16)' },
-  '& .MuiSwitch-track': { borderRadius: '16px', bgcolor: '#E9E9EA', opacity: 1, transition: 'background-color 0.2s' },
+  '& .MuiSwitch-track': {
+    borderRadius: '16px',
+    bgcolor: ios.switchTrack,
+    opacity: 1,
+    transition: 'background-color 0.2s',
+  },
 };
 
 // The existing ListItem / Divider rows drawn as iOS grouped rows inside a card.

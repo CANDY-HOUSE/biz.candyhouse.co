@@ -2,6 +2,7 @@ import { isValidElement, useContext } from 'react';
 import { Box, Typography } from '@mui/material';
 import BackButton from '@/components/BackButton';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
+import { ios } from '@/theme/appHomeStyle';
 
 // For an element title such as EditableText: the theme h3 in px (EditableText scales em again) and a fixed
 // weight (bolder resolves against the parent and turns 900 inside the input).
@@ -9,7 +10,7 @@ export const pageHeaderTitleStyle = {
   fontSize: '18px',
   fontWeight: 700,
   lineHeight: '1.3',
-  color: 'black',
+  color: ios.label,
   width: '100%',
   whiteSpace: 'nowrap',
   overflow: 'hidden',
@@ -20,7 +21,7 @@ const titleNode = (title) =>
   isValidElement(title) ? (
     title
   ) : (
-    <Typography variant="h3" noWrap sx={{ color: 'black' }}>
+    <Typography variant="h3" noWrap sx={{ color: ios.label }}>
       {title}
     </Typography>
   );

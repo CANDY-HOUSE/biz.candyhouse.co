@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Box } from '@mui/material';
+import { ios } from '@/theme/appHomeStyle';
 
 const rowHeight = 30;
 // Cyclic wheel matching the Android picker. Only deliberate input commits a value.
@@ -24,7 +25,7 @@ export default function LockSettingWheel({ values, value, label, onChange, disab
     select.current(values[position % values.length]);
   };
   return (
-    <Box sx={{ position: 'relative', bgcolor: '#ededed', height: visibleRows * rowHeight }}>
+    <Box sx={{ position: 'relative', bgcolor: ios.wheel, height: visibleRows * rowHeight }}>
       <Box
         sx={{
           position: 'absolute',
@@ -32,7 +33,7 @@ export default function LockSettingWheel({ values, value, label, onChange, disab
           height: 30,
           left: 0,
           right: 0,
-          borderBlock: '1px solid #d5d5d5',
+          borderBlock: `1px solid ${ios.wheelLine}`,
           pointerEvents: 'none',
         }}
       />
@@ -103,7 +104,7 @@ export default function LockSettingWheel({ values, value, label, onChange, disab
                 fontSize: 17,
                 lineHeight: `${rowHeight}px`,
                 scrollSnapAlign: 'center',
-                color: distance === 0 ? '#333' : '#aaa',
+                color: distance === 0 ? 'title.main' : '#aaa',
                 transform: `scaleY(${distance === 0 ? 1 : distance === 1 ? 0.85 : 0.6})`,
                 cursor: 'pointer',
               }}

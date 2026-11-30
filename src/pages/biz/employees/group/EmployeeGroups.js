@@ -14,6 +14,7 @@ import { CardContent } from '@mui/material';
 import SesameFloatingAdd from '@/components/biz/device/SesameFloatingAdd';
 import { PATHS } from '@/routes/manifest';
 import { useTranslation } from 'react-i18next';
+import { ios } from '@/theme/appHomeStyle';
 
 const EmployeeGroups = () => {
   const { gStripe, gManageEmployee, setModalContent, setCustomModalOpen, gManageGroup, gMediaType } =
@@ -140,7 +141,7 @@ const EmployeeGroups = () => {
                 );
               }}
             >
-              <AddCircleIcon style={{ color: memberItems.length === 0 ? 'rgba(0, 0, 0, 0.26)' : '#28AEB1' }} />
+              <AddCircleIcon style={{ color: memberItems.length === 0 ? ios.tertiaryLabel : '#28AEB1' }} />
             </IconButton>
           </Box>
           <CfpSimpleTable

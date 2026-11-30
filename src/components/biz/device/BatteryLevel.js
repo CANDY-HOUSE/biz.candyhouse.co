@@ -8,6 +8,7 @@ import Battery4BarIcon from '@mui/icons-material/Battery4Bar';
 import Battery5BarIcon from '@mui/icons-material/Battery5Bar';
 import Battery6BarIcon from '@mui/icons-material/Battery6Bar';
 import BatteryFull from '@mui/icons-material/BatteryFull';
+import { ios } from '@/theme/appHomeStyle';
 
 export const BatteryLevel = ({ opacity = 1, level }) => {
   if (typeof level !== 'number') {
@@ -74,7 +75,7 @@ export const BatteryBadge = ({ level }) => {
           height: 17,
           borderRadius: '5px',
           overflow: 'hidden',
-          bgcolor: 'rgba(0,0,0,0.12)',
+          bgcolor: ios.batteryTrack,
         }}
       >
         <Box sx={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: `${batteryLevel}%`, bgcolor: fillColor }} />
@@ -96,7 +97,7 @@ export const BatteryBadge = ({ level }) => {
           {batteryLevel}
         </Typography>
       </Box>
-      <Box sx={{ width: '2px', height: 6, ml: '1px', borderRadius: '0 1px 1px 0', bgcolor: 'rgba(0,0,0,0.2)' }} />
+      <Box sx={{ width: '2px', height: 6, ml: '1px', borderRadius: '0 1px 1px 0', bgcolor: ios.batteryTip }} />
     </Box>
   );
 };

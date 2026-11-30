@@ -6,6 +6,7 @@ import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
 import HelpOutlineRoundedIcon from '@mui/icons-material/HelpOutlineRounded';
 import { useTranslation } from 'react-i18next';
 import irLearnImage from '@/assets/svg/ir/png_ir_match.png';
+import { illustrationSx } from '@/theme/appHomeStyle';
 
 const pulse = keyframes`
   0% { box-shadow: 0 0 0 0 rgba(229, 72, 77, 0.35); }
@@ -33,7 +34,12 @@ export const LearnGuideDialog = ({ open, onClose }) => {
       >
         <CloseRoundedIcon />
       </IconButton>
-      <Box component="img" src={irLearnImage} alt="" sx={{ width: '100%', height: 150, objectFit: 'contain' }} />
+      <Box
+        component="img"
+        src={irLearnImage}
+        alt=""
+        sx={{ width: '100%', height: 150, objectFit: 'contain', ...illustrationSx }}
+      />
       <Typography sx={{ mt: 2.25, fontSize: '16px', lineHeight: 1.7, color: 'title.main' }}>
         {t('pages.ir.remote.learnGuide')}
       </Typography>

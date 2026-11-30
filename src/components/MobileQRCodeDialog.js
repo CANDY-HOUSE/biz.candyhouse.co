@@ -97,7 +97,7 @@ const MobileQRCodeDialog = ({
           variant="h3"
           sx={{
             mb: 3,
-            color: '#333',
+            color: 'title.main',
           }}
         >
           {userName}
@@ -163,7 +163,7 @@ const MobileQRCodeDialog = ({
         <Typography
           variant="body1"
           sx={{
-            color: '#666',
+            color: 'title.light',
             mb: 1,
             fontSize: '16px',
           }}
@@ -174,7 +174,7 @@ const MobileQRCodeDialog = ({
         <Typography
           variant="body2"
           sx={{
-            color: '#999',
+            color: 'title.other',
             fontSize: '14px',
           }}
         >

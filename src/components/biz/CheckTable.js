@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import theme from '@/theme/theme';
 import React, { useMemo, useState } from 'react';
 import MUIDataTable from 'mui-datatables';
-import { createTheme, ThemeProvider } from '@mui/material/styles';
+import { createTheme, ThemeProvider, useTheme } from '@mui/material/styles';
 import { Button, Box, Typography } from '@mui/material';
 import { Wifi } from '@mui/icons-material';
 import { LoadingButton } from '@mui/lab';
@@ -30,9 +30,15 @@ const CheckTable = ({
     return isWifi ? data.map((obj) => ({ ...obj, wifiState: obj.stateInfo.wm2State })) : data;
   }, [data, isWifi]);
 
+  const outerTheme = useTheme();
+
   const getMuiTheme = () =>
     createTheme({
       palette: {
+        mode: outerTheme.palette.mode,
+        background: outerTheme.palette.background,
+        text: outerTheme.palette.text,
+        divider: outerTheme.palette.divider,
         primary: {
           main: '#28aeb1',
         },

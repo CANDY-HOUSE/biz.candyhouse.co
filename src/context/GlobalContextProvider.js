@@ -3,7 +3,8 @@ import React, { useMemo, useState } from 'react';
 
 import GSnackbar from '@/components/SnackBar';
 import CustomModal from '@/components/biz/CustomModal';
-import theme from '@/theme/theme';
+import { themeFor } from '@/theme/theme';
+import { useAppearance } from '@/theme/appearance';
 import { useMediaType } from '@hooks/useMediaType.js';
 import { ThemeProvider } from '@mui/material';
 import { useAuthState } from '../api/useAuthState';
@@ -21,6 +22,7 @@ import WebSocketManager from '../websocket/WebSocketManager.ts';
 export const GlobalStateContext = React.createContext({});
 const GlobalContextProvider = ({ children, location }) => {
   const gMediaType = useMediaType();
+  const appearance = useAppearance();
   const [gSnackbarValue, showSnackbar] = useState({ open: false, msg: '' });
   const setSnackbarValue = useMemo(() => createSnackbarNotifier(showSnackbar), []);
   const [customModalOpen, setCustomModalOpen] = useState(false);
@@ -74,7 +76,7 @@ const GlobalContextProvider = ({ children, location }) => {
           setCustomModalOpen(false);
         }}
       >
-        <ThemeProvider theme={theme}>{modalContent}</ThemeProvider>
+        <ThemeProvider theme={themeFor(appearance)}>{modalContent}</ThemeProvider>
       </CustomModal>
     </GlobalStateContext.Provider>
   );

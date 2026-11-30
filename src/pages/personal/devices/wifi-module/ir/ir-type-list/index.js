@@ -21,6 +21,7 @@ import { IR_TYPE } from '../utils/irTypes.js';
 import { deleteSearchCache } from '../utils/remoteListCache.js';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { PATHS } from '@/routes/manifest';
+import { ios } from '@/theme/appHomeStyle';
 
 export default function IrTypeList() {
   const navigate = useNavigate();
@@ -144,10 +145,10 @@ export default function IrTypeList() {
     alignItems: 'center',
     px: 2,
     py: 2,
-    borderBottom: '1px solid #f0f0f0',
+    borderBottom: `1px solid ${ios.line}`,
     cursor: 'pointer',
     '&:hover': {
-      backgroundColor: 'rgba(0, 0, 0, 0.04)',
+      backgroundColor: ios.pressed,
     },
     '&:last-child': {
       borderBottom: 'none',

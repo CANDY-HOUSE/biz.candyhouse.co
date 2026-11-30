@@ -118,7 +118,7 @@ const DeviceCard = ({ device, onOpen, onWake, isViewing }) => {
         >
           <WifiIcon
             aria-label={online ? t('face3.live') : t('face3.offline')}
-            sx={{ fontSize: 20, color: online ? 'rgba(60,60,67,0.85)' : ios.tertiaryLabel, flexShrink: 0 }}
+            sx={{ fontSize: 20, color: online ? ios.strongLabel : ios.tertiaryLabel, flexShrink: 0 }}
           />
           <Typography
             sx={{
@@ -218,7 +218,7 @@ const DeviceCard = ({ device, onOpen, onWake, isViewing }) => {
             pl: 1.5,
             pr: 0.5,
             py: 1,
-            bgcolor: 'white',
+            bgcolor: 'background.paper',
           }}
         >
           <WifiIcon

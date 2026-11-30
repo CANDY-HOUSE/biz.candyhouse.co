@@ -19,6 +19,7 @@ import WebSocketManager, { WS_STATUS } from '@/websocket/WebSocketManager.ts';
 import AppRefreshIndicator from './AppRefreshIndicator';
 import BleStatusBar from './BleStatusBar';
 import { PATHS } from '@/routes/manifest';
+import { ios } from '@/theme/appHomeStyle';
 
 export default function AppRegistration() {
   const { t } = useTranslation();
@@ -220,10 +221,10 @@ export default function AppRegistration() {
       </List>
       {!discovery.devices.length && (
         <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', px: 2, py: 3 }}>
-          <Typography sx={{ textAlign: 'center', fontSize: 17, mb: '20px', color: '#000' }}>
+          <Typography sx={{ textAlign: 'center', fontSize: 17, mb: '20px', color: ios.label }}>
             {t('appHome.noBleDevices')}
           </Typography>
-          <Typography sx={{ whiteSpace: 'pre-line', fontSize: 12, lineHeight: '22px', color: '#ccc' }}>
+          <Typography sx={{ whiteSpace: 'pre-line', fontSize: 12, lineHeight: '22px', color: 'info.light' }}>
             {t('appHome.noBleDevicesDescription')}
           </Typography>
         </Box>

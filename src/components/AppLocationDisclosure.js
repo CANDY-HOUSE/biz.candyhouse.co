@@ -28,7 +28,7 @@ export default function AppLocationDisclosure() {
 
   return (
     <Dialog open={open}>
-      <DialogTitle sx={{ color: '#000', fontWeight: 'bold', fontSize: 20 }}>
+      <DialogTitle sx={{ color: 'text.primary', fontWeight: 'bold', fontSize: 20 }}>
         {t('locationDisclosure.title')}
       </DialogTitle>
       <DialogContent>

@@ -107,7 +107,7 @@ export const CSVbutton = ({ hint, setData, isShowFileClick, loading }) => {
         <Box sx={{ display: 'flex', alignItems: 'center' }}>
           <Button
             size="small"
-            sx={{ mr: 1, color: '#333' }}
+            sx={{ mr: 1, color: 'title.main' }}
             startIcon={<DescriptionIcon />}
             onClick={() => gUtils.csvUtils.downloadExcelTemp()}
           >
@@ -115,7 +115,7 @@ export const CSVbutton = ({ hint, setData, isShowFileClick, loading }) => {
           </Button>
           <Button
             size="small"
-            sx={{ mr: 1, color: '#333' }}
+            sx={{ mr: 1, color: 'title.main' }}
             startIcon={<DescriptionIcon />}
             onClick={() => gUtils.csvUtils.downloadCsv()}
           >
@@ -136,8 +136,8 @@ export const CSVbutton = ({ hint, setData, isShowFileClick, loading }) => {
           <Box sx={{ display: 'flex', alignItems: 'flex-start' }}>
             <WarningAmberIcon sx={{ color: '#F5A623', mr: 1, fontSize: '20px' }} />
             <Box>
-              <Typography sx={{ fontWeight: 'bold', color: '#999' }}>{t('csv.upload.notice')}</Typography>
-              <Typography sx={{ fontSize: '14px', color: '#999', mt: 0.5 }}>{hint}</Typography>
+              <Typography sx={{ fontWeight: 'bold', color: 'title.other' }}>{t('csv.upload.notice')}</Typography>
+              <Typography sx={{ fontSize: '14px', color: 'title.other', mt: 0.5 }}>{hint}</Typography>
             </Box>
           </Box>
         </Box>

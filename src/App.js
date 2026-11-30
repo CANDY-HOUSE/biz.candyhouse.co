@@ -18,6 +18,7 @@ import { pageRoutes } from './routes/routes';
 import { PATHS, REDIRECTS, pageNames } from './routes/manifest';
 import './styles/global.css';
 import NativePageTheme from './theme/NativePageTheme';
+import { iosColorStyles } from './theme/appHomeStyle';
 import AppPullRefresh from './components/AppPullRefresh';
 import AppGuestGate from './components/AppGuestGate';
 import { ContactsEmpty } from './components/MobileContactList';
@@ -26,6 +27,7 @@ import AppUpdateRuntime from './components/AppUpdateRuntime';
 import AppStartupReady from './components/AppStartupReady';
 import AppNavigation from './components/AppNavigation';
 import AppTopBar from './components/AppTopBar';
+import usePageColors from './hooks/usePageColors';
 import AppQrScanner from './components/AppQrScanner';
 import AppInternalTest from './components/AppInternalTest';
 import AppOfflineDevices, { AppOfflineStateContext } from './components/AppOfflineDevices';
@@ -139,6 +141,7 @@ const AppFrame = ({ children }) => {
   const frameRef = useRef(null);
   const lastScrollTop = useRef(0);
   const tabPage = appTabPaths.includes(location.pathname);
+  usePageColors(contentRef, location.pathname);
   const setHeaderHidden = (hidden) => {
     frameRef.current.dataset.appHeader = hidden ? 'hidden' : 'shown';
   };
@@ -209,6 +212,7 @@ const App = () => {
     <Router>
       <NativePageTheme>
         <CssBaseline />
+        <GlobalStyles styles={iosColorStyles} />
         {isAppHome && (
           <GlobalStyles
             styles={{

@@ -331,7 +331,7 @@ const MobileDeviceUsers = ({
           <Box sx={{ width: '100%', '& .MuiListItem-root': { justifyContent: 'center' } }}>
             <List>
               <ListItem>
-                <Typography sx={{ color: 'rgb(204, 204, 204)' }}>{selectedUser.employeeName}</Typography>
+                <Typography sx={{ color: 'info.light' }}>{selectedUser.employeeName}</Typography>
               </ListItem>
               {selectedUser.guestKeyId?.length > 0 && (
                 <>

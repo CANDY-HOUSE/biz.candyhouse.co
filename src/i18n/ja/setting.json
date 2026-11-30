@@ -4,6 +4,7 @@
     "notificationEnabled": "通知は許可されています",
     "notificationDisabled": "通知は許可されていません",
     "shop": "お店",
+    "darkMode": "ダークモード",
     "loginRegist": "ログイン/登録",
     "logout": "ログアウト",
     "deleteAccount": "アカウントを削除する",

@@ -16,6 +16,7 @@ import DeviceSetting from './DeviceSetting';
 import MobileWifiModule from './MobileWifiModule';
 import Face3DevicePanel from './vision/Face3DevicePanel';
 import { settingsHeaderSx } from './SettingsGroup';
+import { ios } from '@/theme/appHomeStyle';
 
 // The phone layout keeps the page to the viewport and scrolls inside its one section.
 const phonePageSx = {
@@ -30,7 +31,7 @@ const phonePageSx = {
 // What the old page grid gave each section's root: a white, full-height box.
 const sectionSx = (scroll) => ({
   '& > .MuiBox-root, & > .MuiCard-root': {
-    backgroundColor: 'white',
+    backgroundColor: 'background.paper',
     height: '100%',
     ...(scroll && { overflow: 'auto' }),
   },
@@ -73,7 +74,7 @@ const PhoneLockPage = () => {
         title={device.deviceName || deviceName}
         action={
           <IconButton onClick={() => navigateToDeviceSetting(device)} disableRipple>
-            <MoreHoriz sx={{ color: 'black' }} />
+            <MoreHoriz sx={{ color: ios.label }} />
           </IconButton>
         }
       />
@@ -112,7 +113,7 @@ const PhoneRegionPage = () => {
         action={
           (isOps || isFace3) && (
             <IconButton onClick={() => (isFace3 ? openFace3Setting() : navigateToDeviceSetting(device))} disableRipple>
-              <MoreHoriz sx={{ color: 'black' }} />
+              <MoreHoriz sx={{ color: ios.label }} />
             </IconButton>
           )
         }

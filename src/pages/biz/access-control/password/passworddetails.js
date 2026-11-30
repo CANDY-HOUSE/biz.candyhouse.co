@@ -203,7 +203,7 @@ export default function PasswordDetails() {
         />
       </Card>
       <Box sx={{ display: 'flex', flexDirection: 'row', alignItems: 'center', pl: '25px', mt: '0px' }}>
-        <Typography sx={{ fontWeight: 'bold', color: '#333', mr: 6 }}>
+        <Typography sx={{ fontWeight: 'bold', color: 'title.main', mr: 6 }}>
           {wordLabel(t, wordConfig.touchPinNumber)}
         </Typography>
         <EditableText

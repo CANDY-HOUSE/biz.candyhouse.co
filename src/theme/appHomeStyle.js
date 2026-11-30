@@ -1,16 +1,46 @@
 import { isAppHome } from '@/services/deviceService';
 import { ROUTES } from '@/routes/manifest';
 
+// [light, dark] iOS system colors; pages read them through CSS variables so the appearance switches without a re-render.
+const iosColors = {
+  background: ['#F2F2F7', '#000000'],
+  card: ['#FFFFFF', '#1C1C1E'],
+  label: ['#000000', '#FFFFFF'],
+  strongLabel: ['rgba(60,60,67,0.85)', 'rgba(235,235,245,0.85)'],
+  secondaryLabel: ['rgba(60,60,67,0.6)', 'rgba(235,235,245,0.6)'],
+  tertiaryLabel: ['rgba(60,60,67,0.3)', 'rgba(235,235,245,0.3)'],
+  separator: ['rgba(60,60,67,0.18)', 'rgba(84,84,88,0.6)'],
+  fill: ['rgba(118,118,128,0.12)', 'rgba(118,118,128,0.24)'],
+  pressed: ['rgba(0,0,0,0.04)', 'rgba(255,255,255,0.08)'],
+  pressedCard: ['#E5E5EA', '#2C2C2E'],
+  elevated: ['#FFFFFF', '#2C2C2E'],
+  switchTrack: ['#E9E9EA', '#39393D'],
+  sidebar: ['#FAFAFC', '#1C1C1E'],
+  bar: ['rgba(255,255,255,0.8)', 'rgba(28,28,30,0.8)'],
+  groupedBar: ['rgba(242,242,247,0.8)', 'rgba(0,0,0,0.8)'],
+  menu: ['rgba(250,250,250,0.86)', 'rgba(44,44,46,0.86)'],
+  sheet: ['rgba(248,248,248,0.95)', 'rgba(44,44,46,0.95)'],
+  sheetSeparator: ['rgba(60,60,67,0.29)', 'rgba(84,84,88,0.6)'],
+  tabBar: ['rgba(255,255,255,0.72)', 'rgba(28,28,30,0.72)'],
+  tabBarBorder: ['rgba(255,255,255,0.8)', 'rgba(255,255,255,0.12)'],
+  tabSelected: ['rgba(0,0,0,0.05)', 'rgba(255,255,255,0.1)'],
+  hover: ['#F9F9FB', '#2C2C2E'],
+  field: ['#FAFAFA', '#2C2C2E'],
+  line: ['#F1F1F1', '#2C2C2E'],
+  batteryTrack: ['rgba(0,0,0,0.12)', 'rgba(255,255,255,0.2)'],
+  batteryTip: ['rgba(0,0,0,0.2)', 'rgba(255,255,255,0.3)'],
+  wheel: ['#ededed', '#2C2C2E'],
+  wheelLine: ['#d5d5d5', '#48484A'],
+};
+
+const colorVars = (index) =>
+  Object.fromEntries(Object.entries(iosColors).map(([name, values]) => [`--ios-${name}`, values[index]]));
+
+export const iosColorStyles = { ':root': colorVars(0), ':root[data-theme="dark"]': colorVars(1) };
+
 // iOS system colors for the APP home tabs (grouped background, labels, fills, separators).
 export const ios = {
-  background: '#F2F2F7',
-  card: '#FFFFFF',
-  label: '#000000',
-  secondaryLabel: 'rgba(60,60,67,0.6)',
-  tertiaryLabel: 'rgba(60,60,67,0.3)',
-  separator: 'rgba(60,60,67,0.18)',
-  fill: 'rgba(118,118,128,0.12)',
-  pressed: 'rgba(0,0,0,0.04)',
+  ...Object.fromEntries(Object.keys(iosColors).map((name) => [name, `var(--ios-${name})`])),
   tint: '#28AEB1',
   tintFill: 'rgba(40,174,177,0.14)',
   red: '#CC4A44',
@@ -46,6 +76,11 @@ export const homeCards = isAppHome || new URLSearchParams(window.location.search
 
 // Browser routes drawn as cards on the grouped background.
 export const pcCardPaths = ROUTES.filter((route) => route.pcCard).map((route) => route.path);
+
+export const darkSx = (sx) => ({ 'html[data-theme="dark"] &': sx });
+
+// Line art drawn for a white page keeps a white card under it in the dark appearance.
+export const illustrationSx = darkSx({ bgcolor: '#FFFFFF', borderRadius: ios.cardRadius, p: '12px' });
 
 // Pointer-only feedback; touch screens keep the pressed state alone.
 export const hoverSx = (sx) => ({ '@media (hover: hover)': { '&:hover': sx } });

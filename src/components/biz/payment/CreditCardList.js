@@ -6,6 +6,7 @@ import CreditCard from '@mui/icons-material/CreditCard';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import Hider from '@/components/biz/Hider';
 import { useTranslation } from 'react-i18next';
+import { ios } from '@/theme/appHomeStyle';
 
 export default function CreditCardList() {
   const { t } = useTranslation();
@@ -26,7 +27,7 @@ export default function CreditCardList() {
               alignItems: 'center',
               justifyContent: 'space-between',
               width: '100%',
-              borderBottom: '1px solid #F1F1F1',
+              borderBottom: `1px solid ${ios.line}`,
             }}
             onClick={(event) => {
               event.preventDefault();

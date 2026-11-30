@@ -9,6 +9,7 @@ import CSVHandler from './CSVHandler';
 import CfpSimpleTable from './CfpSimpleTable';
 import { useTranslation } from 'react-i18next';
 import { gUtils } from '@/utils/gUtils';
+import { ios } from '@/theme/appHomeStyle';
 
 const AddIcCard = forwardRef(
   (
@@ -160,7 +161,7 @@ const AddIcCard = forwardRef(
               }}
             >
               {!readCardContent ? (
-                <AddCircleIcon style={{ color: list.length === 0 ? 'rgba(0, 0, 0, 0.26)' : '#28AEB1' }} />
+                <AddCircleIcon style={{ color: list.length === 0 ? ios.tertiaryLabel : '#28AEB1' }} />
               ) : (
                 <CancelRounded style={{ color: '#28AEB1' }} />
               )}

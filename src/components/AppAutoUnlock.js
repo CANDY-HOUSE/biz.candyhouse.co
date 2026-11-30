@@ -305,7 +305,7 @@ export default function AppAutoUnlock() {
         </Box>
       </Box>
       <Dialog open={!!disclosure} onClose={closeDisclosure}>
-        <DialogTitle sx={{ color: '#000', fontWeight: 'bold', fontSize: 20 }}>
+        <DialogTitle sx={{ color: 'text.primary', fontWeight: 'bold', fontSize: 20 }}>
           {t('lockExtras.locationTitle')}
         </DialogTitle>
         <DialogContent>

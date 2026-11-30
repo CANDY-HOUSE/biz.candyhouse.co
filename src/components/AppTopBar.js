@@ -78,7 +78,7 @@ export default function AppTopBar() {
               zIndex: 1100,
               flexShrink: 0,
               height: appTopBarHeight,
-              bgcolor: route.grouped ? ios.background : '#fff',
+              bgcolor: route.grouped ? ios.background : 'background.default',
             }
       }
     >
@@ -108,7 +108,7 @@ export default function AppTopBar() {
             width: 36,
             height: 36,
             borderRadius: '50%',
-            bgcolor: '#fff',
+            bgcolor: ios.elevated,
             color: ios.label,
             boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
             transition: `transform 0.2s ${ios.spring}`,
@@ -134,7 +134,7 @@ export default function AppTopBar() {
               mt: '8px',
               width: 250,
               borderRadius: '14px',
-              bgcolor: 'rgba(250,250,250,0.86)',
+              bgcolor: ios.menu,
               backdropFilter: 'blur(30px) saturate(180%)',
               WebkitBackdropFilter: 'blur(30px) saturate(180%)',
               boxShadow: '0 12px 40px rgba(0,0,0,0.18)',

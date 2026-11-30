@@ -1,6 +1,7 @@
 import React from 'react';
 import { Drawer, Box } from '@mui/material';
 import { useTranslation } from 'react-i18next';
+import { ios } from '@/theme/appHomeStyle';
 
 /**
  * iOS 风格底部 actionSheet（基于 MUI Drawer 抽屉，带滑入动画/遮罩）
@@ -34,7 +35,7 @@ const ActionSheet = ({ open, title, confirmText, confirmColor = '#FF3B30', onCon
           mb: '8px',
           borderRadius: '14px',
           overflow: 'hidden',
-          bgcolor: 'rgba(248,248,248,0.95)',
+          bgcolor: ios.sheet,
           backdropFilter: 'blur(20px)',
         }}
       >
@@ -45,8 +46,8 @@ const ActionSheet = ({ open, title, confirmText, confirmColor = '#FF3B30', onCon
               py: 1.25,
               textAlign: 'center',
               fontSize: '13px',
-              color: 'rgba(60,60,67,0.6)',
-              borderBottom: '0.5px solid rgba(60,60,67,0.29)',
+              color: ios.secondaryLabel,
+              borderBottom: `0.5px solid ${ios.sheetSeparator}`,
             }}
           >
             {title}
@@ -65,7 +66,7 @@ const ActionSheet = ({ open, title, confirmText, confirmColor = '#FF3B30', onCon
         onClick={onClose}
         sx={{
           borderRadius: '14px',
-          bgcolor: '#fff',
+          bgcolor: ios.elevated,
           py: '16px',
           textAlign: 'center',
           fontSize: '20px',

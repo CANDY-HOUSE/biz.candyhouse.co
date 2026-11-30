@@ -10,7 +10,7 @@ export default function BackButton({ children, sx, ...props }) {
       aria-label={t('pages.login.ReturnToMailInput')}
       disableRipple
       {...props}
-      sx={[...(Array.isArray(sx) ? sx : [sx]), { minWidth: 48, minHeight: 48, p: 1, color: 'rgba(0, 0, 0, 0.87)' }]}
+      sx={[...(Array.isArray(sx) ? sx : [sx]), { minWidth: 48, minHeight: 48, p: 1, color: 'text.primary' }]}
     >
       <KeyboardArrowLeftIcon sx={{ width: 24, height: 24, flexShrink: 0 }} />
       {children}

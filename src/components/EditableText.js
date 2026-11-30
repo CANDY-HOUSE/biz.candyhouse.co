@@ -133,8 +133,8 @@ const EditableText = ({ style = null, initialValue = '', placeHolder = '', onSav
             },
           },
           '& .MuiInputBase-input.Mui-disabled': {
-            WebkitTextFillColor: style?.color || 'rgba(0, 0, 0, 0.87)',
-            color: style?.color || 'rgba(0, 0, 0, 0.87)',
+            WebkitTextFillColor: style?.color || ((theme) => theme.palette.text.primary),
+            color: style?.color || 'text.primary',
             cursor: 'pointer',
           },
           '& .MuiInputBase-input': {
@@ -145,9 +145,9 @@ const EditableText = ({ style = null, initialValue = '', placeHolder = '', onSav
             display: 'flex',
             alignItems: 'center',
             ...style,
-            color: isEditing ? style?.color : style?.color || 'rgba(0, 0, 0, 0.87)',
+            color: isEditing ? style?.color : style?.color || 'text.primary',
             '&::placeholder': {
-              color: 'rgba(0, 0, 0, 0.38)', // 设置为灰色
+              color: 'text.disabled', // 设置为灰色
               opacity: 1, // 确保 placeholder 可见
             },
           },

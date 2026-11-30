@@ -1,10 +1,11 @@
 import { Slider } from '@mui/material';
 import { styled } from '@mui/material/styles';
+import { ios } from '@/theme/appHomeStyle';
 
 // Shared iOS-style slider for BLE power, auto-unlock radius and radar distance.
 export default styled(Slider)({
   height: 4,
-  '& .MuiSlider-rail': { backgroundColor: '#E5E5EA', opacity: 1 },
+  '& .MuiSlider-rail': { backgroundColor: ios.pressedCard, opacity: 1 },
   '& .MuiSlider-track': { border: 0 },
   '& .MuiSlider-thumb': {
     width: 28,

@@ -4,6 +4,7 @@
     "notificationEnabled": "已取得通知權限",
     "notificationDisabled": "未取得通知權限",
     "shop": "小店舖",
+    "darkMode": "深色模式",
     "loginRegist": "登入 / 註冊",
     "logout": "登出",
     "deleteAccount": "刪除帳號",

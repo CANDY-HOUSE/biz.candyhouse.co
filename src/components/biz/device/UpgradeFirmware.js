@@ -612,7 +612,7 @@ const UpgradeFirmware = ({ device: currentDevice, Hub3DeviceUUID, bleAvailable =
         <Box sx={{ width: '100%', '& .MuiListItem-root': { justifyContent: 'center' } }}>
           <List>
             <ListItem>
-              <Typography sx={{ color: 'rgb(204, 204, 204)' }}>
+              <Typography sx={{ color: 'info.light' }}>
                 {t('pages.sesameAccessControlDevice.index.OSUpdate')}
               </Typography>
             </ListItem>

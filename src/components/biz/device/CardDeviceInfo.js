@@ -32,9 +32,9 @@ const InfoItem = ({ label, value, onEdit, onDelete, onAdd, isMobile }) => {
     if (isMobile) {
       return (
         <Box sx={{ display: 'flex', flexDirection: 'column', mb: 2 }}>
-          <Typography sx={{ fontWeight: 'bold', color: '#333', mb: 1 }}>{labelText}</Typography>
+          <Typography sx={{ fontWeight: 'bold', color: 'title.main', mb: 1 }}>{labelText}</Typography>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-            <Typography sx={{ color: '##333' }}>{value}</Typography>
+            <Typography sx={{ color: 'title.main' }}>{value}</Typography>
             {onEdit && (
               <IconButton size="small" color="primary" onClick={() => onEdit(label, value)}>
                 <EditIcon fontSize="small" />
@@ -46,9 +46,9 @@ const InfoItem = ({ label, value, onEdit, onDelete, onAdd, isMobile }) => {
     }
     return (
       <Box sx={{ display: 'flex', alignItems: 'center' }}>
-        <Typography sx={{ width: 120, fontWeight: 'bold', color: '#333' }}>{labelText}</Typography>
+        <Typography sx={{ width: 120, fontWeight: 'bold', color: 'title.main' }}>{labelText}</Typography>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-          <Typography sx={{ color: '##333' }}>{value}</Typography>
+          <Typography sx={{ color: 'title.main' }}>{value}</Typography>
           {onEdit && (
             <IconButton size="small" color="primary" onClick={() => onEdit(label, value)}>
               <EditIcon fontSize="small" />
@@ -63,7 +63,7 @@ const InfoItem = ({ label, value, onEdit, onDelete, onAdd, isMobile }) => {
     if (isMobile) {
       return (
         <Box sx={{ display: 'flex', flexDirection: 'column', width: '100%', mb: 2 }}>
-          <Typography sx={{ fontWeight: 'bold', color: '#333', mb: 1 }}>{labelText}</Typography>
+          <Typography sx={{ fontWeight: 'bold', color: 'title.main', mb: 1 }}>{labelText}</Typography>
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, width: '100%' }}>
             {value.map((item, index) => (
               <Box key={index} sx={{ mb: 2 }}>
@@ -156,7 +156,7 @@ const InfoItem = ({ label, value, onEdit, onDelete, onAdd, isMobile }) => {
 
     return (
       <Box sx={{ display: 'flex', width: '100%' }}>
-        <Typography sx={{ width: 120, fontWeight: 'bold', color: '#333', pt: 1 }}>{labelText}</Typography>
+        <Typography sx={{ width: 120, fontWeight: 'bold', color: 'title.main', pt: 1 }}>{labelText}</Typography>
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
           {value.map((item, index) => (
             <Box

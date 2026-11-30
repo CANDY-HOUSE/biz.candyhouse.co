@@ -40,7 +40,7 @@ export default function CredentialExportMenu({ data, type, onExportAll, isExport
             onMouseDown={(event) => event.stopPropagation()}
             onMouseUp={(event) => event.stopPropagation()}
           >
-            <CloudDownloadIcon fontSize="small" sx={{ color: 'rgba(0, 0, 0, 0.54)' }} />
+            <CloudDownloadIcon fontSize="small" sx={{ color: 'action.active' }} />
           </IconButton>
         </span>
       </Tooltip>

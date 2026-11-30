@@ -1,5 +1,5 @@
 import React, { useState, useContext, useEffect, useMemo } from 'react';
-import { Box, Button, IconButton, Typography } from '@mui/material';
+import { Box, Button, IconButton, Switch, Typography } from '@mui/material';
 import { LoadingButton } from '@mui/lab';
 import { CmPay } from '@/components/biz/payment/CmPay';
 import CreditCardList from '@/components/biz/payment/CreditCardList';
@@ -17,6 +17,8 @@ import { followsSystemLanguage } from '@/i18n';
 import { PcPage, PcRow, PcSection } from '@/components/PcGrouped';
 import { logOperationFailure } from '@/services/operationFailure';
 import { ios } from '@/theme/appHomeStyle';
+import { setAppearance, useAppearance } from '@/theme/appearance';
+import { iosSwitchSx } from '@/components/SettingsGroup';
 
 const DeleteConfirm = ({ t, onCancel, onConfirm }) => {
   const [isLoading, setIsLoading] = useState(false);
@@ -57,6 +59,7 @@ export default function Settings() {
     useContext(GlobalStateContext);
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const appearance = useAppearance();
   const [paymentConfig, setPaymentConfig] = useState({
     config: {},
     isYear: false,
@@ -263,6 +266,15 @@ export default function Settings() {
             />
           </>
         )}
+      </PcSection>
+      <PcSection sx={iosSwitchSx}>
+        <PcRow label={t('setting.darkMode')}>
+          <Switch
+            checked={appearance === 'dark'}
+            onChange={(event) => setAppearance(event.target.checked ? 'dark' : 'light')}
+            inputProps={{ 'aria-label': t('setting.darkMode') }}
+          />
+        </PcRow>
       </PcSection>
       {!followsSystemLanguage && (
         <PcSection>

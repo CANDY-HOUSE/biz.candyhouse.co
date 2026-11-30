@@ -76,7 +76,7 @@ export default function AppLockSettings({ deviceUUID }) {
             }}
           >
             <ListItemText primary={t('pages.sesameAccessControlDevice.index.LockWithOpenSensor')} />
-            <Typography sx={{ color: '#999' }}>
+            <Typography sx={{ color: 'title.other' }}>
               {settings.sensorLockSeconds === undefined ? '—' : duration(settings.sensorLockSeconds)}
             </Typography>
           </ListItemButton>
@@ -101,7 +101,7 @@ export default function AppLockSettings({ deviceUUID }) {
         {settings.autoLockSeconds > 0 && (
           <Button
             disabled={!connected || busy}
-            sx={{ color: '#999', minWidth: 0 }}
+            sx={{ color: 'title.other', minWidth: 0 }}
             onClick={() => (readOnly ? command('autoLock') : setAutoOpen(!autoOpen))}
           >
             {duration(settings.autoLockSeconds)}

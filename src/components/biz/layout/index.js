@@ -167,7 +167,7 @@ const Layout = () => {
             elevation={0}
             sx={{
               color: ios.label,
-              backgroundColor: groupedBackground ? 'rgba(242,242,247,0.8)' : 'rgba(255,255,255,0.8)',
+              backgroundColor: groupedBackground ? ios.groupedBar : ios.bar,
               backdropFilter: 'saturate(180%) blur(20px)',
               WebkitBackdropFilter: 'saturate(180%) blur(20px)',
               width: isMobile ? '100%' : `calc(100% - ${menuWidth})`,
@@ -392,7 +392,7 @@ const Layout = () => {
                       required
                       size="small"
                       sx={{
-                        border: '1px solid #F1F1F1',
+                        border: `1px solid ${ios.line}`,
                         borderRadius: '5px',
                         width: isMobile ? '100%' : '60%',
                       }}
@@ -469,7 +469,7 @@ const Layout = () => {
                 top: '0px',
                 display: 'flex',
                 flexDirection: 'column',
-                bgcolor: '#FAFAFC',
+                bgcolor: ios.sidebar,
                 borderRight: hairline,
               }}
             >
@@ -534,7 +534,7 @@ const Layout = () => {
               right: 0,
               top: 0,
               bottom: 0,
-              backgroundColor: 'white',
+              backgroundColor: ios.card,
             }}
           >
             <LoadingPage />

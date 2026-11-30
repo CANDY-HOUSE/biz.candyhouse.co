@@ -146,7 +146,7 @@ const MobileBatteryTrendChart = ({
     return (
       <Box
         sx={{
-          bgcolor: 'white',
+          bgcolor: 'background.paper',
           p: 0.5,
           border: '1px solid #ccc',
           borderRadius: 1,

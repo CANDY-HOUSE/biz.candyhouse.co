@@ -225,7 +225,7 @@ const SortableItemComponent = ({
   };
 
   const expandable = !localOnly && (isHub3 || isScriptBot || webScripts);
-  const statusColor = (on) => (on ? 'rgba(60,60,67,0.85)' : ios.tertiaryLabel);
+  const statusColor = (on) => (on ? ios.strongLabel : ios.tertiaryLabel);
   const batteryLevel = native?.bleConnected
     ? (native.batteryPercentage ?? device.stateInfo.batteryPercentage)
     : device.stateInfo.batteryPercentage;

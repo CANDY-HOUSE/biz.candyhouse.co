@@ -20,7 +20,7 @@ const CmSureCancel = ({ title, message, cancelClick, sureClick }) => {
           alignItems: 'center',
         }}
       >
-        <IconButton sx={{ color: '#000', paddingLeft: '0px' }}>
+        <IconButton sx={{ color: 'text.primary', paddingLeft: '0px' }}>
           <WarningIcon sx={{ fontSize: '30px' }} />
         </IconButton>
         <Typography

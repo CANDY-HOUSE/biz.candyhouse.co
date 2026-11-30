@@ -4,6 +4,7 @@
     "notificationEnabled": "Notification permission granted",
     "notificationDisabled": "Notification permission not granted",
     "shop": "Shop",
+    "darkMode": "Dark Mode",
     "loginRegist": "Log In / Sign Up",
     "logout": "Log Out",
     "deleteAccount": "Delete account",

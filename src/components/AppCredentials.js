@@ -40,7 +40,7 @@ import usePeripheralSettings from '@/hooks/usePeripheralSettings';
 import { useAppOnlyNotice } from '@/hooks/useBleSnapshot';
 import { loadCredentials } from '@/services/bleSnapshot';
 import BleStatusBar from './BleStatusBar';
-import { ios } from '@/theme/appHomeStyle';
+import { ios, illustrationSx } from '@/theme/appHomeStyle';
 import SettingsGroup, { groupedRowsSx, settingsHeaderSx } from './SettingsGroup';
 import fingerImage from '@/assets/peripheral/gif_finger.gif';
 import faceImage from '@/assets/peripheral/face_tips.png';
@@ -434,6 +434,7 @@ export function Credentials({ deviceUUID: id, kind, deviceModel, onBack, embedde
               objectFit: 'contain',
               mx: 'auto',
               maxWidth: '100%',
+              ...illustrationSx,
             }}
           />
         )}
@@ -514,7 +515,7 @@ export function Credentials({ deviceUUID: id, kind, deviceModel, onBack, embedde
             PaperProps={{ sx: { borderRadius: 4 } }}
           >
             <DialogContent sx={{ p: 2.5 }}>
-              <Typography sx={{ fontSize: 16, fontWeight: 700, color: '#000' }}>
+              <Typography sx={{ fontSize: 16, fontWeight: 700, color: 'text.primary' }}>
                 {t('peripheral.manualName')}
               </Typography>
               <TextField
@@ -527,7 +528,7 @@ export function Credentials({ deviceUUID: id, kind, deviceModel, onBack, embedde
                 onChange={(e) => setManualName(e.target.value)}
                 sx={{ mt: 1 }}
               />
-              <Typography sx={{ mt: 1, fontSize: 16, fontWeight: 700, color: '#000' }}>
+              <Typography sx={{ mt: 1, fontSize: 16, fontWeight: 700, color: 'text.primary' }}>
                 {t(kind === 'card' ? 'peripheral.manualCardId' : 'peripheral.manualPassword')}
               </Typography>
               <TextField
@@ -556,7 +557,7 @@ export function Credentials({ deviceUUID: id, kind, deviceModel, onBack, embedde
                   <Button
                     key={text}
                     onClick={onClick}
-                    sx={{ flex: 1, color: '#000', fontSize: 17, fontWeight, textTransform: 'none' }}
+                    sx={{ flex: 1, color: 'text.primary', fontSize: 17, fontWeight, textTransform: 'none' }}
                   >
                     {t(text)}
                   </Button>

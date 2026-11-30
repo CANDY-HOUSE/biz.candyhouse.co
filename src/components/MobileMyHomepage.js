@@ -13,13 +13,17 @@ import {
   ListItemIcon,
   ListItemText,
   SvgIcon,
+  Switch,
   Typography,
 } from '@mui/material';
 import KeyboardArrowRightIcon from '@mui/icons-material/KeyboardArrowRight';
 import NotificationsRoundedIcon from '@mui/icons-material/NotificationsRounded';
 import PersonOutlineIcon from '@mui/icons-material/PersonOutline';
 import StorefrontRoundedIcon from '@mui/icons-material/StorefrontRounded';
+import DarkModeRoundedIcon from '@mui/icons-material/DarkModeRounded';
 import { ios, hairline } from '@/theme/appHomeStyle';
+import { setAppearance, useAppearance } from '@/theme/appearance';
+import { iosSwitchSx } from './SettingsGroup';
 import { useTranslation } from 'react-i18next';
 import { SvgArrow } from '@/assets/svg/svgLock';
 import { QrCode } from '@mui/icons-material';
@@ -39,7 +43,7 @@ const appRowSx = {
   pr: '12px',
   py: '10px',
   transition: 'background-color 0.2s ease',
-  '&:active': { bgcolor: '#E5E5EA' },
+  '&:active': { bgcolor: ios.pressedCard },
   '&:not(:last-of-type)::after': {
     content: '""',
     position: 'absolute',
@@ -51,24 +55,28 @@ const appRowSx = {
   },
 };
 
+const AppRowIcon = ({ icon, iconBg }) => (
+  <Box
+    sx={{
+      width: 30,
+      height: 30,
+      borderRadius: '8px',
+      bgcolor: iconBg,
+      color: '#fff',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      flexShrink: 0,
+      '& svg': { fontSize: 20 },
+    }}
+  >
+    {icon}
+  </Box>
+);
+
 const AppRow = ({ icon, iconBg, title, subtitle, dot, onClick }) => (
   <ButtonBase onClick={onClick} sx={appRowSx}>
-    <Box
-      sx={{
-        width: 30,
-        height: 30,
-        borderRadius: '8px',
-        bgcolor: iconBg,
-        color: '#fff',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        flexShrink: 0,
-        '& svg': { fontSize: 20 },
-      }}
-    >
-      {icon}
-    </Box>
+    <AppRowIcon icon={icon} iconBg={iconBg} />
     <Box sx={{ flex: 1, minWidth: 0, textAlign: 'left' }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
         <Typography sx={{ fontSize: 17, color: ios.label }}>{title}</Typography>
@@ -78,6 +86,17 @@ const AppRow = ({ icon, iconBg, title, subtitle, dot, onClick }) => (
     </Box>
     <KeyboardArrowRightIcon sx={{ fontSize: 22, color: ios.tertiaryLabel, flexShrink: 0 }} />
   </ButtonBase>
+);
+
+const AppSwitchRow = ({ icon, iconBg, title, checked, onChange }) => (
+  <Box
+    component="label"
+    sx={{ ...appRowSx, display: 'flex', alignItems: 'center', cursor: 'pointer', '&:active': {}, ...iosSwitchSx }}
+  >
+    <AppRowIcon icon={icon} iconBg={iconBg} />
+    <Typography sx={{ flex: 1, minWidth: 0, fontSize: 17, color: ios.label }}>{title}</Typography>
+    <Switch checked={checked} onChange={(event) => onChange(event.target.checked)} />
+  </Box>
 );
 
 const AppActionRow = ({ title, color, onClick }) => (
@@ -104,6 +123,7 @@ const MobileMyHomepage = () => {
   const [authState, setAuthState] = useState(null); // { signedIn, state }
   const [appVersion, setAppVersion] = useState(null); // { display, downloadURL, ... }
   const [actionSheet, setActionSheet] = useState(null); // { title, onConfirm }
+  const appearance = useAppearance();
 
   const requestNotificationStatus = useCallback(() => {
     return new Promise((resolve, reject) => {
@@ -458,7 +478,7 @@ const MobileMyHomepage = () => {
               px: '16px',
               py: '16px',
               transition: 'background-color 0.2s ease',
-              '&:active': { bgcolor: '#E5E5EA' },
+              '&:active': { bgcolor: ios.pressedCard },
             }}
           >
             <Avatar
@@ -537,6 +557,15 @@ const MobileMyHomepage = () => {
               title={t('setting.shop')}
               dot={activePromotion?.visible}
               onClick={handleShopClick}
+            />
+          </Box>
+          <Box sx={{ ...appCardSx, mt: '24px' }}>
+            <AppSwitchRow
+              icon={<DarkModeRoundedIcon />}
+              iconBg="#5856D6"
+              title={t('setting.darkMode')}
+              checked={appearance === 'dark'}
+              onChange={(dark) => setAppearance(dark ? 'dark' : 'light')}
             />
           </Box>
           <Box sx={{ flexGrow: 1 }} />

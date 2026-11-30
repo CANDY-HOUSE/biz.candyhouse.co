@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { normalizeLanguage } from '@/i18n';
 import { Box, ThemeProvider, Typography } from '@mui/material';
 import { onNativeEvent, requestNative } from '@/services/appBridge';
-import theme from '@/theme/theme';
+import { themeFor } from '@/theme/theme';
+import { useAppearance } from '@/theme/appearance';
 import SesameDeviceList from './personal/SesameDeviceList';
 import { deviceService } from '@/services/deviceService';
 import { logOperationFailure } from '@/services/operationFailure';
@@ -14,6 +15,7 @@ export const AppOfflineStateContext = createContext(null);
 // This screen has no cloud session and sends no cloud commands or pending uploads.
 export default function AppOfflineDevices({ retry, connecting }) {
   const { t, i18n } = useTranslation();
+  const appearance = useAppearance();
   const retryRef = useRef(retry);
   const connectingRef = useRef(connecting);
   retryRef.current = retry;
@@ -79,7 +81,7 @@ export default function AppOfflineDevices({ retry, connecting }) {
     };
   }, [i18n, setDevices]);
   return (
-    <ThemeProvider theme={theme}>
+    <ThemeProvider theme={themeFor(appearance)}>
       <Box sx={{ width: '100%' }}>
         <SesameDeviceList devices={visibleDevices} callSearch={setSearch} localOnly />
         {devices?.length === 0 && (

@@ -19,6 +19,7 @@ import { useKeyEditMenu } from '../components/KeyEditMenu.js';
 import LearnKeyCell from '../components/LearnKeyCell.js';
 import KeyHints from '../components/KeyHints.js';
 import { mergeRemoteKeys } from '../utils/remoteKeys.js';
+import { illustrationSx } from '@/theme/appHomeStyle';
 
 const RemoteLearn = () => {
   const navigate = useNavigate();
@@ -533,6 +534,7 @@ const RemoteLearn = () => {
                         height: 150,
                         maxWidth: 300,
                         objectFit: 'contain',
+                        ...illustrationSx,
                       }}
                     />
                   </Box>

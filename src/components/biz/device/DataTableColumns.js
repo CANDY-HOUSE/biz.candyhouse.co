@@ -24,7 +24,7 @@ const cardColumns = ({ isMobile, gManageEmployee, _click, ref, listDevices }) =>
             <Typography variant="h5">
               {`${value}`}
               {!isMobile ? <br /> : <> </>}
-              <span style={{ color: '#333', opacity: '0.5' }}>...</span>
+              <span style={{ color: 'inherit', opacity: '0.5' }}>...</span>
             </Typography>
           );
         }
@@ -104,7 +104,7 @@ const membersGroup = () => [
             {value && value.length > 0 ? (
               value.map((item) => <Chip key={item.memberGName} label={item.memberGName} style={{ margin: 1 }} />)
             ) : (
-              <Typography sx={{ fontSize: '14px', color: '#cccccc' }}>{i18n.t('bizui.common.notSet')}</Typography>
+              <Typography sx={{ fontSize: '14px', color: 'info.light' }}>{i18n.t('bizui.common.notSet')}</Typography>
             )}
           </>
         );
@@ -130,7 +130,7 @@ const deviceGroup = ({ clickCall }) => [
             {value && value.length > 0 ? (
               value.map((item) => <Chip key={item.memberGName} label={item.memberGName} style={{ margin: 1 }} />)
             ) : (
-              <Typography sx={{ fontSize: '14px', color: '#cccccc' }}>{i18n.t('bizui.common.notSet')}</Typography>
+              <Typography sx={{ fontSize: '14px', color: 'info.light' }}>{i18n.t('bizui.common.notSet')}</Typography>
             )}
           </>
         );
@@ -343,7 +343,7 @@ const employeeList = () => [
         return (
           <span
             style={{
-              color: value === undefined ? 'lightgray' : 'rgba(0, 0, 0, 0.87)',
+              color: value === undefined ? 'lightgray' : 'text.primary',
             }}
           >
             {value === undefined ? i18n.t('bizui.common.notSet') : value}
@@ -361,7 +361,7 @@ const employeeList = () => [
         return (
           <span
             style={{
-              color: value === undefined ? 'lightgray' : 'rgba(0, 0, 0, 0.87)',
+              color: value === undefined ? 'lightgray' : 'text.primary',
             }}
           >
             {value === undefined ? i18n.t('bizui.common.notSet') : value}

@@ -11,6 +11,7 @@ import { LoadingButton } from '@mui/lab';
 import SesameFloatingAdd from '@/components/biz/device/SesameFloatingAdd';
 import { PATHS } from '@/routes/manifest';
 import { useTranslation } from 'react-i18next';
+import { ios } from '@/theme/appHomeStyle';
 
 const DeviceGroup = () => {
   const {
@@ -146,7 +147,7 @@ const DeviceGroup = () => {
                 );
               }}
             >
-              <AddCircleIcon style={{ color: deviceItems.length === 0 ? 'rgba(0, 0, 0, 0.26)' : '#28AEB1' }} />
+              <AddCircleIcon style={{ color: deviceItems.length === 0 ? ios.tertiaryLabel : '#28AEB1' }} />
             </IconButton>
           </Box>
           <CfpSimpleTable

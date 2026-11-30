@@ -7,6 +7,7 @@ import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { useRemoteCtrl } from '@/api/useRemoteCtrl.js';
 import irMatchImage from '@/assets/svg/ir/png_ir_match.png';
 import { useTranslation } from 'react-i18next';
+import { illustrationSx } from '@/theme/appHomeStyle';
 
 const RemoteMatch = () => {
   const navigate = useNavigate();
@@ -300,6 +301,7 @@ const RemoteMatch = () => {
                 height: 150,
                 maxWidth: 300,
                 objectFit: 'contain',
+                ...illustrationSx,
               }}
             />
           </Box>
