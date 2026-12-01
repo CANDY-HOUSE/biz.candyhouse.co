@@ -82,7 +82,7 @@ export default function WebhookCard() {
           </>
         }
       />
-      <PcRow sx={{ pt: 0, pb: '12px' }}>
+      <PcRow sx={{ py: '12px' }}>
         <TextField
           size="small"
           label="Webhook URL（https）"
