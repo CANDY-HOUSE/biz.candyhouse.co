@@ -9,7 +9,7 @@ import MobileQRCodeDialog from '@/components/MobileQRCodeDialog';
 import { SvgArrow } from '@/assets/svg/svgLock';
 import { useTranslation } from 'react-i18next';
 import KeyboardArrowRightIcon from '@mui/icons-material/KeyboardArrowRight';
-import CelebrationRoundedIcon from '@mui/icons-material/CelebrationRounded';
+import StorefrontRoundedIcon from '@mui/icons-material/StorefrontRounded';
 import { isAppHome } from '@/services/deviceService';
 import { webPromotion } from '@/services/appPromotion';
 import { URLs } from '@/constants/URLs';
@@ -227,7 +227,7 @@ const Me = () => {
                     flexShrink: 0,
                   }}
                 >
-                  <CelebrationRoundedIcon sx={{ fontSize: 20 }} />
+                  <StorefrontRoundedIcon sx={{ fontSize: 20 }} />
                 </Box>
                 <Box sx={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: '6px' }}>
                   <Typography sx={{ fontSize: 16, color: ios.label }}>{t('setting.shop')}</Typography>
