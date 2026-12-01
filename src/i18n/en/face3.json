@@ -140,6 +140,8 @@
       "loginRequired": "Sign in to turn on AI.",
       "updating": "Updating AI…",
       "stopping": "Stopping AI…",
+      "queued": "AI queued…",
+      "noCapacity": "No AI is available right now. Please try again later.",
       "busy": "Another AI session is running. Try again after it ends.",
       "requestFailed": "Could not update the AI session. Try again."
     },

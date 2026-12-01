@@ -3,16 +3,18 @@ import WebSocketManager, { WS_STATUS } from '@/websocket/WebSocketManager.ts';
 import { biz3utils } from '@/utils/biz3utils';
 
 /* 状态由云端推送（op:'aiSessionState'）：status 请求同时订阅该设备，之后阶段变化直接推过来。
-   启动中、停止中超过这么久没有变化时补查一次，兜住云端写入成功但推送丢失的情况；冷启动出画约 25～30 秒。 */
+   启动中、停止中超过这么久没有变化时补查一次，兜住云端写入成功但推送丢失的情况；冷启动出画约 25～30 秒。
+   排队中不补查：排队最长 3 分钟，分到 AI 或超时结束都会推送。 */
 const TRANSITION_RECHECK_MS = 45000;
 const EMPTY = {};
 const PHASE_RANK = { PREPARING: 0, STOPPING: 2, ENDED: 3 };
 
 export const isFace3AiActive = (session) => Boolean(session && session.state !== 'ENDED');
-const isTransitional = (session) => session?.state === 'PREPARING' || session?.state === 'STOPPING';
-const phaseRank = (session) => PHASE_RANK[session.state] ?? 1;
-/** AI 已就绪可以对话（LISTENING / THINKING / REPLYING）：不是启动中、停止中，也没结束 */
-export const isFace3AiReady = (session) => isFace3AiActive(session) && !isTransitional(session);
+/* 没有空闲的 AI 时会话先排队（state 仍为 PREPARING，reason 为 queued），分到 AI 后才开始启动 */
+export const isFace3AiQueued = (session) => session?.state === 'PREPARING' && session.reason === 'queued';
+const isTransitional = (session) =>
+  (session?.state === 'PREPARING' && !isFace3AiQueued(session)) || session?.state === 'STOPPING';
+const phaseRank = (session) => (isFace3AiQueued(session) ? -1 : (PHASE_RANK[session.state] ?? 1));
 
 /* 推送、status 回包、启停回包可能乱序到达，按同一规则合并：
    不同会话取 createdAt 较新的；同一会话阶段只进不退，同阶段取后到的。
@@ -113,6 +115,24 @@ export function useFace3AiSession({ accountId, panelDeviceId, liveDeviceId, requ
       if (subscribeRef.current === subscribe) subscribeRef.current = null;
     };
   }, [devices, onSessionState, request, update, watched]);
+
+  // 排队超时（AI 名额已满）结束时提示一次：只在本页看到它从未结束变为结束时提示，打开页面时已结束的不提示。
+  const previousSessions = useRef(EMPTY);
+  useEffect(() => {
+    const before = previousSessions.current;
+    previousSessions.current = sessions;
+    Object.entries(sessions).forEach(([deviceId, session]) => {
+      const earlier = before[deviceId];
+      if (
+        session?.state === 'ENDED' &&
+        session.reason === 'no_capacity' &&
+        earlier?.sessionId === session.sessionId &&
+        earlier.state !== 'ENDED'
+      ) {
+        onError('no_capacity');
+      }
+    });
+  }, [onError, sessions]);
 
   // 过渡态补查：会话状态每变一次就重新计时，所以只在 45 秒内没有任何变化时才查。
   useEffect(() => {

@@ -52,6 +52,7 @@ const NOT_STARTING = { id: 0, at: 0, confirmed: false };
 const AI_ERROR_KEYS = {
   DEVICE_BUSY: 'face3.ai.busy',
   DEVICE_OR_WORKER_BUSY: 'face3.ai.busy',
+  no_capacity: 'face3.ai.noCapacity',
   device_offline: 'face3.wakeOffline',
   not_bound: 'face3.wakeNotBound',
   not_authenticated: 'face3.ai.loginRequired',

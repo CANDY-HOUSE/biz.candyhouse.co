@@ -231,12 +231,20 @@ export function Face3LiveToolbar({
 /**
  * AI 开关：固定在工具栏第一格，不随实时 / 录像切换。
  * 开着是主题色，关着是普通色（与其他工具的"按下 / 开着"一致）。
+ * 排队中（没有空闲的 AI）显示为开、可点：关掉即取消排队。
  */
-export function Face3AiTool({ on = false, pending = false, stopping = false, onToggle }) {
+export function Face3AiTool({ on = false, pending = false, stopping = false, queued = false, onToggle }) {
   const { t } = useTranslation();
+  const label = stopping
+    ? 'face3.ai.stopping'
+    : pending
+      ? 'face3.ai.updating'
+      : queued
+        ? 'face3.ai.queued'
+        : 'face3.ai.label';
   return (
     <LiveTool
-      label={t(stopping ? 'face3.ai.stopping' : pending ? 'face3.ai.updating' : 'face3.ai.label')}
+      label={t(label)}
       active={on}
       disabled={pending || stopping}
       onClick={onToggle}

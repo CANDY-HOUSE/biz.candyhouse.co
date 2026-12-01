@@ -18,6 +18,7 @@ import { logOperationFailure } from '@/services/operationFailure';
 import Face3RecordingPlayer from './Face3RecordingPlayer';
 import { Face3AiTool, Face3LiveToolbar, Face3RecordingToolbar } from './Face3Toolbar';
 import { Face3LiveSlot, useFace3Context } from './face3Context';
+import { isFace3AiQueued } from './useFace3AiSession';
 import { selectFace3Protocol } from './protocols';
 import Face3EventRecordings, { recordingErrorKey, recordingTime } from './Face3EventRecordings';
 import { canSaveMedia, mediaFileName, relativeTime, saveMedia } from './face3Utils';
@@ -418,6 +419,7 @@ function Face3DevicePanel({ deviceUUID: rawDeviceUUID, deviceName = '', keyLevel
                 on={isAiOn(deviceUUID) && !aiStopping}
                 pending={aiPending[deviceUUID]}
                 stopping={aiStopping}
+                queued={isFace3AiQueued(aiSessions[deviceUUID])}
                 onToggle={() => toggleAi(device)}
               />
             )}
