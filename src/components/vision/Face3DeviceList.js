@@ -3,7 +3,6 @@ import { createSearchParams, useNavigate, useSearchParams } from 'react-router-d
 import { Box, Typography, Card, CardActionArea, IconButton, Button, ButtonBase } from '@mui/material';
 import KeyboardArrowRightIcon from '@mui/icons-material/KeyboardArrowRight';
 import PlayArrowIcon from '@mui/icons-material/PlayArrow';
-import PlayArrowRoundedIcon from '@mui/icons-material/PlayArrowRounded';
 import SquareRoundedIcon from '@mui/icons-material/SquareRounded';
 import GridViewRoundedIcon from '@mui/icons-material/GridViewRounded';
 import AppsRoundedIcon from '@mui/icons-material/AppsRounded';
@@ -16,6 +15,7 @@ import { ReactComponent as VisionIcon } from '@assets/svg/vision.svg';
 import { carryFace3Live, Face3LiveSlot, useFace3Context } from './face3Context';
 import { selectFace3Protocol } from './protocols';
 import { relativeTime } from './face3Utils';
+import { Face3PlayButton } from './Face3Toolbar';
 import SesameFloatingAdd from '@/components/biz/device/SesameFloatingAdd';
 import { useMasterDetail } from '@/components/MasterDetail';
 import { biz3utils } from '@/utils/biz3utils';
@@ -159,25 +159,7 @@ const DeviceCard = ({ device, onOpen, onWake, isViewing }) => {
           <Box sx={{ display: 'flex', color: online ? 'rgba(255,255,255,0.5)' : 'rgba(255,255,255,0.22)' }}>
             <VisionIcon width={48} height={48} />
           </Box>
-          {online && (
-            <IconButton
-              onClick={() => onWake(device)}
-              aria-label={t('face3.wake')}
-              sx={{
-                width: 60,
-                height: 60,
-                bgcolor: 'rgba(255,255,255,0.22)',
-                color: '#FFFFFF',
-                backdropFilter: 'blur(20px)',
-                WebkitBackdropFilter: 'blur(20px)',
-                transition: `transform 0.2s ${ios.spring}`,
-                '&:hover': { bgcolor: 'rgba(255,255,255,0.22)' },
-                '&:active': { transform: 'scale(0.9)' },
-              }}
-            >
-              <PlayArrowRoundedIcon sx={{ fontSize: 36 }} />
-            </IconButton>
-          )}
+          {online && <Face3PlayButton onClick={() => onWake(device)} label={t('face3.wake')} />}
           {isViewing && (
             <Box sx={{ position: 'absolute', inset: 0 }}>
               <Face3LiveSlot />

@@ -1,11 +1,11 @@
 import React, { Fragment, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
-import { alpha, Avatar, Box, Button, CircularProgress, IconButton, TextField, Typography } from '@mui/material';
-import SendRoundedIcon from '@mui/icons-material/SendRounded';
+import { Avatar, Box, Button, CircularProgress, IconButton, TextField, Typography } from '@mui/material';
+import ArrowUpwardRoundedIcon from '@mui/icons-material/ArrowUpwardRounded';
 import ErrorOutlineRoundedIcon from '@mui/icons-material/ErrorOutlineRounded';
 import PersonOutlineRoundedIcon from '@mui/icons-material/PersonOutlineRounded';
 import { useTranslation } from 'react-i18next';
-import { ios } from '@/theme/appHomeStyle';
+import { ios, hairline } from '@/theme/appHomeStyle';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { AI_SAY_MAX_CHARS, countChars } from './useFace3AiChat';
 import { AiBotLineIcon } from './Face3Toolbar';
@@ -66,11 +66,11 @@ const limitChars = (value) => {
 const BUBBLE_STYLE = {
   /* 主题色底配白字，与详情页「观看实时画面」按钮一致（主题默认的 contrastText 是深色） */
   owner: { bgcolor: 'primary.main', color: 'common.white' },
-  visitor: { bgcolor: ios.fill, color: 'text.primary' },
-  ai: { bgcolor: (theme) => alpha(theme.palette.primary.main, 0.12), color: 'text.primary' },
+  visitor: { bgcolor: ios.pressedCard, color: 'text.primary' },
+  ai: { bgcolor: ios.tintFill, color: 'text.primary' },
 };
 
-const AVATAR_SIZE = 30;
+const AVATAR_SIZE = 28;
 /* 主人自己的头像沿用 App 里账号头像的样式（灰色渐变 + 名字首字母，深浅色下都一样） */
 const OWNER_AVATAR_BG = 'linear-gradient(180deg, #A5ABB8 0%, #858994 100%)';
 
@@ -85,7 +85,7 @@ function ChatAvatar({ role, initial }) {
         aria-label={t('face3.aiChat.ai')}
         sx={{ ...base, bgcolor: 'primary.main', color: 'common.white' }}
       >
-        <AiBotLineIcon sx={{ fontSize: 20 }} />
+        <AiBotLineIcon sx={{ fontSize: 18 }} />
       </Avatar>
     );
   }
@@ -119,7 +119,7 @@ function Bubble({ message, ownerInitial, onResend }) {
   const cut = ai && message.interrupted;
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: mine ? 'flex-end' : 'flex-start' }}>
-      <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 0.75, maxWidth: '85%' }}>
+      <Box sx={{ display: 'flex', alignItems: 'flex-end', gap: '8px', maxWidth: '82%' }}>
         {!mine && <ChatAvatar role={message.role} />}
         {mine && message.status === 'sending' && (
           <CircularProgress
@@ -133,14 +133,14 @@ function Bubble({ message, ownerInitial, onResend }) {
         )}
         <Box
           sx={{
-            px: 1.5,
-            py: 1,
-            borderRadius: '12px',
-            ...(mine ? { borderTopRightRadius: '4px' } : { borderTopLeftRadius: '4px' }),
+            px: '14px',
+            py: '8px',
+            borderRadius: '18px',
+            ...(mine ? { borderBottomRightRadius: '6px' } : { borderBottomLeftRadius: '6px' }),
             ...(BUBBLE_STYLE[message.role] || BUBBLE_STYLE.visitor),
             opacity: pending ? 0.6 : 1,
             fontSize: 15,
-            lineHeight: 1.5,
+            lineHeight: 1.4,
             whiteSpace: 'pre-wrap',
             wordBreak: 'break-word',
           }}
@@ -296,7 +296,7 @@ export default function Face3AiChat({
           py: 1,
           display: 'flex',
           flexDirection: 'column',
-          gap: 1.5,
+          gap: '10px',
         }}
       >
         {history?.next && (
@@ -329,7 +329,9 @@ export default function Face3AiChat({
         {messages.map((message, index) => (
           <Fragment key={message.id}>
             {needsTimeLabel(message, messages[index - 1]) && (
-              <Typography sx={{ alignSelf: 'center', flexShrink: 0, fontSize: 12, color: 'text.secondary' }}>
+              <Typography
+                sx={{ alignSelf: 'center', flexShrink: 0, fontSize: 11, fontWeight: 500, color: ios.secondaryLabel }}
+              >
                 {timeLabel(message.at, i18n.language)}
               </Typography>
             )}
@@ -339,7 +341,7 @@ export default function Face3AiChat({
       </Box>
       {status === 'canStart' || status === 'starting' ? (
         /* 还没开始：输入区是「开始聊天」，点了先查 AI 状态、等它就绪（转圈），就绪后换成输入框 */
-        <Box sx={{ flexShrink: 0, px: 2, py: 1.5, borderTop: 1, borderColor: 'divider' }}>
+        <Box sx={{ flexShrink: 0, px: 2, py: 1.5, borderTop: hairline }}>
           <Button
             fullWidth
             variant="contained"
@@ -347,7 +349,15 @@ export default function Face3AiChat({
             disabled={status === 'starting'}
             onClick={() => onStart?.()}
             startIcon={status === 'starting' ? <CircularProgress size={18} color="inherit" /> : null}
-            sx={{ color: 'common.white', '&.Mui-disabled': { color: 'text.disabled' } }}
+            sx={{
+              borderRadius: '12px',
+              py: '10px',
+              fontSize: 15,
+              fontWeight: 600,
+              textTransform: 'none',
+              color: 'common.white',
+              '&.Mui-disabled': { bgcolor: ios.fill, color: 'text.disabled' },
+            }}
           >
             {t(status === 'starting' ? 'face3.aiChat.starting' : 'face3.aiChat.start')}
           </Button>
@@ -359,11 +369,11 @@ export default function Face3AiChat({
               flexShrink: 0,
               display: 'flex',
               alignItems: 'flex-end',
-              gap: 1,
+              gap: '8px',
               px: 2,
-              py: 1,
-              borderTop: 1,
-              borderColor: 'divider',
+              pt: '10px',
+              pb: '6px',
+              borderTop: hairline,
             }}
           >
             <TextField
@@ -378,16 +388,41 @@ export default function Face3AiChat({
               fullWidth
               inputProps={{ 'aria-label': placeholder }}
               helperText={`${countChars(draft)}/${AI_SAY_MAX_CHARS}`}
-              FormHelperTextProps={{ sx: { textAlign: 'right', mx: 0 } }}
+              FormHelperTextProps={{ sx: { textAlign: 'right', mx: '12px', fontSize: 11, color: ios.tertiaryLabel } }}
+              sx={{
+                '& .MuiOutlinedInput-root': {
+                  borderRadius: '18px',
+                  bgcolor: ios.fill,
+                  fontSize: 15,
+                  lineHeight: 1.4,
+                  px: '14px',
+                  py: '8px',
+                  '& fieldset, &.Mui-focused fieldset': { border: 0 },
+                },
+                '& textarea::placeholder': { color: ios.secondaryLabel, opacity: 1 },
+              }}
             />
             <IconButton
               color="primary"
               onClick={submit}
               disabled={!canSend}
               aria-label={t('face3.aiChat.send')}
-              sx={{ mb: 3 }}
+              sx={{
+                mb: '25px',
+                width: 32,
+                height: 32,
+                flexShrink: 0,
+                bgcolor: 'primary.main',
+                color: 'common.white',
+                '&:hover': { bgcolor: 'primary.main' },
+                '&.Mui-disabled': { bgcolor: ios.fill, color: ios.tertiaryLabel },
+              }}
             >
-              {sending ? <CircularProgress size={22} /> : <SendRoundedIcon />}
+              {sending ? (
+                <CircularProgress size={18} color="inherit" />
+              ) : (
+                <ArrowUpwardRoundedIcon sx={{ fontSize: 20 }} />
+              )}
             </IconButton>
           </Box>
         )

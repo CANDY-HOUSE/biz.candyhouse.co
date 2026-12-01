@@ -20,10 +20,10 @@ const RecordingThumb = ({ src }) => (
   <Box
     sx={{
       position: 'relative',
-      width: 96,
+      width: 88,
       aspectRatio: '16 / 9',
       flexShrink: 0,
-      borderRadius: 2,
+      borderRadius: '10px',
       overflow: 'hidden',
       bgcolor: '#2A2A2E',
       color: 'rgba(255,255,255,0.28)',
@@ -76,7 +76,7 @@ export const recordingErrorKey = (message, playing = false) => {
 };
 
 /**
- * 详情页的「事件录像」：标题行（右侧放父组件给的 headerAction，如「观看实时画面」）
+ * 详情页的「事件录像」：一行小标题
  * + 按日期分组的录像卡片（今天 / 昨天 / 日期，从新到旧，翻页加载）。
  *
  * 卡片：最左是首帧缩略图（没有图显示占位），中间触发原因（门铃 / 有人经过 / 凭证开锁）+ 时间 · 时长，
@@ -86,14 +86,7 @@ export const recordingErrorKey = (message, playing = false) => {
  * removedRecIds：详情页刚删掉的录像，直接从列表里隐去，不重新拉列表。
  * listRecordings：取列表的函数（详情页从 Face3 环境传进来，本组件不订阅任何 context）。
  */
-export default function Face3EventRecordings({
-  device,
-  listRecordings,
-  selectedRecId,
-  onSelect,
-  headerAction,
-  removedRecIds,
-}) {
+export default function Face3EventRecordings({ device, listRecordings, selectedRecId, onSelect, removedRecIds }) {
   const { t, i18n } = useTranslation();
   /* 列表显示用的状态一起变，放一个 state：items 录像；next 下一页的游标；loading 正在取；error 失败的文案键 */
   const [list, setList] = useState({ items: [], next: null, loading: false, error: '' });
@@ -169,18 +162,27 @@ export default function Face3EventRecordings({
   const titleId = `face3-recordings-${deviceId}`;
 
   return (
-    /* 父级给了高度时（详情页）：标题行固定，下面的卡片在自己里面滚动；没给高度时照常往下排 */
+    /* 父级给了高度时（详情页）：小标题固定，下面的卡片在自己里面滚动；没给高度时照常往下排 */
     <Box
       component="section"
       aria-labelledby={titleId}
       sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}
     >
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0, minHeight: 56, px: 2, py: 1 }}>
-        <Typography id={titleId} component="h2" sx={{ flex: 1, fontSize: 18, fontWeight: 700, color: 'text.primary' }}>
-          {t('face3.recordings.title')}
-        </Typography>
-        {headerAction}
-      </Box>
+      <Typography
+        id={titleId}
+        component="h2"
+        sx={{
+          flexShrink: 0,
+          px: '20px',
+          pt: '4px',
+          pb: '8px',
+          fontSize: 13,
+          fontWeight: 500,
+          color: ios.secondaryLabel,
+        }}
+      >
+        {t('face3.recordings.title')}
+      </Typography>
 
       <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto', px: 2, pb: 1 }}>
         {listError && (
@@ -195,7 +197,7 @@ export default function Face3EventRecordings({
 
         {groups.map((group) => (
           <Box key={group.key} component="section" sx={{ mb: 1.5 }}>
-            <Typography sx={{ fontSize: 13, fontWeight: 600, color: 'text.secondary', mb: 1 }}>
+            <Typography sx={{ px: '4px', mb: '6px', fontSize: 13, fontWeight: 500, color: ios.secondaryLabel }}>
               {group.label}
             </Typography>
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
@@ -210,13 +212,13 @@ export default function Face3EventRecordings({
                     sx={{
                       display: 'flex',
                       alignItems: 'center',
-                      gap: 1.5,
+                      gap: '12px',
                       width: '100%',
-                      pl: 1,
-                      pr: 2,
-                      py: 1,
+                      pl: '8px',
+                      pr: '12px',
+                      py: '8px',
                       textAlign: 'left',
-                      borderRadius: 3,
+                      borderRadius: '16px',
                       bgcolor: ios.fill,
                       border: 2,
                       /* 正在播的这张主题色描边，其余描边透明以免选中时跳动 */
@@ -226,30 +228,30 @@ export default function Face3EventRecordings({
                     {/* 换了地址（重新拉列表）就重新加载，之前的失败不沿用 */}
                     <RecordingThumb key={item.thumbnail || 'none'} src={item.thumbnail} />
                     <Box sx={{ flex: 1, minWidth: 0 }}>
-                      <Typography sx={{ fontSize: 15, fontWeight: 700, color: 'text.primary' }}>
+                      <Typography noWrap sx={{ fontSize: 15, fontWeight: 600, color: 'text.primary' }}>
                         {reasonLabel(item)}
                       </Typography>
                       <Typography
-                        variant="body2"
-                        sx={{ color: 'text.secondary', fontVariantNumeric: 'tabular-nums', mt: 0.25 }}
+                        noWrap
+                        sx={{ fontSize: 13, color: ios.secondaryLabel, fontVariantNumeric: 'tabular-nums', mt: '2px' }}
                       >
                         {meta(item)}
                       </Typography>
                     </Box>
                     <Box
                       sx={{
-                        width: 36,
-                        height: 36,
+                        width: 30,
+                        height: 30,
                         flexShrink: 0,
                         borderRadius: '50%',
-                        bgcolor: 'primary.main',
-                        color: 'common.white',
+                        bgcolor: ios.tintFill,
+                        color: ios.tint,
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
                       }}
                     >
-                      <ReasonIcon sx={{ fontSize: 20 }} />
+                      <ReasonIcon sx={{ fontSize: 18 }} />
                     </Box>
                   </ButtonBase>
                 );

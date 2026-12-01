@@ -147,7 +147,7 @@
       "requestFailed": "無法更新 AI 工作階段，請重試。"
     },
     "aiChat": {
-      "title": "文字代聊",
+      "title": "與訪客的對話",
       "ai": "AI",
       "visitor": "訪客",
       "me": "我",

@@ -147,7 +147,7 @@
       "requestFailed": "更新 AI 会话失败，请重试。"
     },
     "aiChat": {
-      "title": "文字代聊",
+      "title": "与访客的对话",
       "ai": "AI",
       "visitor": "访客",
       "me": "我",

@@ -10,20 +10,19 @@ import {
   DialogTitle,
   Typography,
 } from '@mui/material';
-import SensorsRoundedIcon from '@mui/icons-material/SensorsRounded';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import { useTranslation } from 'react-i18next';
 import { ReactComponent as VisionIcon } from '@assets/svg/vision.svg';
 import { logOperationFailure } from '@/services/operationFailure';
 import Face3RecordingPlayer from './Face3RecordingPlayer';
-import { Face3AiTool, Face3LiveToolbar, Face3RecordingToolbar } from './Face3Toolbar';
+import { Face3AiTool, Face3LiveToolbar, Face3PlayButton, Face3RecordingToolbar } from './Face3Toolbar';
 import { Face3LiveSlot, useFace3Context } from './face3Context';
 import { isFace3AiQueued } from './useFace3AiSession';
 import { selectFace3Protocol } from './protocols';
 import Face3EventRecordings, { recordingErrorKey, recordingTime } from './Face3EventRecordings';
 import { canSaveMedia, mediaFileName, relativeTime, saveMedia } from './face3Utils';
 import Face3AiChat from './Face3AiChat';
-import { ios } from '@/theme/appHomeStyle';
+import { hairline } from '@/theme/appHomeStyle';
 
 const NO_PLAYBACK = { selected: null, media: null, playError: '' };
 
@@ -69,11 +68,7 @@ function useRecordingPlayback(deviceId, playFace3Recording) {
 }
 
 /**
- * 「观看实时画面」胶囊按钮，放在事件录像标题行的右侧（参考 Wyze 的「ライブを見る」）。
- * 正在看实时时隐藏 —— 画面左上角已有 LIVE；离线时置灰，写"离线 · 多久以前"。
- */
-/**
- * 点「观看实时画面」后的等待计时，精确到毫秒，外形与 LiveButton 一致、占同一位置。
+ * 点播放后的等待计时，精确到毫秒，叠在画面左上角（画质标签下面）。
  * result 为空：出画前，每帧刷新；result = { ms, ok }：首次出画（ok）或出错后定格显示。
  */
 function LiveWaitBadge({ startedAt, result }) {
@@ -99,54 +94,28 @@ function LiveWaitBadge({ startedAt, result }) {
       role={frozen ? 'status' : 'timer'}
       aria-label={text}
       sx={{
-        flexShrink: 0,
+        position: 'absolute',
+        top: 30,
+        left: 8,
+        zIndex: 6,
         display: 'inline-flex',
         alignItems: 'center',
-        gap: 0.75,
+        gap: '6px',
         borderRadius: 999,
-        px: 2,
-        py: 0.75,
-        fontSize: 14,
-        fontWeight: 700,
-        lineHeight: 1.75,
-        bgcolor: ios.fill,
-        color: frozen && !result.ok ? 'warning.dark' : 'text.secondary',
+        px: '8px',
+        py: '2px',
+        fontSize: 11,
+        fontWeight: 600,
+        lineHeight: '16px',
+        bgcolor: 'rgba(0,0,0,0.45)',
+        color: frozen && !result.ok ? '#FFD60A' : 'rgba(255,255,255,0.85)',
         fontVariantNumeric: 'tabular-nums',
+        pointerEvents: 'none',
       }}
     >
-      {!frozen && <CircularProgress size={14} thickness={6} color="inherit" />}
+      {!frozen && <CircularProgress size={10} thickness={6} color="inherit" />}
       {text}
     </Box>
-  );
-}
-
-function LiveButton({ online, lastSeenAt, onClick }) {
-  const { t } = useTranslation();
-  return (
-    <Button
-      variant="contained"
-      disableElevation
-      disabled={!online}
-      onClick={onClick}
-      size="small"
-      startIcon={<SensorsRoundedIcon sx={{ fontSize: '20px !important' }} />}
-      sx={{
-        flexShrink: 0,
-        borderRadius: 999,
-        px: 2,
-        py: 0.75,
-        fontSize: 14,
-        fontWeight: 700,
-        color: 'common.white',
-        '&.Mui-disabled': { bgcolor: ios.fill, color: 'text.disabled' },
-      }}
-    >
-      {online
-        ? t('face3.watchLive')
-        : lastSeenAt > 0
-          ? `${t('face3.offline')} · ${relativeTime(t, lastSeenAt)}`
-          : t('face3.offline')}
-    </Button>
   );
 }
 
@@ -347,19 +316,29 @@ function Face3DevicePanel({ deviceUUID: rawDeviceUUID, deviceName = '', keyLevel
         </Box>
       );
     }
-    /* 什么都没播：只显示 Vision logo，点下面的「实时画面」或右边的一条录像 */
+    /* 什么都没播：Vision logo 下面是播放按钮，点它看实时（与 Vision 列表的卡片一样）；离线时换成"离线 · 多久以前" */
     return (
       <Box
         sx={{
           position: 'absolute',
           inset: 0,
           display: 'flex',
+          flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
-          color: 'rgba(255,255,255,0.28)',
+          gap: '16px',
         }}
       >
-        <VisionIcon width={56} height={56} />
+        <Box sx={{ display: 'flex', color: online ? 'rgba(255,255,255,0.5)' : 'rgba(255,255,255,0.22)' }}>
+          <VisionIcon width={48} height={48} />
+        </Box>
+        {online ? (
+          <Face3PlayButton onClick={startLive} label={t('face3.watchLive')} />
+        ) : (
+          <Typography sx={{ fontSize: 14, color: 'rgba(255,255,255,0.6)' }}>
+            {lastSeenAt > 0 ? `${t('face3.offline')} · ${relativeTime(t, lastSeenAt)}` : t('face3.offline')}
+          </Typography>
+        )}
       </Box>
     );
   };
@@ -409,10 +388,12 @@ function Face3DevicePanel({ deviceUUID: rawDeviceUUID, deviceName = '', keyLevel
             }}
           >
             {renderFrame()}
+            {/* 点了播放之后：出画前毫秒计时；首次出画（或出错）后定格为「本次唤醒耗时 / 未能出画 x.xxx s」，结束观看才消失 */}
+            {live && liveStartedAt && <LiveWaitBadge startedAt={liveStartedAt} result={liveWait} />}
           </Box>
-          {/* 工具栏一行等宽：第一格是 AI 开关（任何时候都能点），后面随画面框换——
-              实时是拍照、录制、视频对讲（共四格）；选中录像是下载、删除（共三格，整行居中）。
-              后几格：看实时时由 Face3LiveView 用 portal 渲染进这个节点，出画后可用；
+          {/* 工具栏一行三格等宽：第一格是 AI 开关（任何时候都能点），后两格随画面框换——
+              实时是拍照、录制；选中录像是下载、删除。
+              后两格：看实时时由 Face3LiveView 用 portal 渲染进这个节点，出画后可用；
               没在看实时时这里放一份（选中录像是录像工具，否则是灰色不可点的实时工具） */}
           <Box sx={{ display: 'flex', bgcolor: 'background.paper' }}>
             {device && (
@@ -424,7 +405,7 @@ function Face3DevicePanel({ deviceUUID: rawDeviceUUID, deviceName = '', keyLevel
                 onToggle={() => toggleAi(device)}
               />
             )}
-            <Box sx={{ flex: device && !live && playback.selected ? 2 : 3, minWidth: 0 }}>
+            <Box sx={{ flex: 2, minWidth: 0 }}>
               <Box ref={setToolsTarget} />
               {device &&
                 !live &&
@@ -454,18 +435,16 @@ function Face3DevicePanel({ deviceUUID: rawDeviceUUID, deviceName = '', keyLevel
                 /* 随窗口高度变化：最矮 340、约半屏、最高 560 */
                 height: 'clamp(340px, 50vh, 560px)',
                 mt: 1,
-                bgcolor: 'background.paper',
-                border: 1,
-                borderColor: 'divider',
-                borderRadius: { xs: 0, md: '12px' },
+                border: hairline,
+                borderRadius: { xs: 0, md: '16px' },
                 overflow: 'hidden',
               }}
             >
-              <Box sx={{ display: 'flex', alignItems: 'center', flexShrink: 0, minHeight: 44, px: 2 }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', flexShrink: 0, minHeight: 48, px: 2 }}>
                 <Typography
                   id={`face3-ai-chat-${deviceUUID}`}
                   component="h2"
-                  sx={{ flex: 1, fontSize: 16, fontWeight: 700, color: 'text.primary' }}
+                  sx={{ flex: 1, fontSize: 17, fontWeight: 600, color: 'text.primary' }}
                 >
                   {t('face3.aiChat.title')}
                 </Typography>
@@ -507,15 +486,6 @@ function Face3DevicePanel({ deviceUUID: rawDeviceUUID, deviceName = '', keyLevel
                 selectedRecId={playback.selected?.recId}
                 onSelect={playRecording}
                 removedRecIds={removedRecIds}
-                headerAction={
-                  /* 没在看：「观看实时画面」按钮。点了之后原位置：出画前毫秒计时；首次出画（或出错）后定格为
-                     「本次唤醒耗时 / 未能出画 x.xxx s」一直显示，点画面右上角关闭结束观看后才换回按钮 */
-                  !live ? (
-                    <LiveButton online={online} lastSeenAt={lastSeenAt} onClick={startLive} />
-                  ) : liveStartedAt ? (
-                    <LiveWaitBadge startedAt={liveStartedAt} result={liveWait} />
-                  ) : null
-                }
               />
             </Box>
           </Box>

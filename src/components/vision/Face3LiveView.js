@@ -7,6 +7,8 @@ import MicIcon from '@mui/icons-material/Mic';
 import MicOffIcon from '@mui/icons-material/MicOff';
 import VolumeUpIcon from '@mui/icons-material/VolumeUp';
 import VolumeOffIcon from '@mui/icons-material/VolumeOff';
+import VideocamIcon from '@mui/icons-material/Videocam';
+import VideocamOffIcon from '@mui/icons-material/VideocamOff';
 import { useTranslation } from 'react-i18next';
 import { getFace3ViewerEnvironmentError, kvsProtocol, protocolForMode } from './protocols';
 import {
@@ -19,7 +21,7 @@ import {
   recordingSources,
   saveMedia,
 } from './face3Utils';
-import { Face3LiveToolbar, RecordingClock } from './Face3Toolbar';
+import { Face3LiveToolbar, RecordingClock, guardPress } from './Face3Toolbar';
 import { logOperationFailure } from '@/services/operationFailure';
 import { Face3AiChatPortal } from './Face3AiChat';
 import { useFace3AiChat } from './useFace3AiChat';
@@ -72,7 +74,7 @@ const TOP_BAR_EDGE = 8;
     定在约 13px 高的画质标签上边框离顶也是 TOP_BAR_EDGE 处，四周留白一致 */
 const TOP_BAR_CENTER = 14;
 
-/** 画面上的话筒 / 扬声器开关：小号、无底色、白色图标 */
+/** 画面上的通话开关（话筒、扬声器、视频对讲）：小号、无底色、白色图标 */
 const overlayToggleSx = {
   width: 32,
   height: 32,
@@ -1313,7 +1315,7 @@ function Face3LiveView({
         }}
       />
 
-      {/* 话筒 + 扬声器：画面底部正中，两个小号无底色的开关 */}
+      {/* 通话：话筒、扬声器、视频对讲，画面底部正中，三个小号无底色的开关 */}
       {phase === 'playing' && (
         <Box
           sx={{
@@ -1350,10 +1352,20 @@ function Face3LiveView({
           >
             {speakerEnabled ? <VolumeUpIcon /> : <VolumeOffIcon />}
           </IconButton>
+          {/* 视频对讲：开 = 把本机摄像头画面送到门口屏。按下即亮，不论成功与否；再按一次取消 */}
+          <IconButton
+            aria-label={t('face3.videoCall')}
+            aria-pressed={videoCallOn}
+            disabled={!mediaControlsReady}
+            onClick={guardPress(toggleVideoCall)}
+            sx={overlayToggleSx}
+          >
+            {videoCallOn ? <VideocamIcon /> : <VideocamOffIcon />}
+          </IconButton>
         </Box>
       )}
 
-      {/* 其余工具（拍照、录制、视频对讲）：不叠在画面上，渲染到父组件给的位置（详情页画面下方）。
+      {/* 其余工具（拍照、录制）：不叠在画面上，渲染到父组件给的位置（详情页画面下方）。
           连接中 / 出错时也在，只是灰色不可点；出画后可用。
           portal 包在 Fragment 里：直接做 MUI Box 的子节点会被它的 propTypes 判成"不是 ReactNode"报警告 */}
       {toolsTarget && (
@@ -1366,9 +1378,6 @@ function Face3LiveView({
               recordStartedAt={recordStartedAt}
               recordSaving={record.saving}
               onRecord={isRecording ? stopRecording : startRecording}
-              videoCallOn={videoCallOn}
-              videoCallReady={mediaControlsReady}
-              onVideoCall={toggleVideoCall}
             />,
             toolsTarget
           )}

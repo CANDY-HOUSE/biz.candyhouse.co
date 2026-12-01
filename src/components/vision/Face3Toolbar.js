@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Box, ButtonBase, SvgIcon, Typography } from '@mui/material';
+import PlayArrowRoundedIcon from '@mui/icons-material/PlayArrowRounded';
 import { useTranslation } from 'react-i18next';
 import { ios } from '@/theme/appHomeStyle';
 
@@ -7,7 +8,7 @@ import { ios } from '@/theme/appHomeStyle';
  * 详情页画面正下方的工具栏，以及工具用到的图标和录制计时。
  *
  * 同一位置按画面框里放的内容换：
- *   实时（及什么都没放）—— Face3LiveToolbar：拍照、录制、视频对讲
+ *   实时（及什么都没放）—— Face3LiveToolbar：拍照、录制（视频对讲与话筒、扬声器同属通话，在画面上，见 Face3LiveView）
  *   选中了一条录像        —— Face3RecordingToolbar：下载、删除（连同 AI 一行三格，见 Face3DevicePanel）
  * 第一格固定是 Face3AiTool（AI 开关）。
  */
@@ -36,14 +37,6 @@ const RecordLineIcon = () => (
   <LineIcon>
     <circle cx="12" cy="12" r="8.5" />
     <circle cx="12" cy="12" r="4" fill="currentColor" stroke="none" />
-  </LineIcon>
-);
-
-/** 视频对讲：摄像机（机身 + 镜头），把本机画面送到门口屏 */
-const VideoCallLineIcon = () => (
-  <LineIcon>
-    <rect x="3" y="6.5" width="12.5" height="11" rx="2" />
-    <path d="M15.5 10.5l4.7-2.7a.5.5 0 0 1 .8.43v7.54a.5.5 0 0 1-.8.43l-4.7-2.7" />
   </LineIcon>
 );
 
@@ -106,21 +99,62 @@ export function RecordingClock({ startedAt }) {
 /* 同一个工具两次按下间隔不到这么久，后一次不算（防连点：开始录制马上又停、对讲开了又关） */
 const TOOL_PRESS_GAP_MS = 1000;
 
+/** 防连点：上次按下的时刻记在按钮元素上（data-pressed-at），不为它挂钩子。画面上的视频对讲开关也用它 */
+export const guardPress = (onClick) => (event) => {
+  const button = event.currentTarget;
+  const now = Date.now();
+  if (now - Number(button.dataset.pressedAt || 0) < TOOL_PRESS_GAP_MS) return;
+  button.dataset.pressedAt = String(now);
+  onClick?.(event);
+};
+
 /**
- * 一个工具：图标在上、文字在下（参考 Wyze）；按下 / 开着时图标和文字都是主题色，不可用时灰色。
- * 防连点：上次按下的时刻记在按钮元素上（data-pressed-at），不为它挂钩子。
+ * 画面框正中的播放按钮：没在看时点它开始看实时，下面标着"● LIVE"（与出画后画面正上方的标签同一个样子）。
+ * 画面框在两种外观下都是深色，所以颜色固定
  */
+export const Face3PlayButton = ({ onClick, label }) => (
+  <ButtonBase
+    onClick={onClick}
+    aria-label={label}
+    sx={{
+      flexDirection: 'column',
+      gap: '10px',
+      color: '#FFFFFF',
+      '&:active .face3-play': { transform: 'scale(0.9)' },
+    }}
+  >
+    <Box
+      className="face3-play"
+      sx={{
+        width: 60,
+        height: 60,
+        borderRadius: '50%',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        bgcolor: 'rgba(255,255,255,0.22)',
+        backdropFilter: 'blur(20px)',
+        WebkitBackdropFilter: 'blur(20px)',
+        transition: `transform 0.2s ${ios.spring}`,
+      }}
+    >
+      <PlayArrowRoundedIcon sx={{ fontSize: 36 }} />
+    </Box>
+    <Box
+      component="span"
+      sx={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: 11, fontWeight: 700, letterSpacing: '0.08em' }}
+    >
+      <Box component="span" sx={{ width: 7, height: 7, borderRadius: '50%', bgcolor: '#FF3B30' }} />
+      LIVE
+    </Box>
+  </ButtonBase>
+);
+
+/** 一个工具：图标在上、文字在下（参考 Wyze）；按下 / 开着时图标和文字都是主题色，不可用时灰色。 */
 const LiveTool = ({ icon, label, ariaLabel = label, active, disabled, onClick, labelEnd }) => {
-  const handleClick = (event) => {
-    const button = event.currentTarget;
-    const now = Date.now();
-    if (now - Number(button.dataset.pressedAt || 0) < TOOL_PRESS_GAP_MS) return;
-    button.dataset.pressedAt = String(now);
-    onClick?.(event);
-  };
   return (
     <ButtonBase
-      onClick={handleClick}
+      onClick={guardPress(onClick)}
       disabled={disabled}
       aria-pressed={Boolean(active)}
       aria-label={ariaLabel}
@@ -180,8 +214,8 @@ const MiniSwitch = ({ on }) => (
 const toolbarSx = { display: 'flex', bgcolor: 'background.paper' };
 
 /**
- * 实时工具栏：拍照、录制、视频对讲。
- *   没在看实时（或还没出画）时三个都是灰色、不可点（disabled，详情页自己渲染这一份）；
+ * 实时工具栏：拍照、录制。
+ *   没在看实时（或还没出画）时都是灰色、不可点（disabled，详情页自己渲染这一份）；
  *   出画后由 Face3LiveView 渲染可用的那一份（经 portal 放到同一位置），带上各工具的状态和回调。
  * recordStartedAt：录制开始的时刻（ms），0 = 没在录。
  */
@@ -192,9 +226,6 @@ export function Face3LiveToolbar({
   recordStartedAt = 0,
   recordSaving = false,
   onRecord,
-  videoCallOn = false,
-  videoCallReady = true,
-  onVideoCall,
 }) {
   const { t } = useTranslation();
   const recording = recordStartedAt > 0;
@@ -216,14 +247,6 @@ export function Face3LiveToolbar({
         disabled={disabled}
         onClick={onRecord}
         icon={<RecordLineIcon />}
-      />
-      {/* 视频对讲：开 = 把本机摄像头画面送到门口屏。按下即亮，不论成功与否；再按一次取消 */}
-      <LiveTool
-        label={t('face3.videoCall')}
-        active={videoCallOn}
-        disabled={disabled || !videoCallReady}
-        onClick={onVideoCall}
-        icon={<VideoCallLineIcon />}
       />
     </Box>
   );

@@ -147,7 +147,7 @@
       "requestFailed": "Could not update the AI session. Try again."
     },
     "aiChat": {
-      "title": "Text relay",
+      "title": "Conversation with visitor",
       "ai": "AI",
       "visitor": "Visitor",
       "me": "Me",
