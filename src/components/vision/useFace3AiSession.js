@@ -33,7 +33,7 @@ const mergeSession = (before, after) => {
   return phaseRank(after) < phaseRank(before) ? before : after;
 };
 
-export function useFace3AiSession({ accountId, panelDeviceId, liveDeviceId, request, onSessionState, wake, onError }) {
+export function useFace3AiSession({ accountId, deviceIds: devices, request, onSessionState, wake, onError }) {
   const scope = useMemo(() => ({ pending: new Set(), startIds: new Map() }), [accountId]);
   const currentScope = useRef(null);
   currentScope.current = scope;
@@ -73,10 +73,6 @@ export function useFace3AiSession({ accountId, panelDeviceId, liveDeviceId, requ
     return () => lifetime.abort();
   }, [scope]);
 
-  const devices = useMemo(
-    () => [...new Set([panelDeviceId, liveDeviceId].filter(Boolean))],
-    [panelDeviceId, liveDeviceId]
-  );
   const watched = accountId && devices.length > 0;
 
   // 订阅：查一次 status（云端记下这条连接）。连接重建后 connectionId 会变，需要重新订阅。

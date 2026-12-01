@@ -1,8 +1,7 @@
 import React, { useContext, useEffect, useState, useRef } from 'react';
 import { createSearchParams, useNavigate, useSearchParams } from 'react-router-dom';
-import { Box, Typography, Card, CardActionArea, IconButton, Button, ButtonBase } from '@mui/material';
+import { Box, Typography, Card, CardActionArea, Button, ButtonBase } from '@mui/material';
 import KeyboardArrowRightIcon from '@mui/icons-material/KeyboardArrowRight';
-import PlayArrowIcon from '@mui/icons-material/PlayArrow';
 import SquareRoundedIcon from '@mui/icons-material/SquareRounded';
 import GridViewRoundedIcon from '@mui/icons-material/GridViewRounded';
 import AppsRoundedIcon from '@mui/icons-material/AppsRounded';
@@ -12,10 +11,10 @@ import WifiIcon from '@mui/icons-material/Wifi';
 import { useTranslation } from 'react-i18next';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { ReactComponent as VisionIcon } from '@assets/svg/vision.svg';
-import { carryFace3Live, Face3LiveSlot, useFace3Context } from './face3Context';
+import { carryFace3Live, useFace3Context } from './face3Context';
 import { selectFace3Protocol } from './protocols';
 import { relativeTime } from './face3Utils';
-import { Face3PlayButton } from './Face3Toolbar';
+import Face3Frame from './Face3Frame';
 import SesameFloatingAdd from '@/components/biz/device/SesameFloatingAdd';
 import { useMasterDetail } from '@/components/MasterDetail';
 import { biz3utils } from '@/utils/biz3utils';
@@ -80,13 +79,11 @@ const GridColumnsToggle = ({ value, onChange }) => (
 );
 
 /**
- * 一台设备一张卡：上面是预览区，下面一行名称。
- *
- * 首页只做两件事：预览区正中的 ▶ 就地看实时，点名称那一行进详情页；预览区其他地方点了没反应。
- * 预览区现在是空的 —— 云端还没有截图字段（face3_devices 里没有），
- * 等有了直接在预览区放 <img> 即可，版式不用动。
+ * 一台设备一张卡：一行名称（点了进详情页）和画面框。
+ * 画面框与详情页是同一个（Face3Frame）：就地看实时、通话、拍照、录制、AI 开关、文字代聊都在里面；
+ * 详情页多的只有事件录像。
  */
-const DeviceCard = ({ device, onOpen, onWake, isViewing }) => {
+const DeviceCard = ({ device, onOpen }) => {
   const { t } = useTranslation();
   const name = device.deviceName || device.deviceUUID;
   const online = device.stateInfo?.wm2State === true;
@@ -140,32 +137,7 @@ const DeviceCard = ({ device, onOpen, onWake, isViewing }) => {
           )}
           <KeyboardArrowRightIcon sx={{ fontSize: 22, color: ios.tertiaryLabel, ml: 'auto', flexShrink: 0 }} />
         </ButtonBase>
-        <Box
-          sx={{
-            position: 'relative',
-            mx: '12px',
-            mb: '12px',
-            aspectRatio: '16 / 9',
-            borderRadius: '16px',
-            overflow: 'hidden',
-            background: 'linear-gradient(160deg, #3A3A3C 0%, #1C1C1E 100%)',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '16px',
-          }}
-        >
-          <Box sx={{ display: 'flex', color: online ? 'rgba(255,255,255,0.5)' : 'rgba(255,255,255,0.22)' }}>
-            <VisionIcon width={48} height={48} />
-          </Box>
-          {online && <Face3PlayButton onClick={() => onWake(device)} label={t('face3.wake')} />}
-          {isViewing && (
-            <Box sx={{ position: 'absolute', inset: 0 }}>
-              <Face3LiveSlot />
-            </Box>
-          )}
-        </Box>
+        <Face3Frame device={device} sx={{ mx: '12px', mb: '12px', borderRadius: '16px' }} />
       </Box>
     );
   }
@@ -180,10 +152,7 @@ const DeviceCard = ({ device, onOpen, onWake, isViewing }) => {
         boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
       }}
     >
-      {/* 预览区。16:9 与摄像头出图比例一致，将来换成真截图不会跳版。离线时压一层灰。只有 ▶ 可点。 */}
-      <Box sx={{ position: 'relative', width: '100%', aspectRatio: '16 / 9', bgcolor: '#2A2A2E' }}>
-        {!online && <Box sx={{ position: 'absolute', inset: 0, bgcolor: 'rgba(0,0,0,0.45)' }} />}
-      </Box>
+      <Face3Frame device={device} />
 
       {/* 名称行：点了进详情页。名称前是 Wi-Fi 图标，在线 / 离线配色与设备列表一致；
           离线在名称后写"离线 · 多久以前" */}
@@ -229,47 +198,6 @@ const DeviceCard = ({ device, onOpen, onWake, isViewing }) => {
           <KeyboardArrowRightIcon sx={{ color: 'text.disabled', ml: 'auto', flexShrink: 0 }} />
         </Box>
       </CardActionArea>
-
-      {/* ▶ 用一个和预览区同尺寸的透明层来定位，pointerEvents 关掉，只有按钮本身可点。离线不显示。 */}
-      {online && (
-        <Box
-          sx={{
-            position: 'absolute',
-            top: 0,
-            left: 0,
-            right: 0,
-            aspectRatio: '16 / 9',
-            pointerEvents: 'none',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <IconButton
-            onClick={() => onWake(device)}
-            aria-label={t('face3.wake')}
-            sx={{
-              pointerEvents: 'auto',
-              width: 56,
-              height: 56,
-              bgcolor: 'rgba(0,0,0,0.55)',
-              color: 'white',
-              '&:hover': { bgcolor: 'rgba(0,0,0,0.55)' },
-            }}
-          >
-            <PlayArrowIcon fontSize="large" />
-          </IconButton>
-        </Box>
-      )}
-
-      {/* 就地播放：实时画面直接铺在预览框位置，盖住 ▶。画面由 Face3Provider 里的会话渲染（见 face3Context），
-          这里只放槽位 —— 点进详情页时连接不断，画面跟着挪过去。
-          Face3LiveView 自带 #000 不透明背景，所以下面那几层不必再逐个隐藏。 */}
-      {isViewing && (
-        <Box sx={{ position: 'absolute', top: 0, left: 0, right: 0, aspectRatio: '16 / 9' }}>
-          <Face3LiveSlot />
-        </Box>
-      )}
     </Card>
   );
 };
@@ -279,8 +207,8 @@ const DeviceCard = ({ device, onOpen, onWake, isViewing }) => {
  *
  * 数据来自公司设备列表（biz3ManageDevice getCompanyDevice）里机型为 sesame_face_3 的设备，
  * 由 face3Context 筛出；在线 / WiFi / 电量都在 stateInfo 里（原 Face3_qr op:"list" 已去掉）。
- * 首页和设备详情页（Face3DevicePanel）都能看实时画面，正在看的那台点进详情页不断开（见 face3Context）；
- * 录像、AI 开关和拍照 / 录制等工具在详情页。
+ * 首页的卡片和设备详情页（Face3DevicePanel）用同一个画面框（Face3Frame），正在看的那台点进详情页不断开
+ * （见 face3Context）；事件录像只在详情页。
  */
 export default function Face3DeviceList() {
   const { t } = useTranslation();
@@ -437,8 +365,6 @@ export default function Face3DeviceList() {
                 state: carryFace3Live(device.deviceUUID),
               })
             }
-            onWake={handleWake}
-            isViewing={face3.liveUUID === (d.deviceUUID || '').toUpperCase()}
           />
         ))}
       </Box>

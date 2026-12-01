@@ -135,7 +135,18 @@ const PanelBody = ({ did, device, model, keyLevel, tab }) => {
   const fillSx = { '& > .MuiBox-root': { height: '100%' } };
   const pane = (key, children, sx) =>
     visited.includes(key) && (
-      <Box sx={{ display: tab === key ? 'block' : 'none', height: '100%', overflow: 'auto', ...sx }}>{children}</Box>
+      /* Each tab scrolls inside the panel only: reaching its end must not start scrolling the device list behind it. */
+      <Box
+        sx={{
+          display: tab === key ? 'block' : 'none',
+          height: '100%',
+          overflow: 'auto',
+          overscrollBehavior: 'contain',
+          ...sx,
+        }}
+      >
+        {children}
+      </Box>
     );
 
   return (
@@ -164,7 +175,10 @@ const PanelBody = ({ did, device, model, keyLevel, tab }) => {
           deviceUUID={did}
           deviceName={device.deviceName || searchParams.get('deviceName')}
           keyLevel={keyLevel}
-        />
+        />,
+        /* Keep the scrollbar's space reserved: the picture's height follows its width (16:9), so a scrollbar that
+           appears would narrow it, shorten the content and disappear again, flickering back and forth. */
+        { scrollbarGutter: 'stable' }
       )}
       {pane(
         'credentials',

@@ -18,7 +18,6 @@ import { gConfig } from '@constants/gConfig';
 import Face3LiveView from './Face3LiveView';
 import { liveKitProtocol } from './protocols';
 import { isFace3AiActive, isFace3AiReady, useFace3AiSession } from './useFace3AiSession';
-import { useFace3AiChatHistory } from './useFace3AiChatHistory';
 
 /**
  * Vision（Face3）的共享环境：挂在路由之外（App 里包住页面），Vision 各组件从 useFace3Context() 取。
@@ -31,8 +30,8 @@ import { useFace3AiChatHistory } from './useFace3AiChatHistory';
  * ── 实时画面会话 ──
  * Vision 首页正在看的那台，点进它的详情页时连接不断、直接带入。两个页面是不同的路由，
  * 换页时首页整个卸载；Face3LiveView 若放在页面里，连接就跟着关了。所以由这里渲染
- * Face3LiveView（同一时刻一路），渲染进一个常驻的 hostEl；页面只放一个"槽位"（Face3LiveSlot），
- * 把 hostEl 挂进自己的画面框。
+ * Face3LiveView（同一时刻一路），渲染进一个常驻的 hostEl；画面框（Face3Frame，首页的卡片和详情页共用）
+ * 里放一个"槽位"（Face3LiveSlot），把 hostEl 挂进去。
  *
  * 什么时候结束：会话记着自己是在哪个页面（pathname）开的。离开那个页面就停 —— 包括从详情页
  * 返回首页、去别的页面；唯一例外是"从首页进入这台的详情页"（首页跳转时带上 carryFace3Live 的
@@ -94,7 +93,17 @@ export function Face3Provider({ children }) {
     !isGuestAppSession() &&
     Boolean(gStripe.customerInfo.subUUID) &&
     gStripe.customerInfo.isAnonymous !== true;
-  const [aiPanelDeviceId, watchAiDevice] = useState('');
+  /* 页面上有画面框（Face3Frame）的那些设备：它们的 AI 状态要订阅。列表上一台一个，详情页一个；
+     watchAiDevice(id) 登记，返回的函数注销 */
+  const [watchedIds, setWatchedIds] = useState([]);
+  const watchAiDevice = useCallback((deviceId) => {
+    setWatchedIds((ids) => [...ids, deviceId]);
+    return () =>
+      setWatchedIds((ids) => {
+        const index = ids.indexOf(deviceId);
+        return index < 0 ? ids : [...ids.slice(0, index), ...ids.slice(index + 1)];
+      });
+  }, []);
 
   /* ── 实时画面会话 ── */
   const [session, setSession] = useState(null); // { id, device, protocol, path, startedAt }
@@ -103,10 +112,10 @@ export function Face3Provider({ children }) {
   const [livePhase, setLivePhase] = useState({ id: 0, phase: 'connecting' });
   /* 本次会话点击到「首次」出画（或首次出错）的耗时，毫秒。之后断线重连再出画不覆盖（失败后重试出画除外） */
   const [liveWait, setLiveWait] = useState({ id: 0, ms: 0, ok: false });
-  const [toolsTarget, setToolsTarget] = useState(null);
-  /* 文字代聊：详情页画面下方常驻的文字代聊节点；当前会话房间里的 AI 是否声明了代聊能力（Face3LiveView 回报，
-     按会话编号存，换了会话旧值不算数） */
+  /* 文字代聊：正在看的那台的画面框给的那一层（消息、输入框都叠在画面上）和它读到的云端历史；
+     当前会话房间里的 AI 是否声明了代聊能力（Face3LiveView 回报，按会话编号存，换了会话旧值不算数） */
   const [chatTarget, setChatTarget] = useState(null);
+  const [chatHistory, setChatHistory] = useState(null);
   const [liveAiChat, setLiveAiChat] = useState({ id: 0, available: false });
   /* 「开始聊天」：正在等 AI 就绪（按钮转圈：会话编号、这次点击的时刻、aiSession 状态是否已确认），
      已经开始（输入框可用）。都按会话编号存；等待的标识另记一份，收起后晚到的查询结果据此作废 */
@@ -173,6 +182,9 @@ export function Face3Provider({ children }) {
   const liveUUID = session?.device?.deviceUUID?.toUpperCase() || '';
   const sessionId = session?.id || 0;
   const sessionStartedAt = session?.startedAt || 0;
+  /* 按内容比较：画面框挂载 / 卸载、开始 / 结束看实时都会让这里重算，名单没变就不必重新订阅 */
+  const aiDeviceKey = [...new Set([...watchedIds, liveUUID].filter(Boolean))].sort().join(',');
+  const aiDeviceIds = useMemo(() => (aiDeviceKey ? aiDeviceKey.split(',') : []), [aiDeviceKey]);
   const showAiError = useCallback(
     (reason) =>
       setSnackbarValue({ open: true, severity: 'warning', msg: t(AI_ERROR_KEYS[reason] || 'face3.ai.requestFailed') }),
@@ -185,8 +197,7 @@ export function Face3Provider({ children }) {
     refresh: refreshAiSession,
   } = useFace3AiSession({
     accountId: signedIn ? gStripe.customerInfo.subUUID : '',
-    panelDeviceId: aiPanelDeviceId,
-    liveDeviceId: liveUUID,
+    deviceIds: aiDeviceIds,
     request: requestAiSession,
     onSessionState: onAiSessionState,
     wake: wakeFace3ForAi,
@@ -318,7 +329,7 @@ export function Face3Provider({ children }) {
     if (!sharedAiActive) setAiChatStarted((current) => (current.started ? { id: 0, started: false } : current));
   }, [sharedAiActive]);
 
-  /* 文字代聊的状态（正在看的这台；没在看实时的情况由详情页自己显示 notLive）：
+  /* 文字代聊的状态（正在看的这台；没在看实时的情况由画面框自己显示 notLive）：
      aiOff     没开 AI
      preparing AI 开着但实时画面还没出画，或已开始聊天后 AI 暂时不可用
      canStart  可以点「开始聊天」
@@ -331,27 +342,18 @@ export function Face3Provider({ children }) {
     else aiChatStatus = currentLivePhase === 'playing' ? 'canStart' : 'preparing';
   }
 
-  /* 文字代聊的历史（云端落库的对话文字）：打开的那台设备页一进来就读。实时画面开关、AI 会话开始或结束时重读，
-     把看实时期间和 AI 自己接待时说的补进来 */
-  const panelLive = Boolean(aiPanelDeviceId) && liveUUID === aiPanelDeviceId;
-  const panelAiSession = aiSessions[aiPanelDeviceId];
-  const aiChatHistory = useFace3AiChatHistory({
-    deviceId: signedIn ? aiPanelDeviceId : '',
-    list: listFace3AiChat,
-    reloadKey: `${panelLive}|${panelAiSession?.sessionId || ''}|${isFace3AiActive(panelAiSession)}`,
-  });
-
-  /* 交给 Face3LiveView 的文字代聊接口：对话框放哪（target）、回报能不能用、状态、开始聊天、
+  /* 交给 Face3LiveView 的文字代聊接口：渲染进哪一层（target）、回报能不能用、状态、是否已开始（started）、开始聊天、
      这台的历史（看实时时与房间里收到的合并显示） */
   const aiChatSlot = useMemo(
     () => ({
       target: chatTarget,
       onAvailableChange: onAiChatChange,
       status: aiChatStatus,
+      started: currentAiChatStarted,
       onStart: startAiChat,
-      history: panelLive ? aiChatHistory : null,
+      history: chatHistory,
     }),
-    [chatTarget, onAiChatChange, aiChatStatus, startAiChat, panelLive, aiChatHistory]
+    [chatTarget, onAiChatChange, aiChatStatus, currentAiChatStarted, startAiChat, chatHistory]
   );
   const currentLiveWait = liveWait.id === sessionId ? liveWait : null;
   const value = useMemo(
@@ -372,9 +374,10 @@ export function Face3Provider({ children }) {
       liveWait: currentLiveWait,
       start,
       stop,
-      setToolsTarget,
       setChatTarget,
-      aiChatHistory,
+      setChatHistory,
+      /* 未登录不读文字代聊的历史 */
+      listAiChat: signedIn ? listFace3AiChat : null,
       attach,
     }),
     [
@@ -394,7 +397,8 @@ export function Face3Provider({ children }) {
       currentLiveWait,
       start,
       stop,
-      aiChatHistory,
+      signedIn,
+      listFace3AiChat,
       attach,
     ]
   );
@@ -415,7 +419,6 @@ export function Face3Provider({ children }) {
             onClose={stop}
             onPhaseChange={onLivePhase}
             label="LIVE"
-            toolsTarget={toolsTarget}
             aiChatSlot={aiChatSlot}
             streamState={face3StreamStates?.[liveDeviceUUID]}
             streamReason={face3StreamReasons?.[liveDeviceUUID]}
@@ -433,9 +436,10 @@ export function Face3Provider({ children }) {
  * {
  *   devices, listFace3Recordings, playFace3Recording, deleteFace3Recording,
  *   notify(snackbarValue), isAiOn(deviceUUID), toggleAi(device, enabled),
- *   liveUUID, liveStartedAt, livePhase, liveWait（{ms, ok}：首次出画/出错耗时）, start(device, protocol), stop(), setToolsTarget(el), attach(el),
- *   setChatTarget(el)（详情页画面下方常驻的文字代聊节点，看实时时 Face3LiveView 把对话渲染进去）,
- *   aiChatHistory（打开的那台设备的文字代聊历史，见 useFace3AiChatHistory）
+ *   watchAiDevice(deviceUUID)（画面框登记：订阅这台的 AI 状态；返回注销函数）, aiSessions, aiPending,
+ *   liveUUID, liveStartedAt, livePhase, liveWait（{ms, ok}：首次出画/出错耗时）, start(device, protocol), stop(), attach(el),
+ *   setChatTarget(el)、setChatHistory(history)（正在看的那台的画面框给文字代聊的那一层和它读到的历史，
+ *   Face3LiveView 把文字代聊渲染进去、与房间里收到的合并）, listAiChat（读历史的函数，未登录为 null）
  * }
  */
 export const useFace3Context = () => useContext(Face3Context);

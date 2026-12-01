@@ -1,17 +1,22 @@
 import React, { useEffect, useState } from 'react';
-import { Box, ButtonBase, SvgIcon, Typography } from '@mui/material';
+import { Box, ButtonBase, CircularProgress, IconButton, SvgIcon } from '@mui/material';
+import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
 import PlayArrowRoundedIcon from '@mui/icons-material/PlayArrowRounded';
 import { useTranslation } from 'react-i18next';
 import { ios } from '@/theme/appHomeStyle';
 
 /**
- * 详情页画面正下方的工具栏，以及工具用到的图标和录制计时。
- *
- * 同一位置按画面框里放的内容换：
- *   实时（及什么都没放）—— Face3LiveToolbar：拍照、录制（视频对讲与话筒、扬声器同属通话，在画面上，见 Face3LiveView）
- *   选中了一条录像        —— Face3RecordingToolbar：下载、删除（连同 AI 一行三格，见 Face3DevicePanel）
- * 第一格固定是 Face3AiTool（AI 开关）。
+ * 画面框上的各种按钮，以及它们用到的图标和录制计时。按"操作的是什么"放：
+ *   画面右侧一竖排 —— 记录：看实时是拍照、录制（Face3LiveTools），放录像是下载、删除（Face3RecordingTools）
+ *   画面右上角     —— 关闭（Face3FrameClose），它左边是全屏（在 Face3Frame 里）；画面正中 —— 播放（Face3PlayButton）
+ *   画面底边一行   —— 左起是对话：AI 开关（Face3AiTool）、消息的显示 / 隐藏、笔（后两个在 Face3AiChat 里）；
+ *                    正中是通话：话筒、扬声器、视频对讲（在 Face3LiveView 里）。位置见 FRAME_ROW
  */
+
+/* 画面底边那一行各按钮的 left（按钮一格 32px）：AI 胶囊在最左（left 8，宽约 81），后面依次是消息开关、笔；
+   通话那组在画面正中，画面框窄到正中放不下时就接在笔的后面（call 是它最靠左能到的位置）。
+   三处分在三个组件里，位置都从这里取，改一个要看另外两个 */
+export const FRAME_ROW = { messages: 96, pen: 128, call: 160 };
 
 /* ── 图标 ──────────────────────────────────────────────────────────────────
  * 细线描边风格（圆角、无填充）。MUI 自带的 Outlined 图标镜头三角等部位仍是实心的，
@@ -75,9 +80,9 @@ const formatElapsed = (ms) => {
 };
 
 /**
- * 录制计时 mm:ss（工具栏文字和画面上的 REC 共用）。
+ * 录制计时 mm:ss（画面正上方的 REC 用）。
  * 自己计时、自己刷新：只重渲这一小段文字，不带着整个实时画面组件重渲。
- * 每次在录制时长跨过整秒时刷新 —— 每秒只渲染一次，两处计时同步跳。
+ * 每次在录制时长跨过整秒时刷新 —— 每秒只渲染一次。
  */
 export function RecordingClock({ startedAt }) {
   const [now, setNow] = useState(() => Date.now());
@@ -150,77 +155,83 @@ export const Face3PlayButton = ({ onClick, label }) => (
   </ButtonBase>
 );
 
-/** 一个工具：图标在上、文字在下（参考 Wyze）；按下 / 开着时图标和文字都是主题色，不可用时灰色。 */
-const LiveTool = ({ icon, label, ariaLabel = label, active, disabled, onClick, labelEnd }) => {
-  return (
-    <ButtonBase
-      onClick={guardPress(onClick)}
-      disabled={disabled}
-      aria-pressed={Boolean(active)}
-      aria-label={ariaLabel}
-      sx={{
-        flex: 1,
-        flexDirection: 'column',
-        py: 1.25,
-        color: active ? 'primary.main' : 'text.primary',
-        '& .MuiSvgIcon-root': { fontSize: 28 },
-        '&.Mui-disabled': { color: 'text.disabled' },
-      }}
-    >
-      {icon}
-      <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5 }}>
-        <Typography
-          component="span"
-          sx={{ fontSize: 13, lineHeight: 1.2, color: 'inherit', fontVariantNumeric: 'tabular-nums' }}
-        >
-          {label}
-        </Typography>
-        {labelEnd}
-      </Box>
-    </ButtonBase>
-  );
-};
-
 /**
- * 文字旁的迷你开关（只是样子，不是控件：整个工具格就是按钮，按钮里不能再套开关）。
- * 开：主题色底、圆点在右；关：灰底、圆点在左。状态由按钮的 aria-pressed 告诉读屏。
+ * 画面框右上角的叉：结束正在看的内容（实时或录像），回到默认画面。两处用同一个，位置和样子一致。
+ * 半透明深色圆底 + 白色粗叉（系统相册、相机里关闭按钮的样子），亮、暗画面上都看得清。
+ * 与左上角画质标签、正上方 LIVE 同一条中线；看得见的圆只有 24px，可点范围用 ::after 向外扩到 44px
  */
-const MiniSwitch = ({ on }) => (
-  <Box
-    component="span"
-    aria-hidden="true"
+export const Face3FrameClose = ({ onClick, label }) => (
+  <IconButton
+    onClick={onClick}
+    aria-label={label}
     sx={{
-      position: 'relative',
-      width: 22,
-      height: 12,
-      borderRadius: 6,
-      bgcolor: on ? 'primary.main' : ios.tertiaryLabel,
-      transition: 'background-color 150ms',
-      '&::after': {
-        content: '""',
-        position: 'absolute',
-        top: 2,
-        left: on ? 12 : 2,
-        width: 8,
-        height: 8,
-        borderRadius: '50%',
-        bgcolor: 'common.white',
-        transition: 'left 150ms',
-      },
+      position: 'absolute',
+      top: 16,
+      right: 8,
+      transform: 'translateY(-50%)',
+      zIndex: 6,
+      width: 24,
+      height: 24,
+      p: 0,
+      color: '#FFFFFF',
+      bgcolor: 'rgba(0,0,0,0.45)',
+      backdropFilter: 'blur(20px)',
+      WebkitBackdropFilter: 'blur(20px)',
+      '&:hover': { bgcolor: 'rgba(0,0,0,0.45)' },
+      '&::after': { content: '""', position: 'absolute', inset: -10 },
     }}
-  />
+  >
+    <CloseRoundedIcon sx={{ fontSize: 16, stroke: 'currentColor', strokeWidth: 1 }} />
+  </IconButton>
 );
 
-const toolbarSx = { display: 'flex', bgcolor: 'background.paper' };
+/** 画面上的小按钮：无底色、白色图标，靠阴影在亮、暗画面上都看得清；开着 / 进行中是主题色 */
+export const frameButtonSx = {
+  width: 32,
+  height: 32,
+  color: '#FFFFFF',
+  '& .MuiSvgIcon-root': { fontSize: 22 },
+  filter: 'drop-shadow(0 0 2px rgba(0,0,0,0.8))',
+  '&:hover': { bgcolor: 'transparent' },
+  '&[aria-pressed="true"]': { color: 'primary.main' },
+  '&.Mui-disabled': { color: 'rgba(255,255,255,0.4)' },
+};
+
+/** 画面右侧的一竖排（记录类的按钮），上下居中 */
+const FrameTools = ({ children }) => (
+  <Box
+    sx={{
+      position: 'absolute',
+      right: 4,
+      top: '50%',
+      transform: 'translateY(-50%)',
+      zIndex: 4,
+      display: 'flex',
+      flexDirection: 'column',
+      gap: '10px',
+    }}
+  >
+    {children}
+  </Box>
+);
+
+const FrameTool = ({ icon, label, active, disabled, onClick }) => (
+  <IconButton
+    aria-label={label}
+    aria-pressed={Boolean(active)}
+    disabled={disabled}
+    onClick={guardPress(onClick)}
+    sx={frameButtonSx}
+  >
+    {icon}
+  </IconButton>
+);
 
 /**
- * 实时工具栏：拍照、录制。
- *   没在看实时（或还没出画）时都是灰色、不可点（disabled，详情页自己渲染这一份）；
- *   出画后由 Face3LiveView 渲染可用的那一份（经 portal 放到同一位置），带上各工具的状态和回调。
- * recordStartedAt：录制开始的时刻（ms），0 = 没在录。
+ * 看实时时的记录按钮：拍照、录制。出画后才显示（由 Face3LiveView 放）。
+ * recordStartedAt：录制开始的时刻（ms），0 = 没在录。录了多久显示在画面正上方的 REC 计时里
  */
-export function Face3LiveToolbar({
-  disabled = false,
+export function Face3LiveTools({
   snapshotBusy = false,
   onSnapshot,
   recordStartedAt = 0,
@@ -230,32 +241,58 @@ export function Face3LiveToolbar({
   const { t } = useTranslation();
   const recording = recordStartedAt > 0;
   return (
-    <Box sx={toolbarSx}>
+    <FrameTools>
       {/* 拍照：截图、保存的这一小段时间亮起 */}
-      <LiveTool
-        label={t('face3.snapshot')}
-        active={snapshotBusy}
-        disabled={disabled}
-        onClick={onSnapshot}
-        icon={<SnapshotLineIcon />}
-      />
-      {/* 录制：录制中（及停止后保存的片刻）亮起，文字换成计时；再按一次停止并保存 */}
-      <LiveTool
-        label={recording ? <RecordingClock startedAt={recordStartedAt} /> : t('face3.record')}
-        ariaLabel={t(recording ? 'face3.recordStop' : 'face3.record')}
+      <FrameTool label={t('face3.snapshot')} active={snapshotBusy} onClick={onSnapshot} icon={<SnapshotLineIcon />} />
+      {/* 录制：录制中（及停止后保存的片刻）亮起；再按一次停止并保存 */}
+      <FrameTool
+        label={t(recording ? 'face3.recordStop' : 'face3.record')}
         active={recording || recordSaving}
-        disabled={disabled}
         onClick={onRecord}
         icon={<RecordLineIcon />}
       />
-    </Box>
+    </FrameTools>
   );
 }
 
 /**
- * AI 开关：固定在工具栏第一格，不随实时 / 录像切换。
- * 开着是主题色，关着是普通色（与其他工具的"按下 / 开着"一致）。
- * 排队中（没有空闲的 AI）显示为开、可点：关掉即取消排队。
+ * 放录像时的记录按钮：下载、删除（由详情页放，位置与看实时时的拍照、录制相同）。
+ *   下载 —— 播放地址取到后可用，下载中亮起
+ *   删除 —— 访客（只能看）置灰；按下先确认，删除中亮起
+ */
+export function Face3RecordingTools({
+  canDownload = false,
+  downloading = false,
+  onDownload,
+  canDelete = false,
+  deleting = false,
+  onDelete,
+}) {
+  const { t } = useTranslation();
+  return (
+    <FrameTools>
+      <FrameTool
+        label={t('face3.recordings.download')}
+        active={downloading}
+        disabled={!canDownload}
+        onClick={onDownload}
+        icon={<DownloadLineIcon />}
+      />
+      <FrameTool
+        label={t('face3.recordings.delete')}
+        active={deleting}
+        disabled={!canDelete}
+        onClick={onDelete}
+        icon={<DeleteLineIcon />}
+      />
+    </FrameTools>
+  );
+}
+
+/**
+ * AI 开关：画面左下角第一个。它是例外，要醒目 —— 别的开关只有图标，它是一颗带底色的胶囊：机器人 + "AI" + 小开关。
+ * 关着是半透明深色底，开着整颗是主题色；正在开 / 关时图标换成转圈。宽度固定（文字始终是 AI，状态写在 aria-label 里），
+ * 右边的开关才好挨着它排。排队中（没有空闲的 AI）显示为开、可点：关掉即取消排队。
  */
 export function Face3AiTool({ on = false, pending = false, stopping = false, queued = false, onToggle }) {
   const { t } = useTranslation();
@@ -267,48 +304,52 @@ export function Face3AiTool({ on = false, pending = false, stopping = false, que
         ? 'face3.ai.queued'
         : 'face3.ai.label';
   return (
-    <LiveTool
-      label={t(label)}
-      active={on}
+    <ButtonBase
+      onClick={guardPress(onToggle)}
       disabled={pending || stopping}
-      onClick={onToggle}
-      icon={<AiBotLineIcon />}
-      labelEnd={<MiniSwitch on={on} />}
-    />
-  );
-}
-
-/**
- * 录像工具栏：选中一条录像时替换实时工具栏。
- *   下载 —— 播放地址取到后可用，下载中亮起
- *   删除 —— 访客（只能看）置灰；按下先确认，删除中亮起
- * 分享还没定怎么做，先不放按钮。
- */
-export function Face3RecordingToolbar({
-  canDownload = false,
-  downloading = false,
-  onDownload,
-  canDelete = false,
-  deleting = false,
-  onDelete,
-}) {
-  const { t } = useTranslation();
-  return (
-    <Box sx={toolbarSx}>
-      <LiveTool
-        label={t('face3.recordings.download')}
-        active={downloading}
-        disabled={!canDownload}
-        onClick={onDownload}
-        icon={<DownloadLineIcon />}
+      aria-pressed={on}
+      aria-label={t(label)}
+      sx={{
+        height: 28,
+        px: '8px',
+        gap: '5px',
+        borderRadius: 999,
+        color: '#FFFFFF',
+        fontSize: 13,
+        fontWeight: 700,
+        bgcolor: on ? 'primary.main' : 'rgba(0,0,0,0.5)',
+        backdropFilter: 'blur(12px)',
+        WebkitBackdropFilter: 'blur(12px)',
+        transition: 'background-color 150ms',
+        '& .MuiSvgIcon-root': { fontSize: 20 },
+        '&.Mui-disabled': { opacity: 0.7 },
+      }}
+    >
+      {pending || stopping ? <CircularProgress size={16} color="inherit" sx={{ m: '2px' }} /> : <AiBotLineIcon />}
+      AI
+      {/* 小开关只是样子：整颗胶囊就是开关，状态由 aria-pressed 告诉读屏 */}
+      <Box
+        component="span"
+        aria-hidden="true"
+        sx={{
+          position: 'relative',
+          width: 22,
+          height: 12,
+          borderRadius: 6,
+          bgcolor: 'rgba(255,255,255,0.35)',
+          '&::after': {
+            content: '""',
+            position: 'absolute',
+            top: 2,
+            left: on ? 12 : 2,
+            width: 8,
+            height: 8,
+            borderRadius: '50%',
+            bgcolor: '#FFFFFF',
+            transition: 'left 150ms',
+          },
+        }}
       />
-      <LiveTool
-        label={t('face3.recordings.delete')}
-        active={deleting}
-        disabled={!canDelete}
-        onClick={onDelete}
-        icon={<DeleteLineIcon />}
-      />
-    </Box>
+    </ButtonBase>
   );
 }

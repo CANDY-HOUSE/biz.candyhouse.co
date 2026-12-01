@@ -2,13 +2,33 @@ import React, { Fragment, useContext, useEffect, useLayoutEffect, useRef, useSta
 import { createPortal, flushSync } from 'react-dom';
 import { Avatar, Box, Button, CircularProgress, IconButton, TextField, Typography } from '@mui/material';
 import ArrowUpwardRoundedIcon from '@mui/icons-material/ArrowUpwardRounded';
+import CommentOutlinedIcon from '@mui/icons-material/CommentOutlined';
+import CommentsDisabledOutlinedIcon from '@mui/icons-material/CommentsDisabledOutlined';
+import EditOffOutlinedIcon from '@mui/icons-material/EditOffOutlined';
+import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import ErrorOutlineRoundedIcon from '@mui/icons-material/ErrorOutlineRounded';
 import PersonOutlineRoundedIcon from '@mui/icons-material/PersonOutlineRounded';
 import { useTranslation } from 'react-i18next';
-import { ios, hairline } from '@/theme/appHomeStyle';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { AI_SAY_MAX_CHARS, countChars } from './useFace3AiChat';
-import { AiBotLineIcon } from './Face3Toolbar';
+import { AiBotLineIcon, FRAME_ROW, frameButtonSx } from './Face3Toolbar';
+
+/* 画面上的消息显示还是隐藏：记在这台设备的浏览器 / APP 里，下次打开、切到实时再切回来都照旧。读不了存储时只管当次 */
+const HIDDEN_KEY = 'bizFace3ChatHidden';
+const readHidden = () => {
+  try {
+    return localStorage.getItem(HIDDEN_KEY) === '1';
+  } catch {
+    return false;
+  }
+};
+const saveHidden = (hidden) => {
+  try {
+    localStorage.setItem(HIDDEN_KEY, hidden ? '1' : '0');
+  } catch {
+    /* 存不了就只管当次 */
+  }
+};
 
 /* 发送失败的原因 → 文案。没列出的（网络、超时等）一律按发送失败 */
 const SAY_ERROR_TEXT = {
@@ -16,13 +36,6 @@ const SAY_ERROR_TEXT = {
   NOT_READY: 'face3.aiChat.errNotReady',
   INVALID_TEXT: 'face3.aiChat.errInvalid',
   NOT_ALLOWED: 'face3.aiChat.errNotAllowed',
-};
-
-/* 还不能发送时输入框里的提示（status 见 Face3AiChat 的说明） */
-const HINT_TEXT = {
-  notLive: 'face3.aiChat.hintNotLive',
-  aiOff: 'face3.aiChat.hintAiOff',
-  preparing: 'face3.aiChat.hintPreparing',
 };
 
 const NO_MESSAGES = [];
@@ -62,19 +75,19 @@ const limitChars = (value) => {
   return chars.length > AI_SAY_MAX_CHARS ? chars.slice(0, AI_SAY_MAX_CHARS).join('') : value;
 };
 
-/* 气泡：右边是主人（主题色），左边是访客（灰）和 AI（浅主题色）。每句都带头像，见 ChatAvatar */
+/* 气泡叠在画面上（画面在两种外观下都是深色，所以颜色固定、半透明、白字）：
+   右边是主人（主题色），左边是访客（深灰）和 AI（暗主题色）。每句都带头像，见 ChatAvatar */
 const BUBBLE_STYLE = {
-  /* 主题色底配白字，与详情页「观看实时画面」按钮一致（主题默认的 contrastText 是深色） */
-  owner: { bgcolor: 'primary.main', color: 'common.white' },
-  visitor: { bgcolor: ios.pressedCard, color: 'text.primary' },
-  ai: { bgcolor: ios.tintFill, color: 'text.primary' },
+  owner: { bgcolor: 'rgba(40,174,177,0.92)' },
+  visitor: { bgcolor: 'rgba(44,44,46,0.72)' },
+  ai: { bgcolor: 'rgba(22,84,86,0.78)' },
 };
 
-const AVATAR_SIZE = 28;
+const AVATAR_SIZE = 22;
 /* 主人自己的头像沿用 App 里账号头像的样式（灰色渐变 + 名字首字母，深浅色下都一样） */
 const OWNER_AVATAR_BG = 'linear-gradient(180deg, #A5ABB8 0%, #858994 100%)';
 
-/** 头像：AI 是主题色机器人（与工具栏 AI 开关同一个图标），访客是普通的默认头像（淡灰），主人是账号头像（没有名字时用人形） */
+/** 头像：AI 是主题色机器人（与画面上 AI 开关同一个图标），访客是普通的默认头像（淡灰），主人是账号头像（没有名字时用人形） */
 function ChatAvatar({ role, initial }) {
   const { t } = useTranslation();
   const base = { width: AVATAR_SIZE, height: AVATAR_SIZE, flexShrink: 0 };
@@ -85,7 +98,7 @@ function ChatAvatar({ role, initial }) {
         aria-label={t('face3.aiChat.ai')}
         sx={{ ...base, bgcolor: 'primary.main', color: 'common.white' }}
       >
-        <AiBotLineIcon sx={{ fontSize: 18 }} />
+        <AiBotLineIcon sx={{ fontSize: 15 }} />
       </Avatar>
     );
   }
@@ -94,9 +107,9 @@ function ChatAvatar({ role, initial }) {
       <Avatar
         role="img"
         aria-label={t('face3.aiChat.me')}
-        sx={{ ...base, background: OWNER_AVATAR_BG, color: 'common.white', fontSize: 14, fontWeight: 600 }}
+        sx={{ ...base, background: OWNER_AVATAR_BG, color: 'common.white', fontSize: 12, fontWeight: 600 }}
       >
-        {initial || <PersonOutlineRoundedIcon sx={{ fontSize: 20 }} />}
+        {initial || <PersonOutlineRoundedIcon sx={{ fontSize: 16 }} />}
       </Avatar>
     );
   }
@@ -105,7 +118,7 @@ function ChatAvatar({ role, initial }) {
     <Avatar
       role="img"
       aria-label={t('face3.aiChat.visitor')}
-      sx={{ ...base, bgcolor: ios.fill, color: ios.tertiaryLabel }}
+      sx={{ ...base, bgcolor: 'rgba(44,44,46,0.72)', color: 'rgba(255,255,255,0.5)' }}
     />
   );
 }
@@ -119,7 +132,7 @@ function Bubble({ message, ownerInitial, onResend }) {
   const cut = ai && message.interrupted;
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: mine ? 'flex-end' : 'flex-start' }}>
-      <Box sx={{ display: 'flex', alignItems: 'flex-end', gap: '8px', maxWidth: '82%' }}>
+      <Box sx={{ display: 'flex', alignItems: 'flex-end', gap: '6px', maxWidth: '100%' }}>
         {!mine && <ChatAvatar role={message.role} />}
         {mine && message.status === 'sending' && (
           <CircularProgress
@@ -133,14 +146,17 @@ function Bubble({ message, ownerInitial, onResend }) {
         )}
         <Box
           sx={{
-            px: '14px',
-            py: '8px',
-            borderRadius: '18px',
+            px: '10px',
+            py: '5px',
+            borderRadius: '14px',
+            color: '#FFFFFF',
+            backdropFilter: 'blur(12px)',
+            WebkitBackdropFilter: 'blur(12px)',
             ...(mine ? { borderBottomRightRadius: '6px' } : { borderBottomLeftRadius: '6px' }),
             ...(BUBBLE_STYLE[message.role] || BUBBLE_STYLE.visitor),
             opacity: pending ? 0.6 : 1,
-            fontSize: 15,
-            lineHeight: 1.4,
+            fontSize: 13,
+            lineHeight: 1.35,
             whiteSpace: 'pre-wrap',
             wordBreak: 'break-word',
           }}
@@ -152,7 +168,7 @@ function Bubble({ message, ownerInitial, onResend }) {
       </Box>
       {mine && message.status === 'failed' && (
         /* 右边让出头像的宽度，与气泡对齐 */
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mt: 0.25, mr: 4.5 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mt: 0.25, mr: '28px' }}>
           <Typography sx={{ fontSize: 12, color: 'error.main' }}>
             {t(SAY_ERROR_TEXT[message.reason] || 'face3.aiChat.errFailed')}
           </Typography>
@@ -166,18 +182,21 @@ function Bubble({ message, ownerInitial, onResend }) {
 }
 
 /**
- * 文字代聊（微信式），常驻在详情页实时画面下方：右边是主人打的字（门铃上的 AI 替主人说出来），
- * 左边是访客说的话（AI 转写）和 AI 自己接待时说的话，三方按时间排成一条对话，隔得久或跨天时中间标出时间。
+ * 文字代聊，整个叠在画面框上（渲染进画面框 Face3Frame 给的那一层）：消息像直播留言一样在左下角，
+ * 左下角还有消息的显示 / 隐藏；输入框只在能用时出现，在画面底部那一行按钮的上面。
+ * 右边是主人打的字（门铃上的 AI 替主人说出来），左边是访客说的话（AI 转写）和 AI 自己接待时说的话，
+ * 三方按时间排成一条对话，隔得久或跨天时中间标出时间。
  * 只负责展示与输入；状态在 useFace3AiChat，云端历史在 useFace3AiChatHistory。看实时时由 Face3LiveView 渲染进
- * 详情页给的节点，没在看时详情页自己放一份只显示历史、不能发送的。
+ * 画面框给的那一层，没在看时画面框自己放一份只显示历史、不能发送的。
  *
- * status：输入区显示什么
+ * status：对话到了哪一步（左下角的笔和输入框据此显示）
  *   'ready'      已开始聊天、AI 已就绪 —— 可以发送（features.say 为假时只显示访客转写）
- *   'canStart'   AI 开着、实时画面已出画 —— 显示「开始聊天」，点了调 onStart
- *   'starting'   点了「开始聊天」，正在等 AI 就绪（按钮转圈）
- *   'preparing'  AI 开着但还不能开始 / 暂时不可用
- *   'aiOff'      在看实时，但这台没开 AI
- *   'notLive'    没在看实时画面
+ *   'canStart'   AI 开着、实时画面已出画 —— 笔可以点，点了调 onStart
+ *   'starting'   点了笔，正在等 AI 就绪（笔转圈）
+ *   'preparing'  AI 开着但还不能开始（笔灰着），或已开始后 AI 暂时不可用（输入框灰着并提示）—— 由 started 区分
+ *   'aiOff'      在看实时，但这台没开 AI（没有笔）
+ *   'notLive'    没在看实时画面（没有笔）
+ * started：已经点过笔、开始了这次对话（输入框出现；之后笔只管收起 / 展开输入框）
  * features：房间里 AI 声明的能力 { say, transcript }
  * history（可选）：云端历史的读取状态 { status, next, loadingEarlier, loadEarlier, retry }（useFace3AiChatHistory），
  *   用来在顶部显示「查看更早的消息」、加载失败时的重试
@@ -190,6 +209,7 @@ export default function Face3AiChat({
   onSend,
   onResend,
   onStart,
+  started = false,
 }) {
   const { t, i18n } = useTranslation();
   /* 主人头像用账号名字（没读到资料时用登录邮箱）的首字母；匿名或都取不到时用人形图标 */
@@ -235,6 +255,13 @@ export default function Face3AiChat({
   const lastKey = last ? `${last.id}:${last.text}` : '';
   const firstId = messages[0]?.id;
   const view = useRef({ first: undefined, last: undefined, height: 0 });
+  const [hidden, setHidden] = useState(readHidden);
+  const toggleHidden = () => {
+    saveHidden(!hidden);
+    /* 重新显示时当作第一次：滚到最新的一句 */
+    view.current = { first: undefined, last: undefined, height: 0 };
+    setHidden(!hidden);
+  };
   useLayoutEffect(() => {
     const el = listRef.current;
     if (!el) return;
@@ -246,11 +273,13 @@ export default function Face3AiChat({
 
   /* 所在面板被 display:none 收起时（如设备详情切到别的标签）先不渲染输入框：MUI 多行输入框在收起时把高度量成 0，
      再显示时在 ResizeObserver 回调里改回来，浏览器报「ResizeObserver loop completed with undelivered notifications」
-     （开发模式弹红屏）。重新显示时输入框重新挂载、挂载时就量好高度；在绘制前同步渲染，不闪。草稿在本组件里，不丢 */
-  const rootRef = useRef(null);
+     （开发模式弹红屏）。重新显示时输入框重新挂载、挂载时就量好高度；在绘制前同步渲染，不闪。草稿在本组件里，不丢。
+     量的是一个高度恒为 0 的探针，不是装输入框的那一层：输入框一出现那一层就变高，量它等于回调里改了被量者自己的
+     大小，同样会报上面那个错 */
+  const probeRef = useRef(null);
   const [shown, setShown] = useState(true);
   useEffect(() => {
-    const el = rootRef.current;
+    const el = probeRef.current;
     if (!el || typeof ResizeObserver === 'undefined') return undefined;
     const observer = new ResizeObserver(([entry]) => {
       if (entry.contentRect.width > 0) flushSync(() => setShown(true));
@@ -273,167 +302,251 @@ export default function Face3AiChat({
   };
 
   let placeholder = t('face3.aiChat.placeholder');
-  if (!ready) placeholder = t(HINT_TEXT[status] || HINT_TEXT.notLive);
+  if (!ready) placeholder = t('face3.aiChat.hintPreparing');
   else if (!features.say) placeholder = t('face3.aiChat.noSay');
   const emptyText = ready && !features.say ? t('face3.aiChat.emptyListen') : t('face3.aiChat.emptySay');
 
+  /* 在看实时、而且这台开着 AI，才谈得上对话：左下角多一个「开始聊天」的开关；点了、AI 就绪后输入框才出现 */
+  const chatOn = status !== 'notLive' && status !== 'aiOff';
+  const starting = status === 'starting';
+  /* started 由外面给（见 face3Context）：'preparing' 有两种 —— 还没出画所以还不能开始、开始之后 AI 暂时不可用 ——
+     光看 status 分不出来 */
+  const canStart = status === 'canStart';
+  /* 开始之后还能把输入框收起来（再点一次笔），不挡画面；再点又出来。对话本身不结束，草稿也还在 */
+  const [inputClosed, setInputClosed] = useState(false);
+  const inputOn = started && !inputClosed;
+  const togglePen = () => {
+    if (canStart) {
+      setInputClosed(false);
+      onStart?.();
+    } else if (started) setInputClosed(!inputClosed);
+  };
+
   return (
-    <Box ref={rootRef} sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
-      {ready && !features.transcript && (
-        <Typography sx={{ flexShrink: 0, px: 2, pb: 1, fontSize: 12, color: 'text.secondary' }}>
-          {t('face3.aiChat.noTranscript')}
-        </Typography>
+    <>
+      <Box ref={probeRef} sx={{ height: 0 }} />
+
+      {/* 消息：贴左下角，新的在下、旧的往上推，到顶部渐隐；往上滚可以看更早的。
+          这一列自己接滚轮和手指（气泡之间的空隙也算），滚到头不带着外面的页面一起滚。
+          它只占左下一块：播放按钮在正中、右边一竖排是记录按钮，都不被它挡住 */}
+      {!hidden && (
+        <Box
+          ref={listRef}
+          role="log"
+          aria-live="polite"
+          aria-label={t('face3.aiChat.title')}
+          sx={{
+            position: 'absolute',
+            left: 0,
+            /* 让出画面底部那一行按钮；有输入框时再让出输入框 */
+            bottom: inputOn ? 84 : 36,
+            /* 没在看实时时画面正中是播放按钮，消息只占左边一条，不压到它 */
+            width: status === 'notLive' ? '40%' : 'min(74%, 340px)',
+            maxHeight: '60%',
+            overflowY: 'auto',
+            scrollbarWidth: 'none',
+            '&::-webkit-scrollbar': { display: 'none' },
+            pl: '10px',
+            pt: '32px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '6px',
+            pointerEvents: 'auto',
+            overscrollBehavior: 'contain',
+            maskImage: 'linear-gradient(to bottom, transparent 0, #000 40px)',
+            WebkitMaskImage: 'linear-gradient(to bottom, transparent 0, #000 40px)',
+            /* 消息少时贴底；用首个子项的上外边距顶下去，消息多了仍能滚到最上面 */
+            '& > :first-of-type': { mt: 'auto' },
+            color: 'rgba(255,255,255,0.75)',
+            fontSize: 12,
+            textShadow: '0 0 2px rgba(0,0,0,0.8)',
+          }}
+        >
+          {history?.next && (
+            <Button
+              size="small"
+              onClick={history.loadEarlier}
+              disabled={history.loadingEarlier}
+              startIcon={history.loadingEarlier ? <CircularProgress size={12} color="inherit" /> : null}
+              sx={{ alignSelf: 'flex-start', flexShrink: 0, fontSize: 12, color: '#FFFFFF' }}
+            >
+              {t('face3.aiChat.loadEarlier')}
+            </Button>
+          )}
+          {history?.status === 'failed' && (
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexShrink: 0 }}>
+              {t('face3.aiChat.historyFailed')}
+              <Button size="small" onClick={history.retry} sx={{ minWidth: 0, px: 0.5, py: 0, fontSize: 12 }}>
+                {t('face3.retry')}
+              </Button>
+            </Box>
+          )}
+          {messages.length === 0 &&
+            (history?.status === 'loading' ? (
+              <CircularProgress size={16} color="inherit" sx={{ flexShrink: 0 }} />
+            ) : (
+              <Box sx={{ flexShrink: 0 }}>{emptyText}</Box>
+            ))}
+          {messages.map((message, index) => (
+            <Fragment key={message.id}>
+              {needsTimeLabel(message, messages[index - 1]) && (
+                <Box sx={{ flexShrink: 0, pl: '28px', fontSize: 11, fontWeight: 500 }}>
+                  {timeLabel(message.at, i18n.language)}
+                </Box>
+              )}
+              <Bubble message={message} ownerInitial={ownerInitial} onResend={onResend} />
+            </Fragment>
+          ))}
+        </Box>
       )}
-      <Box
-        ref={listRef}
-        role="log"
-        aria-live="polite"
+
+      {/* 画面左下角一排是管对话的开关。从左到右：AI（画面框放的，见 Face3Frame；它是例外，一颗醒目的胶囊）、
+          消息的显示 / 隐藏、开始聊天 —— 后两个和底部正中的通话开关一个样子：只有图标，关着带斜线、开着是主题色 */}
+      <IconButton
+        onClick={toggleHidden}
+        aria-pressed={!hidden}
+        aria-label={t(hidden ? 'face3.aiChat.show' : 'face3.aiChat.hide')}
         sx={{
-          flex: 1,
-          minHeight: 0,
-          overflowY: 'auto',
-          px: 2,
-          py: 1,
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '10px',
+          ...frameButtonSx,
+          position: 'absolute',
+          left: FRAME_ROW.messages,
+          bottom: 0,
+          zIndex: 4,
+          pointerEvents: 'auto',
         }}
       >
-        {history?.next && (
-          <Button
-            size="small"
-            onClick={history.loadEarlier}
-            disabled={history.loadingEarlier}
-            startIcon={history.loadingEarlier ? <CircularProgress size={14} color="inherit" /> : null}
-            sx={{ alignSelf: 'center', flexShrink: 0, fontSize: 12 }}
-          >
-            {t('face3.aiChat.loadEarlier')}
-          </Button>
-        )}
-        {history?.status === 'failed' && (
-          <Box sx={{ alignSelf: 'center', display: 'flex', alignItems: 'center', gap: 0.5, flexShrink: 0 }}>
-            <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{t('face3.aiChat.historyFailed')}</Typography>
-            <Button size="small" onClick={history.retry} sx={{ minWidth: 0, px: 0.5, py: 0, fontSize: 12 }}>
-              {t('face3.retry')}
-            </Button>
-          </Box>
-        )}
-        {messages.length === 0 &&
-          (history?.status === 'loading' ? (
-            <CircularProgress size={24} sx={{ m: 'auto' }} />
+        {hidden ? <CommentsDisabledOutlinedIcon /> : <CommentOutlinedIcon />}
+      </IconButton>
+
+      {/* 笔：打字对话的开关。第一次点是开始聊天 —— 先查 AI 状态、等它就绪（转圈），就绪后输入框出现；
+          之后再点是收起 / 展开输入框 */}
+      {chatOn && (
+        <IconButton
+          onClick={togglePen}
+          disabled={!canStart && !started && !starting}
+          aria-pressed={inputOn}
+          aria-label={t(
+            starting ? 'face3.aiChat.starting' : started ? 'face3.aiChat.placeholder' : 'face3.aiChat.start'
+          )}
+          sx={{
+            ...frameButtonSx,
+            position: 'absolute',
+            left: FRAME_ROW.pen,
+            bottom: 0,
+            zIndex: 4,
+            pointerEvents: 'auto',
+          }}
+        >
+          {starting ? (
+            <CircularProgress size={18} color="inherit" />
+          ) : inputOn ? (
+            <EditOutlinedIcon />
           ) : (
-            <Typography sx={{ m: 'auto', px: 2, textAlign: 'center', fontSize: 14, color: 'text.secondary' }}>
-              {emptyText}
-            </Typography>
-          ))}
-        {messages.map((message, index) => (
-          <Fragment key={message.id}>
-            {needsTimeLabel(message, messages[index - 1]) && (
-              <Typography
-                sx={{ alignSelf: 'center', flexShrink: 0, fontSize: 11, fontWeight: 500, color: ios.secondaryLabel }}
-              >
-                {timeLabel(message.at, i18n.language)}
-              </Typography>
-            )}
-            <Bubble message={message} ownerInitial={ownerInitial} onResend={onResend} />
-          </Fragment>
-        ))}
-      </Box>
-      {status === 'canStart' || status === 'starting' ? (
-        /* 还没开始：输入区是「开始聊天」，点了先查 AI 状态、等它就绪（转圈），就绪后换成输入框 */
-        <Box sx={{ flexShrink: 0, px: 2, py: 1.5, borderTop: hairline }}>
-          <Button
-            fullWidth
-            variant="contained"
-            disableElevation
-            disabled={status === 'starting'}
-            onClick={() => onStart?.()}
-            startIcon={status === 'starting' ? <CircularProgress size={18} color="inherit" /> : null}
-            sx={{
-              borderRadius: '12px',
-              py: '10px',
-              fontSize: 15,
-              fontWeight: 600,
-              textTransform: 'none',
-              color: 'common.white',
-              '&.Mui-disabled': { bgcolor: ios.fill, color: 'text.disabled' },
-            }}
-          >
-            {t(status === 'starting' ? 'face3.aiChat.starting' : 'face3.aiChat.start')}
-          </Button>
-        </Box>
-      ) : (
-        shown && (
-          <Box
-            sx={{
-              flexShrink: 0,
-              display: 'flex',
-              alignItems: 'flex-end',
-              gap: '8px',
-              px: 2,
-              pt: '10px',
-              pb: '6px',
-              borderTop: hairline,
-            }}
-          >
-            <TextField
-              value={draft}
-              onChange={(event) => setDraft(limitChars(event.target.value))}
-              onKeyDown={onKeyDown}
-              placeholder={placeholder}
-              disabled={!canType}
-              multiline
-              maxRows={3}
-              size="small"
-              fullWidth
-              inputProps={{ 'aria-label': placeholder }}
-              helperText={`${countChars(draft)}/${AI_SAY_MAX_CHARS}`}
-              FormHelperTextProps={{ sx: { textAlign: 'right', mx: '12px', fontSize: 11, color: ios.tertiaryLabel } }}
-              sx={{
-                '& .MuiOutlinedInput-root': {
-                  borderRadius: '18px',
-                  bgcolor: ios.fill,
-                  fontSize: 15,
-                  lineHeight: 1.4,
-                  px: '14px',
-                  py: '8px',
-                  '& fieldset, &.Mui-focused fieldset': { border: 0 },
-                },
-                '& textarea::placeholder': { color: ios.secondaryLabel, opacity: 1 },
-              }}
-            />
-            <IconButton
-              color="primary"
-              onClick={submit}
-              disabled={!canSend}
-              aria-label={t('face3.aiChat.send')}
-              sx={{
-                mb: '25px',
-                width: 32,
-                height: 32,
-                flexShrink: 0,
-                bgcolor: 'primary.main',
-                color: 'common.white',
-                '&:hover': { bgcolor: 'primary.main' },
-                '&.Mui-disabled': { bgcolor: ios.fill, color: ios.tertiaryLabel },
-              }}
-            >
-              {sending ? (
-                <CircularProgress size={18} color="inherit" />
-              ) : (
-                <ArrowUpwardRoundedIcon sx={{ fontSize: 20 }} />
-              )}
-            </IconButton>
-          </Box>
-        )
+            <EditOffOutlinedIcon />
+          )}
+        </IconButton>
       )}
-    </Box>
+
+      {/* 输入框：叠在画面底部、按钮那一行的上面；右边让出记录按钮那一竖排 */}
+      {inputOn && (
+        <Box
+          sx={{
+            position: 'absolute',
+            left: 10,
+            right: 46,
+            bottom: 38,
+            zIndex: 4,
+            pointerEvents: 'auto',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '4px',
+          }}
+        >
+          {ready && !features.transcript && (
+            <Box sx={{ fontSize: 11, color: 'rgba(255,255,255,0.75)', textShadow: '0 0 2px rgba(0,0,0,0.8)' }}>
+              {t('face3.aiChat.noTranscript')}
+            </Box>
+          )}
+          {shown && (
+            <Box sx={{ display: 'flex', alignItems: 'flex-end', gap: '8px' }}>
+              <TextField
+                value={draft}
+                onChange={(event) => setDraft(limitChars(event.target.value))}
+                onKeyDown={onKeyDown}
+                placeholder={placeholder}
+                disabled={!canType}
+                multiline
+                maxRows={2}
+                size="small"
+                fullWidth
+                inputProps={{ 'aria-label': placeholder }}
+                InputProps={{
+                  /* 字数：输入框里的右下角 */
+                  endAdornment: (
+                    <Box
+                      component="span"
+                      sx={{
+                        alignSelf: 'flex-end',
+                        flexShrink: 0,
+                        pl: '8px',
+                        fontSize: 11,
+                        color: 'rgba(255,255,255,0.5)',
+                      }}
+                    >
+                      {countChars(draft)}/{AI_SAY_MAX_CHARS}
+                    </Box>
+                  ),
+                }}
+                sx={{
+                  '& .MuiOutlinedInput-root': {
+                    borderRadius: '18px',
+                    bgcolor: 'rgba(44,44,46,0.72)',
+                    backdropFilter: 'blur(12px)',
+                    WebkitBackdropFilter: 'blur(12px)',
+                    color: '#FFFFFF',
+                    fontSize: 14,
+                    lineHeight: 1.4,
+                    px: '14px',
+                    py: '8px',
+                    '& fieldset, &.Mui-focused fieldset': { border: 0 },
+                  },
+                  '& textarea': { WebkitTextFillColor: 'currentColor' },
+                  '& textarea::placeholder': { color: 'rgba(255,255,255,0.6)', opacity: 1 },
+                  '& .Mui-disabled textarea': { WebkitTextFillColor: 'rgba(255,255,255,0.6)' },
+                }}
+              />
+              <IconButton
+                onClick={submit}
+                disabled={!canSend}
+                aria-label={t('face3.aiChat.send')}
+                sx={{
+                  mb: '2px',
+                  width: 32,
+                  height: 32,
+                  flexShrink: 0,
+                  bgcolor: 'primary.main',
+                  color: 'common.white',
+                  '&:hover': { bgcolor: 'primary.main' },
+                  '&.Mui-disabled': { bgcolor: 'rgba(44,44,46,0.72)', color: 'rgba(255,255,255,0.4)' },
+                }}
+              >
+                {sending ? (
+                  <CircularProgress size={18} color="inherit" />
+                ) : (
+                  <ArrowUpwardRoundedIcon sx={{ fontSize: 20 }} />
+                )}
+              </IconButton>
+            </Box>
+          )}
+        </Box>
+      )}
+    </>
   );
 }
 
 /**
- * 看实时时把文字代聊渲染进详情页给的节点（实时画面下方）。slot 是 Face3Provider 的 aiChatSlot：
- * { target, status, onStart, history }（status 按 AI 会话、出画与房间能力算出；onStart 即「开始聊天」；
+ * 看实时时把文字代聊渲染进画面框给的那一层。slot 是 Face3Provider 的 aiChatSlot：
+ * { target, status, started, onStart, history }（status 按 AI 会话、出画与房间能力算出；onStart 即「开始聊天」；
  * history 为这台的云端历史，消息已由 useFace3AiChat 合并进 chat.messages）。
  * @param {{ chat: ReturnType<import('./useFace3AiChat').useFace3AiChat>, slot: object | undefined }} props
  */
@@ -444,6 +557,7 @@ export function Face3AiChatPortal({ chat, slot }) {
       messages={chat.messages}
       features={chat.features}
       status={slot.status}
+      started={Boolean(slot.started)}
       history={slot.history}
       onSend={chat.send}
       onResend={chat.resend}

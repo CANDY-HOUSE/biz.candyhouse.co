@@ -12,17 +12,13 @@ import {
 } from '@mui/material';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import { useTranslation } from 'react-i18next';
-import { ReactComponent as VisionIcon } from '@assets/svg/vision.svg';
 import { logOperationFailure } from '@/services/operationFailure';
+import Face3Frame from './Face3Frame';
 import Face3RecordingPlayer from './Face3RecordingPlayer';
-import { Face3AiTool, Face3LiveToolbar, Face3PlayButton, Face3RecordingToolbar } from './Face3Toolbar';
-import { Face3LiveSlot, useFace3Context } from './face3Context';
-import { isFace3AiQueued } from './useFace3AiSession';
-import { selectFace3Protocol } from './protocols';
+import { Face3FrameClose, Face3RecordingTools } from './Face3Toolbar';
+import { useFace3Context } from './face3Context';
 import Face3EventRecordings, { recordingErrorKey, recordingTime } from './Face3EventRecordings';
-import { canSaveMedia, mediaFileName, relativeTime, saveMedia } from './face3Utils';
-import Face3AiChat from './Face3AiChat';
-import { hairline } from '@/theme/appHomeStyle';
+import { canSaveMedia, mediaFileName, saveMedia } from './face3Utils';
 
 const NO_PLAYBACK = { selected: null, media: null, playError: '' };
 
@@ -68,70 +64,12 @@ function useRecordingPlayback(deviceId, playFace3Recording) {
 }
 
 /**
- * 点播放后的等待计时，精确到毫秒，叠在画面左上角（画质标签下面）。
- * result 为空：出画前，每帧刷新；result = { ms, ok }：首次出画（ok）或出错后定格显示。
- */
-function LiveWaitBadge({ startedAt, result }) {
-  const { t } = useTranslation();
-  const [now, setNow] = useState(() => performance.now());
-  const frozen = Boolean(result);
-  useEffect(() => {
-    if (frozen) return undefined;
-    let raf = 0;
-    const tick = () => {
-      setNow(performance.now());
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [frozen]);
-  const ms = frozen ? result.ms : Math.max(0, now - startedAt);
-  const seconds = (ms / 1000).toFixed(3);
-  let text = `${t('face3.waitingLive')} ${seconds} s`;
-  if (frozen) text = result.ok ? `${t('face3.wakeTook')} ${seconds} s` : `${t('face3.wakeFailedAfter')} · ${seconds} s`;
-  return (
-    <Box
-      role={frozen ? 'status' : 'timer'}
-      aria-label={text}
-      sx={{
-        position: 'absolute',
-        top: 30,
-        left: 8,
-        zIndex: 6,
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: '6px',
-        borderRadius: 999,
-        px: '8px',
-        py: '2px',
-        fontSize: 11,
-        fontWeight: 600,
-        lineHeight: '16px',
-        bgcolor: 'rgba(0,0,0,0.45)',
-        color: frozen && !result.ok ? '#FFD60A' : 'rgba(255,255,255,0.85)',
-        fontVariantNumeric: 'tabular-nums',
-        pointerEvents: 'none',
-      }}
-    >
-      {!frozen && <CircularProgress size={10} thickness={6} color="inherit" />}
-      {text}
-    </Box>
-  );
-}
-
-/**
- * Face3 的录像卡片，放在设备详情页里，只有 Face3 才显示。
- * 交互参考 Wyze：上面是画面框 + 工具栏 + 文字代聊，下面是事件录像（宽屏左右平分：左画面 + 工具栏 + 文字代聊，右录像）。
+ * Face3 的画面与录像，放在设备详情页里，只有 Face3 才显示。
+ * 从上到下只有两样：画面框（Face3Frame，与 Vision 列表的卡片是同一个）、事件录像（横向的一条，时间轴）。
  * PC 在详情页最上面，手机上是详情页默认显示的内容，设置走页头 ⋯（见 region.js）。
  *
- *   - 点一张录像卡片，画面框就播它（卡片主题色描边）；再点一次取消选中，回到默认
- *   - 事件录像标题行右侧是「观看实时画面」胶囊按钮，点了画面框切到实时；看实时时按钮隐藏
- *   - 画面框标明正在看的内容：实时是正上方小号无底色的"● LIVE"，录像是左上角"录像 · 时间"
- *   - 什么都没播时画面框只显示 Vision logo
- *   - 画面下方工具栏：第一格 AI 开关；实时后跟拍照 / 录制 / 视频对讲，选中录像后跟下载 / 删除（三格居中）
- *   - 常驻文字代聊（微信式）：AI 开着且出画后点「开始聊天」，就绪后可以发送；否则输入框灰着并提示原因
- * 实时与录像互斥；共享 AI 会话使用 LiveKit。
- * 不自动开实时：开实时要唤醒设备（耗电、计费），等用户点。
+ * 这里只管录像：点一张录像卡片，画面框就播它（卡片主题色描边，左上角"录像 · 时间"，右侧是下载 / 删除）；
+ * 右上角的叉或再点一次那张卡片，回到默认。实时与录像互斥。其余（看实时、通话、AI、对话）都在 Face3Frame 里。
  *
  * 数据从 useFace3Context() 取（不订阅全局 GlobalStateContext），再用 memo 包住（见文件末尾）：
  * props 都是字符串，父页面因全局状态重渲时这里不跟着重渲，只在 Face3 自己的数据变了才重渲。
@@ -139,52 +77,20 @@ function LiveWaitBadge({ startedAt, result }) {
 function Face3DevicePanel({ deviceUUID: rawDeviceUUID, deviceName = '', keyLevel, fill = false }) {
   const { t, i18n } = useTranslation();
   const face3 = useFace3Context();
-  const {
-    devices,
-    isAiOn,
-    toggleAi,
-    watchAiDevice,
-    aiSessions,
-    aiPending,
-    liveUUID,
-    liveStartedAt,
-    liveWait,
-    setToolsTarget,
-    setChatTarget,
-    aiChatHistory,
-    notify: setSnackbarValue,
-  } = face3;
+  const { devices, liveUUID, notify: setSnackbarValue } = face3;
   const deviceUUID = (rawDeviceUUID || '').toUpperCase();
-  /* 文字代聊的历史：进来时由 Face3Provider 按这台读（同一时刻只有一个详情页）。没在看实时时只显示历史 */
-  const chatHistory = aiChatHistory?.deviceId === deviceUUID ? aiChatHistory : null;
-  useEffect(() => {
-    watchAiDevice(deviceUUID);
-    return () => watchAiDevice('');
-  }, [deviceUUID, watchAiDevice]);
   /* 录像按 Face3 的绑定关系鉴权，列表里还没有这台时先用详情页传来的编号和名称 */
   const device = deviceUUID
     ? devices.find((d) => (d.deviceUUID || '').toUpperCase() === deviceUUID) || { deviceUUID, deviceName }
     : null;
 
   const playback = useRecordingPlayback(device?.deviceUUID, face3.playFace3Recording);
-  /* 实时画面是 Face3Provider 里的会话：在 Vision 首页看着点进来，连接不断、直接接着看。
-     画面以外的工具（拍照、录制、视频对讲）由 Face3LiveView 渲染进工具栏里的一个节点：
-     把 setToolsTarget 直接当 ref 用，挂上时登记、卸下时清空（同一时刻只有一个详情页）。
-     话筒、扬声器叠在画面底部正中 */
-  const live = Boolean(deviceUUID) && liveUUID === deviceUUID;
-  /* 在线状态来自 Face3 列表；列表里还没有这台时当作离线，不给开实时 */
-  const online = device?.stateInfo?.wm2State === true;
-  const lastSeenAt = Number(device?.stateInfo?.lastSeenAt) || 0;
-  const startLive = () => {
-    playback.stop();
-    face3.start(device, selectFace3Protocol({ aiEnabled: isAiOn(device.deviceUUID) }));
-  };
+  /* 实时画面是 Face3Provider 里的会话：在 Vision 首页看着点进来，连接不断、直接接着看 */
   const stopLive = () => {
-    if (live) face3.stop();
+    if (deviceUUID && liveUUID === deviceUUID) face3.stop();
   };
-  const aiStopping = aiSessions[deviceUUID]?.state === 'STOPPING';
 
-  /* 点一条录像：在画面框里播放；再点一次正在看的那条就取消选中，回到默认（Vision logo + 灰色实时工具栏） */
+  /* 点一条录像：在画面框里播放；再点一次正在看的那条就取消选中，回到默认（Vision logo + 播放按钮） */
   const playRecording = (item) => {
     if (playback.selected?.recId === item.recId) {
       playback.stop();
@@ -194,7 +100,7 @@ function Face3DevicePanel({ deviceUUID: rawDeviceUUID, deviceName = '', keyLevel
     playback.play(item);
   };
 
-  /* 选中录像时的工具栏：下载、删除。
+  /* 放录像时画面右侧的下载、删除。
      拍照、录制的失败提示同理：全局提示条不显示 error 级，用 warning 并另记诊断日志。 */
   const notify = (severity, key) => setSnackbarValue({ open: true, severity, msg: t(key) });
   const notifyFailure = (action, reason, key) => {
@@ -265,23 +171,19 @@ function Face3DevicePanel({ deviceUUID: rawDeviceUUID, deviceName = '', keyLevel
       minute: '2-digit',
     });
 
-  const renderFrame = () => {
-    if (!device) return null;
-    if (live) return <Face3LiveSlot />;
-    if (playback.selected) {
-      if (playback.media) {
-        return (
-          <Face3RecordingPlayer
-            key={playback.selected.recId}
-            media={playback.media}
-            durationMs={playback.selected.durationMs}
-            label={`${t('face3.recordings.tag')} · ${recordingLabel(playback.selected)}`}
-            onRetry={() => playback.play(playback.selected)}
-            onEnded={playback.stop}
-          />
-        );
-      }
-      return (
+  /* 选中录像时放进画面框的内容：播放器（地址还没取到时转圈，取不到时提示并可重试）和它的按钮 */
+  const renderRecording = () => (
+    <>
+      {playback.media ? (
+        <Face3RecordingPlayer
+          key={playback.selected.recId}
+          media={playback.media}
+          durationMs={playback.selected.durationMs}
+          label={`${t('face3.recordings.tag')} · ${recordingLabel(playback.selected)}`}
+          onRetry={() => playback.play(playback.selected)}
+          onEnded={playback.stop}
+        />
+      ) : (
         <Box
           sx={{
             position: 'absolute',
@@ -314,180 +216,53 @@ function Face3DevicePanel({ deviceUUID: rawDeviceUUID, deviceName = '', keyLevel
             <CircularProgress size={28} aria-label={t('face3.recordings.loading')} />
           )}
         </Box>
-      );
-    }
-    /* 什么都没播：Vision logo 下面是播放按钮，点它看实时（与 Vision 列表的卡片一样）；离线时换成"离线 · 多久以前" */
-    return (
-      <Box
-        sx={{
-          position: 'absolute',
-          inset: 0,
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: '16px',
-        }}
-      >
-        <Box sx={{ display: 'flex', color: online ? 'rgba(255,255,255,0.5)' : 'rgba(255,255,255,0.22)' }}>
-          <VisionIcon width={48} height={48} />
-        </Box>
-        {online ? (
-          <Face3PlayButton onClick={startLive} label={t('face3.watchLive')} />
-        ) : (
-          <Typography sx={{ fontSize: 14, color: 'rgba(255,255,255,0.6)' }}>
-            {lastSeenAt > 0 ? `${t('face3.offline')} · ${relativeTime(t, lastSeenAt)}` : t('face3.offline')}
-          </Typography>
-        )}
-      </Box>
-    );
-  };
+      )}
+      {/* 右上角的叉回到默认画面（正中是看实时的播放按钮） */}
+      <Face3FrameClose onClick={playback.stop} label={t('face3.cancel')} />
+      {/* 记录按钮（下载、删除）：画面右侧，与看实时时的拍照、录制同一个位置 */}
+      <Face3RecordingTools
+        canDownload={Boolean(playback.media?.mp4)}
+        downloading={downloading}
+        onDownload={downloadRecording}
+        canDelete={canDelete}
+        deleting={deleteStep !== null}
+        onDelete={() => setDeleteStep('confirm')}
+      />
+    </>
+  );
 
   return (
     <Box sx={{ bgcolor: 'background.paper', height: fill ? '100%' : { xs: '100%', md: 'auto' } }}>
-      {/* 宽屏左右平分：左边画面框，下面是工具栏、文字代聊；右边是事件录像列表。
-          窄屏上下排：画面框、工具栏、文字代聊、事件录像。
-          录像列表有总高度、在自己里面滚动，不会把页面无限往下撑：
-            宽屏 —— 与左栏同高（右栏内容绝对定位，行高只由左栏决定）
-            窄屏 —— 占满详情页剩下的高度（至少 240px） */}
+      {/* 从上到下只有两样，宽屏窄屏一样：画面框、事件录像。
+          一屏放得下是这一列的规矩：事件录像高度固定、必须看得见，剩下的高度全给画面框。
+          画面框占满宽度，高度最多到 16:9；这一列的高度是定的（放在设备列表旁的面板里，或窄屏的详情页）而且
+          放不下时，被压矮的只有画面框（画面在里面按比例缩小、两侧留黑边），最矮 180px —— 再矮才轮到整列滚动 */}
       <Box
         sx={{
           display: 'flex',
-          flexDirection: { xs: 'column', md: 'row' },
-          alignItems: 'stretch',
-          columnGap: 3,
+          flexDirection: 'column',
           px: { xs: 0, md: 2 },
           py: { xs: 0, md: 2 },
-          /* 放进设备列表旁的面板时撑满面板：录像列表占满整列高度 */
           height: fill ? '100%' : { xs: '100%', md: 'auto' },
           boxSizing: 'border-box',
         }}
       >
-        <Box
-          sx={{
-            flex: { xs: 'none', md: fill ? '3 1 0' : '1 1 0' },
-            minWidth: 0,
-            /* 面板高度固定（fill）时，画面 + 工具栏 + 文字代聊放不下就在这一栏里滚动。
-               滚动条位置预留好：否则滚动条一出一收改变宽度，多行输入框跟着重算高度，来回触发 ResizeObserver 循环。
-               底部留 2px：这一栏高度带小数时，浏览器按整数算可滚动范围，最后不到 1px 滚不出来，会裁掉文字代聊的底线 */
-            ...(fill && {
-              minHeight: 0,
-              overflowY: { md: 'auto' },
-              scrollbarGutter: { md: 'stable' },
-              pb: { md: '2px' },
-            }),
-          }}
-        >
-          <Box
-            sx={{
-              position: 'relative',
-              aspectRatio: '16 / 9',
-              bgcolor: '#2A2A2E',
-              overflow: 'hidden',
-              ...(fill && { borderRadius: '16px' }),
-            }}
-          >
-            {renderFrame()}
-            {/* 点了播放之后：出画前毫秒计时；首次出画（或出错）后定格为「本次唤醒耗时 / 未能出画 x.xxx s」，结束观看才消失 */}
-            {live && liveStartedAt && <LiveWaitBadge startedAt={liveStartedAt} result={liveWait} />}
-          </Box>
-          {/* 工具栏一行三格等宽：第一格是 AI 开关（任何时候都能点），后两格随画面框换——
-              实时是拍照、录制；选中录像是下载、删除。
-              后两格：看实时时由 Face3LiveView 用 portal 渲染进这个节点，出画后可用；
-              没在看实时时这里放一份（选中录像是录像工具，否则是灰色不可点的实时工具） */}
-          <Box sx={{ display: 'flex', bgcolor: 'background.paper' }}>
-            {device && (
-              <Face3AiTool
-                on={isAiOn(deviceUUID) && !aiStopping}
-                pending={aiPending[deviceUUID]}
-                stopping={aiStopping}
-                queued={isFace3AiQueued(aiSessions[deviceUUID])}
-                onToggle={() => toggleAi(device)}
-              />
-            )}
-            <Box sx={{ flex: 2, minWidth: 0 }}>
-              <Box ref={setToolsTarget} />
-              {device &&
-                !live &&
-                (playback.selected ? (
-                  <Face3RecordingToolbar
-                    canDownload={Boolean(playback.media?.mp4)}
-                    downloading={downloading}
-                    onDownload={downloadRecording}
-                    canDelete={canDelete}
-                    deleting={deleteStep !== null}
-                    onDelete={() => setDeleteStep('confirm')}
-                  />
-                ) : (
-                  <Face3LiveToolbar disabled />
-                ))}
-            </Box>
-          </Box>
-          {device && (
-            /* 文字代聊：常驻在画面和工具栏下面，录像列表不受影响。标题行在这里；
-               看实时时聊天内容由 Face3LiveView 渲染进下面的节点（AI 就绪才能发送），没在看时放一份不能发送的空对话 */
-            <Box
-              component="section"
-              aria-labelledby={`face3-ai-chat-${deviceUUID}`}
-              sx={{
-                display: 'flex',
-                flexDirection: 'column',
-                /* 随窗口高度变化：最矮 340、约半屏、最高 560 */
-                height: 'clamp(340px, 50vh, 560px)',
-                mt: 1,
-                border: hairline,
-                borderRadius: { xs: 0, md: '16px' },
-                overflow: 'hidden',
-              }}
-            >
-              <Box sx={{ display: 'flex', alignItems: 'center', flexShrink: 0, minHeight: 48, px: 2 }}>
-                <Typography
-                  id={`face3-ai-chat-${deviceUUID}`}
-                  component="h2"
-                  sx={{ flex: 1, fontSize: 17, fontWeight: 600, color: 'text.primary' }}
-                >
-                  {t('face3.aiChat.title')}
-                </Typography>
-              </Box>
-              <Box ref={setChatTarget} sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-                {!live && (
-                  <Face3AiChat status="notLive" messages={chatHistory?.messages} history={chatHistory || undefined} />
-                )}
-              </Box>
-            </Box>
-          )}
-        </Box>
-
+        <Face3Frame
+          device={device}
+          onStartLive={playback.stop}
+          recording={playback.selected ? renderRecording() : null}
+          sx={{ flex: '0 1 auto', minHeight: 180, ...(fill && { borderRadius: '16px' }) }}
+        />
         {device && (
-          <Box
-            sx={{
-              flex: { xs: '1 1 auto', md: fill ? '2 1 0' : '1 1 0' },
-              minWidth: 0,
-              minHeight: { xs: 240, md: 0 },
-              position: 'relative',
-              display: 'flex',
-              flexDirection: 'column',
-            }}
-          >
-            <Box
-              sx={{
-                flex: 1,
-                minHeight: 0,
-                display: 'flex',
-                flexDirection: 'column',
-                position: { md: 'absolute' },
-                inset: { md: 0 },
-              }}
-            >
-              <Face3EventRecordings
-                key={device.deviceUUID}
-                device={device}
-                listRecordings={face3.listFace3Recordings}
-                selectedRecId={playback.selected?.recId}
-                onSelect={playRecording}
-                removedRecIds={removedRecIds}
-              />
-            </Box>
+          <Box sx={{ flexShrink: 0, mt: 1, pb: { xs: 2, md: 0 } }}>
+            <Face3EventRecordings
+              key={device.deviceUUID}
+              device={device}
+              listRecordings={face3.listFace3Recordings}
+              selectedRecId={playback.selected?.recId}
+              onSelect={playRecording}
+              removedRecIds={removedRecIds}
+            />
           </Box>
         )}
       </Box>

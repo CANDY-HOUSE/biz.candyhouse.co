@@ -1,14 +1,12 @@
 import React, { useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { Box, IconButton, Typography, CircularProgress, Button, Alert } from '@mui/material';
-import CloseIcon from '@mui/icons-material/Close';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import MicIcon from '@mui/icons-material/Mic';
 import MicOffIcon from '@mui/icons-material/MicOff';
 import VolumeUpIcon from '@mui/icons-material/VolumeUp';
 import VolumeOffIcon from '@mui/icons-material/VolumeOff';
-import VideocamIcon from '@mui/icons-material/Videocam';
-import VideocamOffIcon from '@mui/icons-material/VideocamOff';
+import PersonIcon from '@mui/icons-material/Person';
+import PersonOffIcon from '@mui/icons-material/PersonOff';
 import { useTranslation } from 'react-i18next';
 import { getFace3ViewerEnvironmentError, kvsProtocol, protocolForMode } from './protocols';
 import {
@@ -21,7 +19,7 @@ import {
   recordingSources,
   saveMedia,
 } from './face3Utils';
-import { Face3LiveToolbar, RecordingClock, guardPress } from './Face3Toolbar';
+import { FRAME_ROW, Face3FrameClose, Face3LiveTools, RecordingClock, frameButtonSx, guardPress } from './Face3Toolbar';
 import { logOperationFailure } from '@/services/operationFailure';
 import { Face3AiChatPortal } from './Face3AiChat';
 import { useFace3AiChat } from './useFace3AiChat';
@@ -59,12 +57,11 @@ import {
  * 按 <video> 的 videoWidth / videoHeight 判断。与线路无关：TURN 中继只原样转发、不重新编码，
  * 中继下照样是设备发出的分辨率；经服务器转发后变小的，显示变小后的档位。
  *
- * 话筒、扬声器：叠在画面底部正中（参考 Wyze），首页和详情页都有；只有开 / 关，不提供音量调节。
+ * 通话（话筒、扬声器、视频对讲）叠在画面底部正中，只有开 / 关，不提供音量调节；拍照、录制在画面右侧一竖排
+ * （见 Face3Toolbar）。Vision 列表的卡片和详情页用的是同一个画面框（Face3Frame），所以两处一样。
  * onPhaseChange（可选）：画面阶段变化时回调 phase（connecting | playing | error | ended）
- * toolsTarget（可选）：其余工具（拍照、录制、视频对讲，见 Face3Toolbar）渲染到父组件给的这个 DOM 节点里
- * （详情页放在画面下方，图标 + 文字一排）；还没出画时灰色不可点。不传则不显示 —— Vision 首页只有话筒、扬声器。
- * aiChatSlot（可选，Face3Provider 给）：文字代聊 { target, onAvailableChange, status, onStart, history }。对话渲染进 target
- * （详情页画面下方常驻的文字代聊框）：可用时先显示「开始聊天」（onStart），开始且 AI 就绪（status 为 ready）后才能发送；
+ * aiChatSlot（可选，Face3Provider 给）：文字代聊 { target, onAvailableChange, status, started, onStart, history }。对话渲染进 target
+ * （画面框 Face3Frame 给的那一层）：可用时点笔开始（onStart），开始且 AI 就绪（status 为 ready）后才能发送；
  * 代聊能力由 AI 会话期间的 LiveKit 观看端回报（onAvailableChange）。history 为这台的云端历史，排在本次收到的前面。
  */
 /** 画面顶部一排（左上画质、正中 LIVE / REC、右上关闭）离画面左右边缘的距离：
@@ -73,18 +70,6 @@ const TOP_BAR_EDGE = 8;
 /** 顶部一排共用的中线高度（各自 translateY(-50%) 对齐到这里）。
     定在约 13px 高的画质标签上边框离顶也是 TOP_BAR_EDGE 处，四周留白一致 */
 const TOP_BAR_CENTER = 14;
-
-/** 画面上的通话开关（话筒、扬声器、视频对讲）：小号、无底色、白色图标 */
-const overlayToggleSx = {
-  width: 32,
-  height: 32,
-  color: 'common.white',
-  '& .MuiSvgIcon-root': { fontSize: 22 },
-  /* 无底色：靠阴影在亮、暗画面上都看得清；开 / 关只看图标（带不带斜线） */
-  filter: 'drop-shadow(0 0 2px rgba(0,0,0,0.8))',
-  '&:hover': { bgcolor: 'transparent' },
-  '&.Mui-disabled': { color: 'rgba(255,255,255,0.4)' },
-};
 
 /* 录制：最长 3 分钟，到了自动停止并保存（4K 录太久文件过大，手机内存也吃不消）。
    码率 6Mbps，4K 下画质够用，3 分钟约 135MB。 */
@@ -145,7 +130,6 @@ function Face3LiveView({
   onClose,
   onPhaseChange,
   label,
-  toolsTarget,
   aiChatSlot,
   streamState,
   streamReason,
@@ -170,7 +154,7 @@ function Face3LiveView({
   const cancelAttemptRef = useRef(null);
   const [phase, setPhase] = useState('connecting'); // connecting | playing | error | ended
   const isPlaying = phase === 'playing';
-  /* 回报给外层（详情页的等待计时：出画即停） */
+  /* 回报给外层（画面框上的等待计时：出画即停） */
   useEffect(() => {
     onPhaseChange?.(phase);
   }, [phase, onPhaseChange]);
@@ -1315,18 +1299,18 @@ function Face3LiveView({
         }}
       />
 
-      {/* 通话：话筒、扬声器、视频对讲，画面底部正中，三个小号无底色的开关 */}
+      {/* 通话：话筒、扬声器、视频对讲，画面底部正中，小号无底色的开关，一格 32px 紧挨着排。
+          底边左侧还有 AI、消息、笔（见 FRAME_ROW）：画面框窄到正中会撞上它们时，就接在笔的后面
+          排成一行（再往右是摄像头画面自带的时间水印）。按画面框自己的宽度算，不看窗口宽度 */}
       {phase === 'playing' && (
         <Box
           sx={{
             position: 'absolute',
             /* 贴底，少挡画面（按钮自带约 5px 内边距，图标离底边约 5px） */
             bottom: 0,
-            left: '50%',
-            transform: 'translateX(-50%)',
+            left: `max(${FRAME_ROW.call}px, calc(50% - 48px))`,
             zIndex: 4,
             display: 'flex',
-            gap: 2,
           }}
         >
           <IconButton
@@ -1334,7 +1318,7 @@ function Face3LiveView({
             aria-pressed={mediaStates.microphone === 'enabled'}
             disabled={!mediaControlsReady}
             onClick={() => toggleLocalMedia('microphone')}
-            sx={overlayToggleSx}
+            sx={frameButtonSx}
           >
             {mediaStates.microphone === 'starting' ? (
               <CircularProgress size={20} sx={{ color: 'common.white' }} />
@@ -1348,7 +1332,7 @@ function Face3LiveView({
             aria-label={t('face3.speaker')}
             aria-pressed={speakerEnabled}
             onClick={() => updateSpeaker(!speakerEnabled, 100)}
-            sx={overlayToggleSx}
+            sx={frameButtonSx}
           >
             {speakerEnabled ? <VolumeUpIcon /> : <VolumeOffIcon />}
           </IconButton>
@@ -1358,56 +1342,30 @@ function Face3LiveView({
             aria-pressed={videoCallOn}
             disabled={!mediaControlsReady}
             onClick={guardPress(toggleVideoCall)}
-            sx={overlayToggleSx}
+            sx={frameButtonSx}
           >
-            {videoCallOn ? <VideocamIcon /> : <VideocamOffIcon />}
+            {/* 图标是人像而不是摄像机：画面右侧已经有拍照、录制两个"相机"，再来一个摄像机分不清；
+              这个开关管的是"让门口看到我"，与旁边的话筒（我的声音）、扬声器（对方的声音）排成一组 */}
+            {videoCallOn ? <PersonIcon /> : <PersonOffIcon />}
           </IconButton>
         </Box>
       )}
 
-      {/* 其余工具（拍照、录制）：不叠在画面上，渲染到父组件给的位置（详情页画面下方）。
-          连接中 / 出错时也在，只是灰色不可点；出画后可用。
-          portal 包在 Fragment 里：直接做 MUI Box 的子节点会被它的 propTypes 判成"不是 ReactNode"报警告 */}
-      {toolsTarget && (
-        <>
-          {createPortal(
-            <Face3LiveToolbar
-              disabled={phase !== 'playing'}
-              snapshotBusy={snapshotBusy}
-              onSnapshot={takeSnapshot}
-              recordStartedAt={recordStartedAt}
-              recordSaving={record.saving}
-              onRecord={isRecording ? stopRecording : startRecording}
-            />,
-            toolsTarget
-          )}
-        </>
+      {/* 记录：拍照、录制，画面右侧一竖排。出画后才有 */}
+      {phase === 'playing' && (
+        <Face3LiveTools
+          snapshotBusy={snapshotBusy}
+          onSnapshot={takeSnapshot}
+          recordStartedAt={recordStartedAt}
+          recordSaving={record.saving}
+          onRecord={isRecording ? stopRecording : startRecording}
+        />
       )}
 
-      {/* 文字代聊：渲染到父组件给的位置（详情页画面下方常驻的文字代聊框），AI 就绪才能发送 */}
+      {/* 文字代聊：渲染进画面框给的那一层，AI 就绪才能发送 */}
       <Face3AiChatPortal chat={aiChat} slot={aiChatSlot} />
 
-      <IconButton
-        onClick={onClose}
-        aria-label={t('face3.cancel')}
-        sx={{
-          position: 'absolute',
-          /* 与左上角画质、正上方 LIVE 同一条中线 */
-          top: TOP_BAR_CENTER,
-          transform: 'translateY(-50%)',
-          /* 看得见的叉离右边 = 画质标签离左边（TOP_BAR_EDGE）。按钮四周有 8px 内边距，
-             叉在 20px 图标框里右侧还空约 4px，都要扣掉；按钮因此略伸出画面框（被裁掉），
-             可点范围不变 */
-          right: TOP_BAR_EDGE - 8 - 4,
-          color: 'white',
-          zIndex: 3,
-          /* 无底色：和话筒 / 扬声器一样靠阴影在亮、暗画面上都看得清 */
-          filter: 'drop-shadow(0 0 2px rgba(0,0,0,0.8))',
-          '&:hover': { bgcolor: 'transparent' },
-        }}
-      >
-        <CloseIcon fontSize="small" />
-      </IconButton>
+      <Face3FrameClose onClick={onClose} label={t('face3.cancel')} />
     </Box>
   );
 }

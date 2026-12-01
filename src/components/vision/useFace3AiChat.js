@@ -25,7 +25,7 @@ const keepRecent = (list) => (list.length > MAX_MESSAGES ? list.slice(list.lengt
  * 消息在同一次观看（自动重连 / 手动重试）里保留。
  *
  * @param {{ current: { aiSay?: (text: string, id?: string) => Promise<object> } | null }} viewerRef 当前观看端句柄
- * @param {(available: boolean) => void} [onAvailableChange] 能不能用变化时通知（详情页据此提供对话框位置）
+ * @param {(available: boolean) => void} [onAvailableChange] 能不能用变化时通知（Face3Provider 据此算文字代聊的状态）
  * @param {Array<object>} [history] 这台的云端历史（按时间正序）
  */
 export function useFace3AiChat(viewerRef, onAvailableChange, history = NO_HISTORY) {
