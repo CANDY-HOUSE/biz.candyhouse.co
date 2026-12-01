@@ -15,9 +15,8 @@ import { Box } from '@mui/material';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { isGuestAppSession } from '@/services/appSession';
 import { gConfig } from '@constants/gConfig';
-import { envConfig } from '@/env_config';
 import Face3LiveView from './Face3LiveView';
-import { liveKitProtocol, selectFace3Protocol } from './protocols';
+import { liveKitProtocol } from './protocols';
 import { isFace3AiActive, isFace3AiReady, useFace3AiSession } from './useFace3AiSession';
 import { useFace3AiChatHistory } from './useFace3AiChatHistory';
 
@@ -61,24 +60,6 @@ const AI_ERROR_KEYS = {
 /** 首页跳到详情页时作为 navigate 的 state：这台正在看就带入详情页，不断开 */
 export const carryFace3Live = (deviceUUID) => ({ [CARRY_STATE_KEY]: String(deviceUUID || '').toUpperCase() });
 
-/* localStorage 在无痕/禁用存储时会抛，读不到就当关；存不下就只在本次页面内生效 */
-const aiPrefKey = (deviceUUID) => `face3.ai.${String(deviceUUID || '').toUpperCase()}`;
-const loadAiPref = (deviceUUID) => {
-  try {
-    return localStorage.getItem(aiPrefKey(deviceUUID)) === '1';
-  } catch (_) {
-    return false;
-  }
-};
-const saveAiPref = (deviceUUID, enabled) => {
-  try {
-    if (enabled) localStorage.setItem(aiPrefKey(deviceUUID), '1');
-    else localStorage.removeItem(aiPrefKey(deviceUUID));
-  } catch (_) {
-    /* 只在本次页面内生效 */
-  }
-};
-
 const Face3Context = createContext(null);
 
 export function Face3Provider({ children }) {
@@ -111,8 +92,6 @@ export function Face3Provider({ children }) {
     !isGuestAppSession() &&
     Boolean(gStripe.customerInfo.subUUID) &&
     gStripe.customerInfo.isAnonymous !== true;
-  /* 本次页面内切换过的设备 -> 开关值；没切换过的读本机存储 */
-  const [aiPrefs, setAiPrefs] = useState({});
   const [aiPanelDeviceId, watchAiDevice] = useState('');
 
   /* ── 实时画面会话 ── */
@@ -168,7 +147,7 @@ export function Face3Provider({ children }) {
     const pausedForAi = openingAi.current.has(id);
     setSession((current) =>
       current?.device.deviceUUID.toUpperCase() === id
-        ? { ...current, device, path, protocol: envConfig.isDev ? current.protocol : protocol }
+        ? { ...current, device, path, protocol: current.protocol }
         : /* startedAt：点「观看实时画面」的时刻，详情页据此显示等待计时（毫秒） */
           { id: ++sessionRef.current.seq, device, protocol, path, pausedForAi, startedAt: performance.now() }
     );
@@ -203,7 +182,7 @@ export function Face3Provider({ children }) {
     toggle: toggleAiSession,
     refresh: refreshAiSession,
   } = useFace3AiSession({
-    accountId: envConfig.isDev && signedIn ? gStripe.customerInfo.subUUID : '',
+    accountId: signedIn ? gStripe.customerInfo.subUUID : '',
     panelDeviceId: aiPanelDeviceId,
     liveDeviceId: liveUUID,
     request: requestAiSession,
@@ -211,7 +190,7 @@ export function Face3Provider({ children }) {
     wake: wakeFace3ForAi,
     onError: showAiError,
   });
-  const sharedAiActive = envConfig.isDev && isFace3AiActive(aiSessions[liveUUID]);
+  const sharedAiActive = isFace3AiActive(aiSessions[liveUUID]);
   useEffect(() => {
     if (sharedAiActive) {
       setSession((current) =>
@@ -226,10 +205,9 @@ export function Face3Provider({ children }) {
     (deviceId) => {
       if (!signedIn || !deviceId) return false;
       const id = deviceId.toUpperCase();
-      if (envConfig.isDev) return isFace3AiActive(aiSessions[id]);
-      return id in aiPrefs ? aiPrefs[id] : loadAiPref(id);
+      return isFace3AiActive(aiSessions[id]);
     },
-    [aiPrefs, aiSessions, signedIn]
+    [aiSessions, signedIn]
   );
   const toggleAi = useCallback(
     (device) => {
@@ -238,35 +216,24 @@ export function Face3Provider({ children }) {
         return;
       }
       const id = device.deviceUUID.toUpperCase();
-      if (envConfig.isDev) {
-        toggleAiSession(id, () => {
-          openingAi.current.add(id);
-          if (livePlayback.current?.closeDirectViewer(id)) {
-            setSession((current) =>
-              current?.device.deviceUUID.toUpperCase() === id ? { ...current, pausedForAi: true } : current
-            );
-          }
-          return () => {
-            openingAi.current.delete(id);
-            setSession((current) =>
-              current?.pausedForAi && current.device.deviceUUID.toUpperCase() === id
-                ? { ...current, pausedForAi: false }
-                : current
-            );
-          };
-        });
-        return;
-      }
-      const enabled = !isAiOn(id);
-      saveAiPref(id, enabled);
-      setAiPrefs((prefs) => ({ ...prefs, [id]: enabled }));
-      if (liveUUID === id) {
-        setSession((current) =>
-          current?.id === sessionId ? { ...current, protocol: selectFace3Protocol({ aiEnabled: enabled }) } : current
-        );
-      }
+      toggleAiSession(id, () => {
+        openingAi.current.add(id);
+        if (livePlayback.current?.closeDirectViewer(id)) {
+          setSession((current) =>
+            current?.device.deviceUUID.toUpperCase() === id ? { ...current, pausedForAi: true } : current
+          );
+        }
+        return () => {
+          openingAi.current.delete(id);
+          setSession((current) =>
+            current?.pausedForAi && current.device.deviceUUID.toUpperCase() === id
+              ? { ...current, pausedForAi: false }
+              : current
+          );
+        };
+      });
     },
-    [isAiOn, liveUUID, sessionId, setSnackbarValue, signedIn, t, toggleAiSession]
+    [setSnackbarValue, signedIn, t, toggleAiSession]
   );
   const onLivePhase = useCallback(
     (phase) => {
@@ -363,11 +330,11 @@ export function Face3Provider({ children }) {
   }
 
   /* 文字代聊的历史（云端落库的对话文字）：打开的那台设备页一进来就读。实时画面开关、AI 会话开始或结束时重读，
-     把看实时期间和 AI 自己接待时说的补进来。AI 会话只在 dev 开放，其他环境不读 */
+     把看实时期间和 AI 自己接待时说的补进来 */
   const panelLive = Boolean(aiPanelDeviceId) && liveUUID === aiPanelDeviceId;
   const panelAiSession = aiSessions[aiPanelDeviceId];
   const aiChatHistory = useFace3AiChatHistory({
-    deviceId: envConfig.isDev && signedIn ? aiPanelDeviceId : '',
+    deviceId: signedIn ? aiPanelDeviceId : '',
     list: listFace3AiChat,
     reloadKey: `${panelLive}|${panelAiSession?.sessionId || ''}|${isFace3AiActive(panelAiSession)}`,
   });
@@ -440,7 +407,7 @@ export function Face3Provider({ children }) {
             key={session.id}
             device={session.device}
             protocol={sharedAiActive ? liveKitProtocol : session.protocol}
-            sharedRoom={envConfig.isDev}
+            sharedRoom
             paused={session.pausedForAi}
             playbackHandle={livePlayback}
             onClose={stop}
