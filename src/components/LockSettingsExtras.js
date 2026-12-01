@@ -28,9 +28,7 @@ export default function LockSettingsExtras({
   const cloud = useBleSnapshot(isAppHome ? null : deviceUUID);
   const appOnly = useAppOnlyNotice();
   const txPower = isAppHome ? native?.settings?.bleTxPower : cloud?.settings?.bleTxPower;
-  const txPowerNotice = !native?.bleConnected
-    ? 'lockSettings.connectBluetooth'
-    : txPower === undefined && 'peripheral.unsupported';
+  const txPowerNotice = txPower === undefined && 'peripheral.unsupported';
   const [power, setPower] = useState(-4);
   const [preferences, setPreferences] = useState({});
   const [reset, setReset] = useState(false);
@@ -84,6 +82,7 @@ export default function LockSettingsExtras({
             max={20}
             step={1}
             value={power ?? -4}
+            disabled={isAppHome && !native?.bleConnected}
             aria-label={t('lockExtras.txPower')}
             valueLabelDisplay="auto"
             valueLabelFormat={(value) => `${value} dBm`}

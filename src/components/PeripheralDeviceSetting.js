@@ -243,7 +243,7 @@ export default function PeripheralDeviceSetting({ showBack = true }) {
     return lockTarget(target) || target.deviceModel === 'hub_3';
   });
   const title = device.deviceName || params.get('deviceName') || model;
-  const radarSetting = caps.includes('face') && (!isAppHome || native?.peripheral?.radar !== undefined) && (
+  const radarSetting = caps.includes('face') && (
     <Box>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, px: 2, py: 2 }}>
         <Typography sx={{ flexShrink: 0 }}>{t('accessCtl.auth.radarDetectionDistance')}</Typography>
@@ -272,7 +272,7 @@ export default function PeripheralDeviceSetting({ showBack = true }) {
       </Typography>
     </Box>
   );
-  /* Face3 的雷达侦查距离放进「感应与声音」分组（分组目前只在开发环境显示） */
+  /* Face3 的雷达侦查距离放进「感应与声音」分组 */
   const face3Group = model === sesameDeviceModel.sesame_face_3;
   return (
     <Box sx={{ height: showBack ? '100dvh' : '100%', overflowY: 'auto', bgcolor: settingsPageSx.bgcolor }}>
