@@ -4,6 +4,11 @@ import { LoadingButton } from '@mui/lab';
 import DeleteIcon from '@mui/icons-material/Delete';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Brush } from 'recharts';
 import { useTranslation } from 'react-i18next';
+import { ios, hairline } from '@/theme/appHomeStyle';
+
+// Chart colors: the brand tint for the main line and a lighter one beside it.
+const HIGH = ios.tint;
+const LOW = '#8ED8DA';
 
 const MobileBatteryTrendChart = ({
   chartData = [],
@@ -146,21 +151,24 @@ const MobileBatteryTrendChart = ({
     return (
       <Box
         sx={{
-          bgcolor: 'background.paper',
-          p: 0.5,
-          border: '1px solid #ccc',
-          borderRadius: 1,
+          bgcolor: ios.card,
+          color: ios.label,
+          px: '12px',
+          py: '8px',
+          border: hairline,
+          borderRadius: '12px',
           fontSize: 12,
+          lineHeight: 1.5,
           display: 'flex',
           gap: 1,
           alignItems: 'center',
-          boxShadow: '0 1px 4px rgba(0,0,0,0.08)',
+          boxShadow: '0 8px 24px rgba(0,0,0,0.12)',
         }}
       >
         <Box sx={{ flex: 1 }}>
-          <p style={{ margin: 0, marginBottom: 0 }}>{payloadData?.[xAxisDataKey]}</p>
+          <p style={{ margin: 0, marginBottom: 0, color: ios.secondaryLabel }}>{payloadData?.[xAxisDataKey]}</p>
           {(payloadList || []).map((entry, index) => (
-            <p key={index} style={{ margin: 0, marginBottom: 0, color: entry.color }}>
+            <p key={index} style={{ margin: 0, marginBottom: 0, fontWeight: 600, color: entry.color }}>
               {`${entry.name}: ${isNaN(entry.value) ? '' : entry.value + yAxisUnit}`}
             </p>
           ))}
@@ -234,6 +242,29 @@ const MobileBatteryTrendChart = ({
     }
   };
 
+  // iOS segmented control, the same look as the tabs above the chart.
+  const segmentedSx = {
+    p: '2px',
+    bgcolor: ios.fill,
+    borderRadius: '9px',
+    '& .MuiToggleButton-root': {
+      px: '12px',
+      py: '4px',
+      border: 0,
+      borderRadius: '7px !important',
+      fontSize: 13,
+      lineHeight: '18px',
+      textTransform: 'none',
+      color: ios.label,
+      '&:hover': { bgcolor: 'transparent' },
+      '&.Mui-selected, &.Mui-selected:hover': {
+        bgcolor: ios.card,
+        fontWeight: 600,
+        boxShadow: '0 3px 8px rgba(0,0,0,0.12), 0 0 0 0.5px rgba(0,0,0,0.04)',
+      },
+    },
+  };
+
   const ChartHeader = () => {
     return (
       <Box
@@ -242,7 +273,7 @@ const MobileBatteryTrendChart = ({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          px: 1,
+          px: '4px',
           boxSizing: 'border-box',
         }}
       >
@@ -250,40 +281,28 @@ const MobileBatteryTrendChart = ({
           value={yAxisUnit}
           exclusive
           onChange={handleUnitChange}
-          sx={{ border: 'none' }}
+          sx={segmentedSx}
           aria-label="y-axis unit"
         >
-          <ToggleButton value="V" aria-label="voltage" sx={{ px: 1, py: 0.5, fontSize: 10 }}>
+          <ToggleButton value="V" aria-label="voltage" disableRipple>
             {t('pages.sesameAccessControlDevice.index.VoltageValue')}
           </ToggleButton>
 
-          <ToggleButton value="%" aria-label="percentage" sx={{ px: 1, py: 0.5, fontSize: 10 }}>
+          <ToggleButton value="%" aria-label="percentage" disableRipple>
             {t('pages.sesameAccessControlDevice.index.Percentage')}
           </ToggleButton>
         </ToggleButtonGroup>
 
-        <Box sx={{ display: 'flex', gap: 2 }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-            <Box
-              sx={{
-                width: 12,
-                height: 2,
-                bgcolor: '#1d7f7f',
-              }}
-            />
-            <span style={{ fontSize: 12, color: '#666' }}>{t(lightLoadString)}</span>
-          </Box>
-
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-            <Box
-              sx={{
-                width: 12,
-                height: 2,
-                bgcolor: '#97eded',
-              }}
-            />
-            <span style={{ fontSize: 12, color: '#666' }}>{t(heavyLoadString)}</span>
-          </Box>
+        <Box sx={{ display: 'flex', gap: '14px', fontSize: 12, color: ios.secondaryLabel }}>
+          {[
+            [HIGH, lightLoadString],
+            [LOW, heavyLoadString],
+          ].map(([color, label]) => (
+            <Box key={label} sx={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: color }} />
+              {t(label)}
+            </Box>
+          ))}
         </Box>
       </Box>
     );
@@ -390,8 +409,23 @@ const MobileBatteryTrendChart = ({
           user-select: none;
           outline: none;
         }
-        .recharts-layer.recharts-brush rect {
-          stroke-width: 0.3;
+        .recharts-cartesian-grid line {
+          stroke: var(--ios-separator);
+        }
+        .recharts-cartesian-axis-tick-value {
+          fill: var(--ios-secondaryLabel);
+        }
+        .recharts-layer.recharts-brush > rect:first-child {
+          stroke: none;
+          fill: var(--ios-fill);
+          rx: 8px;
+        }
+        .recharts-layer.recharts-brush .recharts-brush-slide {
+          fill: #28AEB1;
+          fill-opacity: 0.18;
+        }
+        .recharts-layer.recharts-brush .recharts-brush-traveller rect {
+          rx: 4px;
         }
         .recharts-layer.recharts-brush .recharts-brush-traveller {
           stroke-width: 1;
@@ -401,7 +435,7 @@ const MobileBatteryTrendChart = ({
         }
         .recharts-layer .recharts-brush-texts text {
           font-size: 10px;
-          fill: #666;
+          fill: var(--ios-secondaryLabel);
         }
         .recharts-layer .recharts-brush-texts text:first-child {
           transform: translate(55px, -24px);
@@ -418,7 +452,7 @@ const MobileBatteryTrendChart = ({
         }
         `}
       </style>
-      <Card sx={{ p: 0 }}>
+      <Card sx={{ p: 0, boxShadow: 'none', bgcolor: 'transparent', backgroundImage: 'none' }}>
         <ChartHeader />
         <div ref={containerRef} style={{ touchAction: 'pan-y', position: 'relative' }}>
           {onLoadMore && (
@@ -444,9 +478,12 @@ const MobileBatteryTrendChart = ({
                   p: 0,
                   fontSize: 12,
                   whiteSpace: 'nowrap',
-                  borderRadius: 0,
-                  color: '#28aeb1',
-                  borderColor: '#28aeb1',
+                  borderRadius: '8px',
+                  border: 0,
+                  color: ios.tint,
+                  bgcolor: ios.tintFill,
+                  '&:hover': { border: 0, bgcolor: ios.tintFill },
+                  '&.Mui-disabled': { border: 0 },
                 }}
               >
                 {t('pages.sesameAccessControlDevice.index.LoadEarlier')}
@@ -457,42 +494,48 @@ const MobileBatteryTrendChart = ({
             <LineChart
               key={`${yAxisUnit}-${chartResetKey}`}
               data={dataSource.main}
-              margin={{ left: 20, right: 0, top: 0, bottom: 0 }}
+              margin={{ left: 20, right: 0, top: 6, bottom: 0 }}
             >
-              <CartesianGrid strokeDasharray="3 3" stroke="#e0e0e0" />
+              <CartesianGrid vertical={false} />
               <XAxis
                 dataKey={xAxisDataKey}
                 tickFormatter={formatXAxis}
                 height={48}
                 minTickGap={100}
                 interval="preserveStartEnd"
-                tick={{ fontSize: 12 }}
+                tick={{ fontSize: 11 }}
+                tickLine={false}
                 padding={{ left: 0, right: 0 }}
-                axisLine={{ stroke: '#999' }}
+                axisLine={false}
               />
               <YAxis
                 unit={yAxisUnit}
-                tick={{ fontSize: 12 }}
+                tick={{ fontSize: 11 }}
+                tickLine={false}
                 domain={dataSource.yRange}
                 width={40}
-                axisLine={{ stroke: '#999' }}
+                axisLine={false}
               />
               <Tooltip content={<CustomTooltip />} wrapperStyle={{ display: 'none' }} />
               <Line
                 dataKey={dataSource.high}
-                stroke="#1d7f7f"
+                stroke={HIGH}
                 name={t(lightLoadString)}
-                dot={{ fill: '#1d7f7f', r: 1.2, strokeWidth: 1 }}
-                strokeWidth={1}
+                dot={false}
+                activeDot={{ r: 4, strokeWidth: 2, stroke: ios.card }}
+                strokeWidth={2}
+                strokeLinejoin="round"
                 connectNulls={true}
                 animationDuration={1000}
               />
               <Line
                 dataKey={dataSource.low}
-                stroke="#97eded"
+                stroke={LOW}
                 name={t(heavyLoadString)}
-                dot={{ fill: '#97eded', r: 1.2, strokeWidth: 1 }}
-                strokeWidth={1}
+                dot={false}
+                activeDot={{ r: 4, strokeWidth: 2, stroke: ios.card }}
+                strokeWidth={2}
+                strokeLinejoin="round"
                 connectNulls={true}
                 animationDuration={1000}
               />
@@ -500,8 +543,8 @@ const MobileBatteryTrendChart = ({
                 dataKey={xAxisDataKey}
                 alwaysShowText
                 height={30}
-                stroke="#28aeb1"
-                travellerWidth={20}
+                stroke={ios.tint}
+                travellerWidth={12}
                 startIndex={brushStartIndex}
                 endIndex={brushEndIndex}
                 onChange={handleBrushChange}
