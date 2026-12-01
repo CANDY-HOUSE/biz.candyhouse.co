@@ -15,6 +15,9 @@ export const isFace3AiQueued = (session) => session?.state === 'PREPARING' && se
 const isTransitional = (session) =>
   (session?.state === 'PREPARING' && !isFace3AiQueued(session)) || session?.state === 'STOPPING';
 const phaseRank = (session) => (isFace3AiQueued(session) ? -1 : (PHASE_RANK[session.state] ?? 1));
+/** AI 已就绪可以对话（LISTENING / THINKING / REPLYING）：不是排队中、启动中、停止中，也没结束 */
+export const isFace3AiReady = (session) =>
+  isFace3AiActive(session) && session.state !== 'PREPARING' && session.state !== 'STOPPING';
 
 /* 推送、status 回包、启停回包可能乱序到达，按同一规则合并：
    不同会话取 createdAt 较新的；同一会话阶段只进不退，同阶段取后到的。
