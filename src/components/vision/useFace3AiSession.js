@@ -11,6 +11,8 @@ const PHASE_RANK = { PREPARING: 0, STOPPING: 2, ENDED: 3 };
 export const isFace3AiActive = (session) => Boolean(session && session.state !== 'ENDED');
 const isTransitional = (session) => session?.state === 'PREPARING' || session?.state === 'STOPPING';
 const phaseRank = (session) => PHASE_RANK[session.state] ?? 1;
+/** AI 已就绪可以对话（LISTENING / THINKING / REPLYING）：不是启动中、停止中，也没结束 */
+export const isFace3AiReady = (session) => isFace3AiActive(session) && !isTransitional(session);
 
 /* 推送、status 回包、启停回包可能乱序到达，按同一规则合并：
    不同会话取 createdAt 较新的；同一会话阶段只进不退，同阶段取后到的。
@@ -174,5 +176,17 @@ export function useFace3AiSession({ accountId, panelDeviceId, liveDeviceId, requ
     [accountId, onError, request, scope, sessions, update, wake]
   );
 
-  return { sessions, pending, toggle };
+  /** 立即查一次这台的会话状态（同时订阅推送），结果按 mergeSession 并进 sessions；返回 status 的回包 */
+  const refresh = useCallback(
+    async (deviceId) => {
+      const signal = scope.lifetime?.signal;
+      if (!accountId || !signal || signal.aborted) return { success: false, message: 'not_authenticated' };
+      const response = await request(deviceId, 'status', {}, signal);
+      if (response.success && !signal.aborted) update(deviceId, { session: response.data.session });
+      return response;
+    },
+    [accountId, request, scope, update]
+  );
+
+  return { sessions, pending, toggle, refresh };
 }

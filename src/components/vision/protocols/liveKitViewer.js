@@ -1,4 +1,4 @@
-import { Room, RoomEvent, Track, ConnectionState } from 'livekit-client';
+import { Room, RoomEvent, RpcError, Track, ConnectionState } from 'livekit-client';
 
 /**
  * Face3 多人观看 / 多方通话观看端（LiveKit）。
@@ -36,6 +36,29 @@ const isDoor = (participant) => Boolean(participant?.identity?.startsWith(DOOR_P
    有了它，通话中门铃断电不必等画面消失 + 15 秒宽限（原来约 55 秒）才提示。 */
 const DOOR_STATE_ATTR = 'face3.door';
 
+/* AI 会话期间 Worker 以 ai:<会话> 在房间里，提供几项只经房间的能力（服务端契约见
+   candyhouse-aws ecs/ai-analysis-worker/deploy/fargate/README.md「AI 会话期间的房间接口」）：
+     打字代说   RPC face3.ai.say，载荷 {"text"}，数字人按原文说出
+     访客转写   文本流 face3.ai.transcript，同一句按 segment 多次推送，final='true' 时定稿
+     AI 发言    文本流 face3.ai.reply，AI 自己说的每句话说完（或被打断）后推送一次，按 reply 编号
+   Worker 就绪后在自己的参与者属性 face3.features 里声明（say,transcript,reply；旧版没有 reply）；
+   没有这个属性就是会话还没就绪或 Worker 版本不支持，不显示入口。 */
+const AI_PREFIX = 'ai:';
+const AI_FEATURES_ATTR = 'face3.features';
+const AI_SAY_METHOD = 'face3.ai.say';
+const AI_TRANSCRIPT_TOPIC = 'face3.ai.transcript';
+const AI_REPLY_TOPIC = 'face3.ai.reply';
+const AI_SAY_ERRORS = new Set(['NOT_READY', 'NOT_ALLOWED', 'INVALID_TEXT', 'BUSY']);
+const isAi = (participant) => Boolean(participant?.identity?.startsWith(AI_PREFIX));
+const aiFeaturesOf = (participant) => {
+  const list = String(participant?.attributes?.[AI_FEATURES_ATTR] || '')
+    .split(',')
+    .map((item) => item.trim());
+  return { say: list.includes('say'), transcript: list.includes('transcript') };
+};
+/** aiSay 的失败：reason 为服务端的错误名（AI_SAY_ERRORS）或 'failed' */
+const aiSayError = (reason) => Object.assign(new Error(reason), { reason });
+
 const logi = (...args) => {
   // eslint-disable-next-line no-console
   console.info('[face3LiveKit]', ...args);
@@ -43,12 +66,26 @@ const logi = (...args) => {
 
 /**
  * @param {{url: string, token: string, identity?: string}} cfg op:"viewer" 返回的 data（mode "livekit"）
- * @param {object} handlers 同 kvsViewer.js 的 startFace3Viewer
- * @returns {{ close, setCameraEnabled, setMicrophoneEnabled, setRemoteAudio }}
+ * @param {object} handlers 同 kvsViewer.js 的 startFace3Viewer，另有（AI 会话期间才会触发）：
+ *   onAiChat({ say, transcript })                      房间里 AI 提供的能力变化
+ *   onTranscript({ segment, text, final, language })   访客说的话（同一 segment 以最新一条为准）
+ *   onReply({ id, text, interrupted })                 AI 自己说的一句话（说完或被打断后推送一次）
+ * @returns {{ close, setCameraEnabled, setMicrophoneEnabled, setRemoteAudio, aiSay }}
  */
 export function startFace3LiveKitViewer(
   cfg,
-  { onStream, onLocalStream, onError, onState, onEnded, onLocalMediaError, onLocalMediaState }
+  {
+    onStream,
+    onLocalStream,
+    onError,
+    onState,
+    onEnded,
+    onLocalMediaError,
+    onLocalMediaState,
+    onAiChat,
+    onTranscript,
+    onReply,
+  }
 ) {
   const { url, token } = cfg || {};
   let closed = false;
@@ -308,6 +345,90 @@ export function startFace3LiveKitViewer(
     }
   };
 
+  /* ---- AI 会话期间的房间能力 ---- */
+
+  /* 当前提供能力的 ai: 参与者。正常只有一个；交接瞬间可能两个都在，取第一个声明了能力的。 */
+  let aiIdentity = '';
+  let aiFeatures = { say: false, transcript: false };
+  const refreshAi = () => {
+    if (closed) return;
+    let identity = '';
+    let features = { say: false, transcript: false };
+    room.remoteParticipants.forEach((participant) => {
+      if (identity || !isAi(participant)) return;
+      const offered = aiFeaturesOf(participant);
+      if (offered.say || offered.transcript) {
+        identity = participant.identity;
+        features = offered;
+      }
+    });
+    aiIdentity = identity;
+    if (features.say === aiFeatures.say && features.transcript === aiFeatures.transcript) return;
+    aiFeatures = features;
+    logi('ai features', identity || '-', JSON.stringify(features));
+    onAiChat?.({ ...features });
+  };
+
+  /* 访客转写：只收 ai: 发来的。处理器按 topic 注册在房间上，进房前注册、关闭时注销。 */
+  room.registerTextStreamHandler(AI_TRANSCRIPT_TOPIC, async (reader, participantInfo) => {
+    if (closed || !participantInfo?.identity?.startsWith(AI_PREFIX)) return;
+    try {
+      const text = await reader.readAll();
+      if (closed || !text) return;
+      const attributes = reader.info?.attributes || {};
+      onTranscript?.({
+        segment: attributes.segment || reader.info?.id || '',
+        text,
+        final: attributes.final === 'true',
+        ...(attributes.language ? { language: attributes.language } : {}),
+      });
+    } catch (err) {
+      logi('transcript read failed', err?.name, err?.message);
+    }
+  });
+
+  /* AI 发言：同样只收 ai: 发来的；每句只推送一次 */
+  room.registerTextStreamHandler(AI_REPLY_TOPIC, async (reader, participantInfo) => {
+    if (closed || !participantInfo?.identity?.startsWith(AI_PREFIX)) return;
+    try {
+      const text = await reader.readAll();
+      if (closed || !text) return;
+      const attributes = reader.info?.attributes || {};
+      onReply?.({
+        id: attributes.reply || reader.info?.id || '',
+        text,
+        interrupted: attributes.interrupted === 'true',
+      });
+    } catch (err) {
+      logi('reply read failed', err?.name, err?.message);
+    }
+  });
+
+  /**
+   * 打字代说：返回即表示 Worker 已受理（不表示说完）。失败抛 aiSayError(reason)。
+   * id 为这句的编号，Worker 落库时沿用，文字代聊的历史里同一句的编号相同（旧版 Worker 忽略它）。
+   */
+  const aiSay = async (text, id) => {
+    if (closed || !aiIdentity || !aiFeatures.say) throw aiSayError('NOT_READY');
+    let reply;
+    try {
+      reply = await room.localParticipant.performRpc({
+        destinationIdentity: aiIdentity,
+        method: AI_SAY_METHOD,
+        payload: JSON.stringify(id ? { text, id } : { text }),
+      });
+    } catch (err) {
+      const reason = err instanceof RpcError && AI_SAY_ERRORS.has(err.message) ? err.message : 'failed';
+      logi('ai say failed', reason, err?.code);
+      throw aiSayError(reason);
+    }
+    try {
+      return { speechId: JSON.parse(reply)?.speechId };
+    } catch {
+      return {};
+    }
+  };
+
   const subscribeWanted = (pub, participant) => {
     /* 门口的音视频都要；其他手机只要声音。 */
     const want = isDoor(participant) || pub.kind === Track.Kind.Audio;
@@ -318,6 +439,7 @@ export function startFace3LiveKitViewer(
     .on(RoomEvent.TrackPublished, (pub, participant) => subscribeWanted(pub, participant))
     .on(RoomEvent.ParticipantConnected, (participant) => {
       participant.trackPublications.forEach((pub) => subscribeWanted(pub, participant));
+      if (isAi(participant)) refreshAi();
     })
     .on(RoomEvent.TrackSubscribed, (track, pub, participant) => {
       if (closed) return;
@@ -362,9 +484,11 @@ export function startFace3LiveKitViewer(
     })
     .on(RoomEvent.ParticipantDisconnected, (participant) => {
       if (isDoor(participant)) startGrace('bridge left');
+      if (isAi(participant)) refreshAi();
     })
     .on(RoomEvent.ParticipantAttributesChanged, (changed, participant) => {
       if (isDoor(participant) && changed && DOOR_STATE_ATTR in changed) onDoorState(changed[DOOR_STATE_ATTR]);
+      if (isAi(participant) && changed && AI_FEATURES_ATTR in changed) refreshAi();
     })
     .on(RoomEvent.Reconnecting, () => startGrace('livekit reconnecting'))
     .on(RoomEvent.Reconnected, () => {
@@ -395,6 +519,8 @@ export function startFace3LiveKitViewer(
         room.remoteParticipants.forEach((participant) => {
           if (isDoor(participant) && participant.attributes?.[DOOR_STATE_ATTR] === 'offline') onDoorState('offline');
         });
+        /* AI 已经在房间里（先开 AI、后看画面）：直接带出它的能力 */
+        refreshAi();
         /* 控制通道由 Bridge 负责，开麦/开摄像头不需要等设备确认。 */
         say('observation_supported');
         say('answered');
@@ -418,6 +544,8 @@ export function startFace3LiveKitViewer(
       cleanup?.().catch(() => {});
     });
     cleanupRemote();
+    room.unregisterTextStreamHandler(AI_TRANSCRIPT_TOPIC);
+    room.unregisterTextStreamHandler(AI_REPLY_TOPIC);
     room.disconnect().catch(() => {});
   }
 
@@ -435,5 +563,6 @@ export function startFace3LiveKitViewer(
         if (!peerMuted) el.play?.().catch(() => {});
       });
     },
+    aiSay,
   };
 }

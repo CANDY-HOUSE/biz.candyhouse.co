@@ -7,7 +7,6 @@ import MicIcon from '@mui/icons-material/Mic';
 import MicOffIcon from '@mui/icons-material/MicOff';
 import VolumeUpIcon from '@mui/icons-material/VolumeUp';
 import VolumeOffIcon from '@mui/icons-material/VolumeOff';
-import KeyboardOutlinedIcon from '@mui/icons-material/KeyboardOutlined';
 import { useTranslation } from 'react-i18next';
 import { getFace3ViewerEnvironmentError, kvsProtocol, protocolForMode } from './protocols';
 import {
@@ -22,7 +21,8 @@ import {
 } from './face3Utils';
 import { Face3LiveToolbar, RecordingClock } from './Face3Toolbar';
 import { logOperationFailure } from '@/services/operationFailure';
-import Face3SpeechDialog from './Face3SpeechDialog';
+import { Face3AiChatPortal } from './Face3AiChat';
+import { useFace3AiChat } from './useFace3AiChat';
 import {
   AUTO_RECONNECT_DELAY_MS,
   AUTO_RECONNECT_MAX,
@@ -61,6 +61,9 @@ import {
  * onPhaseChange（可选）：画面阶段变化时回调 phase（connecting | playing | error | ended）
  * toolsTarget（可选）：其余工具（拍照、录制、视频对讲，见 Face3Toolbar）渲染到父组件给的这个 DOM 节点里
  * （详情页放在画面下方，图标 + 文字一排）；还没出画时灰色不可点。不传则不显示 —— Vision 首页只有话筒、扬声器。
+ * aiChatSlot（可选，Face3Provider 给）：文字代聊 { target, onAvailableChange, status, onStart, history }。对话渲染进 target
+ * （详情页画面下方常驻的文字代聊框）：可用时先显示「开始聊天」（onStart），开始且 AI 就绪（status 为 ready）后才能发送；
+ * 代聊能力由 AI 会话期间的 LiveKit 观看端回报（onAvailableChange）。history 为这台的云端历史，排在本次收到的前面。
  */
 /** 画面顶部一排（左上画质、正中 LIVE / REC、右上关闭）离画面左右边缘的距离：
     左上画质标签的边框、右上关闭叉的笔画都到这里 */
@@ -141,11 +144,11 @@ function Face3LiveView({
   onPhaseChange,
   label,
   toolsTarget,
+  aiChatSlot,
   streamState,
   streamReason,
   wakeFace3Device,
   viewFace3Device,
-  synthesizeFace3Speech,
   setSnackbarValue,
 }) {
   const { t } = useTranslation();
@@ -158,6 +161,9 @@ function Face3LiveView({
   /* 观看端句柄。放 ref 不放 state：它不参与渲染，而且清理时必须拿到最新的那个，
      state 的闭包会拿到旧值。 */
   const viewerRef = useRef(null);
+  /* AI 文字对讲（AI 会话期间、LiveKit 观看端才有）：能力随每轮连接重报，消息在本次观看里保留 */
+  const aiChat = useFace3AiChat(viewerRef, aiChatSlot?.onAvailableChange, aiChatSlot?.history?.messages);
+  const { setFeatures: setAiFeatures, handlersFor: aiChatHandlers } = aiChat;
   const viewerMode = useRef(null);
   const cancelAttemptRef = useRef(null);
   const [phase, setPhase] = useState('connecting'); // connecting | playing | error | ended
@@ -368,10 +374,6 @@ function Face3LiveView({
   const mediaStatesRef = useRef(mediaStates);
   mediaStatesRef.current = mediaStates;
   const [mediaControlsReady, setMediaControlsReady] = useState(false);
-  /* 打字说话：观看端支持（目前只有 KVS）才显示键盘；合成 / 播放期间合成语音占着音频轨，话筒开关禁用 */
-  const [speechAvailable, setSpeechAvailable] = useState(false);
-  const [speechOpen, setSpeechOpen] = useState(false);
-  const [speechStatus, setSpeechStatus] = useState('idle');
   const [observationUnsupported, setObservationUnsupported] = useState(false);
   // 通话中连接短暂断开、正在等 ICE 恢复（见 protocols/kvsViewer.js 的 DISCONNECT_GRACE_MS）。
   const [reconnecting, setReconnecting] = useState(false);
@@ -456,10 +458,11 @@ function Face3LiveView({
       setHasLocalVideo(false);
       setNeedsTap(false);
       setLocalMediaIssues({});
+      setAiFeatures(null);
       setErrorKey(key);
       setPhase('ended');
     },
-    [clearPlayback, resetAutoReconnect]
+    [clearPlayback, resetAutoReconnect, setAiFeatures]
   );
 
   // 换了设备：上一台的自动重连计数与媒体恢复不能带过来。必须在发起连接的 effect 之前。
@@ -472,6 +475,7 @@ function Face3LiveView({
     if (paused) {
       setPhase('connecting');
       setMediaControlsReady(false);
+      setAiFeatures(null);
       return undefined;
     }
 
@@ -492,8 +496,7 @@ function Face3LiveView({
     setPhase('connecting');
     setMediaStates({ camera: 'disabled', microphone: 'disabled' });
     setMediaControlsReady(false);
-    setSpeechAvailable(false);
-    setSpeechStatus('idle');
+    setAiFeatures(null);
     setObservationUnsupported(false);
     setReconnectingNow(false);
     /* 自动重连沿用断开前的扬声器状态；手动重试/首次进入照旧从静音起。
@@ -648,6 +651,8 @@ function Face3LiveView({
                 setNeedsTap(true);
               });
           },
+          /* onAiChat / onTranscript：只有 LiveKit 观看端在 AI 会话期间会回调 */
+          ...aiChatHandlers(() => cancelled),
           onError: (key) => fail(VIEWER_ERROR_TEXT[key] || 'face3.errLiveUnknown'),
           onEnded: () => {
             if (cancelled) return;
@@ -665,7 +670,6 @@ function Face3LiveView({
         if (cancelled) viewer?.close();
         else {
           viewerRef.current = viewer;
-          setSpeechAvailable(Boolean(viewer?.playSpeech));
           viewerMode.current = data.mode || 'kvs';
         }
       } catch {
@@ -769,6 +773,8 @@ function Face3LiveView({
     resetAutoReconnect,
     setReconnectingNow,
     setAutoReconnectingNow,
+    setAiFeatures,
+    aiChatHandlers,
   ]);
 
   useEffect(() => {
@@ -1324,7 +1330,7 @@ function Face3LiveView({
           <IconButton
             aria-label={t('face3.microphone')}
             aria-pressed={mediaStates.microphone === 'enabled'}
-            disabled={!mediaControlsReady || speechStatus !== 'idle'}
+            disabled={!mediaControlsReady}
             onClick={() => toggleLocalMedia('microphone')}
             sx={overlayToggleSx}
           >
@@ -1344,33 +1350,7 @@ function Face3LiveView({
           >
             {speakerEnabled ? <VolumeUpIcon /> : <VolumeOffIcon />}
           </IconButton>
-          {speechAvailable && synthesizeFace3Speech && (
-            <IconButton
-              aria-label={t('face3.speech.open')}
-              disabled={!mediaControlsReady}
-              onClick={() => setSpeechOpen(true)}
-              sx={overlayToggleSx}
-            >
-              {speechStatus === 'idle' ? (
-                <KeyboardOutlinedIcon />
-              ) : (
-                <CircularProgress size={20} sx={{ color: 'common.white' }} />
-              )}
-            </IconButton>
-          )}
         </Box>
-      )}
-
-      {speechAvailable && synthesizeFace3Speech && (
-        <Face3SpeechDialog
-          open={speechOpen && phase === 'playing'}
-          onClose={() => setSpeechOpen(false)}
-          deviceUUID={deviceUUID}
-          viewerRef={viewerRef}
-          synthesize={synthesizeFace3Speech}
-          onStatusChange={setSpeechStatus}
-          onFailure={(key) => notify('warning', key)}
-        />
       )}
 
       {/* 其余工具（拍照、录制、视频对讲）：不叠在画面上，渲染到父组件给的位置（详情页画面下方）。
@@ -1394,6 +1374,9 @@ function Face3LiveView({
           )}
         </>
       )}
+
+      {/* 文字代聊：渲染到父组件给的位置（详情页画面下方常驻的文字代聊框），AI 就绪才能发送 */}
+      <Face3AiChatPortal chat={aiChat} slot={aiChatSlot} />
 
       <IconButton
         onClick={onClose}

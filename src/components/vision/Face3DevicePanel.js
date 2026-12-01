@@ -21,6 +21,7 @@ import { Face3LiveSlot, useFace3Context } from './face3Context';
 import { selectFace3Protocol } from './protocols';
 import Face3EventRecordings, { recordingErrorKey, recordingTime } from './Face3EventRecordings';
 import { canSaveMedia, mediaFileName, relativeTime, saveMedia } from './face3Utils';
+import Face3AiChat from './Face3AiChat';
 
 const NO_PLAYBACK = { selected: null, media: null, playError: '' };
 
@@ -149,7 +150,7 @@ function LiveButton({ online, lastSeenAt, onClick }) {
 
 /**
  * Face3 的录像卡片，放在设备详情页里，只有 Face3 才显示。
- * 交互参考 Wyze：上面是画面框 + 工具栏，下面是事件录像（宽屏左右平分：左画面 + 工具栏，右录像）。
+ * 交互参考 Wyze：上面是画面框 + 工具栏 + 文字代聊，下面是事件录像（宽屏左右平分：左画面 + 工具栏 + 文字代聊，右录像）。
  * PC 在详情页最上面，手机上是详情页默认显示的内容，设置走页头 ⋯（见 region.js）。
  *
  *   - 点一张录像卡片，画面框就播它（卡片主题色描边）；再点一次取消选中，回到默认
@@ -157,6 +158,7 @@ function LiveButton({ online, lastSeenAt, onClick }) {
  *   - 画面框标明正在看的内容：实时是正上方小号无底色的"● LIVE"，录像是左上角"录像 · 时间"
  *   - 什么都没播时画面框只显示 Vision logo
  *   - 画面下方工具栏：第一格 AI 开关；实时后跟拍照 / 录制 / 视频对讲，选中录像后跟下载 / 删除（三格居中）
+ *   - 常驻文字代聊（微信式）：AI 开着且出画后点「开始聊天」，就绪后可以发送；否则输入框灰着并提示原因
  * 实时与录像互斥；共享 AI 会话使用 LiveKit。
  * 不自动开实时：开实时要唤醒设备（耗电、计费），等用户点。
  *
@@ -177,9 +179,13 @@ function Face3DevicePanel({ deviceUUID: rawDeviceUUID, deviceName = '', keyLevel
     liveStartedAt,
     liveWait,
     setToolsTarget,
+    setChatTarget,
+    aiChatHistory,
     notify: setSnackbarValue,
   } = face3;
   const deviceUUID = (rawDeviceUUID || '').toUpperCase();
+  /* 文字代聊的历史：进来时由 Face3Provider 按这台读（同一时刻只有一个详情页）。没在看实时时只显示历史 */
+  const chatHistory = aiChatHistory?.deviceId === deviceUUID ? aiChatHistory : null;
   useEffect(() => {
     watchAiDevice(deviceUUID);
     return () => watchAiDevice('');
@@ -358,8 +364,8 @@ function Face3DevicePanel({ deviceUUID: rawDeviceUUID, deviceName = '', keyLevel
 
   return (
     <Box sx={{ bgcolor: 'background.paper', height: fill ? '100%' : { xs: '100%', md: 'auto' } }}>
-      {/* 宽屏左右平分：左边画面框，下面是工具栏；右边是事件录像列表。
-          窄屏上下排：画面框、工具栏、事件录像。
+      {/* 宽屏左右平分：左边画面框，下面是工具栏、文字代聊；右边是事件录像列表。
+          窄屏上下排：画面框、工具栏、文字代聊、事件录像。
           录像列表有总高度、在自己里面滚动，不会把页面无限往下撑：
             宽屏 —— 与左栏同高（右栏内容绝对定位，行高只由左栏决定）
             窄屏 —— 占满详情页剩下的高度（至少 240px） */}
@@ -380,6 +386,15 @@ function Face3DevicePanel({ deviceUUID: rawDeviceUUID, deviceName = '', keyLevel
           sx={{
             flex: { xs: 'none', md: fill ? '3 1 0' : '1 1 0' },
             minWidth: 0,
+            /* 面板高度固定（fill）时，画面 + 工具栏 + 文字代聊放不下就在这一栏里滚动。
+               滚动条位置预留好：否则滚动条一出一收改变宽度，多行输入框跟着重算高度，来回触发 ResizeObserver 循环。
+               底部留 2px：这一栏高度带小数时，浏览器按整数算可滚动范围，最后不到 1px 滚不出来，会裁掉文字代聊的底线 */
+            ...(fill && {
+              minHeight: 0,
+              overflowY: { md: 'auto' },
+              scrollbarGutter: { md: 'stable' },
+              pb: { md: '2px' },
+            }),
           }}
         >
           <Box
@@ -424,6 +439,41 @@ function Face3DevicePanel({ deviceUUID: rawDeviceUUID, deviceName = '', keyLevel
                 ))}
             </Box>
           </Box>
+          {device && (
+            /* 文字代聊：常驻在画面和工具栏下面，录像列表不受影响。标题行在这里；
+               看实时时聊天内容由 Face3LiveView 渲染进下面的节点（AI 就绪才能发送），没在看时放一份不能发送的空对话 */
+            <Box
+              component="section"
+              aria-labelledby={`face3-ai-chat-${deviceUUID}`}
+              sx={{
+                display: 'flex',
+                flexDirection: 'column',
+                /* 随窗口高度变化：最矮 340、约半屏、最高 560 */
+                height: 'clamp(340px, 50vh, 560px)',
+                mt: 1,
+                bgcolor: 'background.paper',
+                border: 1,
+                borderColor: 'divider',
+                borderRadius: { xs: 0, md: '12px' },
+                overflow: 'hidden',
+              }}
+            >
+              <Box sx={{ display: 'flex', alignItems: 'center', flexShrink: 0, minHeight: 44, px: 2 }}>
+                <Typography
+                  id={`face3-ai-chat-${deviceUUID}`}
+                  component="h2"
+                  sx={{ flex: 1, fontSize: 16, fontWeight: 700, color: 'text.primary' }}
+                >
+                  {t('face3.aiChat.title')}
+                </Typography>
+              </Box>
+              <Box ref={setChatTarget} sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+                {!live && (
+                  <Face3AiChat status="notLive" messages={chatHistory?.messages} history={chatHistory || undefined} />
+                )}
+              </Box>
+            </Box>
+          )}
         </Box>
 
         {device && (

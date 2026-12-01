@@ -15,6 +15,7 @@ import { useCallbacks } from '../hooks/useCallbacks.js';
  *     op: 'viewer'   本 hook 调用，按 mode 取观看端凭证（KVS 临时凭证 / LiveKit token）
  *     op: 'aiSession' 启动、查询或停止设备的共享 AI 会话；status 同时订阅该设备的会话状态
  *     op: 'aiSessionState' 云端推送：订阅过的设备 AI 会话阶段变化（data: { deviceId, session }）
+ *     op: 'aiChatHistory' 文字代聊的历史（AI 会话里的对话文字），按页读
  *
  * 刻意不在消息体里带 subUUID：云端从 face3_ws_connections[connectionId]
  * 取当前登录用户，请求体里报什么都不作数。这样"我是谁"由已鉴权的连接决定，
@@ -54,16 +55,6 @@ const useFace3 = () => {
   const playFace3Recording = useCallback(
     (deviceUUID, recId, signal) =>
       recordingRequests.current.request('eventRecPlay', { deviceId: deviceUUID.toUpperCase(), recId }, signal),
-    []
-  );
-  /**
-   * 文字合成语音（云端 Polly），用来在实时画面里"打字说话"。
-   * 只有绑过这台设备的人能用；回 { success, data: { audio: MP3 的 base64, gender: 实际用的性别 } }。
-   * lang 传界面语言，gender 传 'female' | 'male'（不传为女声），云端按白名单选音色；没有男声的语言（普通话）用女声。
-   */
-  const synthesizeFace3Speech = useCallback(
-    (deviceUUID, text, lang, gender, signal) =>
-      recordingRequests.current.request('tts', { deviceId: deviceUUID.toUpperCase(), text, lang, gender }, signal),
     []
   );
   /** 删一段录像（云端记录和 S3 文件）。只有拥有者 / 管理员能删，访客回 no_permission。 */
@@ -121,6 +112,21 @@ const useFace3 = () => {
   const requestAiSession = useCallback(
     (deviceId, operation, fields, signal) =>
       recordingRequests.current.request('aiSession', { deviceId, operation, ...fields }, signal, 'clientRequestId'),
+    []
+  );
+
+  /**
+   * 文字代聊的历史（Face3_qr op:aiChatHistory）：AI 会话里访客、AI、主人代说的对话文字，云端落库。
+   * 回最近的一页 { messages（按时间正序）, next }，before 传上一页的 next 往前翻，next 为 null 表示没有更早的了。
+   * 只有绑过这台设备的人能查。
+   */
+  const listFace3AiChat = useCallback(
+    (deviceUUID, { before, limit = 50, signal } = {}) =>
+      recordingRequests.current.request(
+        'aiChatHistory',
+        { deviceId: deviceUUID.toUpperCase(), ...(before ? { before } : {}), limit },
+        signal
+      ),
     []
   );
 
@@ -248,7 +254,6 @@ const useFace3 = () => {
     listFace3Recordings,
     playFace3Recording,
     deleteFace3Recording,
-    synthesizeFace3Speech,
     getFace3WelcomeVid,
     listFace3WelcomeVids,
     setFace3WelcomeVid,
@@ -256,6 +261,7 @@ const useFace3 = () => {
     wakeFace3ForAi,
     requestAiSession,
     onAiSessionState,
+    listFace3AiChat,
     requestFace3Ota,
     viewFace3Device,
   };
