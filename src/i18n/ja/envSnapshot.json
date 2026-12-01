@@ -25,6 +25,7 @@
     "location": "位置情報",
     "bluetooth": "Bluetooth",
     "network": "ネットワーク",
-    "noData": "データなし"
+    "noData": "データなし",
+    "loginDevices": "ログインしたデバイス"
   }
 }

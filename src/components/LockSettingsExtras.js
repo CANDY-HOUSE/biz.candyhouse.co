@@ -28,6 +28,9 @@ export default function LockSettingsExtras({
   const cloud = useBleSnapshot(isAppHome ? null : deviceUUID);
   const appOnly = useAppOnlyNotice();
   const txPower = isAppHome ? native?.settings?.bleTxPower : cloud?.settings?.bleTxPower;
+  const txPowerNotice = !native?.bleConnected
+    ? 'lockSettings.connectBluetooth'
+    : txPower === undefined && 'peripheral.unsupported';
   const [power, setPower] = useState(-4);
   const [preferences, setPreferences] = useState({});
   const [reset, setReset] = useState(false);
@@ -61,46 +64,42 @@ export default function LockSettingsExtras({
       if (nfc) deviceService.notify('devicePreferences', { deviceUUID, operation: 'stopNfc' });
     };
   }, [deviceUUID, nativePreferences, nfc]);
-  if (!isAppHome && txPower === undefined) return null;
   const divider = <Divider variant="middle" sx={{ opacity: 0.4 }} />;
   return (
     <Box sx={lockSettingsInteraction}>
       {/* As before, these show only after scrolling past a long gap below the main settings. */}
       <Box sx={{ height: 476 }} />
-      {txPower !== undefined && (
-        <SettingsGroup sx={{ mb: 0 }} cardSx={{ overflow: 'visible' }}>
-          <Box sx={{ px: 2, minHeight: 53, display: 'flex', alignItems: 'center', gap: 2 }}>
-            <Typography sx={{ color: 'text.primary', whiteSpace: 'nowrap', flexShrink: 0 }}>
-              {t('lockExtras.txPower')}
-            </Typography>
-            <LockSettingsSlider
-              sx={{
-                flex: 1,
-                minWidth: 0,
-                mr: 1,
-              }}
-              min={-4}
-              max={20}
-              step={1}
-              value={power ?? -4}
-              disabled={isAppHome && !native?.bleConnected}
-              aria-label={t('lockExtras.txPower')}
-              valueLabelDisplay="auto"
-              valueLabelFormat={(value) => `${value} dBm`}
-              onChange={(_, value) => {
-                if (!isAppHome) return;
-                if (value !== power) deviceService.notify('haptic');
-                setPower(value);
-              }}
-              onChangeCommitted={(_, value) =>
-                isAppHome
-                  ? deviceService.request(settingsAction, { deviceUUID, operation: 'txPower', value }).catch(error)
-                  : appOnly()
-              }
-            />
-          </Box>
-        </SettingsGroup>
-      )}
+      <SettingsGroup sx={{ mb: 0 }} cardSx={{ overflow: 'visible' }}>
+        <Box sx={{ px: 2, minHeight: 53, display: 'flex', alignItems: 'center', gap: 2 }}>
+          <Typography sx={{ color: 'text.primary', whiteSpace: 'nowrap', flexShrink: 0 }}>
+            {t('lockExtras.txPower')}
+          </Typography>
+          <LockSettingsSlider
+            sx={{
+              flex: 1,
+              minWidth: 0,
+              mr: 1,
+            }}
+            min={-4}
+            max={20}
+            step={1}
+            value={power ?? -4}
+            aria-label={t('lockExtras.txPower')}
+            valueLabelDisplay="auto"
+            valueLabelFormat={(value) => `${value} dBm`}
+            onChange={(_, value) => {
+              if (!isAppHome || txPowerNotice) return;
+              if (value !== power) deviceService.notify('haptic');
+              setPower(value);
+            }}
+            onChangeCommitted={(_, value) => {
+              if (!isAppHome) appOnly();
+              else if (txPowerNotice) setSnackbarValue({ open: true, msg: t(txPowerNotice) });
+              else deviceService.request(settingsAction, { deviceUUID, operation: 'txPower', value }).catch(error);
+            }}
+          />
+        </Box>
+      </SettingsGroup>
       {nativePreferences && (
         <>
           <Box sx={{ height: 500 }} />

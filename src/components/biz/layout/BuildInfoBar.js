@@ -1,11 +1,21 @@
 import React, { useEffect, useState, memo } from 'react';
 import { Box, Stack, Typography } from '@mui/material';
 import { ios } from '@/theme/appHomeStyle';
+import { ensureIdentifyId } from '@/utils/envIdentity';
 
 let versionInfo = null;
 
 const BuildInfoBar = () => {
   const [info, setInfo] = useState(versionInfo || { buildTime: '--', gitHash: '--' });
+  const [identifyId, setIdentifyId] = useState('');
+
+  const toggleIdentifyId = () => {
+    if (identifyId) {
+      setIdentifyId('');
+      return;
+    }
+    ensureIdentifyId().then(setIdentifyId);
+  };
 
   useEffect(() => {
     const live = process.env.NODE_ENV === 'development';
@@ -69,14 +79,28 @@ const BuildInfoBar = () => {
       <Stack direction="row" spacing={1.5} alignItems="center">
         <Box sx={{ minWidth: 0 }}>
           <Typography
+            onDoubleClick={toggleIdentifyId}
             sx={{
               fontSize: 'clamp(0.7rem, 1.2vw, 0.75rem)',
               color: ios.tertiaryLabel,
               whiteSpace: 'nowrap',
+              userSelect: 'none',
             }}
           >
             {info.buildTime} {info.gitHash}
           </Typography>
+          {identifyId && (
+            <Typography
+              sx={{
+                fontSize: 'clamp(0.7rem, 1.2vw, 0.75rem)',
+                color: ios.tertiaryLabel,
+                wordBreak: 'break-all',
+                userSelect: 'all',
+              }}
+            >
+              {identifyId}
+            </Typography>
+          )}
         </Box>
       </Stack>
     </Box>

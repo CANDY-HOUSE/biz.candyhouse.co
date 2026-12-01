@@ -25,6 +25,7 @@
     "location": "Location",
     "bluetooth": "Bluetooth",
     "network": "Network",
-    "noData": "No Data"
+    "noData": "No Data",
+    "loginDevices": "Signed-in Devices"
   }
 }

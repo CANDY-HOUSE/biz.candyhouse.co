@@ -1,7 +1,7 @@
-import { Avatar, List, ListItem, ListItemIcon, Typography, Box, SvgIcon, Divider } from '@mui/material';
+import { Avatar, List, ListItem, ListItemIcon, Typography, Box, SvgIcon, Divider, Collapse } from '@mui/material';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { useContext, useEffect, useState, Fragment } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Buffer } from 'buffer';
 import EditableText from '@/components/EditableText';
 import { biz3utils } from '@/utils/biz3utils';
@@ -9,10 +9,23 @@ import MobileQRCodeDialog from '@/components/MobileQRCodeDialog';
 import { SvgArrow } from '@/assets/svg/svgLock';
 import { useTranslation } from 'react-i18next';
 import KeyboardArrowRightIcon from '@mui/icons-material/KeyboardArrowRight';
+import CelebrationRoundedIcon from '@mui/icons-material/CelebrationRounded';
+import { isAppHome } from '@/services/deviceService';
+import { webPromotion } from '@/services/appPromotion';
+import { URLs } from '@/constants/URLs';
 import { ios, homeCards, hoverSx, hairline } from '@/theme/appHomeStyle';
 import { PATHS } from '@/routes/manifest';
 
 const cardSx = { bgcolor: ios.card, borderRadius: ios.cardRadius, overflow: 'hidden' };
+const rowSx = {
+  display: 'flex',
+  alignItems: 'center',
+  minHeight: 52,
+  px: '20px',
+  gap: '12px',
+  cursor: 'pointer',
+  position: 'relative',
+};
 
 const Me = () => {
   const { gStripe, gManageEmployee, gMediaType } = useContext(GlobalStateContext);
@@ -20,6 +33,9 @@ const Me = () => {
   const [currentUserInfo, setCurrentUserInfo] = useState({});
   const [dataURL, setDataURL] = useState('');
   const [qrDialogOpen, setQrDialogOpen] = useState(false);
+  const location = useLocation();
+  const [loginsOpen, setLoginsOpen] = useState(Boolean(location.state?.loginsOpen));
+  const [promotion, setPromotion] = useState(null);
   const qrCodeURL = biz3utils.generateUserQRCodeBySubUUID(gStripe.customerInfo.subUUID);
   const { t } = useTranslation();
 
@@ -59,6 +75,7 @@ const Me = () => {
     const url = new URL(window.location.href);
     url.pathname = PATHS.history.envSnapshot;
     url.searchParams.set('data', data);
+    navigate({ pathname: location.pathname, search: location.search }, { replace: true, state: { loginsOpen } });
     navigate({
       pathname: url.pathname,
       search: url.searchParams.toString(),
@@ -95,9 +112,26 @@ const Me = () => {
     });
   }, []);
 
-  // Profile on the left like an account page, sign-ins filling the rest.
+  useEffect(() => {
+    if (isAppHome) return;
+    webPromotion
+      .get()
+      .then(setPromotion)
+      .catch(() => {});
+  }, []);
+
+  const openPromotion = () => {
+    const targetUrl = promotion?.targetUrl || URLs.shop;
+    window.open(targetUrl, '_blank');
+    if (promotion?.visible) {
+      setPromotion({ ...promotion, visible: false });
+      webPromotion.markRead(promotion.promotionId, targetUrl).catch(() => {});
+    }
+  };
+
   if (homeCards) {
     const displayName = currentUserInfo.name || currentUserInfo.email || '';
+    const latestLogin = recentLogins[0];
     return (
       <Box
         sx={{
@@ -169,42 +203,114 @@ const Me = () => {
             </Typography>
           </Box>
         </Box>
-        {recentLogins.length > 0 && (
-          <List disablePadding sx={cardSx}>
-            {recentLogins.map((login, index) => (
-              <ListItem
-                key={index}
-                onClick={() => openLoginDetail(login)}
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: '16px', minWidth: 0 }}>
+          {!isAppHome && (
+            <Box sx={cardSx}>
+              <Box
+                onClick={openPromotion}
                 sx={{
-                  minHeight: 60,
-                  px: '20px',
-                  gap: '12px',
-                  cursor: 'pointer',
-                  position: 'relative',
+                  ...rowSx,
                   '&:active': { bgcolor: ios.pressed },
                   ...hoverSx({ bgcolor: ios.pressed }),
-                  '&:not(:last-of-type)::after': {
-                    content: '""',
-                    position: 'absolute',
-                    left: 20,
-                    right: 0,
-                    bottom: 0,
-                    height: '1px',
-                    borderBottom: hairline,
-                  },
                 }}
               >
-                <Typography sx={{ flex: 1, minWidth: 0, fontSize: 16, color: ios.label }}>
-                  {getLoginValue(login, 'model')}
-                </Typography>
-                <Typography sx={{ fontSize: 14, color: ios.secondaryLabel, whiteSpace: 'nowrap' }}>
-                  {getLoginValue(login, 'collectedAt')}
-                </Typography>
+                <Box
+                  sx={{
+                    width: 30,
+                    height: 30,
+                    borderRadius: '8px',
+                    bgcolor: ios.tint,
+                    color: '#fff',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0,
+                  }}
+                >
+                  <CelebrationRoundedIcon sx={{ fontSize: 20 }} />
+                </Box>
+                <Box sx={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <Typography sx={{ fontSize: 16, color: ios.label }}>{t('setting.shop')}</Typography>
+                  {promotion?.visible && (
+                    <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: '#f44336', flexShrink: 0 }} />
+                  )}
+                </Box>
                 <KeyboardArrowRightIcon sx={{ fontSize: 22, color: ios.tertiaryLabel, flexShrink: 0 }} />
-              </ListItem>
-            ))}
-          </List>
-        )}
+              </Box>
+            </Box>
+          )}
+          {latestLogin && (
+            <Box sx={cardSx}>
+              <Box
+                onClick={() => setLoginsOpen(!loginsOpen)}
+                sx={{
+                  ...rowSx,
+                  minHeight: 64,
+                  '&:active': { bgcolor: ios.pressed },
+                  ...hoverSx({ bgcolor: ios.pressed }),
+                }}
+              >
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                  <Typography sx={{ fontSize: 16, color: ios.label }}>{t('envSnapshot.loginDevices')}</Typography>
+                  <Typography
+                    sx={{
+                      mt: '2px',
+                      fontSize: 13,
+                      color: ios.secondaryLabel,
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                    }}
+                  >
+                    {`${getLoginValue(latestLogin, 'model')} · ${getLoginValue(latestLogin, 'collectedAt')}`}
+                  </Typography>
+                </Box>
+                <Typography sx={{ fontSize: 15, color: ios.secondaryLabel }}>{recentLogins.length}</Typography>
+                <KeyboardArrowRightIcon
+                  sx={{
+                    fontSize: 22,
+                    color: ios.tertiaryLabel,
+                    flexShrink: 0,
+                    transform: loginsOpen ? 'rotate(90deg)' : 'none',
+                    transition: 'transform 0.2s',
+                  }}
+                />
+              </Box>
+              <Collapse in={loginsOpen} unmountOnExit>
+                <List disablePadding sx={{ borderTop: hairline }}>
+                  {recentLogins.map((login, index) => (
+                    <ListItem
+                      key={index}
+                      onClick={() => openLoginDetail(login)}
+                      sx={{
+                        ...rowSx,
+                        '&:active': { bgcolor: ios.pressed },
+                        ...hoverSx({ bgcolor: ios.pressed }),
+                        '&:not(:last-of-type)::after': {
+                          content: '""',
+                          position: 'absolute',
+                          left: 20,
+                          right: 0,
+                          bottom: 0,
+                          height: '1px',
+                          borderBottom: hairline,
+                        },
+                      }}
+                    >
+                      <Typography sx={{ flex: 1, minWidth: 0, fontSize: 15, color: ios.label }}>
+                        {getLoginValue(login, 'model')}
+                      </Typography>
+                      <Typography sx={{ fontSize: 13, color: ios.secondaryLabel, whiteSpace: 'nowrap' }}>
+                        {getLoginValue(login, 'collectedAt')}
+                      </Typography>
+                      <KeyboardArrowRightIcon sx={{ fontSize: 20, color: ios.tertiaryLabel, flexShrink: 0 }} />
+                    </ListItem>
+                  ))}
+                </List>
+              </Collapse>
+            </Box>
+          )}
+        </Box>
         {qrDialog}
       </Box>
     );

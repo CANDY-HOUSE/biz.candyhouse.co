@@ -25,6 +25,7 @@
     "location": "位置",
     "bluetooth": "藍牙",
     "network": "網路",
-    "noData": "暫無資料"
+    "noData": "暫無資料",
+    "loginDevices": "登入裝置"
   }
 }

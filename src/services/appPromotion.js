@@ -1,5 +1,6 @@
 import { appPlatform } from './appBridge';
-import { appOperation } from './appOperations';
+import { appOperation, webOperation } from './appOperations';
+import { ensureIdentifyId } from '@/utils/envIdentity';
 
 let promotion = null;
 let revision = 0;
@@ -30,5 +31,17 @@ export const appPromotion = {
     const result = await appOperation('markPromotionRead', { promotionId, targetUrl, platform: appPlatform });
     if (result?.success && request === revision) update(result.promotion);
     return promotion;
+  },
+};
+
+export const webPromotion = {
+  async get() {
+    const identifyId = await ensureIdentifyId();
+    const result = await webOperation('getActivePromotion', { identifyId });
+    return result?.success ? result.promotion : null;
+  },
+  async markRead(promotionId, targetUrl) {
+    const identifyId = await ensureIdentifyId();
+    await webOperation('markPromotionRead', { identifyId, promotionId, targetUrl });
   },
 };

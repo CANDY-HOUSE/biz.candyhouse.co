@@ -19,7 +19,7 @@ import {
 import KeyboardArrowRightIcon from '@mui/icons-material/KeyboardArrowRight';
 import NotificationsRoundedIcon from '@mui/icons-material/NotificationsRounded';
 import PersonOutlineIcon from '@mui/icons-material/PersonOutline';
-import StorefrontRoundedIcon from '@mui/icons-material/StorefrontRounded';
+import CelebrationRoundedIcon from '@mui/icons-material/CelebrationRounded';
 import DarkModeRoundedIcon from '@mui/icons-material/DarkModeRounded';
 import { ios, hairline } from '@/theme/appHomeStyle';
 import { setAppearance, useAppearance } from '@/theme/appearance';
@@ -552,7 +552,7 @@ const MobileMyHomepage = () => {
               onClick={handlePushPage}
             />
             <AppRow
-              icon={<StorefrontRoundedIcon />}
+              icon={<CelebrationRoundedIcon />}
               iconBg={ios.tint}
               title={t('setting.shop')}
               dot={activePromotion?.visible}
