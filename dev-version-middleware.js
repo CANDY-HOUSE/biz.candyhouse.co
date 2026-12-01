@@ -14,12 +14,10 @@ module.exports = function createDevVersionMiddleware(cwd = __dirname) {
       if (!pending) {
         pending = execFileAsync('git', ['rev-parse', '--verify', 'HEAD'], { cwd, timeout: 2000, windowsHide: true })
           .then(({ stdout }) => {
-            const now = new Date();
             latest = {
               gitHash: stdout.trim().substring(0, 8),
-              buildTime: [now.getFullYear(), now.getMonth() + 1, now.getDate()]
-                .map((part, index) => (index ? String(part).padStart(2, '0') : String(part)))
-                .join('-'),
+              // Same Asia/Tokyo date as generate-version.js.
+              buildTime: new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tokyo' }).format(new Date()),
               version,
             };
             return latest;

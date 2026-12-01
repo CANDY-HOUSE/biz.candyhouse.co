@@ -1,11 +1,9 @@
 const fs = require('fs');
 const { execSync } = require('child_process');
 
+// Build machines run in UTC; the date shown in the build info is always Asia/Tokyo.
 function formatDateYYYYMMDD(date = new Date()) {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tokyo' }).format(date);
 }
 
 function tryExec(cmd) {
