@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Button, Dialog, Divider, ListItem, ListItemText, Stack } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { requestNative } from '@/services/appBridge';
+import { ios } from '@/theme/appHomeStyle';
 
 const LOCK_MODELS = [
   'sesame_2',
@@ -55,12 +56,12 @@ export default function AppVoiceShortcut({ deviceUUID, deviceModel }) {
               sx={{
                 borderRadius: '999px',
                 py: 1.5,
-                bgcolor: 'grey.200',
+                bgcolor: ios.fill,
                 color: 'text.primary',
                 fontWeight: 'bold',
                 fontSize: 17,
                 textTransform: 'none',
-                '&:hover': { bgcolor: 'grey.300' },
+                '&:hover': { bgcolor: ios.pressedCard },
               }}
             >
               {t(`voiceShortcut.${operation}`)}

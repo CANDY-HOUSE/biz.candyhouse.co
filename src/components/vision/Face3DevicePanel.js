@@ -23,6 +23,7 @@ import { selectFace3Protocol } from './protocols';
 import Face3EventRecordings, { recordingErrorKey, recordingTime } from './Face3EventRecordings';
 import { canSaveMedia, mediaFileName, relativeTime, saveMedia } from './face3Utils';
 import Face3AiChat from './Face3AiChat';
+import { ios } from '@/theme/appHomeStyle';
 
 const NO_PLAYBACK = { selected: null, media: null, playError: '' };
 
@@ -108,7 +109,7 @@ function LiveWaitBadge({ startedAt, result }) {
         fontSize: 14,
         fontWeight: 700,
         lineHeight: 1.75,
-        bgcolor: 'grey.200',
+        bgcolor: ios.fill,
         color: frozen && !result.ok ? 'warning.dark' : 'text.secondary',
         fontVariantNumeric: 'tabular-nums',
       }}
@@ -137,7 +138,7 @@ function LiveButton({ online, lastSeenAt, onClick }) {
         fontSize: 14,
         fontWeight: 700,
         color: 'common.white',
-        '&.Mui-disabled': { bgcolor: 'grey.200', color: 'text.disabled' },
+        '&.Mui-disabled': { bgcolor: ios.fill, color: 'text.disabled' },
       }}
     >
       {online

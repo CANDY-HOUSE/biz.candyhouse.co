@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Box, ButtonBase, SvgIcon, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
+import { ios } from '@/theme/appHomeStyle';
 
 /**
  * 详情页画面正下方的工具栏，以及工具用到的图标和录制计时。
@@ -159,7 +160,7 @@ const MiniSwitch = ({ on }) => (
       width: 22,
       height: 12,
       borderRadius: 6,
-      bgcolor: on ? 'primary.main' : 'grey.400',
+      bgcolor: on ? 'primary.main' : ios.tertiaryLabel,
       transition: 'background-color 150ms',
       '&::after': {
         content: '""',

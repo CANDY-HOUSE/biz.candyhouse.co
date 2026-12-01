@@ -373,7 +373,7 @@ export default function Face3UnlockClipSetting({ deviceUUID }) {
                       textAlign: 'center',
                     }}
                   >
-                    <Box sx={{ position: 'relative', aspectRatio: `${SCREEN_W} / ${SCREEN_H}`, bgcolor: 'grey.800' }}>
+                    <Box sx={{ position: 'relative', aspectRatio: `${SCREEN_W} / ${SCREEN_H}`, bgcolor: '#2A2A2E' }}>
                       {!poster ? (
                         <Box sx={{ ...centerSx, color: 'rgba(255,255,255,0.85)' }}>
                           <PlayArrowIcon />

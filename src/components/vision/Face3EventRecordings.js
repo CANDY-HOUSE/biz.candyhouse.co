@@ -6,6 +6,7 @@ import KeyRoundedIcon from '@mui/icons-material/KeyRounded';
 import VideocamRoundedIcon from '@mui/icons-material/VideocamRounded';
 import { useTranslation } from 'react-i18next';
 import { ReactComponent as VisionIcon } from '@assets/svg/vision.svg';
+import { ios } from '@/theme/appHomeStyle';
 
 export const recordingTime = (item) => Number(item.startTs) * 1000;
 
@@ -175,7 +176,7 @@ export default function Face3EventRecordings({
       sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}
     >
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0, minHeight: 56, px: 2, py: 1 }}>
-        <Typography id={titleId} component="h2" sx={{ flex: 1, fontSize: 18, fontWeight: 700, color: 'common.black' }}>
+        <Typography id={titleId} component="h2" sx={{ flex: 1, fontSize: 18, fontWeight: 700, color: 'text.primary' }}>
           {t('face3.recordings.title')}
         </Typography>
         {headerAction}
@@ -216,7 +217,7 @@ export default function Face3EventRecordings({
                       py: 1,
                       textAlign: 'left',
                       borderRadius: 3,
-                      bgcolor: 'grey.100',
+                      bgcolor: ios.fill,
                       border: 2,
                       /* 正在播的这张主题色描边，其余描边透明以免选中时跳动 */
                       borderColor: selected ? 'primary.main' : 'transparent',
@@ -225,7 +226,7 @@ export default function Face3EventRecordings({
                     {/* 换了地址（重新拉列表）就重新加载，之前的失败不沿用 */}
                     <RecordingThumb key={item.thumbnail || 'none'} src={item.thumbnail} />
                     <Box sx={{ flex: 1, minWidth: 0 }}>
-                      <Typography sx={{ fontSize: 15, fontWeight: 700, color: 'common.black' }}>
+                      <Typography sx={{ fontSize: 15, fontWeight: 700, color: 'text.primary' }}>
                         {reasonLabel(item)}
                       </Typography>
                       <Typography

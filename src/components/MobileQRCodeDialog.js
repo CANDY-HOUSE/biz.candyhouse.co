@@ -64,7 +64,7 @@ const MobileQRCodeDialog = ({
             <VerifiedUserIcon
               fontSize="small"
               sx={{
-                color: isEncryptEnabled ? '#4FC372' : 'grey.400',
+                color: isEncryptEnabled ? '#4FC372' : 'text.disabled',
                 transition: 'color 0.2s ease',
               }}
             />

@@ -166,11 +166,12 @@ const DeviceCard = ({ device, onOpen, onWake, isViewing }) => {
               sx={{
                 width: 60,
                 height: 60,
-                bgcolor: 'rgba(255,255,255,0.9)',
-                color: ios.label,
-                boxShadow: '0 4px 16px rgba(0,0,0,0.3)',
+                bgcolor: 'rgba(255,255,255,0.22)',
+                color: '#FFFFFF',
+                backdropFilter: 'blur(20px)',
+                WebkitBackdropFilter: 'blur(20px)',
                 transition: `transform 0.2s ${ios.spring}`,
-                '&:hover': { bgcolor: 'rgba(255,255,255,0.9)' },
+                '&:hover': { bgcolor: 'rgba(255,255,255,0.22)' },
                 '&:active': { transform: 'scale(0.9)' },
               }}
             >

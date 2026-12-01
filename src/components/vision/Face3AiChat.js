@@ -105,7 +105,7 @@ function ChatAvatar({ role, initial }) {
     <Avatar
       role="img"
       aria-label={t('face3.aiChat.visitor')}
-      sx={{ ...base, bgcolor: 'grey.200', color: 'grey.400' }}
+      sx={{ ...base, bgcolor: ios.fill, color: ios.tertiaryLabel }}
     />
   );
 }
