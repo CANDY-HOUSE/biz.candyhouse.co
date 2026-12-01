@@ -2,7 +2,7 @@
   "lockExtras": {
     "notificationGranted": "已获得 安卓的 通知权限",
     "on": "开启",
-    "txPower": "BLE 发射功率",
+    "txPower": "蓝牙发射功率",
     "nfcHint": "将手机靠近NFC标签进行设置",
     "nfcReset": "删除NFC标签",
     "widget": "通知栏小部件",

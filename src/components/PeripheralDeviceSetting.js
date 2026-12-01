@@ -248,11 +248,10 @@ export default function PeripheralDeviceSetting({ showBack = true }) {
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, px: 2, py: 2 }}>
         <Typography sx={{ flexShrink: 0 }}>{t('accessCtl.auth.radarDetectionDistance')}</Typography>
         <LockSettingsSlider
+          sx={{ ml: 1.5 }}
           min={0}
           max={100}
           value={distance}
-          valueLabelDisplay="auto"
-          valueLabelFormat={(value) => `${t('peripheral.distance')} ${value}cm`}
           aria-label={t('accessCtl.auth.radarDetectionDistance')}
           disabled={isAppHome && !native?.bleConnected}
           onChange={(_, value) => {
@@ -266,6 +265,9 @@ export default function PeripheralDeviceSetting({ showBack = true }) {
             run('radar', { value: radarValue(model, value), command: radarCommand(model) });
           }}
         />
+        <Typography sx={{ flexShrink: 0, color: 'text.secondary', whiteSpace: 'nowrap' }}>
+          {peripheral?.radar === undefined ? '—' : `${distance}cm`}
+        </Typography>
       </Box>
       <Typography sx={{ px: 2, pb: 2, fontSize: 13, color: 'text.secondary', whiteSpace: 'pre-line' }}>
         {t('peripheral.radarDescription')}

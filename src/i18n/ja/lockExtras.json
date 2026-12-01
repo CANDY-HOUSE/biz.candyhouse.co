@@ -2,7 +2,7 @@
   "lockExtras": {
     "notificationGranted": "Androidの通知権限を取得済み",
     "on": "オン",
-    "txPower": "BLE送信出力",
+    "txPower": "Bluetooth送信出力",
     "nfcHint": "NFCタグにスマートフォンをかざして設定",
     "nfcReset": "NFCタグを削除",
     "widget": "通知ウィジェット",

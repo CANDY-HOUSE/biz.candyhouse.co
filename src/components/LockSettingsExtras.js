@@ -76,6 +76,7 @@ export default function LockSettingsExtras({
             sx={{
               flex: 1,
               minWidth: 0,
+              ml: 1.5,
               mr: 1,
             }}
             min={-4}
@@ -84,8 +85,6 @@ export default function LockSettingsExtras({
             value={power ?? -4}
             disabled={isAppHome && !native?.bleConnected}
             aria-label={t('lockExtras.txPower')}
-            valueLabelDisplay="auto"
-            valueLabelFormat={(value) => `${value} dBm`}
             onChange={(_, value) => {
               if (!isAppHome || txPowerNotice) return;
               if (value !== power) deviceService.notify('haptic');
@@ -97,6 +96,9 @@ export default function LockSettingsExtras({
               else deviceService.request(settingsAction, { deviceUUID, operation: 'txPower', value }).catch(error);
             }}
           />
+          <Typography sx={{ flexShrink: 0, color: 'text.secondary', whiteSpace: 'nowrap' }}>
+            {txPower === undefined ? '—' : `${power ?? -4} dBm`}
+          </Typography>
         </Box>
       </SettingsGroup>
       {nativePreferences && (

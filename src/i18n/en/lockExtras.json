@@ -2,7 +2,7 @@
   "lockExtras": {
     "notificationGranted": "Android notification permissions granted",
     "on": "On",
-    "txPower": "BLE TX power",
+    "txPower": "Bluetooth TX power",
     "nfcHint": "Setup by tapping the NFC tag",
     "nfcReset": "Delete the NFC tag",
     "widget": "Notification widget",

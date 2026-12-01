@@ -52,16 +52,17 @@ export default function Face3DeviceSettings({ radar }) {
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, px: 2, py: 2 }}>
         <Typography sx={{ flexShrink: 0 }}>{t('face3.settings.speakerVolume')}</Typography>
         <LockSettingsSlider
+          sx={{ ml: 1.5 }}
           min={0}
           max={100}
           value={volume}
-          valueLabelDisplay="auto"
           aria-label={t('face3.settings.speakerVolume')}
           onChange={(_, value) => {
             if (value !== volume && isAppHome) deviceService.notify('haptic');
             setVolume(value);
           }}
         />
+        <Typography sx={{ flexShrink: 0, color: 'text.secondary', whiteSpace: 'nowrap' }}>{volume}</Typography>
       </Box>
     </SettingsGroup>
   );
