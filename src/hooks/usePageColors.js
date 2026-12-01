@@ -10,14 +10,14 @@ const opaqueHex = (color) => {
 
 const backgroundOf = (element) => opaqueHex(getComputedStyle(element).backgroundColor);
 
-// The page's own background at height y: its outermost opaque layer, not a card that scrolls past.
+// The page's own background at height y: the topmost opaque layer as wide as the page. Cards that scroll past are
+// narrower, and outer layers covered by a full-size inner page are never seen.
 const pageBackgroundAt = (content, y) => {
-  let color = null;
-  let element = document.elementsFromPoint(window.innerWidth / 2, y).find((hit) => content.contains(hit));
-  for (; element && content.contains(element); element = element.parentElement) {
-    color = backgroundOf(element) ?? color;
-  }
-  return color ?? backgroundOf(document.body) ?? '#FFFFFF';
+  const pageWidth = content.getBoundingClientRect().width - 1;
+  const layer = document
+    .elementsFromPoint(window.innerWidth / 2, y)
+    .find((hit) => content.contains(hit) && hit.getBoundingClientRect().width >= pageWidth && backgroundOf(hit));
+  return (layer && backgroundOf(layer)) ?? backgroundOf(document.body) ?? '#FFFFFF';
 };
 
 const topColor = (content) => {

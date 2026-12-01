@@ -54,7 +54,8 @@ export default function AppNavigation() {
           backdropFilter: 'blur(20px) saturate(180%)',
           WebkitBackdropFilter: 'blur(20px) saturate(180%)',
           border: `0.5px solid ${ios.tabBarBorder}`,
-          boxShadow: '0 6px 24px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.04)',
+          // Fades out inside the 8px gap: the page ends at the APP's bottom bar, which would cut a longer shadow.
+          boxShadow: '0 -1px 10px -2px rgba(0,0,0,0.1), 0 1px 2px rgba(0,0,0,0.04)',
           pointerEvents: 'auto',
         }}
       >
