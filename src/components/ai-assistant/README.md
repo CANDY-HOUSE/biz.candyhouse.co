@@ -1,6 +1,8 @@
 # ai-assistant
 
-右下角悬浮按钮 + 多轮对话抽屉：用户输入一句话，交给服务端的 AI 按语义调用工具，再显示回复。宽屏从右侧滑出，窄屏是底部面板。
+右下角悬浮按钮 + 多轮对话面板：用户输入一句话，交给服务端的 AI 按语义调用工具，再显示回复。宽屏是浮在右侧的圆角面板，窄屏是底部面板。
+
+颜色只用 MUI 主题的标准色（`background.paper`、`text.*`、`divider`、`action.*`、`primary`），深浅色跟着宿主主题走。
 
 本目录只依赖 React 与 MUI（`@mui/material`、`@mui/icons-material`），**不 import 宿主项目的任何模块**。传输层、文案、能力范围（scope）都由调用方传入，所以整个目录可以原样搬到别的页面或项目。提交前可以这样检查边界：
 
@@ -18,15 +20,15 @@ import AiAssistant from '@/components/ai-assistant';
 <AiAssistant transport={transport} scope="schedule" labels={labels} onReply={() => refreshList()} />;
 ```
 
-| prop        | 说明                                                                                                                                                                                                      |
-| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `transport` | `{ send(req), subscribe(cb) }`，见下文。对象引用要保持稳定（`useMemo`）                                                                                                                                   |
-| `scope`     | 服务端定义的能力范围，决定 AI 能用哪些工具。目前只有 `schedule`（定时任务）                                                                                                                               |
-| `labels`    | `{ open, title, newChat, close, placeholder, send, thinking, intro, errors: { TIMEOUT, SEND_FAILED, TEXT_TOO_LONG, UNAUTHORIZED, INVALID_REQUEST, INTERNAL_ERROR } }`；未知错误码按 `INTERNAL_ERROR` 显示 |
-| `onReply`   | 收到回复后调用，参数是回复的 `data`。用来刷新页面数据                                                                                                                                                     |
-| `maxLength` | 单条输入上限，缺省 500，与服务端一致                                                                                                                                                                      |
-| `timeoutMs` | 等待回复的超时，缺省 60000                                                                                                                                                                                |
-| `fabSx`     | 调整悬浮按钮位置，避开页面上已有的浮动元素                                                                                                                                                                |
+| prop        | 说明                                                                                                                                                                                                                                                                                                 |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `transport` | `{ send(req), subscribe(cb) }`，见下文。对象引用要保持稳定（`useMemo`）                                                                                                                                                                                                                              |
+| `scope`     | 服务端定义的能力范围，决定 AI 能用哪些工具。目前只有 `schedule`（定时任务）                                                                                                                                                                                                                          |
+| `labels`    | `{ open, title, newChat, close, placeholder, send, thinking, intro, examples: string[], errors: { TIMEOUT, SEND_FAILED, TEXT_TOO_LONG, UNAUTHORIZED, INVALID_REQUEST, INTERNAL_ERROR } }`；`examples` 是还没有对话时列出的示例句，点一句填进输入框（不自动发送）；未知错误码按 `INTERNAL_ERROR` 显示 |
+| `onReply`   | 收到回复后调用，参数是回复的 `data`。用来刷新页面数据                                                                                                                                                                                                                                                |
+| `maxLength` | 单条输入上限，缺省 500，与服务端一致                                                                                                                                                                                                                                                                 |
+| `timeoutMs` | 等待回复的超时，缺省 60000                                                                                                                                                                                                                                                                           |
+| `fabSx`     | 调整悬浮按钮位置，避开页面上已有的浮动元素                                                                                                                                                                                                                                                           |
 
 只要状态和收发逻辑、自己画界面时，用 `useAiAssistant({ transport, scope, timeoutMs, maxLength, onReply })`，返回 `{ messages, pending, send, reset, maxLength }`。
 

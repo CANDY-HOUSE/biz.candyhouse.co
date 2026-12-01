@@ -6,7 +6,11 @@ import WebSocketManager from '@/websocket/WebSocketManager.ts';
 
 /* 每种能力范围（scope，由服务端定义）的引导语与输入框示例；加 scope 时在这里和 i18n 里各加一项 */
 const SCOPE_TEXT_KEYS = {
-  schedule: { intro: 'aiAssistant.schedule.intro', placeholder: 'aiAssistant.schedule.placeholder' },
+  schedule: {
+    intro: 'aiAssistant.schedule.intro',
+    examples: 'aiAssistant.schedule.examples',
+    placeholder: 'aiAssistant.schedule.placeholder',
+  },
 };
 
 const browserTimeZone = () => {
@@ -57,6 +61,8 @@ export default function useBizAiAssistant(scope) {
     send: t('aiAssistant.send'),
     thinking: t('aiAssistant.thinking'),
     intro: scopeKeys ? t(scopeKeys.intro) : '',
+    /* 一行一句的示例，点了填进输入框 */
+    examples: scopeKeys ? t(scopeKeys.examples).split('\n') : [],
     placeholder: scopeKeys ? t(scopeKeys.placeholder) : '',
     errors: {
       TIMEOUT: t('aiAssistant.errors.TIMEOUT'),

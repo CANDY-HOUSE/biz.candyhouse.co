@@ -7,7 +7,8 @@
     "send": "Send",
     "thinking": "Working…",
     "schedule": {
-      "intro": "Create, view, or cancel schedules in plain words.\nFor example:\n• Unlock the front door tomorrow at 8am\n• Lock every weekday at 10pm\n• Show my schedules\n• Cancel the 8am schedule",
+      "intro": "Create, view, or cancel schedules in plain words.",
+      "examples": "Unlock the front door tomorrow at 8am\nLock every weekday at 10pm\nShow my schedules\nCancel the 8am schedule",
       "placeholder": "e.g. Lock the front door every day at 10pm"
     },
     "errors": {
