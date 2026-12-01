@@ -142,6 +142,7 @@
       "stopping": "Stopping AI…",
       "queued": "AI queued…",
       "noCapacity": "No AI is available right now. Please try again later.",
+      "deviceNoMedia": "The device did not respond, so AI was turned off. Please try again later.",
       "busy": "Another AI session is running. Try again after it ends.",
       "requestFailed": "Could not update the AI session. Try again."
     },

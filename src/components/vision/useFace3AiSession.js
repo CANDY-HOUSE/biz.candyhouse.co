@@ -8,6 +8,8 @@ import { biz3utils } from '@/utils/biz3utils';
 const TRANSITION_RECHECK_MS = 45000;
 const EMPTY = {};
 const PHASE_RANK = { PREPARING: 0, STOPPING: 2, ENDED: 3 };
+/* 会话因这些原因结束时提示：排队超时（AI 名额已满）、设备没有应答（AI 收不到门口画面） */
+const NOTIFIED_END_REASONS = new Set(['no_capacity', 'BRIDGE_MEDIA_TIMEOUT']);
 
 export const isFace3AiActive = (session) => Boolean(session && session.state !== 'ENDED');
 /* 没有空闲的 AI 时会话先排队（state 仍为 PREPARING，reason 为 queued），分到 AI 后才开始启动 */
@@ -119,23 +121,33 @@ export function useFace3AiSession({ accountId, panelDeviceId, liveDeviceId, requ
     };
   }, [devices, onSessionState, request, update, watched]);
 
-  // 排队超时（AI 名额已满）结束时提示一次：只在本页看到它从未结束变为结束时提示，打开页面时已结束的不提示。
+  /* 只看本页亲眼看到的阶段变化（同一会话前后两次），打开页面时已经是这个状态的不处理：
+     - 排队结束、分到 AI 开始启动：再唤醒一次设备。唤醒只在点开关时做过，排队几分钟后设备可能已不再应答，
+       Bridge 连不上设备，AI 拿不到门口画面会以 BRIDGE_MEDIA_TIMEOUT 结束。
+     - 以 NOTIFIED_END_REASONS 里的原因结束：提示一次。 */
   const previousSessions = useRef(EMPTY);
   useEffect(() => {
     const before = previousSessions.current;
     previousSessions.current = sessions;
     Object.entries(sessions).forEach(([deviceId, session]) => {
       const earlier = before[deviceId];
-      if (
-        session?.state === 'ENDED' &&
-        session.reason === 'no_capacity' &&
-        earlier?.sessionId === session.sessionId &&
-        earlier.state !== 'ENDED'
-      ) {
-        onError('no_capacity');
+      if (!session || earlier?.sessionId !== session.sessionId) return;
+      if (isFace3AiQueued(earlier) && session.state === 'PREPARING' && !isFace3AiQueued(session)) {
+        const signal = scope.lifetime?.signal;
+        if (!signal || signal.aborted) return;
+        wake(deviceId, signal).then(
+          (awakened) => {
+            if (!awakened.success && !signal.aborted) onError(awakened.message);
+          },
+          (error) => {
+            if (!signal.aborted) onError(error.message);
+          }
+        );
+      } else if (session.state === 'ENDED' && earlier.state !== 'ENDED' && NOTIFIED_END_REASONS.has(session.reason)) {
+        onError(session.reason);
       }
     });
-  }, [onError, sessions]);
+  }, [onError, scope, sessions, wake]);
 
   // 过渡态补查：会话状态每变一次就重新计时，所以只在 45 秒内没有任何变化时才查。
   useEffect(() => {

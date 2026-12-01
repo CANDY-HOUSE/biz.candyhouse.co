@@ -142,6 +142,7 @@
       "stopping": "正在停止 AI…",
       "queued": "AI 排队中…",
       "noCapacity": "AI 名额已满，请稍后再试。",
+      "deviceNoMedia": "设备没有响应，AI 已关闭，请稍后再试。",
       "busy": "已有 AI 会话在运行，请在会话结束后重试。",
       "requestFailed": "更新 AI 会话失败，请重试。"
     },
