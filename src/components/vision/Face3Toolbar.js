@@ -46,9 +46,9 @@ const VideoCallLineIcon = () => (
   </LineIcon>
 );
 
-/** AI：数字机器人头像（天线、圆角头、两侧耳朵、竖线眼睛、一字嘴） */
-const AiBotLineIcon = () => (
-  <LineIcon>
+/** AI：数字机器人头像（天线、圆角头、两侧耳朵、竖线眼睛、一字嘴）。文字代聊里 AI 的头像也用它 */
+export const AiBotLineIcon = (props) => (
+  <LineIcon {...props}>
     <circle cx="12" cy="2.75" r="1" />
     <path d="M12 3.75V6" />
     <rect x="4.5" y="6" width="15" height="12.5" rx="3.5" />

@@ -148,6 +148,8 @@
     "aiChat": {
       "title": "Text relay",
       "ai": "AI",
+      "visitor": "Visitor",
+      "me": "Me",
       "placeholder": "Type what the AI should say",
       "start": "Start chat",
       "starting": "Connecting to the AI…",

@@ -1,11 +1,14 @@
-import React, { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { Fragment, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
-import { alpha, Box, Button, CircularProgress, IconButton, TextField, Typography } from '@mui/material';
+import { alpha, Avatar, Box, Button, CircularProgress, IconButton, TextField, Typography } from '@mui/material';
 import SendRoundedIcon from '@mui/icons-material/SendRounded';
 import ErrorOutlineRoundedIcon from '@mui/icons-material/ErrorOutlineRounded';
+import PersonOutlineRoundedIcon from '@mui/icons-material/PersonOutlineRounded';
 import { useTranslation } from 'react-i18next';
 import { ios } from '@/theme/appHomeStyle';
+import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { AI_SAY_MAX_CHARS, countChars } from './useFace3AiChat';
+import { AiBotLineIcon } from './Face3Toolbar';
 
 /* 发送失败的原因 → 文案。没列出的（网络、超时等）一律按发送失败 */
 const SAY_ERROR_TEXT = {
@@ -59,7 +62,7 @@ const limitChars = (value) => {
   return chars.length > AI_SAY_MAX_CHARS ? chars.slice(0, AI_SAY_MAX_CHARS).join('') : value;
 };
 
-/* 气泡：右边是主人（主题色），左边是访客（灰）和 AI（浅主题色）。只有 AI 的气泡上方带「AI」标签 */
+/* 气泡：右边是主人（主题色），左边是访客（灰）和 AI（浅主题色）。每句都带头像，见 ChatAvatar */
 const BUBBLE_STYLE = {
   /* 主题色底配白字，与详情页「观看实时画面」按钮一致（主题默认的 contrastText 是深色） */
   owner: { bgcolor: 'primary.main', color: 'common.white' },
@@ -67,7 +70,47 @@ const BUBBLE_STYLE = {
   ai: { bgcolor: (theme) => alpha(theme.palette.primary.main, 0.12), color: 'text.primary' },
 };
 
-function Bubble({ message, onResend }) {
+const AVATAR_SIZE = 30;
+/* 主人自己的头像沿用 App 里账号头像的样式（灰色渐变 + 名字首字母，深浅色下都一样） */
+const OWNER_AVATAR_BG = 'linear-gradient(180deg, #A5ABB8 0%, #858994 100%)';
+
+/** 头像：AI 是主题色机器人（与工具栏 AI 开关同一个图标），访客是普通的默认头像（淡灰），主人是账号头像（没有名字时用人形） */
+function ChatAvatar({ role, initial }) {
+  const { t } = useTranslation();
+  const base = { width: AVATAR_SIZE, height: AVATAR_SIZE, flexShrink: 0 };
+  if (role === 'ai') {
+    return (
+      <Avatar
+        role="img"
+        aria-label={t('face3.aiChat.ai')}
+        sx={{ ...base, bgcolor: 'primary.main', color: 'common.white' }}
+      >
+        <AiBotLineIcon sx={{ fontSize: 20 }} />
+      </Avatar>
+    );
+  }
+  if (role === 'owner') {
+    return (
+      <Avatar
+        role="img"
+        aria-label={t('face3.aiChat.me')}
+        sx={{ ...base, background: OWNER_AVATAR_BG, color: 'common.white', fontSize: 14, fontWeight: 600 }}
+      >
+        {initial || <PersonOutlineRoundedIcon sx={{ fontSize: 20 }} />}
+      </Avatar>
+    );
+  }
+  /* 不放内容：MUI 默认画一个实心人形，即普通头像；颜色尽量淡 */
+  return (
+    <Avatar
+      role="img"
+      aria-label={t('face3.aiChat.visitor')}
+      sx={{ ...base, bgcolor: 'grey.200', color: 'grey.400' }}
+    />
+  );
+}
+
+function Bubble({ message, ownerInitial, onResend }) {
   const { t } = useTranslation();
   const mine = message.role === 'owner';
   const ai = message.role === 'ai';
@@ -76,30 +119,17 @@ function Bubble({ message, onResend }) {
   const cut = ai && message.interrupted;
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: mine ? 'flex-end' : 'flex-start' }}>
-      {ai && (
-        <Typography
-          component="span"
-          sx={{
-            mb: 0.5,
-            ml: 0.5,
-            px: 0.75,
-            borderRadius: '4px',
-            bgcolor: 'primary.main',
-            color: 'common.white',
-            fontSize: 11,
-            fontWeight: 600,
-            lineHeight: '18px',
-          }}
-        >
-          {t('face3.aiChat.ai')}
-        </Typography>
-      )}
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, maxWidth: '85%' }}>
+      <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 0.75, maxWidth: '85%' }}>
+        {!mine && <ChatAvatar role={message.role} />}
         {mine && message.status === 'sending' && (
-          <CircularProgress size={14} aria-label={t('face3.aiChat.sending')} sx={{ flexShrink: 0 }} />
+          <CircularProgress
+            size={14}
+            aria-label={t('face3.aiChat.sending')}
+            sx={{ flexShrink: 0, alignSelf: 'center' }}
+          />
         )}
         {mine && message.status === 'failed' && (
-          <ErrorOutlineRoundedIcon color="error" sx={{ fontSize: 18, flexShrink: 0 }} />
+          <ErrorOutlineRoundedIcon color="error" sx={{ fontSize: 18, flexShrink: 0, alignSelf: 'center' }} />
         )}
         <Box
           sx={{
@@ -118,9 +148,11 @@ function Bubble({ message, onResend }) {
           {message.text}
           {(pending || cut) && '…'}
         </Box>
+        {mine && <ChatAvatar role="owner" initial={ownerInitial} />}
       </Box>
       {mine && message.status === 'failed' && (
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mt: 0.25 }}>
+        /* 右边让出头像的宽度，与气泡对齐 */
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mt: 0.25, mr: 4.5 }}>
           <Typography sx={{ fontSize: 12, color: 'error.main' }}>
             {t(SAY_ERROR_TEXT[message.reason] || 'face3.aiChat.errFailed')}
           </Typography>
@@ -160,6 +192,36 @@ export default function Face3AiChat({
   onStart,
 }) {
   const { t, i18n } = useTranslation();
+  /* 主人头像用账号名字（没读到资料时用登录邮箱）的首字母；匿名或都取不到时用人形图标 */
+  const { gManageEmployee, gStripe, gAuth } = useContext(GlobalStateContext);
+  const anonymous = Boolean(gStripe?.customerInfo?.isAnonymous);
+  const profile = gManageEmployee?.currentUserProfile || {};
+  const profileName = profile.name || profile.email || '';
+  const [loginEmail, setLoginEmail] = useState('');
+  const askedLogin = useRef(false);
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  useEffect(() => {
+    /* 每次挂载最多问一次登录信息，取不到就一直用人形图标 */
+    if (anonymous || profileName || askedLogin.current || !gAuth?.currentUserInfo) return;
+    askedLogin.current = true;
+    gAuth
+      .currentUserInfo()
+      .then((info) => {
+        if (mounted.current) setLoginEmail(info?.attributes?.email || '');
+      })
+      .catch(() => {});
+  }, [anonymous, profileName, gAuth]);
+  const ownerInitial = anonymous
+    ? ''
+    : String(profileName || loginEmail)
+        .charAt(0)
+        .toUpperCase();
   const [draft, setDraft] = useState('');
   const listRef = useRef(null);
   const ready = status === 'ready';
@@ -271,7 +333,7 @@ export default function Face3AiChat({
                 {timeLabel(message.at, i18n.language)}
               </Typography>
             )}
-            <Bubble message={message} onResend={onResend} />
+            <Bubble message={message} ownerInitial={ownerInitial} onResend={onResend} />
           </Fragment>
         ))}
       </Box>

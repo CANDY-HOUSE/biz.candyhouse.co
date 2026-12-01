@@ -148,6 +148,8 @@
     "aiChat": {
       "title": "文字代聊",
       "ai": "AI",
+      "visitor": "访客",
+      "me": "我",
       "placeholder": "输入要让 AI 说的话",
       "start": "开始聊天",
       "starting": "正在连接 AI…",

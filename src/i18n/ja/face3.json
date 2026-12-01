@@ -148,6 +148,8 @@
     "aiChat": {
       "title": "テキスト代理会話",
       "ai": "AI",
+      "visitor": "訪問者",
+      "me": "自分",
       "placeholder": "AIに話してほしい内容を入力",
       "start": "チャットを開始",
       "starting": "AIに接続中…",
