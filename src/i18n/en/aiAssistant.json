@@ -1,0 +1,22 @@
+{
+  "aiAssistant": {
+    "open": "Open AI assistant",
+    "title": "AI assistant",
+    "newChat": "New conversation",
+    "close": "Close",
+    "send": "Send",
+    "thinking": "Working…",
+    "schedule": {
+      "intro": "Create, view, or cancel schedules in plain words.\nFor example:\n• Unlock the front door tomorrow at 8am\n• Lock every weekday at 10pm\n• Show my schedules\n• Cancel the 8am schedule",
+      "placeholder": "e.g. Lock the front door every day at 10pm"
+    },
+    "errors": {
+      "TIMEOUT": "No response. Please check Schedules for the result and try again if needed.",
+      "SEND_FAILED": "Could not send. Please check your connection and try again.",
+      "TEXT_TOO_LONG": "The message is too long. Please keep it within 500 characters.",
+      "UNAUTHORIZED": "Your sign-in could not be confirmed. Please sign in again.",
+      "INVALID_REQUEST": "The message could not be processed. Please try again.",
+      "INTERNAL_ERROR": "Something went wrong. Please try again later."
+    }
+  }
+}

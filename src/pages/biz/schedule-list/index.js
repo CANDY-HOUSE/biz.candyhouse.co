@@ -9,6 +9,8 @@ import { PcPage, PcRow, PcSection } from '@/components/PcGrouped';
 import { ios } from '@/theme/appHomeStyle';
 import CircularProgress from '@mui/material/CircularProgress';
 import { useContext, useEffect } from 'react';
+import AiAssistant from '@/components/ai-assistant';
+import useBizAiAssistant from '@hooks/useBizAiAssistant';
 
 const formatActionText = (action = '') => {
   const raw = String(action).trim();
@@ -30,6 +32,7 @@ const actionIcons = {
 const ScheduleList = () => {
   const { gStripe, gSchedule } = useContext(GlobalStateContext);
   const { t } = useTranslation();
+  const aiAssistant = useBizAiAssistant('schedule');
 
   useEffect(() => {
     gSchedule.getScheduleList();
@@ -103,6 +106,8 @@ const ScheduleList = () => {
           );
         })}
       </PcSection>
+      {/* 服务端建好或取消任务后会主动推送列表；推送没到（如连接未登记）时，收到回复后再拉一次兜底 */}
+      <AiAssistant {...aiAssistant} onReply={() => gSchedule.getScheduleList()} />
     </PcPage>
   );
 };

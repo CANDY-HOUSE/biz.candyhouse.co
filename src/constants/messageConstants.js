@@ -19,6 +19,7 @@ export const ACTION_TYPES = {
   BIZ3_IR_REMOTE: 'biz3IRRemote',
   BIZ3_SCHEDULE: 'biz3Schedule',
   BIZ3_FACE3_QR: 'biz3Face3Qr',
+  BIZ3_AI_CHAT: 'biz3AiChat',
 };
 
 export const STATUS_TYPES = {

@@ -1,0 +1,22 @@
+{
+  "aiAssistant": {
+    "open": "開啟 AI 助理",
+    "title": "AI 助理",
+    "newChat": "新對話",
+    "close": "關閉",
+    "send": "傳送",
+    "thinking": "處理中…",
+    "schedule": {
+      "intro": "用文字即可建立、查看或取消預約。\n例如：\n・明天早上 8 點開玄關的鎖\n・每個工作日 22 點上鎖\n・看看我的預約\n・取消 8 點的那個預約",
+      "placeholder": "例如：每天 22 點幫玄關上鎖"
+    },
+    "errors": {
+      "TIMEOUT": "暫無回覆。請在預約列表中確認結果，如有需要再試一次。",
+      "SEND_FAILED": "傳送失敗，請檢查網路連線後重試。",
+      "TEXT_TOO_LONG": "訊息太長，請控制在 500 字以內。",
+      "UNAUTHORIZED": "無法確認登入狀態，請重新登入。",
+      "INVALID_REQUEST": "無法處理此訊息，請重試。",
+      "INTERNAL_ERROR": "處理失敗，請稍後再試。"
+    }
+  }
+}

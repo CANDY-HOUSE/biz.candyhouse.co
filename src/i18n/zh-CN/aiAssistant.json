@@ -1,0 +1,22 @@
+{
+  "aiAssistant": {
+    "open": "打开 AI 助手",
+    "title": "AI 助手",
+    "newChat": "新对话",
+    "close": "关闭",
+    "send": "发送",
+    "thinking": "处理中…",
+    "schedule": {
+      "intro": "用文字即可创建、查看或取消预约。\n例如：\n・明天早上 8 点开玄关的锁\n・每个工作日 22 点上锁\n・看看我的预约\n・取消 8 点的那个预约",
+      "placeholder": "例如：每天 22 点给玄关上锁"
+    },
+    "errors": {
+      "TIMEOUT": "暂无回复。请在预约列表中确认结果，如有需要再试一次。",
+      "SEND_FAILED": "发送失败，请检查网络连接后重试。",
+      "TEXT_TOO_LONG": "消息太长，请控制在 500 字以内。",
+      "UNAUTHORIZED": "无法确认登录状态，请重新登录。",
+      "INVALID_REQUEST": "无法处理该消息，请重试。",
+      "INTERNAL_ERROR": "处理失败，请稍后再试。"
+    }
+  }
+}
