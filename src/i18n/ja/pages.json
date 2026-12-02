@@ -26,7 +26,6 @@
         "ModifyGuestKeyTag": "ゲストキー名の変更",
         "AddDeviceKeyByScan": "デバイスの鍵",
         "AddDeviceKeyByScanHint": "セサミアプリでQRコードをスキャンしてくださいませ",
-        "AddKeyByScan": "デバイスの鍵",
         "MatterPairingHint": "Matterペアリングモードに入りました。15分以内にMatterペアリングを完了してくださいませ。万が一失敗した場合は、このページに戻ってきて再度Matterペアリングモードに入ってくださいませ",
         "DeviceModel": "機種",
         "WiFiSSID": "WiFi SSID",

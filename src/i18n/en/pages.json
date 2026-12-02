@@ -26,7 +26,6 @@
         "ModifyGuestKeyTag": "Rename the Guest Key",
         "AddDeviceKeyByScan": "Key of the device",
         "AddDeviceKeyByScanHint": "Scan the QR code with Sesame app",
-        "AddKeyByScan": "Key of the device",
         "MatterPairingHint": "Hub3 has entered Matter Pairing Mode. Please complete the Matter Pairing within 15 minutes. If the setup fails, please return to this page to re-enter Matter Pairing Mode.",
         "DeviceModel": "Model",
         "WiFiSSID": "WiFi SSID",

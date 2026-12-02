@@ -159,7 +159,7 @@ export const ROUTES = [
   { path: P.deviceSetting.legacyIndex, access: 'always', nativeTheme: true, legacy: true },
   { path: P.deviceSetting.user, access: 'always', nativeTheme: true },
   { path: P.deviceSetting.rename, access: 'always', nativeTheme: true, appHeader: true },
-  { path: P.deviceSetting.share, access: 'always', nativeTheme: true },
+  { path: P.deviceSetting.share, access: 'always', nativeTheme: true, grouped: true, noAiAssistant: true },
   { path: P.deviceSetting.batteryTrend, access: 'always', nativeTheme: true },
   { path: P.deviceSetting.factoryInfo, access: 'always', nativeTheme: true, grouped: true },
   { path: P.deviceSetting.hub3ProDiag, access: 'always', nativeTheme: true },

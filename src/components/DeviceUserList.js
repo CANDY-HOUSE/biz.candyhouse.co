@@ -21,7 +21,7 @@ function DeviceUserSelection({ users, ...props }) {
 }
 
 export default function DeviceUserList({ deviceUUID: propDeviceUUID, defaultManageMode = false }) {
-  const { gManageGroup, gStripe, gMediaType, setCustomModalOpen, setModalContent, gManageEmployee, gManageDevice } =
+  const { gManageGroup, gStripe, setCustomModalOpen, setModalContent, gManageEmployee, gManageDevice } =
     useContext(GlobalStateContext);
   const [users, setUsers] = useState([]);
   const [searchParams] = useSettingsSearchParams();
@@ -237,8 +237,7 @@ export default function DeviceUserList({ deviceUUID: propDeviceUUID, defaultMana
       <MobileQRCodeDialog
         open={qrDialog.open}
         qrCodeUrl={qrDialog.url}
-        isMobile={gMediaType.isMobile}
-        title={`${currentDevice?.deviceName}${t('pages.sesameAccessControlDevice.index.AddDeviceKeyByScan')}`}
+        title={t('pages.sesameAccessControlDevice.index.AddDeviceKeyByScan')}
         subtitle={t('pages.sesameAccessControlDevice.index.AddDeviceKeyByScanHint')}
         userName={currentDevice?.deviceName}
         onEncryptChange={handleQRCodeSecureChange}

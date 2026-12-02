@@ -635,7 +635,6 @@ const ExistingWifiModule = () => {
         }}
         open={matterInfo.qrCode}
         qrCodeUrl={matterInfo.qrCode}
-        isMobile={gMediaType.isMobile}
         userName={matterInfo.manualCode}
         title={`${t('pages.sesameAccessControlDevice.index.MatterPairingHint')}`}
         subtitle=" "

@@ -1,14 +1,15 @@
 import BackButton from '@/components/BackButton';
 import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
-import { Box, FormControl, Select, MenuItem } from '@mui/material';
+import { Box, ListItem, ListItemText, Select, MenuItem } from '@mui/material';
+import { ios } from '@/theme/appHomeStyle';
 import MobileQRCodeDialog from './MobileQRCodeDialog';
 import { biz3utils } from '@/utils/biz3utils';
 import { useTranslation } from 'react-i18next';
 import { useSettingsBack, useSettingsSearchParams } from '@/components/settingsSubPage';
 
 const MobileDeviceShareQRCode = () => {
-  const { gMediaType, gManageGroup, gStripe, gManageDevice } = useContext(GlobalStateContext);
+  const { gManageGroup, gStripe, gManageDevice } = useContext(GlobalStateContext);
   const [searchParams] = useSettingsSearchParams();
   const deviceUUID = searchParams.get('deviceUUID');
   const deviceName = searchParams.get('deviceName');
@@ -118,59 +119,39 @@ const MobileDeviceShareQRCode = () => {
     setIsQRCodeSecure(event.target.checked);
   }, []);
 
-  return selectedRole === undefined ? (
-    <></>
-  ) : (
-    <Box
-      sx={{
-        width: '100%',
-        bgcolor: 'background.paper',
-        position: 'relative',
-        height: '100vh',
-      }}
-    >
+  if (selectedRole === undefined) return null;
+  return (
+    <Box sx={{ width: '100%', minHeight: '100vh', bgcolor: ios.background }}>
       {!gStripe.isFromApp && (
         <Box sx={{ display: 'flex', alignItems: 'center', pt: 1, pl: 2 }}>
           <BackButton onClick={() => back()} disableRipple />
         </Box>
       )}
       <MobileQRCodeDialog
-        open={true}
         qrCodeUrl={dataURL}
-        isMobile={gMediaType.isMobile}
         userName={deviceName}
         fullScreen
-        title={`${deviceName} ${t('pages.sesameAccessControlDevice.index.AddKeyByScan')}`}
+        title={t('pages.sesameAccessControlDevice.index.AddDeviceKeyByScan')}
         onEncryptChange={handleQRCodeSecureChange}
-      />
-      <Box
-        sx={{
-          position: 'absolute',
-          top: 50,
-          left: 0,
-          right: 0,
-          zIndex: 1500,
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-        }}
       >
-        <Box
-          sx={{
-            p: 2,
-          }}
-        >
-          <FormControl fullWidth>
-            <Select variant="standard" value={selectedRole} disableUnderline onChange={handleRoleChange}>
-              {roleOptions.map((option) => (
-                <MenuItem key={option.value} value={option.value}>
-                  {option.label}
-                </MenuItem>
-              ))}
-            </Select>
-          </FormControl>
-        </Box>
-      </Box>
+        {/* 分享哪一级的钥匙：只能选自己这一级和更低的 */}
+        <ListItem>
+          <ListItemText primary={t('deviceMember.permission')} />
+          <Select
+            variant="standard"
+            disableUnderline
+            value={selectedRole}
+            onChange={handleRoleChange}
+            sx={{ fontSize: 17, color: ios.secondaryLabel, '& .MuiSelect-select': { py: 0, textAlign: 'right' } }}
+          >
+            {roleOptions.map((option) => (
+              <MenuItem key={option.value} value={option.value}>
+                {option.label}
+              </MenuItem>
+            ))}
+          </Select>
+        </ListItem>
+      </MobileQRCodeDialog>
     </Box>
   );
 };

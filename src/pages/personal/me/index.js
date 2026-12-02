@@ -28,7 +28,7 @@ const rowSx = {
 };
 
 const Me = () => {
-  const { gStripe, gManageEmployee, gMediaType } = useContext(GlobalStateContext);
+  const { gStripe, gManageEmployee } = useContext(GlobalStateContext);
   const navigate = useNavigate();
   const [currentUserInfo, setCurrentUserInfo] = useState({});
   const [dataURL, setDataURL] = useState('');
@@ -98,7 +98,6 @@ const Me = () => {
     <MobileQRCodeDialog
       open={qrDialogOpen}
       qrCodeUrl={dataURL}
-      isMobile={gMediaType.isMobile}
       userName={currentUserInfo.name || gStripe.customerInfo.employeeName}
       onClose={() => setQrDialogOpen(false)}
     />

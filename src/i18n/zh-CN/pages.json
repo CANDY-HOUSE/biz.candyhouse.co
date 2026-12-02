@@ -26,7 +26,6 @@
         "ModifyGuestKeyTag": "命名客人钥匙",
         "AddDeviceKeyByScan": "设备的钥匙",
         "AddDeviceKeyByScanHint": "用 芝麻app 扫描钥匙二维码",
-        "AddKeyByScan": "设备的钥匙",
         "MatterPairingHint": "已进入Matter配网模式，请于15分钟内完成配网，万一失败 请重新进入此页以重新进入Matter配网模式",
         "DeviceModel": "机种",
         "WiFiSSID": "WiFi SSID",

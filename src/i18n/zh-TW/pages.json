@@ -26,7 +26,6 @@
         "ModifyGuestKeyTag": "更改訪客鑰匙名稱",
         "AddDeviceKeyByScan": "設備的鑰匙",
         "AddDeviceKeyByScanHint": "用 芝麻app 掃描鑰匙 QR Code",
-        "AddKeyByScan": "設備的鑰匙",
         "MatterPairingHint": "已進入Matter配網模式，請於15分鐘內完成配網，萬一失敗 請重新進入此頁以重新進入Matter配網模式",
         "DeviceModel": "機種",
         "WiFiSSID": "WiFi SSID",
