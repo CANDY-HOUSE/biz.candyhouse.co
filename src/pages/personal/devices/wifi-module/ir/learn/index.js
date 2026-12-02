@@ -1,8 +1,7 @@
 import PageHeader, { pageHeaderTitleStyle } from '@/components/PageHeader';
 import React, { useState, useEffect, useContext, useCallback, useMemo } from 'react';
-import { Card, CardContent, Box, Typography, IconButton, Paper, Alert, CircularProgress } from '@mui/material';
+import { Card, CardContent, Box, Typography, IconButton, Alert, CircularProgress } from '@mui/material';
 import { SignalWifiConnectedNoInternet4Rounded } from '@mui/icons-material';
-import HighlightOffRoundedIcon from '@mui/icons-material/HighlightOffRounded';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { useRemoteCtrl } from '@/api/useRemoteCtrl.js';
@@ -17,6 +16,8 @@ import { useRemoteKeys } from '../hooks/useRemoteKeys.js';
 import { useIrLearning } from '../hooks/useIrLearning.js';
 import { useKeyEditMenu } from '../components/KeyEditMenu.js';
 import LearnKeyCell from '../components/LearnKeyCell.js';
+import KeyTile from '../components/KeyTile.js';
+import RemoteHeaderActions from '../components/RemoteHeaderActions.js';
 import KeyHints from '../components/KeyHints.js';
 import { mergeRemoteKeys } from '../utils/remoteKeys.js';
 import { illustrationSx } from '@/theme/appHomeStyle';
@@ -320,10 +321,9 @@ const RemoteLearn = () => {
   };
 
   const renderIRCodeGrid = () => (
-    <Box sx={{ px: 1, padding: 0, pb: 2 }} data-ir-grid="true">
+    <Box sx={{ px: 2, pt: 1, pb: 2 }} data-ir-grid="true">
       <SortableKeyGrid
         items={orderedIrCodes}
-        cellHeight={140}
         onReorder={handleReorder}
         onLongPress={openMenu}
         trailing={
@@ -331,56 +331,7 @@ const RemoteLearn = () => {
             <LearnKeyCell learning={isLearnMode} onClick={toggleLearnMode} showGuide={irCodes.length > 0} />
           ) : null
         }
-        renderItem={(item) => (
-          <Paper
-            elevation={0}
-            sx={{
-              height: '100%',
-              backgroundColor: 'transparent',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              cursor: 'pointer',
-              position: 'relative',
-              borderRadius: 0,
-              transition: 'opacity 0.2s, background-color 0.2s',
-              userSelect: 'none',
-              WebkitUserSelect: 'none',
-              WebkitTouchCallout: 'none',
-              WebkitUserDrag: 'none',
-              WebkitTapHighlightColor: 'transparent',
-              touchAction: 'manipulation',
-              '&:active': {
-                opacity: 0.3,
-              },
-            }}
-            onClick={() => handleEmitIRCode(item.irCode)}
-          >
-            <Typography
-              variant="body2"
-              sx={{
-                textAlign: 'center',
-                fontSize: { xs: '1rem', sm: '1.2rem' },
-                lineHeight: 1.2,
-                fontWeight: 'normal',
-                maxWidth: '100%',
-                boxSizing: 'border-box',
-                px: 1,
-                overflowWrap: 'anywhere',
-                display: '-webkit-box',
-                WebkitLineClamp: 3,
-                WebkitBoxOrient: 'vertical',
-                overflow: 'hidden',
-                mb: 0.5,
-                pointerEvents: 'none',
-                whiteSpace: 'pre-line',
-              }}
-            >
-              {item.title}
-            </Typography>
-          </Paper>
-        )}
+        renderItem={(item) => <KeyTile label={item.title} onClick={() => handleEmitIRCode(item.irCode)} />}
       />
       <KeyHints show={irCodes.length > 0} />
     </Box>
@@ -467,15 +418,7 @@ const RemoteLearn = () => {
               }}
             />
           }
-          action={
-            <>
-              {canLearn && isLearnMode && (
-                <IconButton onClick={toggleLearnMode}>
-                  <HighlightOffRoundedIcon />
-                </IconButton>
-              )}
-            </>
-          }
+          action={<RemoteHeaderActions onExitLearn={canLearn && isLearnMode ? toggleLearnMode : undefined} />}
         />
         <Box
           sx={{

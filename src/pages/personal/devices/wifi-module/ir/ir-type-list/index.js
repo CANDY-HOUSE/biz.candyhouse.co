@@ -2,9 +2,8 @@ import PageHeader from '@/components/PageHeader';
 import { useRemotePageFrame } from '../hooks/useRemotePageFrame.js';
 // /biz/ir/ir-type-list/index.js
 import React, { useContext } from 'react';
-import { Box, Card, CardContent, IconButton, List, ListItem, Typography } from '@mui/material';
+import { Card, CardContent, List } from '@mui/material';
 import { useNavigate, useSearchParams, createSearchParams } from 'react-router-dom';
-import KeyboardArrowRightIcon from '@mui/icons-material/KeyboardArrowRight';
 import { useTranslation } from 'react-i18next';
 import { SvgAir, SvgFan, SvgLearn, SvgLight, SvgTV } from '@assets/svg/ir/svgIR';
 // 新增品类暂用 MUI 自带图标（已是项目依赖，Apache-2.0）；待设计出图后替换为 png_*.png
@@ -22,6 +21,8 @@ import { deleteSearchCache } from '../utils/remoteListCache.js';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { PATHS } from '@/routes/manifest';
 import { ios } from '@/theme/appHomeStyle';
+import { settingsHeaderSx } from '@/components/SettingsGroup';
+import RemoteListRow, { remoteListCardSx } from '../components/RemoteListRow.js';
 
 export default function IrTypeList() {
   const navigate = useNavigate();
@@ -140,49 +141,26 @@ export default function IrTypeList() {
     });
   };
 
-  const listItemStyle = {
-    display: 'flex',
-    alignItems: 'center',
-    px: 2,
-    py: 2,
-    borderBottom: `1px solid ${ios.line}`,
-    cursor: 'pointer',
-    '&:hover': {
-      backgroundColor: ios.pressed,
-    },
-    '&:last-child': {
-      borderBottom: 'none',
-    },
-  };
+  /* 一行一个品类。「学习」是另一种做法（自己录按键），单独一张卡片放最前 */
+  const renderType = (type) => (
+    <RemoteListRow key={type.id} icon={type.icon} title={type.name} onClick={() => handleTypeSelect(type)} />
+  );
+  const cardSx = remoteListCardSx(true);
+  const [learn, ...categories] = irTypes;
 
   return (
-    <Card sx={{ height: '100dvh', display: 'flex', flexDirection: 'column', ...frameSx }}>
+    <Card sx={{ height: '100dvh', display: 'flex', flexDirection: 'column', ...frameSx, bgcolor: ios.background }}>
       <PageHeader
+        sx={settingsHeaderSx}
         onBack={showBack ? goBack : undefined}
         title={t('remoteControl.selectType', 'リモコンタイプを選択')}
       />
-      <CardContent sx={{ flex: 1, minHeight: 0, overflowY: 'auto', ...scrollSx, ...contentSx }}>
-        <List disablePadding>
-          {irTypes.map((type, _index) => (
-            <ListItem key={type.id} sx={listItemStyle} onClick={() => handleTypeSelect(type)}>
-              <Box sx={{ mr: 2, display: 'flex', alignItems: 'center' }}>{type.icon}</Box>
-              <Box sx={{ flex: 1 }}>
-                <Typography variant="body1" sx={{ fontWeight: 500 }}>
-                  {type.name}
-                </Typography>
-              </Box>
-
-              <IconButton
-                sx={{
-                  p: 1,
-                  color: 'text.secondary',
-                  pointerEvents: 'none',
-                }}
-              >
-                <KeyboardArrowRightIcon />
-              </IconButton>
-            </ListItem>
-          ))}
+      <CardContent sx={{ flex: 1, minHeight: 0, overflowY: 'auto', ...scrollSx, ...contentSx, pt: '8px' }}>
+        <List disablePadding sx={{ ...cardSx, mb: '24px' }}>
+          {renderType(learn)}
+        </List>
+        <List disablePadding sx={cardSx}>
+          {categories.map(renderType)}
         </List>
       </CardContent>
     </Card>

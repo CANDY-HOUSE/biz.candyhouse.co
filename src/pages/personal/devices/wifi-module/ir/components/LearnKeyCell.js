@@ -7,6 +7,7 @@ import HelpOutlineRoundedIcon from '@mui/icons-material/HelpOutlineRounded';
 import { useTranslation } from 'react-i18next';
 import irLearnImage from '@/assets/svg/ir/png_ir_match.png';
 import { illustrationSx } from '@/theme/appHomeStyle';
+import { KEY_RADIUS } from './KeyTile.js';
 
 const pulse = keyframes`
   0% { box-shadow: 0 0 0 0 rgba(229, 72, 77, 0.35); }
@@ -66,7 +67,7 @@ export const LearnGuideDialog = ({ open, onClose }) => {
 };
 
 /**
- * 按键网格最后一格「学习新按键」：点击进入 / 退出学习模式；右上角叹号弹出学习说明图层。
+ * 按键网格最后一格「学习新按键」：虚线框的一格（与实心的按键区分），点击进入 / 退出学习模式；右上角叹号弹出学习说明图层。
  * 点击进入学习时同时弹出说明图层；退出学习模式（无论从哪里退出）时，图层还开着就一并关闭。
  *
  * @param {boolean}  p.learning  是否处于学习模式（显示「退出学习」）
@@ -94,13 +95,16 @@ const LearnKeyCell = ({ learning, onClick, showGuide = true }) => {
       <Box
         role="button"
         onClick={handleClick}
-        sx={{
+        sx={(theme) => ({
           height: '100%',
+          boxSizing: 'border-box',
+          borderRadius: KEY_RADIUS,
+          border: `1.5px dashed ${alpha(learning ? theme.palette.error.main : theme.palette.primary.main, 0.4)}`,
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
-          gap: 1,
+          gap: '4px',
           position: 'relative',
           cursor: 'pointer',
           color: learning ? 'error.main' : 'primary.main',
@@ -108,12 +112,12 @@ const LearnKeyCell = ({ learning, onClick, showGuide = true }) => {
           WebkitUserSelect: 'none',
           WebkitTapHighlightColor: 'transparent',
           '&:active': { opacity: 0.5 },
-        }}
+        })}
       >
         <Box
           sx={(theme) => ({
-            width: 34,
-            height: 34,
+            width: 28,
+            height: 28,
             borderRadius: '50%',
             display: 'grid',
             placeItems: 'center',
@@ -123,9 +127,7 @@ const LearnKeyCell = ({ learning, onClick, showGuide = true }) => {
         >
           {learning ? <CloseRoundedIcon fontSize="small" /> : <AddRoundedIcon />}
         </Box>
-        <Typography
-          sx={{ fontSize: { xs: '0.9rem', sm: '1rem' }, fontWeight: 600, textAlign: 'center', px: 1, lineHeight: 1.2 }}
-        >
+        <Typography sx={{ fontSize: 13, fontWeight: 600, textAlign: 'center', px: 1, lineHeight: 1.2 }}>
           {learning ? t('pages.ir.remote.exitLearn') : t('pages.ir.remote.learnNewKey')}
         </Typography>
         {showGuide && (
@@ -136,7 +138,7 @@ const LearnKeyCell = ({ learning, onClick, showGuide = true }) => {
               e.stopPropagation();
               setGuideOpen(true);
             }}
-            sx={{ position: 'absolute', top: 4, right: 4, color: 'primary.main' }}
+            sx={{ position: 'absolute', top: 0, right: 0, color: 'primary.main' }}
           >
             <HelpOutlineRoundedIcon fontSize="small" />
           </IconButton>

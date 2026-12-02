@@ -1,7 +1,7 @@
 import PageHeader from '@/components/PageHeader';
 import { useRemotePageFrame } from '../hooks/useRemotePageFrame.js';
 import React, { useContext, useState, useMemo, useRef, useEffect, useCallback } from 'react';
-import { Box, Card, CardContent, Typography, List, ListItem, ListItemText, CircularProgress } from '@mui/material';
+import { Box, Card, CardContent, Typography, List, CircularProgress } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams, createSearchParams } from 'react-router-dom';
 import { DataSearch } from '@/components/biz/device/DataSearch.js';
@@ -21,6 +21,9 @@ import {
   isRemoteListVerified,
 } from '../utils/remoteListCache.js';
 import { PATHS } from '@/routes/manifest';
+import { ios } from '@/theme/appHomeStyle';
+import { groupLabelSx, settingsHeaderSx } from '@/components/SettingsGroup';
+import RemoteListRow, { remoteListCardSx } from '../components/RemoteListRow.js';
 
 // 列表和搜索结果都缓存在 IndexedDB（见 remoteListCache.js），只存列表页和遥控器页实际用到的字段
 const slimRemote = ({ code, model, alias, direction }) => ({ code, model, alias, direction });
@@ -377,40 +380,24 @@ export default function RemoteList() {
 
   const renderRemoteItem = useCallback(
     (item, key) => (
-      <ListItem
+      <RemoteListRow
         key={key}
+        title={item.alias || item.model}
+        subtitle={getRemoteSource(item, t)}
         onClick={() => handleItemClick(item)}
-        sx={{
-          py: 0.5,
-          px: 0,
-          cursor: 'pointer',
-          '&:hover': {
-            backgroundColor: 'action.hover',
-          },
-        }}
-      >
-        <ListItemText
-          primary={item.alias || item.model}
-          secondary={getRemoteSource(item, t)}
-          primaryTypographyProps={{
-            fontSize: '0.95rem',
-            color: 'text.primary',
-          }}
-          secondaryTypographyProps={{
-            fontSize: '0.8rem',
-            color: 'text.disabled',
-          }}
-        />
-      </ListItem>
+      />
     ),
     [handleItemClick, t]
   );
+  const cardSx = remoteListCardSx();
+  const pageSx = { height: '100dvh', display: 'flex', flexDirection: 'column', ...frameSx, bgcolor: ios.background };
+  const title = t('pages.ir.remote.selectRemote');
 
   // Loading State
   if (restoring || (isLoading && !hasRestoredFromCache.current)) {
     return (
-      <Card sx={{ height: '100dvh', display: 'flex', flexDirection: 'column', ...frameSx }}>
-        <PageHeader onBack={showBack ? goBack : undefined} title={t('pages.ir.remote.selectRemote')} />
+      <Card sx={pageSx}>
+        <PageHeader sx={settingsHeaderSx} onBack={showBack ? goBack : undefined} title={title} />
         <CardContent sx={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
             <CircularProgress />
@@ -425,8 +412,8 @@ export default function RemoteList() {
 
   // Main Render
   return (
-    <Card sx={{ height: '100dvh', display: 'flex', flexDirection: 'column', ...frameSx }}>
-      <PageHeader onBack={showBack ? goBack : undefined} title={t('pages.ir.remote.selectRemote')} />
+    <Card sx={pageSx}>
+      <PageHeader sx={settingsHeaderSx} onBack={showBack ? goBack : undefined} title={title} />
 
       <CardContent
         sx={{
@@ -441,7 +428,7 @@ export default function RemoteList() {
           pb: '0 !important',
         }}
       >
-        <Box sx={{ mb: 2 }}>
+        <Box sx={{ mb: '12px' }}>
           <DataSearch
             callSearch={handleSearch}
             initialValue={searchTerm}
@@ -450,9 +437,7 @@ export default function RemoteList() {
           />
         </Box>
         {!searchTerm.trim() && (
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 2, fontSize: '0.875rem', lineHeight: 1.4 }}>
-            {t('pages.ir.remote.searchHint')}
-          </Typography>
+          <Typography sx={{ ...groupLabelSx, mb: '12px' }}>{t('pages.ir.remote.searchHint')}</Typography>
         )}
         <Box sx={{ flex: 1, minHeight: 0, display: 'flex', position: 'relative' }}>
           <Box
@@ -460,7 +445,6 @@ export default function RemoteList() {
             sx={{
               flex: 1,
               overflowY: 'auto',
-              pr: isSearchingMode ? 0 : 1,
               minHeight: 0,
               ...scrollSx,
               scrollbarWidth: 'none',
@@ -487,28 +471,18 @@ export default function RemoteList() {
                 </Typography>
               </Box>
             ) : isSearchingMode ? (
-              <List disablePadding>
+              <List disablePadding sx={{ ...cardSx, mb: '24px' }}>
                 {displayData.map((item, index) => renderRemoteItem(item, `search-${item.alias}-${index}`))}
               </List>
             ) : (
               <>
                 {alphabetList.map((letter) => (
-                  <Box key={letter}>
-                    <Typography
-                      ref={(el) => (itemRefs.current[letter] = el)}
-                      sx={{
-                        fontSize: '0.95rem',
-                        fontWeight: 'normal',
-                        color: 'text.primary',
-                        py: 1.0,
-                        px: 0,
-                        mb: 0,
-                      }}
-                    >
+                  <Box key={letter} sx={{ mb: '20px' }}>
+                    <Typography ref={(el) => (itemRefs.current[letter] = el)} sx={{ ...groupLabelSx, pb: '6px' }}>
                       {letter}
                     </Typography>
 
-                    <List disablePadding>
+                    <List disablePadding sx={cardSx}>
                       {groupedData[letter].map((item, _index) =>
                         renderRemoteItem(item, `${letter}-${item.alias}-${item.index}`)
                       )}

@@ -2,21 +2,17 @@ import React, { useRef } from 'react';
 import { Box } from '@mui/material';
 import { DndContext, MouseSensor, TouchSensor, closestCenter, useSensor, useSensors } from '@dnd-kit/core';
 import { SortableContext, useSortable, arrayMove, rectSortingStrategy } from '@dnd-kit/sortable';
+import { KEY_RADIUS } from './KeyTile.js';
 
 const DEFAULT_COLS = 3;
-const DEFAULT_CELL_HEIGHT = 125;
+const DEFAULT_CELL_HEIGHT = 88;
+const DEFAULT_GAP = 10;
 // 长按后手指移动不超过这个距离就松开，算「长按」（弹编辑菜单），否则算拖拽排序
 const LONG_PRESS_MOVE_TOLERANCE = 10;
 // 触屏长按后浏览器还会补发 contextmenu，这段时间内忽略（右键菜单只给鼠标用）
 const TOUCH_CONTEXTMENU_IGNORE_MS = 1500;
 
-const cellBorderSx = (index, count) => ({
-  borderRight: index % DEFAULT_COLS < DEFAULT_COLS - 1 ? '1px solid' : 'none',
-  borderBottom: index + DEFAULT_COLS < count ? '1px solid' : 'none',
-  borderColor: 'divider',
-});
-
-const SortableCell = ({ id, index, count, cellHeight, tiled, suppressClickRef, onContextMenu, children }) => {
+const SortableCell = ({ id, cellHeight, suppressClickRef, onContextMenu, children }) => {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
 
   return (
@@ -43,7 +39,7 @@ const SortableCell = ({ id, index, count, cellHeight, tiled, suppressClickRef, o
         backgroundColor: isDragging ? 'background.paper' : 'transparent',
         boxShadow: isDragging ? 6 : 'none',
         opacity: isDragging ? 0.9 : 1,
-        ...(tiled ? { borderRadius: '18px' } : cellBorderSx(index, count)),
+        borderRadius: KEY_RADIUS,
         userSelect: 'none',
         WebkitUserSelect: 'none',
         WebkitTouchCallout: 'none',
@@ -56,7 +52,7 @@ const SortableCell = ({ id, index, count, cellHeight, tiled, suppressClickRef, o
 };
 
 /**
- * 可拖曳排序的 3 列按键网格（非空调页、空调页、自学习页共用）。
+ * 可拖曳排序的按键网格（各品类的遥控页、空调页、自学习页共用）：一颗颗圆角按键，中间留空隙。
  * 按住约 0.4 秒后：不移动直接松开 = 长按（onLongPress，弹编辑菜单）；按住移动 = 拖拽排序。
  * 鼠标同样按住触发，另外右键也能打开编辑菜单。点按键发码、上下滑动页面都不受影响。
  *
@@ -65,9 +61,9 @@ const SortableCell = ({ id, index, count, cellHeight, tiled, suppressClickRef, o
  * @param {function} onReorder (newIds: string[]) => void
  * @param {function} onLongPress (item) => void  可选
  * @param {React.ReactNode} trailing 可选，固定在最后、不参与排序的一格（「学习新按键」）
- * @param {number} cellHeight 每个格子的高度，默认 125
- * @param {number} gap 可选，格子间距（px）；大于 0 时为卡片式排列，不画分隔线
- * @param {number} cols 可选，列数，默认 3（只在卡片式排列时改列数）
+ * @param {number} cellHeight 每个格子的高度，默认 88
+ * @param {number} gap 格子间距（px），默认 10
+ * @param {number} cols 列数，默认 3
  */
 const SortableKeyGrid = ({
   items,
@@ -76,10 +72,9 @@ const SortableKeyGrid = ({
   onLongPress,
   trailing,
   cellHeight = DEFAULT_CELL_HEIGHT,
-  gap = 0,
+  gap = DEFAULT_GAP,
   cols = DEFAULT_COLS,
 }) => {
-  const tiled = gap > 0;
   const suppressClickRef = useRef(false);
   const lastTouchRef = useRef(0);
   const sensors = useSensors(
@@ -87,7 +82,6 @@ const SortableKeyGrid = ({
     useSensor(TouchSensor, { activationConstraint: { delay: 400, tolerance: 8 } })
   );
   const ids = items.map((item) => item.id);
-  const count = items.length + (trailing ? 1 : 0);
 
   const handleDragStart = () => {
     navigator.vibrate?.(15);
@@ -135,32 +129,18 @@ const SortableKeyGrid = ({
             width: '100%',
           }}
         >
-          {items.map((item, index) => (
+          {items.map((item) => (
             <SortableCell
               key={item.id}
               id={item.id}
-              index={index}
-              count={count}
               cellHeight={cellHeight}
-              tiled={tiled}
               suppressClickRef={suppressClickRef}
               onContextMenu={handleContextMenu(item)}
             >
               {renderItem(item)}
             </SortableCell>
           ))}
-          {trailing && (
-            <Box
-              sx={{
-                height: cellHeight,
-                minWidth: 0,
-                position: 'relative',
-                ...(tiled ? {} : cellBorderSx(items.length, count)),
-              }}
-            >
-              {trailing}
-            </Box>
-          )}
+          {trailing && <Box sx={{ height: cellHeight, minWidth: 0, position: 'relative' }}>{trailing}</Box>}
         </Box>
       </SortableContext>
     </DndContext>

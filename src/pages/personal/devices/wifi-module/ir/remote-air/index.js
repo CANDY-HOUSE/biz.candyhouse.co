@@ -1,10 +1,7 @@
 // src/components/AirConditionerRemote.js
 import React, { useContext, useState, useMemo, useEffect, useCallback } from 'react';
-import { Card, CardContent, Box, Typography, IconButton } from '@mui/material';
-import { alpha } from '@mui/material/styles';
+import { Card, CardContent, Box, Typography } from '@mui/material';
 import { useNavigate, useSearchParams, createSearchParams } from 'react-router-dom';
-import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
-import HighlightOffRoundedIcon from '@mui/icons-material/HighlightOffRounded';
 import { useRemoteCtrl } from '@/api/useRemoteCtrl.js';
 import { HXDParametersSwapper } from '../utils/HXDParametersSwapper';
 import { HXDCommandProcessor } from '../utils/HXDCommandProcessor';
@@ -25,6 +22,9 @@ import { useRemoteKeys } from '../hooks/useRemoteKeys.js';
 import { useIrLearning } from '../hooks/useIrLearning.js';
 import { useKeyEditMenu } from '../components/KeyEditMenu.js';
 import LearnKeyCell from '../components/LearnKeyCell.js';
+import KeyTile from '../components/KeyTile.js';
+import RemoteHeaderActions from '../components/RemoteHeaderActions.js';
+import RemoteFooter from '../components/RemoteFooter.js';
 import KeyHints from '../components/KeyHints.js';
 import { KEY_KIND, mergeRemoteKeys, mapKeyIds } from '../utils/remoteKeys.js';
 import { PATHS } from '@/routes/manifest';
@@ -750,18 +750,10 @@ const RemoteAir = () => {
           />
         }
         action={
-          <>
-            {!hasRemoteSave && (
-              <IconButton onClick={handleSave} sx={{ flexShrink: 0 }}>
-                <CheckCircleOutlineIcon />
-              </IconButton>
-            )}
-            {canLearn && isLearnMode && (
-              <IconButton onClick={toggleLearnMode} sx={{ flexShrink: 0 }}>
-                <HighlightOffRoundedIcon />
-              </IconButton>
-            )}
-          </>
+          <RemoteHeaderActions
+            onSave={hasRemoteSave ? undefined : handleSave}
+            onExitLearn={canLearn && isLearnMode ? toggleLearnMode : undefined}
+          />
         }
       />
 
@@ -816,112 +808,27 @@ const RemoteAir = () => {
               </Typography>
               <SortableKeyGrid
                 items={gridItems}
-                gap={10}
-                cellHeight={88}
                 onReorder={onGridReorder}
                 onLongPress={openMenu}
-                trailing={
-                  canLearn ? (
-                    <Box
-                      sx={(theme) => ({
-                        height: '100%',
-                        boxSizing: 'border-box',
-                        borderRadius: '18px',
-                        border: `1.5px dashed ${alpha(theme.palette.primary.main, 0.4)}`,
-                      })}
-                    >
-                      <LearnKeyCell learning={isLearnMode} onClick={toggleLearnMode} />
-                    </Box>
-                  ) : null
-                }
+                trailing={canLearn ? <LearnKeyCell learning={isLearnMode} onClick={toggleLearnMode} /> : null}
                 renderItem={(item) => (
-                  <Box
+                  <KeyTile
+                    label={item.customName || item.title}
+                    busy={clickedItem === item.id}
                     onClick={() => handleItemClick(item)}
-                    sx={{
-                      height: '100%',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      px: 1,
-                      borderRadius: '18px',
-                      bgcolor: 'action.hover',
-                      cursor: 'pointer',
-                      opacity: clickedItem === item.id ? 0.4 : 1,
-                      transition: 'opacity 0.2s, transform 0.15s ease',
-                      '&:active': { transform: 'scale(0.96)' },
-                    }}
-                  >
-                    <Typography
-                      sx={{
-                        fontSize: 15,
-                        fontWeight: 600,
-                        textAlign: 'center',
-                        lineHeight: 1.25,
-                        overflowWrap: 'anywhere',
-                        display: '-webkit-box',
-                        WebkitLineClamp: 2,
-                        WebkitBoxOrient: 'vertical',
-                        overflow: 'hidden',
-                      }}
-                    >
-                      {item.customName || item.title}
-                    </Typography>
-                  </Box>
+                  />
                 )}
               />
             </>
           )}
-          <Box sx={{ mx: -2 }}>
-            <KeyHints show={orderedItems.length > 0} />
-          </Box>
+          <KeyHints show={orderedItems.length > 0} />
         </Box>
       </CardContent>
-      <Box
-        sx={{
-          flexShrink: 0,
-          width: '100%',
-          pt: 1,
-          pb: 'max(12px, env(safe-area-inset-bottom))',
-          backgroundColor: 'background.paper',
-          display: 'flex',
-          flexDirection: 'column',
-          justifyContent: 'flex-start',
-          alignItems: 'center',
-        }}
-      >
-        {!hasRemoteSave && (
-          <Box
-            sx={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              px: 2,
-              py: 1,
-              cursor: 'pointer',
-              borderTop: '1px solid',
-              borderColor: 'divider',
-              width: '100%',
-            }}
-            onClick={() => handleMatchClick()}
-          >
-            <Typography variant="body2" color="text.secondary">
-              {t('pages.ir.remote.cannotControlAirConditionerAutoMatchRemote')} &gt;
-            </Typography>
-          </Box>
-        )}
-        <Typography
-          variant="caption"
-          color="text.secondary"
-          sx={{
-            display: 'block',
-            textAlign: 'center',
-            mt: 1,
-            fontSize: '0.7rem',
-          }}
-        >
-          {`${getRemoteSource(remote, t)} ${remote?.alias ?? ''}`}
-        </Typography>
-      </Box>
+      <RemoteFooter
+        source={`${getRemoteSource(remote, t)} ${remote?.alias ?? ''}`}
+        matchLabel={hasRemoteSave ? undefined : t('pages.ir.remote.cannotControlAirConditionerAutoMatchRemote')}
+        onMatch={() => handleMatchClick()}
+      />
       {menuElement}
     </Card>
   );

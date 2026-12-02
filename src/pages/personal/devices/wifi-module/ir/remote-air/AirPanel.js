@@ -8,6 +8,8 @@ import SwapVertRoundedIcon from '@mui/icons-material/SwapVertRounded';
 import { useTranslation } from 'react-i18next';
 import { AIR_MODES, AIR_OFF_COLORS, getAirMode } from '../utils/airState.js';
 import SortableKeyGrid from '../components/SortableKeyGrid.js';
+import { KEY_RADIUS } from '../components/KeyTile.js';
+import { ios } from '@/theme/appHomeStyle';
 import { FanIcon, getWindDirectionIcon } from '../components/AirIcons.js';
 
 const LONG_PRESS_MS = 450;
@@ -425,12 +427,12 @@ export const AirFunctionTiles = ({ state, items, busyId, onPress, onLongPress, o
                 ...noSelectSx,
                 height: '100%',
                 boxSizing: 'border-box',
-                borderRadius: '18px',
+                borderRadius: KEY_RADIUS,
                 p: 1.75,
                 display: 'flex',
                 flexDirection: 'column',
                 justifyContent: 'space-between',
-                bgcolor: 'action.hover',
+                bgcolor: ios.fill,
                 opacity: busyId === item.id ? 0.55 : 1,
                 transition: 'transform 0.15s ease, opacity 0.2s ease',
                 '&:active': { transform: 'scale(0.97)' },

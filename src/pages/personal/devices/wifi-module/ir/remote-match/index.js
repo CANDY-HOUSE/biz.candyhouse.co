@@ -9,6 +9,7 @@ import irMatchImage from '@/assets/svg/ir/png_ir_match.png';
 import { useTranslation } from 'react-i18next';
 import { illustrationSx } from '@/theme/appHomeStyle';
 
+import RemoteFooter from '../components/RemoteFooter.js';
 const RemoteMatch = () => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -422,29 +423,7 @@ const RemoteMatch = () => {
           )}
         </Box>
       </CardContent>
-      <Box
-        sx={{
-          flexShrink: 0,
-          height: 40,
-          pb: 'env(safe-area-inset-bottom)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          backgroundColor: 'background.paper',
-        }}
-      >
-        <Typography
-          variant="caption"
-          color="text.secondary"
-          sx={{
-            display: 'block',
-            textAlign: 'center',
-            fontSize: '0.7rem',
-          }}
-        >
-          HXD
-        </Typography>
-      </Box>
+      <RemoteFooter source="HXD" />
     </Card>
   );
 };

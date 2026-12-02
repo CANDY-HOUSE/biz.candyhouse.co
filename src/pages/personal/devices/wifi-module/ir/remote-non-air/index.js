@@ -1,8 +1,6 @@
 import React, { useContext, useState, useMemo, useEffect, useCallback } from 'react';
-import { Card, CardContent, Box, Typography, IconButton, Paper } from '@mui/material';
+import { Card, CardContent, Box } from '@mui/material';
 import { useNavigate, useSearchParams, createSearchParams } from 'react-router-dom';
-import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
-import HighlightOffRoundedIcon from '@mui/icons-material/HighlightOffRounded';
 import { useRemoteCtrl } from '@/api/useRemoteCtrl.js';
 import { HXDCommandProcessor } from '../utils/HXDCommandProcessor';
 import EditableText from '@/components/EditableText.js';
@@ -19,6 +17,9 @@ import { useRemoteKeys } from '../hooks/useRemoteKeys.js';
 import { useIrLearning } from '../hooks/useIrLearning.js';
 import { useKeyEditMenu } from '../components/KeyEditMenu.js';
 import LearnKeyCell from '../components/LearnKeyCell.js';
+import KeyTile from '../components/KeyTile.js';
+import RemoteHeaderActions from '../components/RemoteHeaderActions.js';
+import RemoteFooter from '../components/RemoteFooter.js';
 import KeyHints from '../components/KeyHints.js';
 import { KEY_KIND, mergeRemoteKeys, mapKeyIds } from '../utils/remoteKeys.js';
 import { getNonAirKeyId, isNonAirKeyAvailable, getNonAirPowerOnKeyId, getNonAirPowerOffKeyId } from './keyIds.js';
@@ -489,18 +490,10 @@ const RemoteNonAir = () => {
           />
         }
         action={
-          <>
-            {!hasRemoteSave && (
-              <IconButton onClick={handleSave} sx={{ flexShrink: 0 }}>
-                <CheckCircleOutlineIcon />
-              </IconButton>
-            )}
-            {canLearn && isLearnMode && (
-              <IconButton onClick={toggleLearnMode} sx={{ flexShrink: 0 }}>
-                <HighlightOffRoundedIcon />
-              </IconButton>
-            )}
-          </>
+          <RemoteHeaderActions
+            onSave={hasRemoteSave ? undefined : handleSave}
+            onExitLearn={canLearn && isLearnMode ? toggleLearnMode : undefined}
+          />
         }
       />
 
@@ -521,13 +514,13 @@ const RemoteNonAir = () => {
       >
         <Box
           sx={{
-            px: 1,
             width: '100%',
             maxWidth: 1080,
+            boxSizing: 'border-box',
             display: 'flex',
             flexDirection: 'column',
-            padding: 0,
-            margin: 0,
+            px: 2,
+            pt: 1,
             pb: 2,
             alignItems: 'center',
           }}
@@ -537,101 +530,24 @@ const RemoteNonAir = () => {
             onReorder={onReorder}
             onLongPress={openMenu}
             trailing={canLearn ? <LearnKeyCell learning={isLearnMode} onClick={toggleLearnMode} /> : null}
-            renderItem={(item) => {
-              const isClicked = clickedItem === item.id;
-              return (
-                <Paper
-                  elevation={0}
-                  sx={{
-                    height: '100%',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    cursor: item.clickable ? 'pointer' : 'default',
-                    borderRadius: 0,
-                    opacity: isClicked ? 0.3 : 1,
-                    transition: 'opacity 0.2s',
-                    margin: 0,
-                    backgroundColor: 'transparent',
-                    position: 'relative',
-                  }}
-                  onClick={() => handleItemClick(item)}
-                >
-                  <Typography
-                    variant="body2"
-                    sx={{
-                      fontSize: { xs: '1rem', sm: '1.2rem' },
-                      textAlign: 'center',
-                      maxWidth: '100%',
-                      boxSizing: 'border-box',
-                      px: 1,
-                      overflowWrap: 'anywhere',
-                      display: '-webkit-box',
-                      WebkitLineClamp: 3,
-                      WebkitBoxOrient: 'vertical',
-                      overflow: 'hidden',
-                      opacity: isClicked ? 0.3 : 1,
-                      lineHeight: 1.2,
-                      fontWeight: 'normal',
-                      color: 'inherit',
-                    }}
-                  >
-                    {item.customName || item.title}
-                  </Typography>
-                </Paper>
-              );
-            }}
+            renderItem={(item) => (
+              <KeyTile
+                label={item.customName || item.title}
+                busy={clickedItem === item.id}
+                onClick={() => handleItemClick(item)}
+              />
+            )}
           />
           <KeyHints show={orderedItems.length > 0} />
         </Box>
       </CardContent>
-      <Box
-        sx={{
-          flexShrink: 0,
-          width: '100%',
-          pt: 1,
-          pb: 'max(12px, env(safe-area-inset-bottom))',
-          backgroundColor: 'background.paper',
-          display: 'flex',
-          flexDirection: 'column',
-          justifyContent: 'flex-start',
-          alignItems: 'center',
-        }}
-      >
-        {!hasRemoteSave && (
-          <Box
-            sx={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              px: 2,
-              py: 1,
-              cursor: 'pointer',
-              borderTop: '1px solid',
-              borderColor: 'divider',
-              width: '100%',
-            }}
-            onClick={() => handleMatchClick()}
-          >
-            <Typography variant="body2" color="text.secondary">
-              {t('pages.ir.remote.cannotControlAutoMatchRemote', { type: getDeviceTypeName() })} &gt;
-            </Typography>
-          </Box>
-        )}
-        <Typography
-          variant="caption"
-          color="text.secondary"
-          sx={{
-            display: 'block',
-            textAlign: 'center',
-            mt: 1,
-            fontSize: '0.7rem',
-          }}
-        >
-          HXD {remote?.alias}
-        </Typography>
-      </Box>
+      <RemoteFooter
+        source={`HXD ${remote?.alias ?? ''}`}
+        matchLabel={
+          hasRemoteSave ? undefined : t('pages.ir.remote.cannotControlAutoMatchRemote', { type: getDeviceTypeName() })
+        }
+        onMatch={() => handleMatchClick()}
+      />
       {menuElement}
     </Card>
   );

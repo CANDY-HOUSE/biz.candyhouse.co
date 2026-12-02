@@ -20,7 +20,8 @@ export const useRemotePageFrame = (beforeBack) => {
   const frameSx = isAppHome
     ? { position: 'fixed', inset: 0, height: 'auto', overflow: 'hidden', overscrollBehavior: 'none', p: 0 }
     : { overflowX: 'hidden', p: 0 };
-  const contentSx = { px: '21px' };
+  /* 列表页左右留白：与设置页的分组卡片一致 */
+  const contentSx = { px: '16px' };
   const scrollSx = { overflowX: 'hidden', overscrollBehaviorX: 'none', touchAction: 'pan-y' };
   return { showBack, goBack, frameSx, scrollSx, contentSx };
 };

@@ -15,7 +15,7 @@ const readHidden = () => {
 };
 
 /**
- * 按键网格下方的提示「长按可删除或重命名；按住拖拽可重新排序」，可 ✕ 关闭；
+ * 按键网格下方的提示（与网格同宽，左右留白由所在页面给）「长按可删除或重命名；按住拖拽可重新排序」，可 ✕ 关闭；
  * 关闭后记在本机（localStorage），所有遥控器都不再显示。
  *
  * @param {boolean} p.show  是否显示（有按键时）
@@ -36,7 +36,7 @@ const KeyHints = ({ show }) => {
   if (!show || hidden) return null;
 
   return (
-    <Box sx={{ width: '100%', boxSizing: 'border-box', px: 2, pt: 2 }}>
+    <Box sx={{ width: '100%', boxSizing: 'border-box', pt: 2 }}>
       <Box
         sx={{
           display: 'flex',
