@@ -495,7 +495,6 @@ const UpgradeFirmware = ({ device: currentDevice, Hub3DeviceUUID, bleAvailable =
     }
     if (!native?.bleConnected) {
       if (currentDevice.stateInfo?.wm2State === true && Hub3DeviceUUID) handleOSUpdate();
-      else setSnackbarValue({ open: true, msg: t('lockSettings.connectBluetooth') });
       return;
     }
     preparingUpdate.current = true;
@@ -563,11 +562,24 @@ const UpgradeFirmware = ({ device: currentDevice, Hub3DeviceUUID, bleAvailable =
     return DFU_STATUS_MESSAGES[updateProgress] ?? `${updateProgress}%`;
   }, [updateProgress, currentDevice]);
 
+  // An update in progress reconnects on its own, so its row stays as it is.
+  const offline =
+    appLock &&
+    !readOnly &&
+    !native?.bleConnected &&
+    !(currentDevice.stateInfo?.wm2State === true && Hub3DeviceUUID) &&
+    !nativeUpdating &&
+    updateProgress === null;
+  useEffect(() => {
+    if (offline) setDrawerOpen(false);
+  }, [offline]);
+
   return (
     <>
       <ListItem
+        aria-disabled={offline}
         onClick={() => {
-          if (readOnly) return;
+          if (readOnly || offline) return;
           if (
             !face3Remote &&
             !isAppHome &&

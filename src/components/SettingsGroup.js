@@ -64,6 +64,8 @@ export const settingsHeaderSx = { bgcolor: ios.background };
 
 export const groupLabelSx = { px: '16px', fontSize: 13, color: ios.secondaryLabel, whiteSpace: 'pre-line' };
 
+export const disabledRowSx = { opacity: (theme) => theme.palette.action.disabledOpacity, pointerEvents: 'none' };
+
 export const groupCardSx = { bgcolor: ios.card, borderRadius: ios.cardRadius, overflow: 'hidden' };
 
 // One card of rows with an optional caption above and note below.

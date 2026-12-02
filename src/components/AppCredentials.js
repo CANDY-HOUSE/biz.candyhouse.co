@@ -37,7 +37,7 @@ import {
   peripheralCapabilities,
 } from '@/services/peripheralSettings';
 import usePeripheralSettings from '@/hooks/usePeripheralSettings';
-import { useAppOnlyNotice } from '@/hooks/useBleSnapshot';
+import { useAppOnlyNotice, useCloudReadable } from '@/hooks/useBleSnapshot';
 import { loadCredentials } from '@/services/bleSnapshot';
 import BleStatusBar from './BleStatusBar';
 import { ios, illustrationSx } from '@/theme/appHomeStyle';
@@ -72,7 +72,10 @@ export function Credentials({ deviceUUID: id, kind, deviceModel, onBack, embedde
   const data = current?.session === session && current.kind === kind ? current : null;
   const [cloudItems, setCloudItems] = useState(null);
   const [reload, setReload] = useState(0);
-  const items = (isAppHome ? data?.items : cloudItems) || [];
+  const offline = isAppHome && !native?.bleConnected;
+  // While disconnected the APP shows the list last synced to the cloud, read-only.
+  const cloudList = useCloudReadable(id) && (!isAppHome || offline);
+  const items = (!isAppHome ? cloudItems : offline ? (data?.items ?? cloudItems) : data?.items) || [];
   const appOnly = useAppOnlyNotice();
   const [names, setNames] = useState({});
   const [selected, setSelected] = useState(null);
@@ -115,7 +118,7 @@ export function Credentials({ deviceUUID: id, kind, deviceModel, onBack, embedde
     };
   }, [session, kind]);
   useEffect(() => {
-    if (isAppHome || !supported) return;
+    if (!cloudList || !supported) return;
     let active = true;
     setCloudItems(null);
     loadCredentials(id, kind)
@@ -129,12 +132,12 @@ export function Credentials({ deviceUUID: id, kind, deviceModel, onBack, embedde
         setCloudItems(list);
       })
       .catch(() => {
-        if (active) setError(true);
+        if (active && !isAppHome) setError(true);
       });
     return () => {
       active = false;
     };
-  }, [id, kind, supported, reload]);
+  }, [id, kind, supported, reload, cloudList]);
   useEffect(() => {
     if (!isAppHome || !ready || !native?.bleConnected || !supported) return;
     let active = true;
@@ -285,6 +288,12 @@ export function Credentials({ deviceUUID: id, kind, deviceModel, onBack, embedde
       }
     : {};
   useEffect(() => () => clearTimeout(pressTimer.current), []);
+  useEffect(() => {
+    if (!offline) return;
+    setSelected(null);
+    setEdit(false);
+    setManual(false);
+  }, [offline]);
   const confirmManual = () => {
     const errors = {
       name: manualName.trim() ? '' : t('peripheral.manualNameHint'),
@@ -451,15 +460,17 @@ export function Credentials({ deviceUUID: id, kind, deviceModel, onBack, embedde
             {items.map((item) => (
               <Box key={item.credentialId}>
                 <ListItem
+                  aria-disabled={offline}
                   onClick={() => {
                     if (!isAppHome) {
                       appOnly();
                       return;
                     }
+                    if (offline) return;
                     setSelected(item);
                     setName(label(item));
                   }}
-                  sx={{ cursor: 'pointer' }}
+                  sx={{ cursor: offline ? 'default' : 'pointer' }}
                 >
                   {kind === 'card' ? (
                     <Box

@@ -2,14 +2,25 @@ import { useContext, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
 import { credentialTotal, loadBleSnapshot } from '@/services/bleSnapshot';
+import { isAppHome } from '@/services/deviceService';
 import { peripheralCapabilities } from '@/services/peripheralSettings';
 
-// Pass null to skip loading (the APP reads the device directly).
+// The cloud rejects signed-out users and logs guests, so the APP only asks for signed-in owners and managers.
+export function useCloudReadable(deviceUUID) {
+  const { gManageDevice, gStripe } = useContext(GlobalStateContext);
+  const keyLevel = gManageDevice?.companyDevices.find(
+    (item) => item.deviceUUID?.toUpperCase() === deviceUUID?.toUpperCase()
+  )?.keyLevel;
+  return !isAppHome || (!gStripe?.customerInfo?.isAnonymous && Number(keyLevel) < 2);
+}
+
+// Pass null to skip loading.
 export function useBleSnapshot(deviceUUID) {
   const [snapshot, setSnapshot] = useState(null);
+  const allowed = useCloudReadable(deviceUUID);
   useEffect(() => {
     setSnapshot(null);
-    if (!deviceUUID) return;
+    if (!deviceUUID || !allowed) return;
     let active = true;
     loadBleSnapshot(deviceUUID)
       .then((data) => {
@@ -19,7 +30,7 @@ export function useBleSnapshot(deviceUUID) {
     return () => {
       active = false;
     };
-  }, [deviceUUID]);
+  }, [deviceUUID, allowed]);
   return snapshot;
 }
 

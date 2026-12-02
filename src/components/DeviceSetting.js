@@ -92,7 +92,7 @@ function ExistingDeviceSetting({ showBack = true }) {
     return gUtils.isLockModel(deviceModel) || isAppLockModel(deviceModel) ? (
       isAppLockModel(deviceModel) && (isAppHome || !gStripe.isFromApp) ? (
         isGuest ? null : (
-          <AppLockSettings key={`settings:${did}`} deviceUUID={did} device={currentDevice} />
+          <AppLockSettings key={`settings:${did}`} deviceUUID={did} deviceModel={deviceModel} />
         )
       ) : null
     ) : (

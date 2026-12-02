@@ -18,10 +18,11 @@ export function useAppLockSettings(deviceUUID) {
   const [refresh, setRefresh] = useState(0);
   const pending = useRef(false);
   const { gManageDevice } = useContext(GlobalStateContext);
-  const cloud = useBleSnapshot(isAppHome ? null : deviceUUID);
+  const cloud = useBleSnapshot(deviceUUID);
   const appOnly = useAppOnlyNotice();
   if (connected) cached.current = native.settings || {};
-  const settings = { ...read, ...cached.current, ...native?.settings };
+  // Last cloud values are only shown while disconnected; once connected the device is the only source.
+  const settings = { ...(connected ? {} : cloud?.settings), ...read, ...cached.current, ...native?.settings };
   // SS2's autolock value is queried; OS3 settings are supplied in the snapshot.
   if (settings.autoLockSeconds === undefined) settings.autoLockSeconds = read.autoLockSeconds;
   useEffect(() => {

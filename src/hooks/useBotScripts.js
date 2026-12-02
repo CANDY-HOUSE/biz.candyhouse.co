@@ -26,10 +26,11 @@ export function useBotScripts(deviceUUID, model, localOnly = false, settingsPage
   };
   const enabled = isAppHome && isScriptBotModel(model || device?.deviceModel);
   const readOnly = !isAppHome && settingsPage && isScriptBotModel(model || device?.deviceModel);
-  const cloud = useBleSnapshot(readOnly ? deviceUUID : null);
+  const cloud = useBleSnapshot(readOnly || (enabled && settingsPage) ? deviceUUID : null);
   const appOnly = useAppOnlyNotice();
   const connected = enabled && native?.bleConnected;
   const ready = native?.scripts?.length === 10;
+  const live = connected || ready;
   useEffect(() => {
     if (localOnly || !connected || !ready || !gManageDevice?.devicesLoaded) return;
     let active = true;
@@ -51,8 +52,9 @@ export function useBotScripts(deviceUUID, model, localOnly = false, settingsPage
       active = false;
     };
   }, [deviceUUID, connected, ready, gManageDevice?.devicesLoaded, localOnly]);
-  const scripts = botScriptRows(metadata, native?.scripts ?? cloud?.bot?.scripts);
-  const selected = scripts.find((row) => row.isDefault)?.id ?? native?.scriptIndex ?? cloud?.bot?.scriptIndex ?? 0;
+  const scripts = botScriptRows(metadata, live ? native.scripts : cloud?.bot?.scripts);
+  const selected =
+    scripts.find((row) => row.isDefault)?.id ?? (live ? native.scriptIndex : cloud?.bot?.scriptIndex) ?? 0;
   const save = async (index, patch) => {
     const row = scripts.find((item) => item.id === index);
     await saveBotScript(deviceUUID, { actionIndex: String(index), displayOrder: row.displayOrder, ...patch });

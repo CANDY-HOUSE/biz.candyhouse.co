@@ -25,9 +25,9 @@ export default function LockSettingsExtras({
   const location = useLocation();
   const devices = useSyncExternalStore(deviceService.subscribe, deviceService.getSnapshot);
   const native = devices[deviceUUID.toUpperCase()];
-  const cloud = useBleSnapshot(isAppHome ? null : deviceUUID);
+  const cloud = useBleSnapshot(deviceUUID);
   const appOnly = useAppOnlyNotice();
-  const txPower = isAppHome ? native?.settings?.bleTxPower : cloud?.settings?.bleTxPower;
+  const txPower = isAppHome && native?.bleConnected ? native.settings?.bleTxPower : cloud?.settings?.bleTxPower;
   const txPowerNotice = txPower === undefined && 'peripheral.unsupported';
   const [power, setPower] = useState(-4);
   const [preferences, setPreferences] = useState({});

@@ -146,6 +146,8 @@ export function BotScript({ deviceUUID, index, onBack, embedded = false }) {
   const label = (value) =>
     value === 255 ? t('botSettings.forever') : t('botSettings.seconds', { value: (value / 10).toFixed(1) });
   const disabled = busy || !(bot.connected || bot.readOnly) || !script || !!pendingCloud;
+  // Cloud actions are display-only while disconnected; edits always start from the script read from the device.
+  const shown = script ?? (bot.connected ? null : (bot.scriptData?.[index] ?? null));
   return (
     <Box sx={{ ...lockSettingsInteraction, minHeight: embedded ? '100%' : '100dvh', bgcolor: ios.background }}>
       <PageHeader
@@ -158,7 +160,7 @@ export function BotScript({ deviceUUID, index, onBack, embedded = false }) {
             onClick={() => (bot.readOnly ? appOnly() : setRename(alias.replace(/^🎬\s*/, '')))}
             sx={{ minWidth: 0, p: 0, color: 'text.primary' }}
           >
-            {alias} 🖊 ({script?.actions.length ?? 0}/20)
+            {alias} 🖊 ({shown?.actions.length ?? 0}/20)
           </Button>
         }
         action={
@@ -218,9 +220,9 @@ export function BotScript({ deviceUUID, index, onBack, embedded = false }) {
             persist({ ...script, actions: arrayMove(script.actions, active.id, over.id) });
         }}
       >
-        <SortableContext items={script?.actions.map((_, i) => i) || []} strategy={verticalListSortingStrategy}>
-          <Box sx={{ ...groupCardSx, mx: '16px', mb: '24px', display: script?.actions.length ? 'block' : 'none' }}>
-            {script?.actions.map((action, position) => {
+        <SortableContext items={shown?.actions.map((_, i) => i) || []} strategy={verticalListSortingStrategy}>
+          <Box sx={{ ...groupCardSx, mx: '16px', mb: '24px', display: shown?.actions.length ? 'block' : 'none' }}>
+            {shown?.actions.map((action, position) => {
               const Icon = icons[action.type];
               return (
                 <ActionRow

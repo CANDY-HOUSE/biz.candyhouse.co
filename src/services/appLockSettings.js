@@ -12,3 +12,4 @@ export const isAppLockModel = (model) =>
     'BLE_Connector_1',
     'sesame_miwa',
   ].includes(model);
+export const hasSensorLock = (model) => isAppLockModel(model) && !['sesame_2', 'sesame_4'].includes(model);

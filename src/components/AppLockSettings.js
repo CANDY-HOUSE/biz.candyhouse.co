@@ -16,6 +16,7 @@ import { lockSettingsInteraction } from './lockSettingsInteraction';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
 import { useAppLockSettings } from '@/hooks/useAppLockSettings';
+import { hasSensorLock } from '@/services/appLockSettings';
 import LockSettingWheel from './LockSettingWheel';
 import { PATHS } from '@/routes/manifest';
 import { useSettingsNavigate } from '@/components/settingsSubPage';
@@ -23,7 +24,7 @@ import { useSettingsNavigate } from '@/components/settingsSubPage';
 const seconds = [0, 3, 5, 7, 10, 15, 30, 60, 120, 180, 240, 300, 600, 900, 1800, 3600];
 const sensorSeconds = [65535, 0, 1, 2, 3, 4, ...seconds.slice(2)];
 
-export default function AppLockSettings({ deviceUUID }) {
+export default function AppLockSettings({ deviceUUID, deviceModel }) {
   const { t } = useTranslation();
   const navigate = useSettingsNavigate();
   const location = useLocation();
@@ -66,7 +67,7 @@ export default function AppLockSettings({ deviceUUID }) {
         <SvgIcon component={SvgArrow} />
       </ListItemButton>
       <Divider variant="middle" sx={{ opacity: 0.4 }} />
-      {settings.magnet && (
+      {hasSensorLock(deviceModel) && (
         <>
           <ListItemButton
             aria-disabled={!connected || busy || settings.sensorLockSeconds === undefined}

@@ -56,6 +56,7 @@ import { PATHS } from '@/routes/manifest';
 import { useOpenCredential } from '@/hooks/useOpenCredential';
 import { useSettingsNavigate } from '@/components/settingsSubPage';
 import SettingsGroup, {
+  disabledRowSx,
   groupLabelSx,
   nestedListSx,
   rowSeparatorSx,
@@ -82,11 +83,16 @@ export default function PeripheralDeviceSetting({ showBack = true }) {
   const wifi = model === 'wm_2';
   const pcConnector = !isAppHome && !wifi && !isBike(model);
   const { native, request, ready } = usePeripheralSettings(id, wifi);
-  const cloud = useBleSnapshot(isAppHome || wifi ? null : id);
+  const cloud = useBleSnapshot(wifi ? null : id);
   const appOnly = useAppOnlyNotice();
-  const peripheral = isAppHome ? native?.peripheral : cloud?.peripheral;
+  const peripheral = !isAppHome
+    ? cloud?.peripheral
+    : native?.bleConnected
+      ? native.peripheral
+      : { ...cloud?.peripheral, ...native?.peripheral };
   if (native?.batteryPercentage != null) device.stateInfo.batteryPercentage = native.batteryPercentage;
   const sleeping = isAppHome && isSleepy(model) && !native?.peripheral?.setup;
+  const offline = isAppHome && !native?.bleConnected;
   useEffect(() => {
     if (native?.batteryPercentage == null) return;
     const listed = gManageDevice.companyDevices.find((item) => item.deviceUUID?.toUpperCase() === id.toUpperCase());
@@ -116,8 +122,12 @@ export default function PeripheralDeviceSetting({ showBack = true }) {
   const lastBindingWarning = useRef(null);
   const [distance, setDistance] = useState(0);
   const [busy, setBusy] = useState(false);
+  const listedBound = (device.stateInfo?.sesameDevices || []).map((d) => d.deviceUUID).filter(Boolean);
+  // Before the first connection the APP reports an empty list, so the last uploaded one is shown instead.
   const bound =
-    native?.peripheral?.bound || (device.stateInfo?.sesameDevices || []).map((d) => d.deviceUUID).filter(Boolean);
+    offline && !native?.peripheral?.bound?.length
+      ? (cloud?.peripheral?.bound ?? listedBound)
+      : native?.peripheral?.bound || listedBound;
   useEffect(() => {
     if (id) gManageDevice.getDeviceStatus(id);
   }, [id]);
@@ -134,11 +144,7 @@ export default function PeripheralDeviceSetting({ showBack = true }) {
       appOnly();
       return false;
     }
-    if (!native?.bleConnected) {
-      setSnackbarValue({ open: true, msg: t('lockSettings.connectBluetooth') });
-      return false;
-    }
-    return true;
+    return !!native?.bleConnected;
   };
   const run = async (op, body) => {
     if (busy || !available()) return false;
@@ -153,6 +159,11 @@ export default function PeripheralDeviceSetting({ showBack = true }) {
       setBusy(false);
     }
   };
+  useEffect(() => {
+    if (!offline) return;
+    setDelayOpen(false);
+    setBindOpen(false);
+  }, [offline]);
   useEffect(() => {
     const warning = native?.peripheral?.bindingWarning;
     if (!warning || lastBindingWarning.current === warning.revision) return;
@@ -303,14 +314,16 @@ export default function PeripheralDeviceSetting({ showBack = true }) {
         {!wifi && <MobileDeviceSetting />}
         <SettingsGroup>
           {row(t('pages.sesameAccessControlDevice.index.DeviceModel'), deviceModelDisplayName(model))}
-          {model === 'remote_nano' && !sleeping && (
+          {model === 'remote_nano' && (
             <>
               {row(
                 t('peripheral.triggerDelay'),
                 t('peripheral.delayValue', { value: ((peripheral?.triggerDelay || 0) * 0.3).toFixed(1) }),
-                () => {
-                  if (available()) setDelayOpen((open) => !open);
-                }
+                offline || sleeping
+                  ? undefined
+                  : () => {
+                      if (available()) setDelayOpen((open) => !open);
+                    }
               )}
               {delayOpen && (
                 <LockSettingWheel
@@ -328,12 +341,24 @@ export default function PeripheralDeviceSetting({ showBack = true }) {
           )}
           {wifi && (
             <>
-              {row('SSID', native?.hub?.wifiSsid || '', () => {
-                if (available()) setWifiOpen(true);
-              })}
-              {row(t('peripheral.password'), native?.hub?.wifiPwd || '', () => {
-                if (available()) setWifiOpen(true);
-              })}
+              {row(
+                'SSID',
+                native?.hub?.wifiSsid || '',
+                offline
+                  ? undefined
+                  : () => {
+                      if (available()) setWifiOpen(true);
+                    }
+              )}
+              {row(
+                t('peripheral.password'),
+                native?.hub?.wifiPwd || '',
+                offline
+                  ? undefined
+                  : () => {
+                      if (available()) setWifiOpen(true);
+                    }
+              )}
               {row(
                 t('peripheral.network'),
                 <WifiNetworkStatus
@@ -406,7 +431,7 @@ export default function PeripheralDeviceSetting({ showBack = true }) {
                   }
                 />
                 <IconButton
-                  disabled={unbindingTarget === target}
+                  disabled={offline || unbindingTarget === target}
                   aria-label={t('peripheral.removeBinding')}
                   onClick={async () => {
                     if (busy) return;
@@ -423,10 +448,15 @@ export default function PeripheralDeviceSetting({ showBack = true }) {
               </ListItem>
             ))}
             <ListItem
-              onClick={() => {
-                if (available()) setBindOpen(true);
-              }}
-              sx={{ cursor: 'pointer', minHeight: 53, gap: 1 }}
+              onClick={
+                offline
+                  ? undefined
+                  : () => {
+                      if (available()) setBindOpen(true);
+                    }
+              }
+              aria-disabled={offline}
+              sx={{ cursor: offline ? 'default' : 'pointer', minHeight: 53, gap: 1, ...(offline && disabledRowSx) }}
             >
               <Typography sx={{ fontSize: 17, color: 'primary.main' }}>{t('peripheral.addDevice')}</Typography>
               {!bound.length && <Error color="error" sx={{ fontSize: 22 }} />}
@@ -434,7 +464,7 @@ export default function PeripheralDeviceSetting({ showBack = true }) {
           </SettingsGroup>
         )}
         <MobileRemoveDevice deviceUUID={id} subUUID={gStripe.customerInfo.subUUID} deviceName={title} named />
-        {!wifi && !sleeping && (
+        {!wifi && (
           <LockSettingsExtras
             deviceUUID={id}
             autoUnlock={false}
