@@ -69,9 +69,9 @@
     "reboot": {
       "title": "重启",
       "app": "重启应用 (reboot-app)",
-      "os": "重启系统 (reboot-os)",
+      "os": "重启设备",
       "confirm_app": "设备将重启应用程序，期间会短暂离线。确定要重启吗？",
-      "confirm_os": "设备将重启整个固件，期间会短暂离线。确定要重启吗？",
+      "confirm_os": "设备将重启，期间会短暂离线。确定要重启吗？",
       "confirm": "重启",
       "accepted": "设备已接受重启命令，即将短暂离线",
       "rejected": "设备拒绝重启：{{error}}"

@@ -367,9 +367,7 @@ const Hub3ProMaintDetail = () => {
 
       <SectionHeader title={t('hub3ProMaint.reboot.title')} loading={reboot.loading} error={reboot.error} />
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, p: 2 }}>
-        <Button variant="outlined" disabled={!ready || reboot.loading} onClick={() => setConfirmKind('app')}>
-          {t('hub3ProMaint.reboot.app')}
-        </Button>
+        {/* reboot-app 入口暂不显示：固件里应用与系统是同一个程序，两种方式都是重启整台设备 */}
         <Button
           variant="outlined"
           color="error"
