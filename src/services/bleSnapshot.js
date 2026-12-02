@@ -11,10 +11,12 @@ const settingKeys = [
   'sensorInterval',
   'bleTxPower',
   'magnet',
+  'position',
+  'botMode',
 ];
 const peripheralKeys = ['triggerDelay', 'radar', 'bound'];
 const pick = (source, keys) =>
-  Object.fromEntries(keys.filter((key) => source?.[key] !== undefined).map((key) => [key, source[key]]));
+  Object.fromEntries(keys.filter((key) => source?.[key] != null).map((key) => [key, source[key]]));
 
 const sections = new Map();
 const sent = new Map();

@@ -172,7 +172,7 @@ function ExistingDeviceSetting({ showBack = true }) {
           </ListItem>
           <Divider variant="middle" sx={{ opacity: 0.4 }} />
           {deviceModel === 'ssmbot_1' &&
-            (isAppHome ? (
+            (isAppHome || (!gStripe.isFromApp && !isGuest) ? (
               <AppBotMode key={`botMode:${did}`} deviceUUID={did} />
             ) : (
               <>

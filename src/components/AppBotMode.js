@@ -8,8 +8,8 @@ const modes = ['normal', 'circle', 'longPress'];
 // Bot 1 only; shells that predate the mode setting never report botMode, so the row stays hidden.
 export default function AppBotMode({ deviceUUID }) {
   const { t } = useTranslation();
-  const { settings, connected, busy, error, command } = useAppLockSettings(deviceUUID);
-  if (settings.botMode === undefined) return null;
+  const { settings, connected, busy, error, readOnly, command } = useAppLockSettings(deviceUUID);
+  if (!readOnly && settings.botMode === undefined) return null;
   const disabled = !connected || busy;
   return (
     <Box sx={lockSettingsInteraction}>
@@ -21,7 +21,9 @@ export default function AppBotMode({ deviceUUID }) {
         }}
       >
         <ListItemText primary={t('botSettings.mode')} />
-        <Typography sx={{ color: 'title.other' }}>{t(`botSettings.modes.${settings.botMode}`)}</Typography>
+        <Typography sx={{ color: 'title.other' }}>
+          {settings.botMode && t(`botSettings.modes.${settings.botMode}`)}
+        </Typography>
       </ListItemButton>
       <Divider variant="middle" sx={{ opacity: 0.4 }} />
     </Box>

@@ -25,6 +25,15 @@ export function useAppLockSettings(deviceUUID) {
   const settings = { ...(connected ? {} : cloud?.settings), ...read, ...cached.current, ...native?.settings };
   // SS2's autolock value is queried; OS3 settings are supplied in the snapshot.
   if (settings.autoLockSeconds === undefined) settings.autoLockSeconds = read.autoLockSeconds;
+  const device = gManageDevice?.companyDevices.find(
+    (item) => item.deviceUUID?.toUpperCase() === deviceUUID.toUpperCase()
+  );
+  const position =
+    device?.stateInfo?.wm2State === true && Number.isFinite(device.stateInfo.position)
+      ? Math.round((device.stateInfo.position * 360) / 1024)
+      : undefined;
+  const lastPosition = position ?? cloud?.settings?.position;
+  if (!connected && !Number.isFinite(settings.position)) settings.position = lastPosition;
   useEffect(() => {
     let active = true;
     setReadFailed(false);
@@ -68,17 +77,10 @@ export function useAppLockSettings(deviceUUID) {
     }
   };
   if (!isAppHome) {
-    const device = gManageDevice.companyDevices.find(
-      (item) => item.deviceUUID?.toUpperCase() === deviceUUID.toUpperCase()
-    );
-    const position =
-      device?.stateInfo?.wm2State === true && Number.isFinite(device.stateInfo.position)
-        ? Math.round((device.stateInfo.position * 360) / 1024)
-        : undefined;
     return {
       settings: {
         ...cloud?.settings,
-        position,
+        position: lastPosition,
         productType: biz3utils.getProductTypeFromModelName(device?.deviceModel),
       },
       connected: true,

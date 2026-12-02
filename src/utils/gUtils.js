@@ -178,6 +178,7 @@ const isSesameAccessControlDevice = (model) => {
     gConfig.sesameDeviceModel.sesame_face_2_pro,
     gConfig.sesameDeviceModel.sesame_face_2_ai,
     gConfig.sesameDeviceModel.sesame_face_2_pro_ai,
+    gConfig.sesameDeviceModel.sesame_face_3,
   ];
   return targetDeviceModels.indexOf(model) !== -1;
 };
