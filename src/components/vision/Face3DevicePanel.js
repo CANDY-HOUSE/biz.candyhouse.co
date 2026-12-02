@@ -9,6 +9,7 @@ import {
   DialogContentText,
   DialogTitle,
   Typography,
+  useMediaQuery,
 } from '@mui/material';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import { useTranslation } from 'react-i18next';
@@ -17,6 +18,7 @@ import Face3Frame from './Face3Frame';
 import Face3RecordingPlayer from './Face3RecordingPlayer';
 import { Face3FrameClose, Face3RecordingTools } from './Face3Toolbar';
 import { useFace3Context } from './face3Context';
+import { useFace3ChatHidden, useFace3Pro } from './face3Pro';
 import Face3EventRecordings, { recordingErrorKey, recordingTime } from './Face3EventRecordings';
 import { canSaveMedia, mediaFileName, saveMedia } from './face3Utils';
 
@@ -65,7 +67,8 @@ function useRecordingPlayback(deviceId, playFace3Recording) {
 
 /**
  * Face3 的画面与录像，放在设备详情页里，只有 Face3 才显示。
- * 从上到下只有两样：画面框（Face3Frame，与 Vision 列表的卡片是同一个）、事件录像（横向的一条，时间轴）。
+ * 从上到下：画面框（Face3Frame，与 Vision 列表的卡片是同一个）、事件录像（横向的一条，时间轴）；
+ * 手机的详情页下面还有空，文字对话放在那里（见下面的 chatDock），其余情况对话叠在画面上。
  * PC 在详情页最上面，手机上是详情页默认显示的内容，设置走页头 ⋯（见 region.js）。
  *
  * 这里只管录像：点一张录像卡片，画面框就播它（卡片主题色描边，左上角"录像 · 时间"，右侧是下载 / 删除）；
@@ -83,6 +86,15 @@ function Face3DevicePanel({ deviceUUID: rawDeviceUUID, deviceName = '', keyLevel
   const device = deviceUUID
     ? devices.find((d) => (d.deviceUUID || '').toUpperCase() === deviceUUID) || { deviceUUID, deviceName }
     : null;
+
+  /* 手机的详情页：画面、事件录像下面还空着大半屏，文字对话放到那里（不再叠在画面上）。
+     宽屏、放在设备列表旁的面板（fill）没有这块空，对话照旧叠在画面上。
+     没有对话可显示时（高级功能没点亮，或对话被隐藏）不留这一块，这一列和以前一样只有画面框和事件录像 */
+  const narrow = useMediaQuery((theme) => theme.breakpoints.down('md'), { noSsr: true });
+  const pro = useFace3Pro();
+  const chatHidden = useFace3ChatHidden();
+  const chatShown = pro && !chatHidden;
+  const [chatDock, setChatDock] = useState(null);
 
   const playback = useRecordingPlayback(device?.deviceUUID, face3.playFace3Recording);
   /* 实时画面是 Face3Provider 里的会话：在 Vision 首页看着点进来，连接不断、直接接着看 */
@@ -233,7 +245,7 @@ function Face3DevicePanel({ deviceUUID: rawDeviceUUID, deviceName = '', keyLevel
 
   return (
     <Box sx={{ bgcolor: 'background.paper', height: fill ? '100%' : { xs: '100%', md: 'auto' } }}>
-      {/* 从上到下只有两样，宽屏窄屏一样：画面框、事件录像。
+      {/* 从上到下：画面框、事件录像；手机的详情页再加文字对话。
           一屏放得下是这一列的规矩：事件录像高度固定、必须看得见，剩下的高度全给画面框。
           画面框占满宽度，高度最多到 16:9；这一列的高度是定的（放在设备列表旁的面板里，或窄屏的详情页）而且
           放不下时，被压矮的只有画面框（画面在里面按比例缩小、两侧留黑边），最矮 180px —— 再矮才轮到整列滚动 */}
@@ -251,6 +263,7 @@ function Face3DevicePanel({ deviceUUID: rawDeviceUUID, deviceName = '', keyLevel
           device={device}
           onStartLive={playback.stop}
           recording={playback.selected ? renderRecording() : null}
+          chatDock={chatDock}
           sx={{ flex: '0 1 auto', minHeight: 180, ...(fill && { borderRadius: '16px' }) }}
         />
         {device && (
@@ -264,6 +277,10 @@ function Face3DevicePanel({ deviceUUID: rawDeviceUUID, deviceName = '', keyLevel
               removedRecIds={removedRecIds}
             />
           </Box>
+        )}
+        {/* 文字对话的位置：占满剩下的高度。高度不够时先压矮画面框（它最矮 180px），这里至少留得下几句话和输入框 */}
+        {device && narrow && !fill && chatShown && (
+          <Box ref={setChatDock} sx={{ position: 'relative', flex: '1 1 0', minHeight: 160 }} />
         )}
       </Box>
 

@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Box, ButtonBase, CircularProgress, ClickAwayListener, SvgIcon } from '@mui/material';
+import React, { useEffect, useRef, useState } from 'react';
+import { Box, ButtonBase, CircularProgress, Popover, SvgIcon } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { AiBotLineIcon, LineIcon, frameButtonSx, guardPress } from './Face3Toolbar';
 import {
@@ -13,7 +13,8 @@ import {
 
 /**
  * 高级功能（付费）：画面左下角第一个，平时只是一颗闪光图标，样子和画面上别的按钮一样（点亮后是主题色）。
- * 点开，在它上方纵向排开：
+ * 点开，在它上方纵向排开（浮在页面最上层的弹出层，不受画面框大小限制：画面框比列表矮时也不被裁掉，
+ * 上方放不下就往下挪到放得下的位置；点别处收起）：
  *   高级功能总开关 —— 点亮（见 face3Pro，目前只在本机记一个标记）
  *   它点亮的四项，没点亮时变淡、不可用。顺序：先是现在就能做的（召唤、看对话），再是设置，最后是不用操作的 ——
  *     召唤 AI   —— 行尾是按钮：点了转圈，把 AI 请进房间，门铃上出现数字人；召唤上之后按钮变成「结束」，
@@ -267,10 +268,10 @@ export default function Face3Services({
 }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  const buttonRef = useRef(null);
   const pro = useFace3Pro();
   const chatHidden = useFace3ChatHidden();
   const reception = useFace3AiReception();
-  const close = useCallback(() => setOpen(false), []);
 
   /* 召唤上之后（含排队、正在退出）AI 到了哪一步 */
   let summonStatus = '';
@@ -282,95 +283,104 @@ export default function Face3Services({
   };
 
   return (
-    <ClickAwayListener onClickAway={close}>
-      <Box sx={{ position: 'relative', display: 'flex' }}>
-        {open && (
-          <Box
-            role="group"
-            aria-label={t('face3.pro.title')}
-            sx={{
-              position: 'absolute',
-              left: 0,
-              bottom: 36,
+    <>
+      <Popover
+        open={open}
+        onClose={() => setOpen(false)}
+        anchorEl={buttonRef.current}
+        anchorOrigin={{ vertical: 'top', horizontal: 'left' }}
+        transformOrigin={{ vertical: 'bottom', horizontal: 'left' }}
+        marginThreshold={8}
+        slotProps={{
+          paper: {
+            role: 'group',
+            'aria-label': t('face3.pro.title'),
+            /* 在画面框上、也可能盖到页面：两种外观下都用深色半透明，白字 */
+            sx: {
+              mt: '-4px',
               width: 270,
               p: '4px',
               borderRadius: '14px',
-              bgcolor: 'rgba(0,0,0,0.6)',
+              color: '#FFFFFF',
+              bgcolor: 'rgba(28,28,30,0.78)',
+              backgroundImage: 'none',
               backdropFilter: 'blur(20px)',
               WebkitBackdropFilter: 'blur(20px)',
-            }}
-          >
-            {/* AI 正在开时先不让关 Pro（这时关不掉它）；正在停的不用管 */}
-            <ServiceRow
-              icon={<PremiumIcon />}
-              label={t('face3.pro.title')}
-              tag={t('face3.pro.paid')}
-              on={pro}
-              strong
-              disabled={pro && aiPending && !aiStopping}
-              onToggle={togglePro}
-            />
-            <Box sx={{ mx: '10px', my: '2px', height: '1px', bgcolor: 'rgba(255,255,255,0.15)' }} />
-            {/* 召唤 AI：行尾是按钮，结果写在按钮上；左边的名称不随状态变 */}
-            <ServiceRow
-              icon={<AiBotLineIcon />}
-              label={t('face3.pro.summon')}
-              desc={t('face3.pro.summonDesc')}
-              status={summonStatus}
-              check={pro}
-              dim={!pro}
-              action={
-                <SummonButton
-                  on={pro && aiOn}
-                  pending={pro && aiPending}
-                  stopping={pro && aiStopping}
-                  queued={pro && aiQueued}
-                  disabled={!pro}
-                  onClick={guardPress(onToggleAi)}
-                />
-              }
-            />
-            {/* 文字对话：行尾的开关管画面上的对话显示还是隐藏（没点亮时对话本来就不显示，开关显示为关） */}
-            <ServiceRow
-              icon={<TextChatLineIcon />}
-              label={t('face3.pro.textChat')}
-              desc={t('face3.pro.textChatDesc')}
-              check={pro}
-              on={pro && !chatHidden}
+              boxShadow: 'none',
+            },
+          },
+        }}
+      >
+        {/* AI 正在开时先不让关 Pro（这时关不掉它）；正在停的不用管 */}
+        <ServiceRow
+          icon={<PremiumIcon />}
+          label={t('face3.pro.title')}
+          tag={t('face3.pro.paid')}
+          on={pro}
+          strong
+          disabled={pro && aiPending && !aiStopping}
+          onToggle={togglePro}
+        />
+        <Box sx={{ mx: '10px', my: '2px', height: '1px', bgcolor: 'rgba(255,255,255,0.15)' }} />
+        {/* 召唤 AI：行尾是按钮，结果写在按钮上；左边的名称不随状态变 */}
+        <ServiceRow
+          icon={<AiBotLineIcon />}
+          label={t('face3.pro.summon')}
+          desc={t('face3.pro.summonDesc')}
+          status={summonStatus}
+          check={pro}
+          dim={!pro}
+          action={
+            <SummonButton
+              on={pro && aiOn}
+              pending={pro && aiPending}
+              stopping={pro && aiStopping}
+              queued={pro && aiQueued}
               disabled={!pro}
-              dim={!pro}
-              onToggle={() => setFace3ChatHidden(!chatHidden)}
+              onClick={guardPress(onToggleAi)}
             />
-            {/* AI 接待：只记在本机的设置，不发请求 */}
-            <ServiceRow
-              icon={<ReceptionLineIcon />}
-              label={t('face3.pro.ai')}
-              desc={t('face3.pro.aiDesc')}
-              check={pro}
-              on={pro && reception}
-              disabled={!pro}
-              dim={!pro}
-              onToggle={() => setFace3AiReception(!reception)}
-            />
-            <ServiceRow
-              icon={<MultiViewLineIcon />}
-              label={t('face3.pro.multiView')}
-              desc={t('face3.pro.multiViewDesc')}
-              check={pro}
-              dim={!pro}
-            />
-          </Box>
-        )}
-        <ButtonBase
-          onClick={() => setOpen(!open)}
-          aria-expanded={open}
-          aria-label={t('face3.pro.title')}
-          aria-pressed={pro}
-          sx={frameButtonSx}
-        >
-          <PremiumIcon />
-        </ButtonBase>
-      </Box>
-    </ClickAwayListener>
+          }
+        />
+        {/* 文字对话：行尾的开关管画面上的对话显示还是隐藏（没点亮时对话本来就不显示，开关显示为关） */}
+        <ServiceRow
+          icon={<TextChatLineIcon />}
+          label={t('face3.pro.textChat')}
+          desc={t('face3.pro.textChatDesc')}
+          check={pro}
+          on={pro && !chatHidden}
+          disabled={!pro}
+          dim={!pro}
+          onToggle={() => setFace3ChatHidden(!chatHidden)}
+        />
+        {/* AI 接待：只记在本机的设置，不发请求 */}
+        <ServiceRow
+          icon={<ReceptionLineIcon />}
+          label={t('face3.pro.ai')}
+          desc={t('face3.pro.aiDesc')}
+          check={pro}
+          on={pro && reception}
+          disabled={!pro}
+          dim={!pro}
+          onToggle={() => setFace3AiReception(!reception)}
+        />
+        <ServiceRow
+          icon={<MultiViewLineIcon />}
+          label={t('face3.pro.multiView')}
+          desc={t('face3.pro.multiViewDesc')}
+          check={pro}
+          dim={!pro}
+        />
+      </Popover>
+      <ButtonBase
+        ref={buttonRef}
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        aria-label={t('face3.pro.title')}
+        aria-pressed={pro}
+        sx={frameButtonSx}
+      >
+        <PremiumIcon />
+      </ButtonBase>
+    </>
   );
 }

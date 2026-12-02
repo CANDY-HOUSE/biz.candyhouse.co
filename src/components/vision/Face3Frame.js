@@ -87,9 +87,11 @@ function LiveWaitBadge({ startedAt, result }) {
  * device：这台设备（列表里的那条；还没有时详情页给 { deviceUUID, deviceName }，当作离线）
  * recording（可选）：详情页选中录像时放进来的内容（播放器和它的按钮），这时不显示播放按钮和对话
  * onStartLive（可选）：点播放、开始看实时之前回调（详情页用来停掉正在放的录像）
+ * chatDock（可选）：页面里留给文字对话的一块（DOM 元素）。给了，对话就放进那里、不叠在画面上（手机的设备详情页，
+ *   画面下方有空）；全屏时那一块被盖住，对话回到画面上
  * sx：画面框外形（圆角、外边距、在列里怎么伸缩）
  */
-export default function Face3Frame({ device, recording = null, onStartLive, sx }) {
+export default function Face3Frame({ device, recording = null, onStartLive, chatDock = null, sx }) {
   const { t } = useTranslation();
   const {
     isAiOn,
@@ -133,26 +135,46 @@ export default function Face3Frame({ device, recording = null, onStartLive, sx }
   const [full, setFull] = useState(false);
   const slotRef = useRef(null);
   const [host] = useState(() => document.createElement('div'));
+  /* 文字对话那一层也是常驻的容器：平时叠在画面上（挂在 host 里），页面给了 chatDock 且没全屏时挪进 chatDock。
+     带 data-chat-dock 时对话换成页面里的样子（见 Face3AiChat 的 DOCKED）；叠在画面上时这一层自己不接鼠标，里面的东西才接 */
+  const [chatHost] = useState(() => document.createElement('div'));
+  const docked = Boolean(chatDock) && !full;
   useLayoutEffect(() => {
     host.style.cssText = full
       ? 'position:fixed;inset:0;z-index:1250;background:#2A2A2E;'
       : 'position:absolute;inset:0;';
+    chatHost.style.cssText = docked
+      ? 'position:absolute;inset:0;display:flex;flex-direction:column;'
+      : 'position:absolute;inset:0;z-index:1;pointer-events:none;';
+    chatHost.toggleAttribute('data-chat-dock', docked);
     /* 挪动会丢两样东西，挪完补回来：
        正在放的画面可能被浏览器暂停 —— 挪之前在放的补一次 play（用户自己暂停的不动）；
        消息那一列的滚动位置会归零（跳到最旧的一句）—— 按"最下面一句下方还藏着多少"还原，画面框变大变小，底边都停在原来那句 */
     const playing = [...host.querySelectorAll('video')].filter((video) => !video.paused);
-    const logs = [...host.querySelectorAll('[role="log"]')].map((log) => [
-      log,
-      log.scrollHeight - log.scrollTop - log.clientHeight,
-    ]);
+    const logs = [host, chatHost]
+      .flatMap((el) => [...el.querySelectorAll('[role="log"]')])
+      .map((log) => [log, log.scrollHeight - log.scrollTop - log.clientHeight]);
     (full ? document.body : slotRef.current).appendChild(host);
+    (docked ? chatDock : host).appendChild(chatHost);
     playing.forEach((video) => video.play().catch(() => {}));
     logs.forEach(([log, below]) => {
       log.scrollTop = log.scrollHeight - log.clientHeight - below;
     });
-  }, [full, host]);
+  }, [full, host, chatHost, chatDock, docked]);
   /* 卸载时带走容器。和上面同为 layout effect：两者的清理、重跑顺序才是固定的（先摘、后挂） */
-  useLayoutEffect(() => () => host.remove(), [host]);
+  useLayoutEffect(
+    () => () => {
+      host.remove();
+      chatHost.remove();
+    },
+    [host, chatHost]
+  );
+  /* 看实时时，对话由 Face3LiveView 渲染进这一层 */
+  useEffect(() => {
+    if (!live) return undefined;
+    setChatTarget(chatHost);
+    return () => setChatTarget(null);
+  }, [live, chatHost, setChatTarget]);
   /* APP 里按系统返回键：先退出全屏，而不是离开页面或退出 APP */
   useAppLayer(full, () => setFull(false));
   const toggleFull = () => {
@@ -229,25 +251,20 @@ export default function Face3Frame({ device, recording = null, onStartLive, sx }
         createPortal(
           <>
             {renderContent()}
-            {/* 文字代聊叠在这一层：消息、消息的显示 / 隐藏、能用时才出现的输入框（放录像时不显示：对话是实时的事，
-              也免得挡住进度条）。看实时时由 Face3LiveView 渲染进来（AI 就绪才能发送），没在看时放一份看历史的，
-              点它的输入框就开实时并请 AI 进来。
-              在实时画面之上；这一层自己不接鼠标，里面的东西才接 */}
-            {(live || !recording) && (
-              <Box
-                ref={live ? setChatTarget : undefined}
-                sx={{ position: 'absolute', inset: 0, zIndex: 1, pointerEvents: 'none' }}
-              >
-                {!live && (
-                  <Face3AiChat
-                    status="notLive"
-                    messages={chatHistory?.messages}
-                    history={chatHistory || undefined}
-                    onStart={online ? beginChat : undefined}
-                  />
-                )}
-              </Box>
-            )}
+            {/* 文字代聊（消息、输入框）在 chatHost 那一层。看实时时由 Face3LiveView 渲染进去（AI 就绪才能发送），
+              没在看时放一份看历史的，点它的输入框就开实时并请 AI 进来。
+              叠在画面上时放录像不显示（对话是实时的事，也免得挡住进度条）；放在页面里挡不到，照常显示 */}
+            {!live &&
+              (!recording || docked) &&
+              createPortal(
+                <Face3AiChat
+                  status="notLive"
+                  messages={chatHistory?.messages}
+                  history={chatHistory || undefined}
+                  onStart={online ? beginChat : undefined}
+                />,
+                chatHost
+              )}
             {/* 高级功能入口：画面左下角那一排的第一个，点开是纵向排着的 总开关和它点亮的功能（AI 开关在里面）。
               任何时候都能点（没在看实时也能开着 AI 让它接待）；放录像时往上让出进度条那一行 */}
             <Box

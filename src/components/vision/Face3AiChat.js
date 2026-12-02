@@ -9,6 +9,7 @@ import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { AI_SAY_MAX_CHARS, countChars } from './useFace3AiChat';
 import { AiBotLineIcon } from './Face3Toolbar';
 import { useFace3ChatHidden, useFace3Pro } from './face3Pro';
+import { ios } from '@/theme/appHomeStyle';
 
 /* 发送失败的原因 → 文案。没列出的（网络、超时等）一律按发送失败 */
 const SAY_ERROR_TEXT = {
@@ -55,12 +56,18 @@ const limitChars = (value) => {
   return chars.length > AI_SAY_MAX_CHARS ? chars.slice(0, AI_SAY_MAX_CHARS).join('') : value;
 };
 
-/* 气泡叠在画面上（画面在两种外观下都是深色，所以颜色固定、半透明、白字）：
+/* 对话放在哪由画面框定（见 Face3Frame）：平时叠在画面上；手机的设备详情页里画面下方有空，就放进页面（那一层带
+   data-chat-dock）。下面每处样式先写叠在画面上的样子，再在 [DOCKED] 里写放进页面时的不同：位置改为顺着往下排，
+   颜色改用页面的（跟随深浅色），不再需要毛玻璃和文字阴影 */
+const DOCKED = '[data-chat-dock] &';
+const PLAIN = { backdropFilter: 'none', WebkitBackdropFilter: 'none' };
+
+/* 气泡叠在画面上时（画面在两种外观下都是深色）颜色固定、半透明、白字：
    右边是主人（主题色），左边是访客（深灰）和 AI（暗主题色）。每句都带头像，见 ChatAvatar */
 const BUBBLE_STYLE = {
-  owner: { bgcolor: 'rgba(40,174,177,0.92)' },
-  visitor: { bgcolor: 'rgba(44,44,46,0.72)' },
-  ai: { bgcolor: 'rgba(22,84,86,0.78)' },
+  owner: { bgcolor: 'rgba(40,174,177,0.92)', [DOCKED]: { ...PLAIN, bgcolor: 'primary.main' } },
+  visitor: { bgcolor: 'rgba(44,44,46,0.72)', [DOCKED]: { ...PLAIN, bgcolor: ios.fill, color: 'text.primary' } },
+  ai: { bgcolor: 'rgba(22,84,86,0.78)', [DOCKED]: { ...PLAIN, bgcolor: ios.tintFill, color: 'text.primary' } },
 };
 
 const AVATAR_SIZE = 22;
@@ -98,7 +105,12 @@ function ChatAvatar({ role, initial }) {
     <Avatar
       role="img"
       aria-label={t('face3.aiChat.visitor')}
-      sx={{ ...base, bgcolor: 'rgba(44,44,46,0.72)', color: 'rgba(255,255,255,0.5)' }}
+      sx={{
+        ...base,
+        bgcolor: 'rgba(44,44,46,0.72)',
+        color: 'rgba(255,255,255,0.5)',
+        [DOCKED]: { bgcolor: ios.fill, color: ios.tertiaryLabel },
+      }}
     />
   );
 }
@@ -162,7 +174,8 @@ function Bubble({ message, ownerInitial, onResend }) {
 }
 
 /**
- * 文字代聊，整个叠在画面框上（渲染进画面框 Face3Frame 给的那一层）：消息像直播留言一样在左下角，
+ * 文字代聊，渲染进画面框 Face3Frame 给的那一层：平时整个叠在画面框上，消息像直播留言一样在左下角；
+ * 手机的设备详情页里放在画面下方的页面里（见 DOCKED），
  * 显示 / 隐藏的开关在高级功能的列表里（见 Face3Services）；输入框是对话的一部分，谈得上对话时接在消息下面（没有单独的开关）。
  * 右边是主人打的字（门铃上的 AI 替主人说出来），左边是访客说的话（AI 转写）和 AI 自己接待时说的话，
  * 三方按时间排成一条对话，隔得久或跨天时中间标出时间。
@@ -325,6 +338,25 @@ export default function Face3AiChat({
       {/* 消息：贴左下角，新的在下、旧的往上推，到顶部渐隐；往上滚可以看更早的。
           这一列自己接滚轮和手指（气泡之间的空隙也算），滚到头不带着外面的页面一起滚。
           它只占左下一块：播放按钮在正中、右边一竖排是记录按钮，都不被它挡住 */}
+      {/* 放进页面时的小标题（与上面"事件录像"的小标题同一个样子）；叠在画面上时不显示 */}
+      {pro && !hidden && (
+        <Typography
+          component="h2"
+          sx={{
+            display: 'none',
+            [DOCKED]: { display: 'block' },
+            flexShrink: 0,
+            px: '16px',
+            fontSize: 13,
+            fontWeight: 500,
+            lineHeight: '32px',
+            color: ios.secondaryLabel,
+          }}
+        >
+          {t('face3.aiChat.title')}
+        </Typography>
+      )}
+
       {pro && !hidden && (
         <Box
           ref={listRef}
@@ -356,6 +388,23 @@ export default function Face3AiChat({
             color: 'rgba(255,255,255,0.75)',
             fontSize: 12,
             textShadow: '0 0 2px rgba(0,0,0,0.8)',
+            /* 放进页面：占满小标题和输入框之间的高度；
+               右边让出全局 AI 助手的悬浮按钮（右 16px、宽 56px），最新的几句不被它盖住 */
+            [DOCKED]: {
+              position: 'static',
+              flex: '1 1 0',
+              minHeight: 0,
+              width: 'auto',
+              maxHeight: 'none',
+              pl: '16px',
+              pr: '80px',
+              pt: '4px',
+              pb: '8px',
+              maskImage: 'none',
+              WebkitMaskImage: 'none',
+              color: ios.secondaryLabel,
+              textShadow: 'none',
+            },
           }}
         >
           {history?.next && (
@@ -364,7 +413,13 @@ export default function Face3AiChat({
               onClick={history.loadEarlier}
               disabled={history.loadingEarlier}
               startIcon={history.loadingEarlier ? <CircularProgress size={12} color="inherit" /> : null}
-              sx={{ alignSelf: 'flex-start', flexShrink: 0, fontSize: 12, color: '#FFFFFF' }}
+              sx={{
+                alignSelf: 'flex-start',
+                flexShrink: 0,
+                fontSize: 12,
+                color: '#FFFFFF',
+                [DOCKED]: { color: 'primary.main' },
+              }}
             >
               {t('face3.aiChat.loadEarlier')}
             </Button>
@@ -409,15 +464,38 @@ export default function Face3AiChat({
             display: 'flex',
             flexDirection: 'column',
             gap: '4px',
+            [DOCKED]: {
+              position: 'static',
+              flexShrink: 0,
+              width: 'auto',
+              mx: '12px',
+              mb: 'calc(10px + env(safe-area-inset-bottom))',
+            },
           }}
         >
           {ready && !features.transcript && (
-            <Box sx={{ fontSize: 11, color: 'rgba(255,255,255,0.75)', textShadow: '0 0 2px rgba(0,0,0,0.8)' }}>
+            <Box
+              sx={{
+                fontSize: 11,
+                color: 'rgba(255,255,255,0.75)',
+                textShadow: '0 0 2px rgba(0,0,0,0.8)',
+                [DOCKED]: { px: '4px', color: ios.secondaryLabel, textShadow: 'none' },
+              }}
+            >
               {t('face3.aiChat.noTranscript')}
             </Box>
           )}
           {shown && (
-            <Box sx={{ position: 'relative', display: 'flex', alignItems: 'flex-end', gap: '8px' }}>
+            <Box
+              sx={{
+                position: 'relative',
+                display: 'flex',
+                alignItems: 'flex-end',
+                gap: '8px',
+                /* 放进页面时「结束」不跟着这一行，改按整块对话定位：到小标题那一行的右边 */
+                [DOCKED]: { position: 'static' },
+              }}
+            >
               <TextField
                 value={draft}
                 onChange={(event) => setDraft(limitChars(event.target.value))}
@@ -445,6 +523,7 @@ export default function Face3AiChat({
                         pl: '8px',
                         fontSize: 11,
                         color: 'rgba(255,255,255,0.5)',
+                        [DOCKED]: { color: ios.tertiaryLabel },
                       }}
                     >
                       {countChars(draft)}/{AI_SAY_MAX_CHARS}
@@ -458,15 +537,22 @@ export default function Face3AiChat({
                     backdropFilter: 'blur(12px)',
                     WebkitBackdropFilter: 'blur(12px)',
                     color: '#FFFFFF',
-                    fontSize: 14,
+                    /* 不小于 16px：再小，iOS 在光标落进去时会把整页放大，而且不会自己缩回去 */
+                    fontSize: 16,
                     lineHeight: 1.4,
                     px: '14px',
                     py: '8px',
                     '& fieldset, &.Mui-focused fieldset': { border: 0 },
                   },
-                  '& textarea, & input': { WebkitTextFillColor: 'currentColor', p: 0 },
+                  /* 提示放不下时（窄手机）末尾省略，不被字数挡住半个字 */
+                  '& textarea, & input': { WebkitTextFillColor: 'currentColor', p: 0, textOverflow: 'ellipsis' },
                   '& textarea::placeholder, & input::placeholder': { color: 'rgba(255,255,255,0.6)', opacity: 1 },
                   '& .Mui-disabled textarea, & .Mui-disabled input': { WebkitTextFillColor: 'rgba(255,255,255,0.6)' },
+                  [DOCKED]: {
+                    '& .MuiOutlinedInput-root': { ...PLAIN, bgcolor: ios.fill, color: 'text.primary' },
+                    '& textarea::placeholder, & input::placeholder': { color: ios.secondaryLabel },
+                    '& .Mui-disabled textarea, & .Mui-disabled input': { WebkitTextFillColor: ios.secondaryLabel },
+                  },
                 }}
               />
               <IconButton
@@ -482,6 +568,7 @@ export default function Face3AiChat({
                   color: 'common.white',
                   '&:hover': { bgcolor: 'primary.main' },
                   '&.Mui-disabled': { bgcolor: 'rgba(44,44,46,0.72)', color: 'rgba(255,255,255,0.4)' },
+                  [DOCKED]: { '&.Mui-disabled': { bgcolor: ios.fill, color: ios.tertiaryLabel } },
                 }}
               >
                 {sending || starting ? (
@@ -509,6 +596,18 @@ export default function Face3AiChat({
                     bgcolor: 'rgba(44,44,46,0.72)',
                     backdropFilter: 'blur(12px)',
                     WebkitBackdropFilter: 'blur(12px)',
+                    [DOCKED]: {
+                      ...PLAIN,
+                      left: 'auto',
+                      right: 8,
+                      bottom: 'auto',
+                      top: 0,
+                      px: '8px',
+                      fontSize: 13,
+                      fontWeight: 500,
+                      color: 'primary.main',
+                      bgcolor: 'transparent',
+                    },
                   }}
                 >
                   {t('face3.aiChat.end')}
