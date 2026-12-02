@@ -20,19 +20,20 @@ import AiAssistant from '@/components/ai-assistant';
 <AiAssistant transport={transport} labels={labels} onReply={() => refreshList()} />;
 ```
 
-| prop        | 说明                                                                                   |
-| ----------- | -------------------------------------------------------------------------------------- |
-| `transport` | `{ send(req), subscribe(cb), request?(req) }`，见下文。对象引用要保持稳定（`useMemo`） |
-| `labels`    | 界面文案，见下文「labels」                                                             |
-| `onReply`   | 收到回复后调用，参数是回复的 `data`。用来刷新页面数据                                  |
-| `maxLength` | 单条输入上限，缺省 500，与服务端一致                                                   |
-| `timeoutMs` | 等待回复的超时，缺省 60000                                                             |
-| `fabSx`     | 调整悬浮按钮位置，避开页面上已有的浮动元素                                             |
-| `hidden`    | 暂时不显示（按钮与面板都收起），对话保留；要清空对话就卸载组件                         |
+| prop        | 说明                                                                                                                                |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `transport` | `{ send(req), subscribe(cb), request?(req) }`，见下文。对象引用要保持稳定（`useMemo`）                                              |
+| `labels`    | 界面文案，见下文「labels」                                                                                                          |
+| `links`     | 同一个助手在别处的入口 `[{ platform, href }]`（如 LINE、X 的官方账号），写进欢迎页的说明里，点了在新页面打开；标志见 `platforms.js` |
+| `onReply`   | 收到回复后调用，参数是回复的 `data`。用来刷新页面数据                                                                               |
+| `maxLength` | 单条输入上限，缺省 500，与服务端一致                                                                                                |
+| `timeoutMs` | 等待回复的超时，缺省 60000                                                                                                          |
+| `fabSx`     | 调整悬浮按钮位置，避开页面上已有的浮动元素                                                                                          |
+| `hidden`    | 暂时不显示（按钮与面板都收起），对话保留；要清空对话就卸载组件                                                                      |
 
 ### labels
 
-- 对话：`open`、`title`、`newChat`、`close`、`placeholder`、`send`、`thinking`、`intro`、`examples: string[]`（还没有对话时列出的示例句，点一句填进输入框，不自动发送）。
+- 对话：`open`、`title`、`newChat`、`close`、`placeholder`、`send`、`thinking`、`intro`、`examples: string[]`（还没有对话时列出的示例句，点一句填进输入框，不自动发送）、`alsoOn`（接在 `intro` 后面的半句，如「{LINE}・{X} の DM でも…」：花括号里的渠道换成 `links` 里对应的带标志链接，名称取自 `platforms`）。
 - 错误：`errors: { TIMEOUT, SEND_FAILED, TEXT_TOO_LONG, UNAUTHORIZED, INVALID_REQUEST, INTERNAL_ERROR }`，未知错误码按 `INTERNAL_ERROR` 显示。
 - 对话记录（提供 `request` 时用到）：`history`（入口与列表标题）、`back`、`loading`、`loadFailed`、`retry`、`channelsEmpty`、`historyEmpty`、`readOnly`（详情底部的说明）、`platforms: { [platform]: 名称 }`、`media: { image, video }`、`messageCount(count) => string`、`formatTime(isoString) => string`。
 

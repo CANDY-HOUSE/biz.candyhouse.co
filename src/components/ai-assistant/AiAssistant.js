@@ -21,11 +21,12 @@ import HistoryRoundedIcon from '@mui/icons-material/HistoryRounded';
 import NorthWestRoundedIcon from '@mui/icons-material/NorthWestRounded';
 import Bubble, { bubbleSx } from './Bubble';
 import { ChannelDetail, ChannelList } from './ChannelHistory';
+import { platformOf } from './platforms';
 import useAiAssistant from './useAiAssistant';
 
 /* 本目录只依赖 React 与 MUI，不 import 宿主项目的模块（见 README.md）。
    颜色只用 MUI 主题里的标准色（background.paper、text.*、divider、action.*、primary），
-   深浅色跟着宿主的主题走，不写死色值。 */
+   深浅色跟着宿主的主题走，不写死色值；唯一的例外是渠道标志自己的品牌色（见 platforms.js）。 */
 
 /* 输入法组字中按回车是在确认候选，不是发送：isComposing 覆盖多数浏览器，
    部分 Safari 在确认候选的那次 keydown 上 isComposing 已经是 false，但 keyCode 仍是 229 */
@@ -62,8 +63,42 @@ const Thinking = ({ label }) => (
   </Box>
 );
 
-/** 还没有对话时：图标、一句说明、几句示例（一组列表，点一句就填进输入框，由用户自己发送） */
-function Welcome({ labels, onPick }) {
+/**
+ * 接在说明后面的半句：同一个助手在别处的入口（LINE、X 的官方账号）。不另起一段 —— 欢迎页的文字越少越好。
+ * template 形如「{LINE}・{X} の DM でも…」，花括号里的渠道换成带标志的链接（新页面打开），其余原样是文字
+ */
+function AlsoOn({ template, links, names }) {
+  const hrefs = Object.fromEntries(links.map(({ platform, href }) => [platform, href]));
+  return String(template ?? '')
+    .split(/\{(\w+)\}/)
+    .map((part, index) => {
+      if (index % 2 === 0 || !hrefs[part]) return part;
+      const { Icon, color } = platformOf(part);
+      return (
+        <Box
+          key={part}
+          component="a"
+          href={hrefs[part]}
+          target="_blank"
+          rel="noopener noreferrer"
+          /* display 写明：宿主的全局样式可能把链接设成块级，那样每个链接各占一行 */
+          sx={{
+            display: 'inline',
+            whiteSpace: 'nowrap',
+            fontWeight: 600,
+            color: 'text.primary',
+            textDecoration: 'none',
+          }}
+        >
+          <Icon sx={{ mr: '3px', fontSize: '1.15em', verticalAlign: '-0.2em', color }} />
+          {names?.[part] ?? part}
+        </Box>
+      );
+    });
+}
+
+/** 还没有对话时：图标、一段说明（末尾带别处的入口，见 AlsoOn）、几句示例（一组列表，点一句就填进输入框，由用户自己发送） */
+function Welcome({ labels, links, onPick }) {
   const theme = useTheme();
   return (
     <Box sx={{ my: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '14px', py: '12px' }}>
@@ -83,6 +118,7 @@ function Welcome({ labels, onPick }) {
       </Box>
       <Typography sx={{ maxWidth: 300, fontSize: 15, lineHeight: 1.45, color: 'text.secondary', textAlign: 'center' }}>
         {labels.intro}
+        {links?.length > 0 && <AlsoOn template={labels.alsoOn} links={links} names={labels.platforms} />}
       </Typography>
       {labels.examples?.length > 0 && (
         <Box
@@ -126,13 +162,23 @@ function Welcome({ labels, onPick }) {
  * @param {object} props
  * @param {object} props.transport  { send, subscribe, request? }，见 README「transport 契约」
  * @param {object} props.labels  见 README 的 labels 一节；未知错误码按 errors.INTERNAL_ERROR 显示
+ * @param {Array<{ platform: string, href: string }>} [props.links]  同一个助手在别处的入口（如 LINE、X 的官方账号），写进欢迎页的说明里
  * @param {(data: object) => void} [props.onReply]
  * @param {number} [props.maxLength=500]
  * @param {number} [props.timeoutMs]
  * @param {object} [props.fabSx]  调整悬浮按钮位置，避开页面上已有的浮动元素
  * @param {boolean} [props.hidden=false]  暂时不显示（按钮和面板都收起），对话保留；要清空对话就卸载组件
  */
-export default function AiAssistant({ transport, labels, onReply, maxLength = 500, timeoutMs, fabSx, hidden = false }) {
+export default function AiAssistant({
+  transport,
+  labels,
+  links,
+  onReply,
+  maxLength = 500,
+  timeoutMs,
+  fabSx,
+  hidden = false,
+}) {
   const theme = useTheme();
   const compact = useMediaQuery(theme.breakpoints.down('sm'));
   const [open, setOpen] = useState(false);
@@ -329,7 +375,7 @@ export default function AiAssistant({ transport, labels, onReply, maxLength = 50
                   '& > *': { flexShrink: 0 },
                 }}
               >
-                {messages.length === 0 && !pending && <Welcome labels={labels} onPick={pickExample} />}
+                {messages.length === 0 && !pending && <Welcome labels={labels} links={links} onPick={pickExample} />}
                 {messages.map((message) => (
                   <Bubble key={message.id} message={message} labels={labels} />
                 ))}

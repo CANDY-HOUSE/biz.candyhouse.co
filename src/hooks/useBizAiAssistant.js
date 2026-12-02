@@ -4,6 +4,13 @@ import { ACTION_TYPES } from '@constants/messageConstants';
 import { sendMessage } from '@hooks/useWebSocket.ts';
 import WebSocketManager from '@/websocket/WebSocketManager.ts';
 import { biz3utils } from '@/utils/biz3utils';
+import { URLs } from '@/constants/URLs';
+
+/* 同一个助手在别处的入口：LINE、X 官方账号的私信 */
+const links = [
+  { platform: 'LINE', href: URLs.line },
+  { platform: 'X', href: URLs.x },
+];
 
 /* 对话记录只是读一次库，等不了太久；超时只算这次没取到，可以重试 */
 const REQUEST_TIMEOUT_MS = 15000;
@@ -54,7 +61,7 @@ const request = ({ op, ...params }) =>
  * 身份由服务端从 WebSocket 登录连接取得，这里不传 userId。
  * 不排队：未连接时直接报发送失败，免得重连后才执行一条用户已经以为失败了的指令。
  *
- * @returns {{ transport: object, labels: object }}  直接展开给 <AiAssistant />
+ * @returns {{ transport: object, labels: object, links: object[] }}  直接展开给 <AiAssistant />
  */
 export default function useBizAiAssistant() {
   const { t, i18n } = useTranslation();
@@ -86,6 +93,7 @@ export default function useBizAiAssistant() {
     send: t('aiAssistant.send'),
     thinking: t('aiAssistant.thinking'),
     intro: t('aiAssistant.intro'),
+    alsoOn: t('aiAssistant.alsoOn'),
     /* 一行一句的示例，点了填进输入框 */
     examples: t('aiAssistant.examples').split('\n'),
     placeholder: t('aiAssistant.placeholder'),
@@ -127,5 +135,5 @@ export default function useBizAiAssistant() {
     },
   };
 
-  return { transport, labels };
+  return { transport, labels, links };
 }

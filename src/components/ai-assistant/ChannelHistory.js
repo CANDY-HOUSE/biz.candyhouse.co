@@ -1,15 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Box, ButtonBase, CircularProgress, Typography, alpha, useTheme } from '@mui/material';
-import AutoAwesomeRoundedIcon from '@mui/icons-material/AutoAwesomeRounded';
-import ChatBubbleRoundedIcon from '@mui/icons-material/ChatBubbleRounded';
-import AlternateEmailRoundedIcon from '@mui/icons-material/AlternateEmailRounded';
 import ChevronRightRoundedIcon from '@mui/icons-material/ChevronRightRounded';
 import Bubble from './Bubble';
+import { platformOf } from './platforms';
 
 /* 对话记录的两层只读视图：渠道列表 → 单个渠道的消息。数据经 transport.request 取（见 README「transport 契约」），
    每次进入都重新取：记录在别的渠道里随时会增加。 */
-
-const PLATFORM_ICONS = { BIZ: AutoAwesomeRoundedIcon, LINE: ChatBubbleRoundedIcon, X: AlternateEmailRoundedIcon };
 
 /* 进入时取一次，失败可重试；离开后迟到的结果丢弃 */
 function useLoad(load) {
@@ -110,7 +106,7 @@ export function ChannelList({ request, labels, onOpen }) {
       ) : (
         <Box sx={{ borderRadius: '14px', overflow: 'hidden', bgcolor: 'action.hover' }}>
           {channels.map((channel, index) => {
-            const Icon = PLATFORM_ICONS[channel.platform] ?? ChatBubbleRoundedIcon;
+            const { Icon } = platformOf(channel.platform);
             const meta = [
               channel.updatedAt && labels.formatTime?.(channel.updatedAt),
               labels.messageCount?.(channel.count),

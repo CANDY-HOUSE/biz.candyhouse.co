@@ -6,6 +6,9 @@ const privacy = `${url}/pages/privacy_policy`;
 const shop = `${url}/collections/frontpage`;
 const appTerms = `${url}/pages/%E5%88%A9%E7%94%A8%E8%A6%8F%E7%B4%84`;
 const appPrivacy = `${url}/pages/privacy`;
+// Official accounts where the AI assistant also answers direct messages.
+const line = 'https://lin.ee/Wf16UyKu';
+const x = 'https://x.com/candy_house_jp';
 
 export const URLs = {
   url,
@@ -16,4 +19,6 @@ export const URLs = {
   shop,
   appTerms,
   appPrivacy,
+  line,
+  x,
 };
