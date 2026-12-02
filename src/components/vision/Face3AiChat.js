@@ -294,7 +294,7 @@ export default function Face3AiChat({
   const emptyText = ready && !features.say ? t('face3.aiChat.emptyListen') : t('face3.aiChat.emptySay');
 
   const starting = status === 'starting';
-  /* 整个对话（消息、输入框）都是高级功能的一项（对话记录，见 face3Pro）：没点亮时什么都不显示。
+  /* 整个对话（消息、输入框）都是高级功能的一项（文字对话，见 face3Pro）：没点亮时什么都不显示。
      输入框是对话的一部分：对话显示着它就在消息下面，不另设开关（隐藏对话时一起收起，草稿还在）。
      打字要靠房间里的 AI 替你说，所以还没开始时它是只读的（不能置灰 —— 置灰的输入框不收点击）：
      点它或光标落进去，外面就去开实时、把 AI 请进房间，期间发送键转圈，AI 就绪后光标自动落进去 */

@@ -166,8 +166,8 @@
       "stateStopping": "正在退出…",
       "multiView": "多人觀看",
       "multiViewDesc": "家人可以同時觀看和通話",
-      "textChat": "對話記錄",
-      "textChatDesc": "顯示 AI 與訪客的對話"
+      "textChat": "文字對話",
+      "textChatDesc": "訪客和 AI 的對話，你也能插話"
     },
     "aiChat": {
       "title": "與訪客的對話",

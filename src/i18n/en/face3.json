@@ -166,8 +166,8 @@
       "stateStopping": "Leaving…",
       "multiView": "Group viewing",
       "multiViewDesc": "Family can watch and talk at the same time",
-      "textChat": "Conversation log",
-      "textChatDesc": "Show the AI–visitor conversation"
+      "textChat": "Text chat",
+      "textChatDesc": "Visitor and AI chat — you can jump in"
     },
     "aiChat": {
       "title": "Conversation with visitor",

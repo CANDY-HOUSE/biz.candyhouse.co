@@ -75,7 +75,7 @@ export const setFace3AiReception = (on) => {
 export const useFace3AiReception = () => useSyncExternalStore(subscribeReception, getReception);
 
 /* 画面上的对话显示还是隐藏：记在这台设备的浏览器 / APP 里，下次打开、切到实时再切回来都照旧；所有画面框共用。
-   开关在高级功能的列表里（Face3Services 的"文字对聊"那一行），对话本身在 Face3AiChat。读不了存储时只管当次 */
+   开关在高级功能的列表里（Face3Services 的"文字对话"那一行），对话本身在 Face3AiChat。读不了存储时只管当次 */
 const CHAT_HIDDEN_KEY = 'bizFace3ChatHidden';
 let chatHidden = null;
 const chatListeners = new Set();
