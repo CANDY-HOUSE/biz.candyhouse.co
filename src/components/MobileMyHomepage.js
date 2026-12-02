@@ -17,6 +17,7 @@ import {
   Typography,
 } from '@mui/material';
 import KeyboardArrowRightIcon from '@mui/icons-material/KeyboardArrowRight';
+import EventNoteRoundedIcon from '@mui/icons-material/EventNoteRounded';
 import NotificationsRoundedIcon from '@mui/icons-material/NotificationsRounded';
 import PersonOutlineIcon from '@mui/icons-material/PersonOutline';
 import StorefrontRoundedIcon from '@mui/icons-material/StorefrontRounded';
@@ -29,6 +30,7 @@ import { SvgArrow } from '@/assets/svg/svgLock';
 import { QrCode } from '@mui/icons-material';
 import { biz3utils } from '@/utils/biz3utils';
 import { URLs } from '@/constants/URLs';
+import { PATHS } from '@/routes/manifest';
 import ActionSheet from './ActionSheet';
 
 const appCardSx = { bgcolor: ios.card, borderRadius: ios.cardRadius, overflow: 'hidden' };
@@ -543,6 +545,18 @@ const MobileMyHomepage = () => {
               </Box>
             )}
           </ButtonBase>
+          {/* What the user set up comes first (schedules), then how the APP behaves (notifications, shop, appearance).
+              Schedules belong to an account, so a guest has none and gets no row. */}
+          {!anonymous && (
+            <Box sx={{ ...appCardSx, mt: '24px' }}>
+              <AppRow
+                icon={<EventNoteRoundedIcon />}
+                iconBg="#FF9500"
+                title={t('access.scheduleList')}
+                onClick={() => handleOpenPage({ targetPath: PATHS.scheduleList })}
+              />
+            </Box>
+          )}
           <Box sx={{ ...appCardSx, mt: '24px' }}>
             <AppRow
               icon={<NotificationsRoundedIcon />}

@@ -145,7 +145,8 @@ export const ROUTES = [
   { path: P.cards.details, access: 'cards' },
   { path: P.history.index, access: 'historys', pcCard: true },
   { path: P.history.envSnapshot, access: 'historys' },
-  { path: P.scheduleList, access: 'scheduleList', pcCard: true },
+  // In the APP it is opened from the Me tab, so it is always registered there; guests see the sign-in prompt.
+  { path: P.scheduleList, access: 'scheduleList', appForced: true, pcCard: true, guestGate: true, grouped: true },
   { path: P.developer, access: 'developer', pcCard: true },
 
   { path: P.deviceHistory, access: 'always', nativeTheme: true, appHeader: true, legacy: true },
