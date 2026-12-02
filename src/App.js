@@ -35,6 +35,7 @@ import { currentAppToken } from './services/appSession';
 import { appPageBackground, appTabBarHeight, appTabPaths, appTabTopBarHeight } from './services/appNavigation';
 import AppHomeRuntime from './components/AppHomeRuntime';
 import AppLocationDisclosure from './components/AppLocationDisclosure';
+import BizAiAssistant from './components/BizAiAssistant';
 import { isAppHome } from './services/deviceService';
 
 const routeAllowed = (route, customerInfo) => {
@@ -242,6 +243,8 @@ const App = () => {
               <Face3Provider>
                 <AppContent />
               </Face3Provider>
+              {/* AI 对话框挂在路由之外：切换空间时整棵路由会换成加载页，挂在 Layout 里对话会丢 */}
+              <BizAiAssistant />
               {isAppHome && <AppQrScanner />}
               {isAppHome && <AppInternalTest />}
             </GlobalContextProvider>

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-/* 本目录只依赖 React 与 MUI，不 import 宿主项目的模块：传输层、文案、scope 都由调用方传入，
+/* 本目录只依赖 React 与 MUI，不 import 宿主项目的模块：传输层、文案都由调用方传入，
    这样整个目录可以原样搬到别的页面或项目。用法见同目录 README.md。 */
 
 const newId = () => {
@@ -24,15 +24,15 @@ export const CLIENT_ERRORS = { TIMEOUT: 'TIMEOUT', SEND_FAILED: 'SEND_FAILED' };
  *
  * @param {object} options
  * @param {{ send: (req: object) => (void|Promise<void>), subscribe: (cb: (res: object) => void) => () => void }} options.transport
- *   send 收 { requestId, sessionId, text, scope }，失败时抛错或返回 rejected Promise；
- *   subscribe 收到的 res 形如 { sessionId, requestId, op: 'reply' | 'error', data }，返回取消订阅函数。
+ *   send 收 { requestId, sessionId, text }，失败时抛错或返回 rejected Promise；
+ *   subscribe 收到的 res 形如 { sessionId, requestId, op: 'reply' | 'error', data }，返回取消订阅函数；
+ *   对不上当前会话与在途请求的（如对话记录 request 的回复）直接忽略。
  *   transport 对象应保持引用稳定（useMemo），否则每次渲染都会重新订阅。
- * @param {string} options.scope  服务端定义的能力范围（如 'schedule'）
  * @param {number} [options.timeoutMs=60000]
  * @param {number} [options.maxLength=500]  与服务端的单条上限一致
  * @param {(data: object) => void} [options.onReply]  收到回复后调用（如刷新页面列表）
  */
-export default function useAiAssistant({ transport, scope, timeoutMs = 60000, maxLength = 500, onReply }) {
+export default function useAiAssistant({ transport, timeoutMs = 60000, maxLength = 500, onReply }) {
   const [messages, setMessages] = useState([]);
   const [pending, setPending] = useState(false);
   const sessionRef = useRef(newId());
@@ -91,7 +91,7 @@ export default function useAiAssistant({ transport, scope, timeoutMs = 60000, ma
       }, timeoutMs);
       inflightRef.current = { requestId, timer };
       Promise.resolve()
-        .then(() => transport.send({ requestId, sessionId, text: value, scope }))
+        .then(() => transport.send({ requestId, sessionId, text: value }))
         .catch(() => {
           if (inflightRef.current?.requestId !== requestId) return;
           finish();
@@ -99,7 +99,7 @@ export default function useAiAssistant({ transport, scope, timeoutMs = 60000, ma
         });
       return true;
     },
-    [transport, scope, timeoutMs, maxLength, append, finish]
+    [transport, timeoutMs, maxLength, append, finish]
   );
 
   /* 新对话：换 sessionId（服务端据此从空历史开始），清空界面，丢弃在途与迟到的回复 */

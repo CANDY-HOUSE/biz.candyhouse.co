@@ -1,10 +1,10 @@
 # ai-assistant
 
-右下角悬浮按钮 + 多轮对话面板：用户输入一句话，交给服务端的 AI 按语义调用工具，再显示回复。宽屏是浮在右侧的圆角面板，窄屏是底部面板。
+右下角悬浮按钮 + 多轮对话面板：用户输入一句话，交给服务端的 AI 按语义调用工具，再显示回复。宽屏是浮在右侧的圆角面板，窄屏是底部面板。面板里还有一层只读的「对话记录」（渠道列表 → 单个渠道的消息），宿主提供 `transport.request` 时才显示入口。
 
 颜色只用 MUI 主题的标准色（`background.paper`、`text.*`、`divider`、`action.*`、`primary`），深浅色跟着宿主主题走。
 
-本目录只依赖 React 与 MUI（`@mui/material`、`@mui/icons-material`），**不 import 宿主项目的任何模块**。传输层、文案、能力范围（scope）都由调用方传入，所以整个目录可以原样搬到别的页面或项目。提交前可以这样检查边界：
+本目录只依赖 React 与 MUI（`@mui/material`、`@mui/icons-material`），**不 import 宿主项目的任何模块**。传输层、文案都由调用方传入，所以整个目录可以原样搬到别的页面或项目。提交前可以这样检查边界：
 
 ```bash
 grep -nE "from '(\.\./|@/|@[a-z]+/)" src/components/ai-assistant/*.js | grep -v "@mui/"
@@ -17,27 +17,36 @@ grep -nE "from '(\.\./|@/|@[a-z]+/)" src/components/ai-assistant/*.js | grep -v 
 ```jsx
 import AiAssistant from '@/components/ai-assistant';
 
-<AiAssistant transport={transport} scope="schedule" labels={labels} onReply={() => refreshList()} />;
+<AiAssistant transport={transport} labels={labels} onReply={() => refreshList()} />;
 ```
 
-| prop        | 说明                                                                                                                                                                                                                                                                                                 |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `transport` | `{ send(req), subscribe(cb) }`，见下文。对象引用要保持稳定（`useMemo`）                                                                                                                                                                                                                              |
-| `scope`     | 服务端定义的能力范围，决定 AI 能用哪些工具。目前只有 `schedule`（定时任务）                                                                                                                                                                                                                          |
-| `labels`    | `{ open, title, newChat, close, placeholder, send, thinking, intro, examples: string[], errors: { TIMEOUT, SEND_FAILED, TEXT_TOO_LONG, UNAUTHORIZED, INVALID_REQUEST, INTERNAL_ERROR } }`；`examples` 是还没有对话时列出的示例句，点一句填进输入框（不自动发送）；未知错误码按 `INTERNAL_ERROR` 显示 |
-| `onReply`   | 收到回复后调用，参数是回复的 `data`。用来刷新页面数据                                                                                                                                                                                                                                                |
-| `maxLength` | 单条输入上限，缺省 500，与服务端一致                                                                                                                                                                                                                                                                 |
-| `timeoutMs` | 等待回复的超时，缺省 60000                                                                                                                                                                                                                                                                           |
-| `fabSx`     | 调整悬浮按钮位置，避开页面上已有的浮动元素                                                                                                                                                                                                                                                           |
+| prop        | 说明                                                                                   |
+| ----------- | -------------------------------------------------------------------------------------- |
+| `transport` | `{ send(req), subscribe(cb), request?(req) }`，见下文。对象引用要保持稳定（`useMemo`） |
+| `labels`    | 界面文案，见下文「labels」                                                             |
+| `onReply`   | 收到回复后调用，参数是回复的 `data`。用来刷新页面数据                                  |
+| `maxLength` | 单条输入上限，缺省 500，与服务端一致                                                   |
+| `timeoutMs` | 等待回复的超时，缺省 60000                                                             |
+| `fabSx`     | 调整悬浮按钮位置，避开页面上已有的浮动元素                                             |
+| `hidden`    | 暂时不显示（按钮与面板都收起），对话保留；要清空对话就卸载组件                         |
 
-只要状态和收发逻辑、自己画界面时，用 `useAiAssistant({ transport, scope, timeoutMs, maxLength, onReply })`，返回 `{ messages, pending, send, reset, maxLength }`。
+### labels
+
+- 对话：`open`、`title`、`newChat`、`close`、`placeholder`、`send`、`thinking`、`intro`、`examples: string[]`（还没有对话时列出的示例句，点一句填进输入框，不自动发送）。
+- 错误：`errors: { TIMEOUT, SEND_FAILED, TEXT_TOO_LONG, UNAUTHORIZED, INVALID_REQUEST, INTERNAL_ERROR }`，未知错误码按 `INTERNAL_ERROR` 显示。
+- 对话记录（提供 `request` 时用到）：`history`（入口与列表标题）、`back`、`loading`、`loadFailed`、`retry`、`channelsEmpty`、`historyEmpty`、`readOnly`（详情底部的说明）、`platforms: { [platform]: 名称 }`、`media: { image, video }`、`messageCount(count) => string`、`formatTime(isoString) => string`。
+
+只要状态和收发逻辑、自己画界面时，用 `useAiAssistant({ transport, timeoutMs, maxLength, onReply })`，返回 `{ messages, pending, send, reset, maxLength }`。
 
 ## transport 契约
 
-- `send({ requestId, sessionId, text, scope })`：把请求发给服务端，失败时抛错或返回 rejected Promise（界面提示 `SEND_FAILED`）。宿主可以附加自己的字段（如时区、界面语言）。
+- `send({ requestId, sessionId, text })`：把请求发给服务端，失败时抛错或返回 rejected Promise（界面提示 `SEND_FAILED`）。宿主可以附加自己的字段（如时区、界面语言）。
 - `subscribe(cb)`：服务端的回复交给 `cb`，返回取消订阅的函数。回复形如：
   - `{ sessionId, requestId, op: 'reply', data: { text } }`
   - `{ sessionId, requestId, op: 'error', data: { code } }`
+- `request({ op, ...params })`（可选）：一次性的读请求，返回 Promise，由宿主按 `requestId` 配对回复并负责超时；失败时 reject。组件用到两种：
+  - `request({ op: 'channels' })` → `{ channels: [{ key, platform, updatedAt, count }] }`（服务端已按最近更新排好）
+  - `request({ op: 'history', key })` → `{ key, platform, updatedAt, messages: [{ role: 'user' | 'assistant', text?, media?: 'image' | 'video' }] }`
 
 ## 行为
 
@@ -45,8 +54,10 @@ import AiAssistant from '@/components/ai-assistant';
 - 一次只有一条请求在途，等待中不能再发。
 - 超时只结束等待并提示，不撤销请求：服务端可能已经执行了操作，同一会话里迟到的回复仍会显示出来。
 - 「新对话」换一个 `sessionId`，服务端据此从空历史开始；旧会话迟到的回复直接丢弃。
-- 关闭抽屉不清空对话；离开页面（组件卸载）后对话消失。
+- 回复里的 http(s) 网址可以点（新标签页打开），不解析 Markdown。
+- 对话记录只读；每次进入都重新取，加载中、空、出错各有提示，出错可重试。
+- 关闭抽屉、`hidden` 都不清空对话；组件卸载后对话消失。
 
 ## 在 Biz3 中
 
-Biz3 的适配层是 `src/hooks/useBizAiAssistant.js`：经 WebSocket 路由 `biz3AiChat` 收发，附带浏览器时区与界面语言，文案取自 i18n 命名空间 `aiAssistant`。服务端实现与消息契约见 candyhouse-aws `lambda/ai_webhook-stack/docs/architecture/webhook.md`「Biz3 网页对话」。
+Biz3 的适配层是 `src/hooks/useBizAiAssistant.js`：经 WebSocket 路由 `biz3AiChat` 收发（对话记录按 `op` 区分），附带浏览器时区与界面语言，文案取自 i18n 命名空间 `aiAssistant`。挂载在 `src/components/BizAiAssistant.js`（由 `App.js` 挂在路由之外，切换页面和空间都不卸载），只对已登录、非访客的会话显示；登录页、切换空间的加载过程、路由清单里标了 `noAiAssistant` 的页面只隐藏不卸载。服务端实现与消息契约见 candyhouse-aws `lambda/ai_webhook-stack/docs/architecture/webhook.md`「Biz3 网页对话」。

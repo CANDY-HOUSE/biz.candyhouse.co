@@ -6,13 +6,29 @@
     "close": "Close",
     "send": "Send",
     "thinking": "Working…",
-    "schedule": {
-      "intro": "Create, view, or cancel schedules in plain words.",
-      "examples": "Unlock the front door tomorrow at 8am\nLock every weekday at 10pm\nShow my schedules\nCancel the 8am schedule",
-      "placeholder": "e.g. Lock the front door every day at 10pm"
+    "intro": "Ask in plain words to lock or unlock, check status, update firmware, manage schedules, or ask about products.",
+    "examples": "Unlock the front door\nWhat's the front door's battery level?\nUnlock the front door tomorrow at 8am\nHow do I replace the SESAME 5 battery?",
+    "placeholder": "e.g. Lock the front door",
+    "history": {
+      "title": "Conversation history",
+      "back": "Back",
+      "loading": "Loading",
+      "loadFailed": "Could not load.",
+      "retry": "Retry",
+      "channelsEmpty": "No conversations yet.",
+      "historyEmpty": "No messages in this conversation.",
+      "readOnly": "View only. Continue in the original app.",
+      "platforms": {
+        "BIZ": "This site"
+      },
+      "media": {
+        "image": "Photo",
+        "video": "Video"
+      },
+      "messageCount": "Messages: {{count}}"
     },
     "errors": {
-      "TIMEOUT": "No response. Please check Schedules for the result and try again if needed.",
+      "TIMEOUT": "No response. The action may have been carried out; please check the result and try again if needed.",
       "SEND_FAILED": "Could not send. Please check your connection and try again.",
       "TEXT_TOO_LONG": "The message is too long. Please keep it within 500 characters.",
       "UNAUTHORIZED": "Your sign-in could not be confirmed. Please sign in again.",

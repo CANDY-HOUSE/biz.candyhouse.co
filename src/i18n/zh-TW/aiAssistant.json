@@ -6,13 +6,29 @@
     "close": "關閉",
     "send": "傳送",
     "thinking": "處理中…",
-    "schedule": {
-      "intro": "用文字即可建立、查看或取消預約。",
-      "examples": "明天早上 8 點開玄關的鎖\n每個工作日 22 點上鎖\n看看我的預約\n取消 8 點的那個預約",
-      "placeholder": "例如：每天 22 點幫玄關上鎖"
+    "intro": "用文字即可開鎖、上鎖、查看狀態、更新韌體、管理預約，或詢問產品問題。",
+    "examples": "打開玄關的鎖\n玄關的電量還有多少？\n明天早上 8 點開玄關的鎖\nSESAME 5 怎麼換電池？",
+    "placeholder": "例如：幫玄關上鎖",
+    "history": {
+      "title": "對話紀錄",
+      "back": "返回",
+      "loading": "載入中",
+      "loadFailed": "載入失敗。",
+      "retry": "重試",
+      "channelsEmpty": "還沒有對話紀錄。",
+      "historyEmpty": "這段對話還沒有訊息。",
+      "readOnly": "僅供查看，如需繼續請回到原應用程式。",
+      "platforms": {
+        "BIZ": "本網站"
+      },
+      "media": {
+        "image": "照片",
+        "video": "影片"
+      },
+      "messageCount": "{{count}} 則"
     },
     "errors": {
-      "TIMEOUT": "暫無回覆。請在預約列表中確認結果，如有需要再試一次。",
+      "TIMEOUT": "暫無回覆。操作可能已經執行，請確認結果，如有需要再試一次。",
       "SEND_FAILED": "傳送失敗，請檢查網路連線後重試。",
       "TEXT_TOO_LONG": "訊息太長，請控制在 500 字以內。",
       "UNAUTHORIZED": "無法確認登入狀態，請重新登入。",

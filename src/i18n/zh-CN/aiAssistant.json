@@ -6,13 +6,29 @@
     "close": "关闭",
     "send": "发送",
     "thinking": "处理中…",
-    "schedule": {
-      "intro": "用文字即可创建、查看或取消预约。",
-      "examples": "明天早上 8 点开玄关的锁\n每个工作日 22 点上锁\n看看我的预约\n取消 8 点的那个预约",
-      "placeholder": "例如：每天 22 点给玄关上锁"
+    "intro": "用文字即可开锁、上锁、查看状态、升级固件、管理预约，或咨询产品问题。",
+    "examples": "打开玄关的锁\n玄关的电量还有多少？\n明天早上 8 点开玄关的锁\nSESAME 5 怎么换电池？",
+    "placeholder": "例如：给玄关上锁",
+    "history": {
+      "title": "对话记录",
+      "back": "返回",
+      "loading": "加载中",
+      "loadFailed": "加载失败。",
+      "retry": "重试",
+      "channelsEmpty": "还没有对话记录。",
+      "historyEmpty": "这段对话还没有消息。",
+      "readOnly": "仅供查看，如需继续请回到原应用。",
+      "platforms": {
+        "BIZ": "本网站"
+      },
+      "media": {
+        "image": "图片",
+        "video": "视频"
+      },
+      "messageCount": "{{count}} 条"
     },
     "errors": {
-      "TIMEOUT": "暂无回复。请在预约列表中确认结果，如有需要再试一次。",
+      "TIMEOUT": "暂无回复。操作可能已经执行，请确认结果，如有需要再试一次。",
       "SEND_FAILED": "发送失败，请检查网络连接后重试。",
       "TEXT_TOO_LONG": "消息太长，请控制在 500 字以内。",
       "UNAUTHORIZED": "无法确认登录状态，请重新登录。",

@@ -14,9 +14,13 @@ import {
 } from '@mui/material';
 import ArrowUpwardRoundedIcon from '@mui/icons-material/ArrowUpwardRounded';
 import AutoAwesomeRoundedIcon from '@mui/icons-material/AutoAwesomeRounded';
+import ChevronLeftRoundedIcon from '@mui/icons-material/ChevronLeftRounded';
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
 import EditNoteRoundedIcon from '@mui/icons-material/EditNoteRounded';
+import HistoryRoundedIcon from '@mui/icons-material/HistoryRounded';
 import NorthWestRoundedIcon from '@mui/icons-material/NorthWestRounded';
+import Bubble, { bubbleSx } from './Bubble';
+import { ChannelDetail, ChannelList } from './ChannelHistory';
 import useAiAssistant from './useAiAssistant';
 
 /* 本目录只依赖 React 与 MUI，不 import 宿主项目的模块（见 README.md）。
@@ -27,35 +31,8 @@ import useAiAssistant from './useAiAssistant';
    部分 Safari 在确认候选的那次 keydown 上 isComposing 已经是 false，但 keyCode 仍是 229 */
 const isComposing = (event) => event.nativeEvent?.isComposing || event.keyCode === 229;
 
-/* 面板、气泡、输入框的圆角 */
+/* 面板的圆角 */
 const PANEL_RADIUS = '22px';
-const BUBBLE_RADIUS = '18px';
-
-const bubbleSx = (mine) => ({
-  alignSelf: mine ? 'flex-end' : 'flex-start',
-  maxWidth: '82%',
-  px: '14px',
-  py: '8px',
-  borderRadius: BUBBLE_RADIUS,
-  ...(mine ? { borderBottomRightRadius: '6px' } : { borderBottomLeftRadius: '6px' }),
-  bgcolor: mine ? 'primary.main' : 'action.selected',
-  color: mine ? 'common.white' : 'text.primary',
-  fontSize: 16,
-  lineHeight: 1.4,
-  whiteSpace: 'pre-wrap',
-  wordBreak: 'break-word',
-});
-
-function Bubble({ message, labels }) {
-  if (message.role === 'error') {
-    return (
-      <Typography sx={{ alignSelf: 'center', maxWidth: '90%', fontSize: 13, color: 'error.main', textAlign: 'center' }}>
-        {labels.errors?.[message.code] ?? labels.errors?.INTERNAL_ERROR}
-      </Typography>
-    );
-  }
-  return <Box sx={bubbleSx(message.role === 'user')}>{message.text}</Box>;
-}
 
 /** 等待回复：对方气泡里三个跳动的点 */
 const Thinking = ({ label }) => (
@@ -141,34 +118,36 @@ function Welcome({ labels, onPick }) {
 
 /**
  * 右下角悬浮按钮 + 多轮对话面板。宽屏是浮在右侧、四周留边的圆角面板，窄屏是底部弹出的面板（上方带一条抓手）。
- * 标题居中，左边「新对话」、右边圆底的关闭；输入框是一颗胶囊，发送按钮在胶囊里。
+ * 标题居中，左边「对话记录」与「新对话」、右边圆底的关闭；输入框是一颗胶囊，发送按钮在胶囊里。
+ * 对话记录是面板里的下一层（渠道列表 → 单个渠道的只读消息），左上角换成返回；transport 没有 request 时不显示入口。
  *
  * 回车发送，Shift+Enter 换行，输入法组字中的回车不发送；等待回复时不能再发；「新对话」清空并换会话。
  *
  * @param {object} props
- * @param {object} props.transport  见 useAiAssistant
- * @param {string} props.scope
- * @param {object} props.labels  { open, title, newChat, close, placeholder, send, thinking, intro, examples: string[],
- *   errors: { TIMEOUT, SEND_FAILED, TEXT_TOO_LONG, UNAUTHORIZED, INVALID_REQUEST, INTERNAL_ERROR } }；
- *   未知错误码按 errors.INTERNAL_ERROR 显示
+ * @param {object} props.transport  { send, subscribe, request? }，见 README「transport 契约」
+ * @param {object} props.labels  见 README 的 labels 一节；未知错误码按 errors.INTERNAL_ERROR 显示
  * @param {(data: object) => void} [props.onReply]
  * @param {number} [props.maxLength=500]
  * @param {number} [props.timeoutMs]
  * @param {object} [props.fabSx]  调整悬浮按钮位置，避开页面上已有的浮动元素
+ * @param {boolean} [props.hidden=false]  暂时不显示（按钮和面板都收起），对话保留；要清空对话就卸载组件
  */
-export default function AiAssistant({ transport, scope, labels, onReply, maxLength = 500, timeoutMs, fabSx }) {
+export default function AiAssistant({ transport, labels, onReply, maxLength = 500, timeoutMs, fabSx, hidden = false }) {
   const theme = useTheme();
   const compact = useMediaQuery(theme.breakpoints.down('sm'));
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
-  const { messages, pending, send, reset } = useAiAssistant({ transport, scope, timeoutMs, maxLength, onReply });
+  /* 'chat' | 'channels' | { key, platform, label }（某个渠道的记录） */
+  const [view, setView] = useState('chat');
+  const { messages, pending, send, reset } = useAiAssistant({ transport, timeoutMs, maxLength, onReply });
+  const browsable = typeof transport.request === 'function';
   const listRef = useRef(null);
   const inputRef = useRef(null);
 
   useEffect(() => {
     const list = listRef.current;
     if (list) list.scrollTop = list.scrollHeight;
-  }, [messages, pending, open]);
+  }, [messages, pending, open, view]);
 
   const submit = () => {
     if (send(input)) setInput('');
@@ -192,10 +171,12 @@ export default function AiAssistant({ transport, scope, labels, onReply, maxLeng
   };
 
   const canSend = !pending && Boolean(input.trim());
+  const title = view === 'chat' ? labels.title : view === 'channels' ? labels.history : view.label;
+  const back = () => setView(view === 'channels' ? 'chat' : 'channels');
 
   return (
     <>
-      {!open && (
+      {!open && !hidden && (
         <Tooltip title={labels.open} placement="left">
           <Fab
             color="primary"
@@ -216,7 +197,7 @@ export default function AiAssistant({ transport, scope, labels, onReply, maxLeng
       )}
       <Drawer
         anchor={compact ? 'bottom' : 'right'}
-        open={open}
+        open={open && !hidden}
         onClose={() => setOpen(false)}
         slotProps={{ backdrop: { sx: { bgcolor: 'rgba(0,0,0,0.3)' } } }}
         PaperProps={{
@@ -249,27 +230,62 @@ export default function AiAssistant({ transport, scope, labels, onReply, maxLeng
           <Box
             sx={{
               display: 'grid',
-              gridTemplateColumns: '44px 1fr 44px',
+              gridTemplateColumns: '88px minmax(0, 1fr) 88px',
               alignItems: 'center',
               px: '10px',
               pt: compact ? '4px' : '10px',
               pb: '6px',
             }}
           >
-            <Tooltip title={labels.newChat}>
-              <span>
+            {view === 'chat' ? (
+              <Box sx={{ display: 'flex' }}>
+                {browsable && (
+                  <Tooltip title={labels.history}>
+                    <IconButton
+                      aria-label={labels.history}
+                      onClick={() => setView('channels')}
+                      sx={{ color: 'primary.main' }}
+                    >
+                      <HistoryRoundedIcon sx={{ fontSize: 24 }} />
+                    </IconButton>
+                  </Tooltip>
+                )}
+                <Tooltip title={labels.newChat}>
+                  <span>
+                    <IconButton
+                      aria-label={labels.newChat}
+                      onClick={handleNewChat}
+                      disabled={messages.length === 0 && !pending}
+                      sx={{ color: 'primary.main' }}
+                    >
+                      <EditNoteRoundedIcon sx={{ fontSize: 26 }} />
+                    </IconButton>
+                  </span>
+                </Tooltip>
+              </Box>
+            ) : (
+              <Tooltip title={labels.back}>
                 <IconButton
-                  aria-label={labels.newChat}
-                  onClick={handleNewChat}
-                  disabled={messages.length === 0 && !pending}
-                  sx={{ color: 'primary.main' }}
+                  aria-label={labels.back}
+                  onClick={back}
+                  sx={{ justifySelf: 'start', color: 'primary.main' }}
                 >
-                  <EditNoteRoundedIcon sx={{ fontSize: 26 }} />
+                  <ChevronLeftRoundedIcon sx={{ fontSize: 30 }} />
                 </IconButton>
-              </span>
-            </Tooltip>
-            <Typography component="h2" sx={{ fontSize: 17, fontWeight: 600, textAlign: 'center' }}>
-              {labels.title}
+              </Tooltip>
+            )}
+            <Typography
+              component="h2"
+              sx={{
+                fontSize: 17,
+                fontWeight: 600,
+                textAlign: 'center',
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+              }}
+            >
+              {title}
             </Typography>
             <Tooltip title={labels.close}>
               <IconButton
@@ -289,80 +305,88 @@ export default function AiAssistant({ transport, scope, labels, onReply, maxLeng
             </Tooltip>
           </Box>
 
-          <Box
-            ref={listRef}
-            role="log"
-            aria-live="polite"
-            sx={{
-              flex: 1,
-              minHeight: 0,
-              overflowY: 'auto',
-              overscrollBehavior: 'contain',
-              px: '16px',
-              py: '12px',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '8px',
-              /* 对话长了靠这一列滚动，气泡不许被压扁（压扁了文字会溢出气泡、这一列也不滚） */
-              '& > *': { flexShrink: 0 },
-            }}
-          >
-            {messages.length === 0 && !pending && <Welcome labels={labels} onPick={pickExample} />}
-            {messages.map((message) => (
-              <Bubble key={message.id} message={message} labels={labels} />
-            ))}
-            {pending && <Thinking label={labels.thinking} />}
-          </Box>
+          {view === 'channels' && <ChannelList request={transport.request} labels={labels} onOpen={setView} />}
+          {view !== 'chat' && view !== 'channels' && (
+            <ChannelDetail request={transport.request} channel={view} labels={labels} />
+          )}
+          {view === 'chat' && (
+            <>
+              <Box
+                ref={listRef}
+                role="log"
+                aria-live="polite"
+                sx={{
+                  flex: 1,
+                  minHeight: 0,
+                  overflowY: 'auto',
+                  overscrollBehavior: 'contain',
+                  px: '16px',
+                  py: '12px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '8px',
+                  /* 对话长了靠这一列滚动，气泡不许被压扁（压扁了文字会溢出气泡、这一列也不滚） */
+                  '& > *': { flexShrink: 0 },
+                }}
+              >
+                {messages.length === 0 && !pending && <Welcome labels={labels} onPick={pickExample} />}
+                {messages.map((message) => (
+                  <Bubble key={message.id} message={message} labels={labels} />
+                ))}
+                {pending && <Thinking label={labels.thinking} />}
+              </Box>
 
-          <Box sx={{ px: '12px', pt: '6px', pb: 'calc(10px + env(safe-area-inset-bottom))' }}>
-            <Box
-              sx={{
-                display: 'flex',
-                alignItems: 'flex-end',
-                gap: '6px',
-                pl: '14px',
-                pr: '4px',
-                py: '4px',
-                borderRadius: '20px',
-                border: `1px solid ${theme.palette.divider}`,
-                bgcolor: 'action.hover',
-              }}
-            >
-              <InputBase
-                inputRef={inputRef}
-                value={input}
-                onChange={(event) => setInput(event.target.value)}
-                onKeyDown={handleKeyDown}
-                placeholder={labels.placeholder}
-                multiline
-                maxRows={4}
-                fullWidth
-                autoFocus={!compact}
-                inputProps={{ maxLength, 'aria-label': labels.placeholder }}
-                /* 16px：再小的话 iOS 聚焦输入框时会把整页放大 */
-                sx={{ py: '3px', fontSize: 16, lineHeight: 1.4 }}
-              />
-              <Tooltip title={labels.send}>
-                <span>
-                  <IconButton
-                    aria-label={labels.send}
-                    onClick={submit}
-                    disabled={!canSend}
-                    sx={{
-                      width: 30,
-                      height: 30,
-                      bgcolor: 'primary.main',
-                      color: 'common.white',
-                      '&:hover': { bgcolor: 'primary.main' },
-                      '&.Mui-disabled': { bgcolor: 'action.selected', color: 'text.disabled' },
-                    }}
-                  >
-                    <ArrowUpwardRoundedIcon sx={{ fontSize: 20 }} />
-                  </IconButton>
-                </span>
-              </Tooltip>
-            </Box>
-          </Box>
+              <Box sx={{ px: '12px', pt: '6px', pb: 'calc(10px + env(safe-area-inset-bottom))' }}>
+                <Box
+                  sx={{
+                    display: 'flex',
+                    alignItems: 'flex-end',
+                    gap: '6px',
+                    pl: '14px',
+                    pr: '4px',
+                    py: '4px',
+                    borderRadius: '20px',
+                    border: `1px solid ${theme.palette.divider}`,
+                    bgcolor: 'action.hover',
+                  }}
+                >
+                  <InputBase
+                    inputRef={inputRef}
+                    value={input}
+                    onChange={(event) => setInput(event.target.value)}
+                    onKeyDown={handleKeyDown}
+                    placeholder={labels.placeholder}
+                    multiline
+                    maxRows={4}
+                    fullWidth
+                    autoFocus={!compact}
+                    inputProps={{ maxLength, 'aria-label': labels.placeholder }}
+                    /* 16px：再小的话 iOS 聚焦输入框时会把整页放大 */
+                    sx={{ py: '3px', fontSize: 16, lineHeight: 1.4 }}
+                  />
+                  <Tooltip title={labels.send}>
+                    <span>
+                      <IconButton
+                        aria-label={labels.send}
+                        onClick={submit}
+                        disabled={!canSend}
+                        sx={{
+                          width: 30,
+                          height: 30,
+                          bgcolor: 'primary.main',
+                          color: 'common.white',
+                          '&:hover': { bgcolor: 'primary.main' },
+                          '&.Mui-disabled': { bgcolor: 'action.selected', color: 'text.disabled' },
+                        }}
+                      >
+                        <ArrowUpwardRoundedIcon sx={{ fontSize: 20 }} />
+                      </IconButton>
+                    </span>
+                  </Tooltip>
+                </Box>
+              </Box>
+            </>
+          )}
         </Box>
       </Drawer>
     </>
