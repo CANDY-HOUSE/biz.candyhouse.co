@@ -61,7 +61,9 @@ const WidePage = () => {
 const PhoneLockPage = () => {
   const navigate = useNavigate();
   const { navigateToDeviceSetting } = useNavigateUtils();
-  const { device, deviceName } = useDeviceQuery();
+  const { device, deviceName, searchParams } = useDeviceQuery();
+  // Hub3 Pro 从履历入口进入，没有锁设置页，不显示「更多」
+  const isHub3Pro = (device.deviceModel || searchParams.get('deviceModel')) === gConfig.sesameDeviceModel.hub3_pro;
   useEffect(() => {
     window.scrollTo(0, 0);
   }, []);
@@ -73,9 +75,11 @@ const PhoneLockPage = () => {
         // The list carries renames made in device settings; the query keeps the name from entry.
         title={device.deviceName || deviceName}
         action={
-          <IconButton onClick={() => navigateToDeviceSetting(device)} disableRipple>
-            <MoreHoriz sx={{ color: ios.label }} />
-          </IconButton>
+          !isHub3Pro && (
+            <IconButton onClick={() => navigateToDeviceSetting(device)} disableRipple>
+              <MoreHoriz sx={{ color: ios.label }} />
+            </IconButton>
+          )
         }
       />
       <Box sx={{ flex: 1, minHeight: 0, overflow: 'hidden', ...sectionSx(true) }}>

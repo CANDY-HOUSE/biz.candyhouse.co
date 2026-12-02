@@ -95,7 +95,10 @@
         "SiriCustomPhrase": "Siri音声コマンド",
         "connectedIRDevices": "追加済みのデバイス",
         "LoadEarlier": "<< 以前",
-        "history": "履歴"
+        "history": "履歴",
+        "DFU_ABORTED_DOWNLOAD": "DFUが中止されました（ダウンロード失敗）",
+        "DFU_ABORTED_STORAGE": "DFUが中止されました（書き込み失敗）",
+        "DFU_ABORTED_APPLY": "DFUが中止されました（検証・切替失敗）"
       },
       "event": {
         "manualLock": "手動施錠",

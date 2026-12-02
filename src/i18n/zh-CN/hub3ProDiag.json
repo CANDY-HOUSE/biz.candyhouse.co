@@ -1,0 +1,43 @@
+{
+  "hub3ProDiag": {
+    "title": "设备诊断",
+    "filter": {
+      "all": "全部"
+    },
+    "type": {
+      "reset": "重启",
+      "ota_fail": "升级失败",
+      "connect": "连接"
+    },
+    "reasonLabel": "原因：{{reason}}",
+    "reason": {
+      "unknown": "不明（含上电）",
+      "restart_cmd": "重启命令",
+      "dfu": "固件升级",
+      "app_exception": "应用异常",
+      "wdt": "看门狗",
+      "init_button": "初始化按钮",
+      "brownout": "电压过低"
+    },
+    "stageLabel": "阶段：{{stage}}",
+    "stage": {
+      "download": "下载",
+      "storage": "写入分区",
+      "apply": "校验/切换分区"
+    },
+    "otaLabel": "途径：{{ota}}",
+    "ota": {
+      "biz3": "云端",
+      "ble": "蓝牙"
+    },
+    "errCode": "错误码：{{code}}",
+    "progress": "进度：{{p}}%",
+    "netLabel": "网络：{{net}}",
+    "net": {
+      "ethernet": "有线 LAN",
+      "wifi": "WiFi",
+      "lte": "SIM"
+    },
+    "droppedLabel": "未上报即被删除：{{n}} 条"
+  }
+}

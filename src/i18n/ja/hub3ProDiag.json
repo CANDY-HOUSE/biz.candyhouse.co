@@ -1,0 +1,43 @@
+{
+  "hub3ProDiag": {
+    "title": "機器診断",
+    "filter": {
+      "all": "すべて"
+    },
+    "type": {
+      "reset": "再起動",
+      "ota_fail": "アップデート失敗",
+      "connect": "接続"
+    },
+    "reasonLabel": "理由：{{reason}}",
+    "reason": {
+      "unknown": "理由なし・不明（電源投入を含む）",
+      "restart_cmd": "正常な再起動命令",
+      "dfu": "ファームウェア更新",
+      "app_exception": "アプリ異常検知",
+      "wdt": "ウォッチドッグ",
+      "init_button": "初期化ボタン",
+      "brownout": "電圧低下"
+    },
+    "stageLabel": "段階：{{stage}}",
+    "stage": {
+      "download": "ダウンロード",
+      "storage": "パーティション書き込み",
+      "apply": "検証/パーティション切替"
+    },
+    "otaLabel": "経路：{{ota}}",
+    "ota": {
+      "biz3": "クラウド",
+      "ble": "Bluetooth"
+    },
+    "errCode": "エラーコード：{{code}}",
+    "progress": "進捗：{{p}}%",
+    "netLabel": "ネットワーク：{{net}}",
+    "net": {
+      "ethernet": "有線 LAN",
+      "wifi": "無線 LAN",
+      "lte": "SIM"
+    },
+    "droppedLabel": "未報告のまま削除：{{n}} 件"
+  }
+}

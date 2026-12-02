@@ -1,0 +1,80 @@
+{
+  "hub3ProMaint": {
+    "title": "遠端維護",
+    "refresh": "重新整理",
+    "noReply": "裝置無回應",
+    "sendFailed": "傳送失敗",
+    "connected": "已連線",
+    "disconnected": "未連線",
+    "cancel": "取消",
+    "unit": {
+      "d": "{{n}}天",
+      "h": "{{n}}小時",
+      "m": "{{n}}分",
+      "s": "{{n}}秒"
+    },
+    "deviceInfo": {
+      "title": "本體資訊",
+      "fw": "韌體版本",
+      "deviceTime": "裝置時間",
+      "bootTime": "啟動時間",
+      "uptime": "運作時長",
+      "tempC": "晶片溫度",
+      "netActive": "目前網路",
+      "netSince": "網路連線開始",
+      "cpu": "CPU 使用率（最近 10 秒）",
+      "mem": "記憶體使用率",
+      "nvs": "儲存（NVS）",
+      "free": "可用",
+      "minFree": "最低",
+      "entries": "筆",
+      "nvsOk": "正常",
+      "nvsRebuilt": "異常（開機時已清除重建）",
+      "nvsError": "異常"
+    },
+    "netInfo": {
+      "title": "通訊環境",
+      "active": "目前網路",
+      "since": "網路連線開始",
+      "wifi": "WiFi",
+      "lte": "LTE",
+      "eth": "有線 LAN",
+      "connected": "連線狀態",
+      "ssid": "SSID",
+      "band": "頻段",
+      "channel": "頻道",
+      "rssi": "RSSI",
+      "iccid": "ICCID",
+      "imsi": "IMSI",
+      "mccMnc": "MCC / MNC",
+      "carrier": "電信業者",
+      "apn": "APN",
+      "cellId": "基地台 ID",
+      "tac": "TAC",
+      "earfcn": "EARFCN",
+      "pci": "PCI",
+      "rsrp": "RSRP",
+      "rsrq": "RSRQ",
+      "sinr": "SINR"
+    },
+    "pairedInfo": {
+      "title": "配對裝置資訊",
+      "none": "沒有配對裝置",
+      "type": "類型",
+      "uuid": "UUID",
+      "connected": "連線",
+      "rssi": "連線 RSSI",
+      "fw": "FW 版本"
+    },
+    "reboot": {
+      "title": "重新啟動",
+      "app": "重新啟動應用程式 (reboot-app)",
+      "os": "重新啟動系統 (reboot-os)",
+      "confirm_app": "裝置將重新啟動應用程式，期間會短暫離線。確定要重新啟動嗎？",
+      "confirm_os": "裝置將重新啟動整個韌體，期間會短暫離線。確定要重新啟動嗎？",
+      "confirm": "重新啟動",
+      "accepted": "裝置已接受重新啟動指令，即將短暫離線",
+      "rejected": "裝置拒絕重新啟動：{{error}}"
+    }
+  }
+}

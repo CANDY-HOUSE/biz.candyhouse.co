@@ -1,0 +1,80 @@
+{
+  "hub3ProMaint": {
+    "title": "リモートメンテナンス",
+    "refresh": "更新",
+    "noReply": "デバイスから応答がありません",
+    "sendFailed": "送信に失敗しました",
+    "connected": "接続中",
+    "disconnected": "未接続",
+    "cancel": "キャンセル",
+    "unit": {
+      "d": "{{n}}日",
+      "h": "{{n}}時間",
+      "m": "{{n}}分",
+      "s": "{{n}}秒"
+    },
+    "deviceInfo": {
+      "title": "本体情報",
+      "fw": "ファームウェアバージョン",
+      "deviceTime": "本体時刻",
+      "bootTime": "起動時刻",
+      "uptime": "稼働時間",
+      "tempC": "チップ温度",
+      "netActive": "現在のネットワーク",
+      "netSince": "ネットワーク接続開始",
+      "cpu": "CPU使用率（直近10秒）",
+      "mem": "メモリ使用率",
+      "nvs": "ストレージ（NVS）",
+      "free": "空き",
+      "minFree": "最小",
+      "entries": "件",
+      "nvsOk": "正常",
+      "nvsRebuilt": "異常（起動時に消去して再作成）",
+      "nvsError": "異常"
+    },
+    "netInfo": {
+      "title": "通信環境",
+      "active": "現在のネットワーク",
+      "since": "ネットワーク接続開始",
+      "wifi": "WiFi",
+      "lte": "LTE",
+      "eth": "有線 LAN",
+      "connected": "接続状態",
+      "ssid": "SSID",
+      "band": "周波数帯",
+      "channel": "チャネル",
+      "rssi": "RSSI",
+      "iccid": "ICCID",
+      "imsi": "IMSI",
+      "mccMnc": "MCC / MNC",
+      "carrier": "通信事業者",
+      "apn": "APN",
+      "cellId": "セル ID",
+      "tac": "TAC",
+      "earfcn": "EARFCN",
+      "pci": "PCI",
+      "rsrp": "RSRP",
+      "rsrq": "RSRQ",
+      "sinr": "SINR"
+    },
+    "pairedInfo": {
+      "title": "ペアリング機器の情報",
+      "none": "ペアリング機器はありません",
+      "type": "種別",
+      "uuid": "UUID",
+      "connected": "接続",
+      "rssi": "接続 RSSI",
+      "fw": "FW バージョン"
+    },
+    "reboot": {
+      "title": "再起動",
+      "app": "アプリ再起動 (reboot-app)",
+      "os": "システム再起動 (reboot-os)",
+      "confirm_app": "デバイスのアプリを再起動します。再起動中は一時的にオフラインになります。よろしいですか？",
+      "confirm_os": "ファームウェア全体を再起動します。その間、一時的にオフラインになります。再起動しますか？",
+      "confirm": "再起動",
+      "accepted": "デバイスが再起動コマンドを受け付けました。まもなく一時的にオフラインになります",
+      "rejected": "デバイスが再起動を拒否しました：{{error}}"
+    }
+  }
+}

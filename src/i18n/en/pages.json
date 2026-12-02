@@ -95,7 +95,10 @@
         "SiriCustomPhrase": "Siri Custom Phrase",
         "connectedIRDevices": "Connected to Sesame IR Device",
         "LoadEarlier": "<< Earlier",
-        "history": "History"
+        "history": "History",
+        "DFU_ABORTED_DOWNLOAD": "DFU Aborted (download failed)",
+        "DFU_ABORTED_STORAGE": "DFU Aborted (write failed)",
+        "DFU_ABORTED_APPLY": "DFU Aborted (verify/switch failed)"
       },
       "event": {
         "manualLock": "Manually Locked",

@@ -24,6 +24,12 @@ const DFU_PROGRESS_ABORTED = -7;
 const DFU_PROGRESS_CONNECTED = -8;
 const DFU_PROGRESS_STARTED = -9;
 const DFU_PROGRESS_DISCONNECTED = -10;
+// 中止时设备可附带的失败阶段（Hub3 Pro）；未带时按通用「已中止」显示
+const DFU_ABORT_STAGES = {
+  download: 'DFU_ABORTED_DOWNLOAD',
+  storage: 'DFU_ABORTED_STORAGE',
+  apply: 'DFU_ABORTED_APPLY',
+};
 
 // 网关 OTA 没有原生会话可查询：页面卸载后仍在模块内接收进度，用于单任务判断和重新进入页面时恢复进度
 let gatewayFirmware = null;
@@ -62,6 +68,7 @@ const UpgradeFirmware = ({ device: currentDevice, Hub3DeviceUUID, bleAvailable =
   // updateProgress: UI 实际显示的（动画）值； reportedProgress: 设备上报的原始值/状态码
   const [updateProgress, setUpdateProgress] = useState(null);
   const [reportedProgress, setReportedProgress] = useState(null);
+  const [abortStage, setAbortStage] = useState(null);
   const intervalRef = useRef(null);
   const preparingUpdate = useRef(false);
   const transport = useRef(null);
@@ -279,6 +286,7 @@ const UpgradeFirmware = ({ device: currentDevice, Hub3DeviceUUID, bleAvailable =
     if (UUID.toUpperCase() !== currentDevice.deviceUUID?.toUpperCase()) return;
     if (appLock && (!gatewaySession.current || (gatewayTerminal.current && !versionTag))) return;
     gatewayLastEvent.current = Date.now();
+    setAbortStage(progress === DFU_PROGRESS_ABORTED && DFU_ABORT_STAGES[data.stage] ? data.stage : null);
     if (versionTag) {
       const targetDeviceUUID = UUID || currentDevice.deviceUUID;
       gManageDevice.updateDeviceState({
@@ -319,6 +327,7 @@ const UpgradeFirmware = ({ device: currentDevice, Hub3DeviceUUID, bleAvailable =
   };
 
   const handleOSUpdate = () => {
+    setAbortStage(null);
     if (appLock) {
       transport.current = 'gateway';
       gatewaySession.current = true;
@@ -498,6 +507,7 @@ const UpgradeFirmware = ({ device: currentDevice, Hub3DeviceUUID, bleAvailable =
       return;
     }
     preparingUpdate.current = true;
+    setAbortStage(null);
     transport.current = 'ble';
     gatewaySession.current = false;
     lastNative.current = '';
@@ -559,8 +569,11 @@ const UpgradeFirmware = ({ device: currentDevice, Hub3DeviceUUID, bleAvailable =
     if (updateProgress === null) {
       return currentDevice.stateInfo?.currentFwVer ?? '';
     }
+    if (updateProgress === DFU_PROGRESS_ABORTED && abortStage) {
+      return t(`pages.sesameAccessControlDevice.index.${DFU_ABORT_STAGES[abortStage]}`);
+    }
     return DFU_STATUS_MESSAGES[updateProgress] ?? `${updateProgress}%`;
-  }, [updateProgress, currentDevice]);
+  }, [updateProgress, abortStage, currentDevice]);
 
   // An update in progress reconnects on its own, so its row stays as it is.
   const offline =

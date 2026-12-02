@@ -1,0 +1,80 @@
+{
+  "hub3ProMaint": {
+    "title": "Remote maintenance",
+    "refresh": "Refresh",
+    "noReply": "No response from device",
+    "sendFailed": "Failed to send",
+    "connected": "Connected",
+    "disconnected": "Not connected",
+    "cancel": "Cancel",
+    "unit": {
+      "d": "{{n}}d",
+      "h": "{{n}}h",
+      "m": "{{n}}m",
+      "s": "{{n}}s"
+    },
+    "deviceInfo": {
+      "title": "Device info",
+      "fw": "Firmware version",
+      "deviceTime": "Device time",
+      "bootTime": "Boot time",
+      "uptime": "Uptime",
+      "tempC": "Chip temperature",
+      "netActive": "Active network",
+      "netSince": "Network connected since",
+      "cpu": "CPU usage (last 10 s)",
+      "mem": "Memory usage",
+      "nvs": "Storage (NVS)",
+      "free": "free",
+      "minFree": "min",
+      "entries": "entries",
+      "nvsOk": "OK",
+      "nvsRebuilt": "Error (erased and rebuilt at boot)",
+      "nvsError": "Error"
+    },
+    "netInfo": {
+      "title": "Communication environment",
+      "active": "Active network",
+      "since": "Network connected since",
+      "wifi": "WiFi",
+      "lte": "LTE",
+      "eth": "Wired LAN",
+      "connected": "Status",
+      "ssid": "SSID",
+      "band": "Band",
+      "channel": "Channel",
+      "rssi": "RSSI",
+      "iccid": "ICCID",
+      "imsi": "IMSI",
+      "mccMnc": "MCC / MNC",
+      "carrier": "Carrier",
+      "apn": "APN",
+      "cellId": "Cell ID",
+      "tac": "TAC",
+      "earfcn": "EARFCN",
+      "pci": "PCI",
+      "rsrp": "RSRP",
+      "rsrq": "RSRQ",
+      "sinr": "SINR"
+    },
+    "pairedInfo": {
+      "title": "Paired devices",
+      "none": "No paired devices",
+      "type": "Type",
+      "uuid": "UUID",
+      "connected": "Connection",
+      "rssi": "Connection RSSI",
+      "fw": "FW version"
+    },
+    "reboot": {
+      "title": "Reboot",
+      "app": "Reboot app (reboot-app)",
+      "os": "Restart system (reboot-os)",
+      "confirm_app": "The device will restart its application and go offline briefly. Continue?",
+      "confirm_os": "The device will restart its entire firmware and go offline briefly. Restart now?",
+      "confirm": "Reboot",
+      "accepted": "The device accepted the reboot command and will go offline briefly",
+      "rejected": "The device rejected the reboot: {{error}}"
+    }
+  }
+}

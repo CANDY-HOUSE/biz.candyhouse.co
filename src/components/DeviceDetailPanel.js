@@ -34,7 +34,11 @@ const tabLabels = {
 // The same sections the device's own page shows on PC, in the same order.
 const sectionsFor = (model, keyLevel) => {
   const path = deviceDetailPath({ deviceModel: model, keyLevel });
-  if (path === PATHS.hub.index) return model === 'wm_2' ? ['settings'] : ['users', 'connected', 'settings', 'battery'];
+  if (path === PATHS.hub.index) {
+    if (model === 'wm_2') return ['settings'];
+    if (model === gConfig.sesameDeviceModel.hub3_pro) return ['users', 'history', 'connected', 'settings', 'battery'];
+    return ['users', 'connected', 'settings', 'battery'];
+  }
   if (path !== PATHS.accessControl.region) return ['users', 'history', 'settings', 'battery'];
   if (model === gConfig.sesameDeviceModel.sesame_face_3) return ['face3', 'users', 'settings', 'battery'];
   if (gUtils.isOPSModel(model)) return ['users', 'history', 'settings', 'battery'];

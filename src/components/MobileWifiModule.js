@@ -1,6 +1,6 @@
 import PageHeader from '@/components/PageHeader';
 import WifiNetworkStatus from './WifiNetworkStatus';
-import Hub3ProNetworkSwitch, { resolveNetSwitchInfo } from './Hub3ProNetworkSwitch';
+import { resolveNetSwitchInfo } from './Hub3ProNetworkSwitch';
 import PeripheralDeviceSetting from './PeripheralDeviceSetting';
 import AppHubWifi from './AppHubWifi';
 import { deviceDetailFor } from '@/services/deviceDetail';
@@ -130,13 +130,14 @@ const ExistingWifiModule = () => {
   const navigate = useNavigate();
   const settingsNavigate = useSettingsNavigate();
 
-  const openFactoryInfo = () => {
+  const openDeviceSubPage = (pathname, extraParams = {}) => {
     const url = new URL(window.location.href);
     const newSearchParams = new URLSearchParams(url.searchParams);
     newSearchParams.set('deviceUUID', did);
     newSearchParams.set('deviceName', currentDevice.deviceName || '');
+    Object.entries(extraParams).forEach(([key, value]) => newSearchParams.set(key, value));
     settingsNavigate({
-      pathname: PATHS.deviceSetting.factoryInfo,
+      pathname,
       search: newSearchParams.toString(),
     });
   };
@@ -280,19 +281,6 @@ const ExistingWifiModule = () => {
       saveHub3LedPercent(did, newValue);
     },
     [currentDevice]
-  );
-
-  // Hub3 Pro 接入方式：下发后设备经 shadow 上报 net_switch_info.mode，页面据此确认
-  const handleSetAccessMode = useCallback(
-    (mode) => {
-      gIot.sendCommandToHub3WithConnectionId({
-        device_id: did,
-        cmd: gConfig.cmdCode.HUB3_ITEM_CODE_ACCESS_MODE,
-        secretKey: currentDevice.secretKey,
-        iotPayload: { mode: gConfig.hub3AccessMode[mode] },
-      });
-    },
-    [currentDevice, did, gIot]
   );
 
   const handleClearWiFiSSID = useCallback(() => {
@@ -530,14 +518,13 @@ const ExistingWifiModule = () => {
             />
           </ListItem>
           <Divider variant="middle" sx={{ opacity: 0.4 }} />
-          {/* 仅 Hub3 Pro：当前网络 / 网络切换次数 / 接入方式（内联展开） */}
+          {/* 仅 Hub3 Pro：网络掉线、接入方式、设备诊断、远程维护统一放在「网络与维护」下一级 */}
           {isHub3Pro && (
             <>
-              <Hub3ProNetworkSwitch
-                info={currentDevice.stateInfo?.netSwitchInfo}
-                connectivity={networkConnectivity}
-                onSetAccessMode={handleSetAccessMode}
-              />
+              <ListItem onClick={() => openDeviceSubPage(PATHS.deviceSetting.hub3ProOps)} sx={{ cursor: 'pointer' }}>
+                <ListItemText primary={t('hub3ProOps.title')} />
+                <SvgIcon component={SvgArrow} />
+              </ListItem>
               <Divider variant="middle" sx={{ opacity: 0.4 }} />
             </>
           )}
@@ -559,7 +546,7 @@ const ExistingWifiModule = () => {
             </ListItem>
           )}
           <Divider variant="middle" sx={{ opacity: 0.4 }} />
-          <ListItem onClick={openFactoryInfo} sx={{ cursor: 'pointer' }}>
+          <ListItem onClick={() => openDeviceSubPage(PATHS.deviceSetting.factoryInfo)} sx={{ cursor: 'pointer' }}>
             <ListItemText primary={t('pages.sesameAccessControlDevice.index.UUID')} />
             <Typography
               sx={{
@@ -575,6 +562,19 @@ const ExistingWifiModule = () => {
             </Typography>
             <SvgIcon component={SvgArrow} />
           </ListItem>
+          {/* 手机端打开与锁相同的设备履历页；PC 端履历在详情页的履历栏 */}
+          {isHub3Pro && gMediaType.isMobile && (
+            <>
+              <Divider variant="middle" sx={{ opacity: 0.4 }} />
+              <ListItem
+                onClick={() => openDeviceSubPage(PATHS.doors.item, { deviceModel: gConfig.sesameDeviceModel.hub3_pro })}
+                sx={{ cursor: 'pointer' }}
+              >
+                <ListItemText primary={t('pages.sesameAccessControlDevice.index.history', '履歴')} />
+                <SvgIcon component={SvgArrow} />
+              </ListItem>
+            </>
+          )}
         </SettingsGroup>
         <SettingsGroup>
           {/* Hub3 Pro 隐藏 Matter 栏；其它机型仍显示 */}

@@ -95,7 +95,10 @@
         "SiriCustomPhrase": "Siri 自訂短語",
         "connectedIRDevices": "已連接設備",
         "LoadEarlier": "<< 更早",
-        "history": "歷史"
+        "history": "歷史",
+        "DFU_ABORTED_DOWNLOAD": "DFU已中止（下載失敗）",
+        "DFU_ABORTED_STORAGE": "DFU已中止（寫入失敗）",
+        "DFU_ABORTED_APPLY": "DFU已中止（校驗/切換失敗）"
       },
       "event": {
         "manualLock": "手轉上鎖",

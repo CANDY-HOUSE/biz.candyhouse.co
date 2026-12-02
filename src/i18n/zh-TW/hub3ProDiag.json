@@ -1,0 +1,43 @@
+{
+  "hub3ProDiag": {
+    "title": "裝置診斷",
+    "filter": {
+      "all": "全部"
+    },
+    "type": {
+      "reset": "重新啟動",
+      "ota_fail": "升級失敗",
+      "connect": "連線"
+    },
+    "reasonLabel": "原因：{{reason}}",
+    "reason": {
+      "unknown": "不明（含上電）",
+      "restart_cmd": "重新啟動指令",
+      "dfu": "韌體升級",
+      "app_exception": "應用程式異常",
+      "wdt": "看門狗",
+      "init_button": "初始化按鈕",
+      "brownout": "電壓過低"
+    },
+    "stageLabel": "階段：{{stage}}",
+    "stage": {
+      "download": "下載",
+      "storage": "寫入分區",
+      "apply": "校驗/切換分區"
+    },
+    "otaLabel": "途徑：{{ota}}",
+    "ota": {
+      "biz3": "雲端",
+      "ble": "藍牙"
+    },
+    "errCode": "錯誤碼：{{code}}",
+    "progress": "進度：{{p}}%",
+    "netLabel": "網路：{{net}}",
+    "net": {
+      "ethernet": "有線 LAN",
+      "wifi": "WiFi",
+      "lte": "SIM"
+    },
+    "droppedLabel": "未上報即被刪除：{{n}} 筆"
+  }
+}

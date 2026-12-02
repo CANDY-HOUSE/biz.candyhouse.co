@@ -20,6 +20,7 @@ export const ACTION_TYPES = {
   BIZ3_SCHEDULE: 'biz3Schedule',
   BIZ3_FACE3_QR: 'biz3Face3Qr',
   BIZ3_AI_CHAT: 'biz3AiChat',
+  BIZ3_GET_HUB3_PRO_DIAG: 'biz3GetHub3ProDiag',
 };
 
 export const STATUS_TYPES = {

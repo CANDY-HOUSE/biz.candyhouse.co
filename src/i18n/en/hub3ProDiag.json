@@ -1,0 +1,43 @@
+{
+  "hub3ProDiag": {
+    "title": "Device Diagnostics",
+    "filter": {
+      "all": "All"
+    },
+    "type": {
+      "reset": "Restart",
+      "ota_fail": "Update failed",
+      "connect": "Connected"
+    },
+    "reasonLabel": "Reason: {{reason}}",
+    "reason": {
+      "unknown": "Unknown (incl. power-on)",
+      "restart_cmd": "Restart command",
+      "dfu": "Firmware update",
+      "app_exception": "Application exception",
+      "wdt": "Watchdog",
+      "init_button": "Init button",
+      "brownout": "Low voltage"
+    },
+    "stageLabel": "Stage: {{stage}}",
+    "stage": {
+      "download": "Download",
+      "storage": "Partition write",
+      "apply": "Verify/switch partition"
+    },
+    "otaLabel": "Via: {{ota}}",
+    "ota": {
+      "biz3": "Cloud",
+      "ble": "Bluetooth"
+    },
+    "errCode": "Error code: {{code}}",
+    "progress": "Progress: {{p}}%",
+    "netLabel": "Network: {{net}}",
+    "net": {
+      "ethernet": "Wired LAN",
+      "wifi": "Wi-Fi",
+      "lte": "SIM"
+    },
+    "droppedLabel": "Deleted before reporting: {{n}}"
+  }
+}

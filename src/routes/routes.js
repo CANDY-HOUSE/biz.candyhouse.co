@@ -30,6 +30,9 @@ import RemoteList from '@/pages/personal/devices/wifi-module/ir/remote-list';
 import RemoteMatch from '@/pages/personal/devices/wifi-module/ir/remote-match';
 import RemoteNonAir from '@/pages/personal/devices/wifi-module/ir/remote-non-air';
 import FactoryInfoDetail from '@biz/devices/factory-info';
+import Hub3ProDiagDetail from '@biz/devices/hub3-pro-diag';
+import Hub3ProMaintDetail from '@biz/devices/hub3-pro-maint';
+import Hub3ProOpsDetail from '@biz/devices/hub3-pro-ops';
 import Vision from '@biz/vision';
 import UpgradeSSMFirmware from '@components/biz/device/UpgradeSSMFirmware';
 import MemberList from '@/components/MemberList';
@@ -121,6 +124,9 @@ const components = {
   [P.deviceSetting.share]: SesameMobileDeviceShareQRCode,
   [P.deviceSetting.batteryTrend]: SesameMobileBatteryChart,
   [P.deviceSetting.factoryInfo]: FactoryInfoDetail,
+  [P.deviceSetting.hub3ProDiag]: Hub3ProDiagDetail,
+  [P.deviceSetting.hub3ProMaint]: Hub3ProMaintDetail,
+  [P.deviceSetting.hub3ProOps]: Hub3ProOpsDetail,
   [P.hub.legacyRoot]: MobileWifiModule,
   [P.hub.index]: HubDetailPage,
   [P.hub.ssmUpgrade]: UpgradeSSMFirmware,

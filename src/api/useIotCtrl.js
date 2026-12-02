@@ -17,6 +17,11 @@ const UNLOGIN_HISTORY_UUID = 'ffffffff-ffff-ffff-ffff-ffffffffffff';
 const PubedDeviceStateChange = 'pubDeviceStateChange';
 const PubedUserDeviceChange = 'pubUserDeviceChange';
 
+// IoT 开关锁命令携带的历史标签：2 字节前缀 + 16 字节 UUID，base64；
+// 未取得 envId/subUUID（访客）时按协议使用全 ff，云端显示为未登入用户
+const iotHistoryTag = (subUUID) =>
+  biz3utils.uuidBuffer(getEnvId() || subUUID || UNLOGIN_HISTORY_UUID, APP_IOT_HISTORY_PREFIX);
+
 export const useIotCtrl = (gAuth, gStripe, gManageDevice) => {
   const { sendCmd } = useOperateIoT();
 
@@ -42,9 +47,7 @@ export const useIotCtrl = (gAuth, gStripe, gManageDevice) => {
   const sendCommandToWM2 = useCallback(
     async ({ device_id, cmd = 88, sescretKey }) => {
       const sign = await Cmac.cmacTime(sescretKey);
-      // 未取得 envId/subUUID（访客）时按协议使用全 ff，云端显示为未登入用户
-      const uuid = getEnvId() || gStripe.customerInfo.subUUID || UNLOGIN_HISTORY_UUID;
-      const history = biz3utils.uuidBuffer(uuid, APP_IOT_HISTORY_PREFIX);
+      const history = iotHistoryTag(gStripe.customerInfo.subUUID);
       const msgData = {
         action: ACTION_TYPES.BIZ3_TRIGGER_LOCKER,
         cmd,
@@ -199,8 +202,8 @@ export const useIotCtrl = (gAuth, gStripe, gManageDevice) => {
 
           case gConfig.cmdCode.HUB3_ITEM_CODE_RELAY_SWITCH:
             {
-              // Hub3 LTE 继电器分路开关命令：payload = [relayId(1B), action(1B)]
-              // relayId: 1=继电器一, 2=继电器二；action: 0=关, 1=开
+              // Hub3 继电器分路开关命令：payload = [relayId(1B), action(1B), historyTag(18B)]
+              // relayId: 1=继电器一, 2=继电器二；action: 0=关, 1=开；historyTag 同开关锁命令
               const relayId = iotPayload.relayId !== undefined ? iotPayload.relayId : gConfig.hub3RelayId.relay1;
               const action = iotPayload.action !== undefined ? iotPayload.action : gConfig.hub3RelayAction.on;
 
@@ -210,9 +213,11 @@ export const useIotCtrl = (gAuth, gStripe, gManageDevice) => {
                 return;
               }
 
-              const iotPayloadArray = new Uint8Array(2);
+              const tagArray = Buffer.from(iotHistoryTag(gStripe.customerInfo.subUUID), 'base64');
+              const iotPayloadArray = new Uint8Array(2 + tagArray.length);
               iotPayloadArray[0] = relayId;
               iotPayloadArray[1] = action;
+              iotPayloadArray.set(tagArray, 2);
 
               // 合并到 payloadArray
               const newPayloadArray = new Uint8Array(payloadArray.length + iotPayloadArray.length);
@@ -239,6 +244,21 @@ export const useIotCtrl = (gAuth, gStripe, gManageDevice) => {
             }
             break;
 
+          case gConfig.cmdCode.HUB3_ITEM_CODE_REBOOT:
+            {
+              // Hub3 Pro 重启：payload = [kind(1B)]，0=reboot-app 1=reboot-os
+              const kind = iotPayload.kind;
+              if (!Object.values(gConfig.hub3RebootKind).includes(kind)) {
+                console.error('Invalid reboot kind:', kind);
+                return;
+              }
+              const newPayloadArray = new Uint8Array(payloadArray.length + 1);
+              newPayloadArray.set(payloadArray, 0);
+              newPayloadArray[payloadArray.length] = kind;
+              payloadArray = newPayloadArray;
+            }
+            break;
+
           default:
             console.warn('Unsupported cmd for iotPayload:', cmd);
             break;
@@ -247,7 +267,7 @@ export const useIotCtrl = (gAuth, gStripe, gManageDevice) => {
       const payload = Buffer.from(payloadArray).toString('base64');
       await sendCmd({ topic, payload, op: 'cmd' }, !isAppHome);
     },
-    [sendCmd, handleSesameItemOperation]
+    [sendCmd, handleSesameItemOperation, gStripe.customerInfo.subUUID]
   );
 
   return {

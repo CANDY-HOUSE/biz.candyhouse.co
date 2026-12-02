@@ -30,4 +30,9 @@ export const gConfig = {
     wifi: 2,
     lte: 3,
   },
+  // Hub3 Pro 重启方式（HUB3_ITEM_CODE_REBOOT 的 kind 字节）
+  hub3RebootKind: {
+    app: 0,
+    os: 1,
+  },
 };

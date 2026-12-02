@@ -1,0 +1,10 @@
+{
+  "hub3ProLog": {
+    "serverTime": "Server received time",
+    "bootInfo": "Boot #{{boot}} · {{up}}s after boot",
+    "loadMore": "Load more",
+    "noData": "No records",
+    "loadFailed": "Failed to load. Please try again",
+    "noPermission": "You do not have permission to view this"
+  }
+}

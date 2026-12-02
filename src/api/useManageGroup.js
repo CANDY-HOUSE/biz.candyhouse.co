@@ -335,6 +335,38 @@ const useManageGroup = (gStripe) => {
     [registerCallback]
   );
 
+  // 响应未带 op 时按 'get' 分发，回调按 action + op 注册
+  const handleHub3ProLogResponse = useCallback(
+    (message) => {
+      invokeCallbacks({ ...message, op: message.op || 'get' });
+    },
+    [invokeCallbacks]
+  );
+
+  useWebSocket(ACTION_TYPES.BIZ3_GET_HUB3_PRO_DIAG, handleHub3ProLogResponse);
+
+  // 发送 Hub3 Pro 分页查询，省略未设置的可选参数
+  const sendHub3ProLogQuery = useCallback(
+    (action, { deviceUUID, ...optional }, cb) => {
+      const companyID = gStripe.customerInfo.companyID;
+      if (!companyID) return;
+      const msgData = { action, companyID, deviceUUID, op: 'get' };
+      Object.entries(optional).forEach(([key, value]) => {
+        if (value) msgData[key] = value;
+      });
+      sendMessage(msgData);
+      registerCallback(msgData.action, msgData.op, cb);
+    },
+    [gStripe.customerInfo.companyID, registerCallback]
+  );
+
+  // 查询 Hub3 Pro 设备诊断事件，按时间倒序分页；type 为空表示全部类型
+  const getHub3ProDiag = useCallback(
+    ({ deviceUUID, limit, type, lastKey }, cb) =>
+      sendHub3ProLogQuery(ACTION_TYPES.BIZ3_GET_HUB3_PRO_DIAG, { deviceUUID, limit, type, lastKey }, cb),
+    [sendHub3ProLogQuery]
+  );
+
   const postDeviceGroupInfo = useCallback(
     (item, cb) => {
       const companyID = gStripe.customerInfo.companyID;
@@ -374,6 +406,7 @@ const useManageGroup = (gStripe) => {
     redeemQRToken,
     makeInvisibleHistory,
     getHistoryEnv,
+    getHub3ProDiag,
   };
 };
 
