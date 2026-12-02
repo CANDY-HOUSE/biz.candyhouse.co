@@ -8,6 +8,7 @@ import { isAppLockModel } from '@/services/appLockSettings';
 import { deviceService, isAppHome } from '@/services/deviceService';
 import { appHostSupports } from '@/services/appSession';
 import LockSettingsExtras from './LockSettingsExtras';
+import BleTxPowerSetting from './BleTxPowerSetting';
 import AppLockSettings from './AppLockSettings';
 import AppVoiceShortcut from './AppVoiceShortcut';
 import React, { useContext, useMemo, useSyncExternalStore } from 'react';
@@ -24,7 +25,7 @@ import UpgradeFirmware from './biz/device/UpgradeFirmware';
 import { gConfig } from '@/constants/gConfig';
 import { gUtils } from '@/utils/gUtils';
 import { deviceModelDisplayName } from '@/constants/sesameDeviceModel';
-import SliderItem from './SliderItem';
+import SliderSetting from './SliderSetting';
 import { PATHS } from '@/routes/manifest';
 import { useOpenCredential } from '@/hooks/useOpenCredential';
 import { useSettingsNavigate } from '@/components/settingsSubPage';
@@ -252,13 +253,17 @@ function ExistingDeviceSetting({ showBack = true }) {
           </ListItem>
           <Divider variant="middle" sx={{ opacity: 0.4 }} />
           {gUtils.isShowType(deviceModel, gConfig.sesameTouchProAuthType.face) && (
-            <SliderItem
-              text={t('accessCtl.auth.radarDetectionDistance')}
+            <SliderSetting
+              label={t('accessCtl.auth.radarDetectionDistance')}
+              valueText="—"
               value={0}
               onChangeCommitted={onClickSetAngle}
             />
           )}
         </SettingsGroup>
+        {(isAppLockModel(deviceModel) || isBotModel(deviceModel)) && (
+          <BleTxPowerSetting key={`txPower:${did}`} deviceUUID={did} />
+        )}
         <MobileRemoveDevice
           deviceUUID={did}
           subUUID={gStripe.customerInfo.subUUID}

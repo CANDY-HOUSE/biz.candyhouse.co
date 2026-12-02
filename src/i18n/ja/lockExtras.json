@@ -3,6 +3,7 @@
     "notificationGranted": "Androidの通知権限を取得済み",
     "on": "オン",
     "txPower": "Bluetooth送信出力",
+    "txPowerHint": "・金属製の厚いドアや距離が遠い場合は、出力を上げてください（場合によっては最大に）。\n・初期設定は最小で、最も省電力です。",
     "nfcHint": "NFCタグにスマートフォンをかざして設定",
     "nfcReset": "NFCタグを削除",
     "widget": "通知ウィジェット",

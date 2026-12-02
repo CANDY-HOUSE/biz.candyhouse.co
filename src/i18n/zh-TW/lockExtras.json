@@ -3,6 +3,7 @@
     "notificationGranted": "已獲得 安卓的 通知權限",
     "on": "開啟",
     "txPower": "藍牙發射功率",
+    "txPowerHint": "・金屬門太厚、距離太遠時，請調大（甚至調到最大）。\n・預設是最低，最省電。",
     "nfcHint": "將手機靠近NFC標籤進行設定",
     "nfcReset": "刪除NFC標籤",
     "widget": "通知欄小工具",

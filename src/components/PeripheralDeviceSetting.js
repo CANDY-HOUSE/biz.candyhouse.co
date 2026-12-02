@@ -43,7 +43,8 @@ import BleStatusBar from './BleStatusBar';
 import BatteryPercent from './biz/device/BatteryPercent';
 import UpgradeFirmware from './biz/device/UpgradeFirmware';
 import LockSettingsExtras from './LockSettingsExtras';
-import LockSettingsSlider from './LockSettingsSlider';
+import BleTxPowerSetting from './BleTxPowerSetting';
+import SliderSetting from './SliderSetting';
 import LockSettingWheel from './LockSettingWheel';
 import AppHubWifi from './AppHubWifi';
 import AppVoiceShortcut from './AppVoiceShortcut';
@@ -255,35 +256,24 @@ export default function PeripheralDeviceSetting({ showBack = true }) {
   });
   const title = device.deviceName || params.get('deviceName') || model;
   const radarSetting = caps.includes('face') && (
-    <Box>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, px: 2, py: 2 }}>
-        <Typography sx={{ flexShrink: 0 }}>{t('accessCtl.auth.radarDetectionDistance')}</Typography>
-        <LockSettingsSlider
-          sx={{ ml: 1.5 }}
-          min={0}
-          max={100}
-          value={distance}
-          aria-label={t('accessCtl.auth.radarDetectionDistance')}
-          disabled={isAppHome && !native?.bleConnected}
-          onChange={(_, value) => {
-            if (!isAppHome) return;
-            trackingRadar.current = true;
-            if (value !== distance && isAppHome) deviceService.notify('haptic');
-            setDistance(value);
-          }}
-          onChangeCommitted={(_, value) => {
-            trackingRadar.current = false;
-            run('radar', { value: radarValue(model, value), command: radarCommand(model) });
-          }}
-        />
-        <Typography sx={{ flexShrink: 0, color: 'text.secondary', whiteSpace: 'nowrap' }}>
-          {peripheral?.radar === undefined ? '—' : `${distance}cm`}
-        </Typography>
-      </Box>
-      <Typography sx={{ px: 2, pb: 2, fontSize: 13, color: 'text.secondary', whiteSpace: 'pre-line' }}>
-        {t('peripheral.radarDescription')}
-      </Typography>
-    </Box>
+    <SliderSetting
+      label={t('accessCtl.auth.radarDetectionDistance')}
+      valueText={peripheral?.radar === undefined ? '—' : `${distance}cm`}
+      min={0}
+      max={100}
+      value={distance}
+      disabled={isAppHome && !native?.bleConnected}
+      onChange={(_, value) => {
+        if (!isAppHome) return;
+        trackingRadar.current = true;
+        if (value !== distance && isAppHome) deviceService.notify('haptic');
+        setDistance(value);
+      }}
+      onChangeCommitted={(_, value) => {
+        trackingRadar.current = false;
+        run('radar', { value: radarValue(model, value), command: radarCommand(model) });
+      }}
+    />
   );
   /* Face3 的雷达侦查距离放进「感应与声音」分组 */
   const face3Group = model === sesameDeviceModel.sesame_face_3;
@@ -401,9 +391,13 @@ export default function PeripheralDeviceSetting({ showBack = true }) {
         {/* 识别成功动画：Face3 一律显示；能否修改由云端按钥匙级别判定 */}
         {face3Group && <Face3UnlockClipSetting deviceUUID={id} />}
         {face3Group ? (
-          <Face3DeviceSettings radar={radarSetting} />
+          <Face3DeviceSettings radar={radarSetting} radarNote={t('peripheral.radarDescription')} />
         ) : (
-          radarSetting && <SettingsGroup cardSx={{ overflow: 'visible' }}>{radarSetting}</SettingsGroup>
+          radarSetting && (
+            <SettingsGroup footer={t('peripheral.radarDescription')} cardSx={{ overflow: 'visible' }}>
+              {radarSetting}
+            </SettingsGroup>
+          )
         )}
         {pcConnector && !isSleepy(model) && (
           <SettingsGroup header={t('peripheral.boundDevicesHint', { device: title })} cardSx={nestedListSx}>
@@ -463,15 +457,9 @@ export default function PeripheralDeviceSetting({ showBack = true }) {
             </ListItem>
           </SettingsGroup>
         )}
+        {!wifi && <BleTxPowerSetting deviceUUID={id} settingsAction="peripheralSettings" />}
         <MobileRemoveDevice deviceUUID={id} subUUID={gStripe.customerInfo.subUUID} deviceName={title} named />
-        {!wifi && (
-          <LockSettingsExtras
-            deviceUUID={id}
-            autoUnlock={false}
-            showPreferences={isBike(model)}
-            settingsAction="peripheralSettings"
-          />
-        )}
+        {!wifi && <LockSettingsExtras deviceUUID={id} autoUnlock={false} showPreferences={isBike(model)} />}
       </List>
       {wifiOpen && <AppHubWifi connectAfterPassword deviceUUID={id} onClose={() => setWifiOpen(false)} />}
       <Drawer

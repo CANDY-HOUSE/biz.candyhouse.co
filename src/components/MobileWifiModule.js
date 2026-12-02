@@ -45,7 +45,7 @@ import MobileQRCodeDialog from '@/components/MobileQRCodeDialog';
 import UpgradeFirmware from '@/components/biz/device/UpgradeFirmware';
 import MobileRemoveDevice from '@/components/MobileRemoveDevice';
 import BatteryPercent from '@/components/biz/device/BatteryPercent';
-import SliderItem from '@/components/SliderItem';
+import SliderSetting from '@/components/SliderSetting';
 import { loadHub3LedPercent, saveHub3LedPercent } from '@/services/hub3LedCache';
 import { PATHS } from '@/routes/manifest';
 import { useSettingsNavigate } from '@/components/settingsSubPage';
@@ -530,10 +530,12 @@ const ExistingWifiModule = () => {
           )}
           <UpgradeFirmware device={currentDevice} bleAvailable={bleAvailable} />
           <Divider variant="middle" sx={{ opacity: 0.4 }} />
-          <SliderItem
-            text={t('pages.sesameAccessControlDevice.index.LED')}
+          <SliderSetting
+            label={t('pages.sesameAccessControlDevice.index.LED')}
+            valueText={`${LEDBrightness ?? loadHub3LedPercent(did)}%`}
             value={LEDBrightness ?? loadHub3LedPercent(did)}
-            onChangeCommitted={(val) => handleChangeLEDBrightness(val)}
+            onChange={(_, value) => setLEDBrightness(value)}
+            onChangeCommitted={(_, value) => handleChangeLEDBrightness(value)}
           />
           <Divider variant="middle" sx={{ opacity: 0.4 }} />
           <BatteryPercent device={currentDevice} />

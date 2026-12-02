@@ -3,6 +3,7 @@
     "notificationGranted": "Android notification permissions granted",
     "on": "On",
     "txPower": "Bluetooth TX power",
+    "txPowerHint": "・If the door is thick metal or you're far away, raise the power (even to the maximum).\n・The default is the lowest and saves the most battery.",
     "nfcHint": "Setup by tapping the NFC tag",
     "nfcReset": "Delete the NFC tag",
     "widget": "Notification widget",
