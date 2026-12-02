@@ -4,8 +4,9 @@ import { startFace3Viewer } from './kvsViewer';
  * Face3 实时画面的取流协议（策略）。
  *
  * UI 只有一套（Face3LiveView），唤醒、超时、自动重连、媒体控制都在 UI 里。协议的选择：
- *   1. 前端按本机 AI 开关选想要的协议（selectFace3Protocol），把它的 mode 带给 op:"viewer"
- *   2. 云端按 mode 签凭证，data.mode 返回实际签的那种（要 LiveKit 签不出时退回 KVS）
+ *   1. 前端按高级功能的开关选想要的协议（selectFace3Protocol），把它的 mode 带给 op:"viewer"
+ *   2. 云端按 mode 签凭证，data.mode 返回实际签的那种（要 KVS 但这台有没结束的 AI 会话时改签 LiveKit；
+ *      要 LiveKit 签不出时退回 KVS）
  *   3. 前端按返回的 mode 选协议（protocolForMode），加载对应 SDK 的观看端
  *
  * 策略对象：
@@ -46,8 +47,11 @@ export { getFace3ViewerEnvironmentError } from './kvsViewer';
 
 const PROTOCOLS = { [kvsProtocol.mode]: kvsProtocol, [liveKitProtocol.mode]: liveKitProtocol };
 
-/** 想要的协议。暂时由本机 AI 开关决定：开 → LiveKit（AI 分析在 LiveKit 房间里），关 → KVS 直连。 */
-export const selectFace3Protocol = ({ aiEnabled }) => (aiEnabled ? liveKitProtocol : kvsProtocol);
+/**
+ * 想要的协议：点亮了高级功能（多人观看、AI 接待都在 LiveKit 房间里，见 face3Pro）→ LiveKit，否则 KVS 直连。
+ * 不看 AI 开关：本机没点亮时开不了 AI，关高级功能时先关 AI（见 Face3Services）；在别处开着的 AI 由云端改签 LiveKit。
+ */
+export const selectFace3Protocol = ({ proEnabled }) => (proEnabled ? liveKitProtocol : kvsProtocol);
 
 /** 云端实际签的协议。旧版云端不返回 mode，签的都是 KVS。 */
 export const protocolForMode = (mode) => PROTOCOLS[mode] || kvsProtocol;

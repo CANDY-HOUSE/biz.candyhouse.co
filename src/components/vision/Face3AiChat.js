@@ -1,34 +1,14 @@
 import React, { Fragment, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
-import { Avatar, Box, Button, CircularProgress, IconButton, TextField, Typography } from '@mui/material';
+import { Avatar, Box, Button, ButtonBase, CircularProgress, IconButton, TextField, Typography } from '@mui/material';
 import ArrowUpwardRoundedIcon from '@mui/icons-material/ArrowUpwardRounded';
-import CommentOutlinedIcon from '@mui/icons-material/CommentOutlined';
-import CommentsDisabledOutlinedIcon from '@mui/icons-material/CommentsDisabledOutlined';
-import EditOffOutlinedIcon from '@mui/icons-material/EditOffOutlined';
-import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import ErrorOutlineRoundedIcon from '@mui/icons-material/ErrorOutlineRounded';
 import PersonOutlineRoundedIcon from '@mui/icons-material/PersonOutlineRounded';
 import { useTranslation } from 'react-i18next';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { AI_SAY_MAX_CHARS, countChars } from './useFace3AiChat';
-import { AiBotLineIcon, FRAME_ROW, frameButtonSx } from './Face3Toolbar';
-
-/* 画面上的消息显示还是隐藏：记在这台设备的浏览器 / APP 里，下次打开、切到实时再切回来都照旧。读不了存储时只管当次 */
-const HIDDEN_KEY = 'bizFace3ChatHidden';
-const readHidden = () => {
-  try {
-    return localStorage.getItem(HIDDEN_KEY) === '1';
-  } catch {
-    return false;
-  }
-};
-const saveHidden = (hidden) => {
-  try {
-    localStorage.setItem(HIDDEN_KEY, hidden ? '1' : '0');
-  } catch {
-    /* 存不了就只管当次 */
-  }
-};
+import { AiBotLineIcon } from './Face3Toolbar';
+import { useFace3ChatHidden, useFace3Pro } from './face3Pro';
 
 /* 发送失败的原因 → 文案。没列出的（网络、超时等）一律按发送失败 */
 const SAY_ERROR_TEXT = {
@@ -183,20 +163,24 @@ function Bubble({ message, ownerInitial, onResend }) {
 
 /**
  * 文字代聊，整个叠在画面框上（渲染进画面框 Face3Frame 给的那一层）：消息像直播留言一样在左下角，
- * 左下角还有消息的显示 / 隐藏；输入框只在能用时出现，在画面底部那一行按钮的上面。
+ * 显示 / 隐藏的开关在高级功能的列表里（见 Face3Services）；输入框是对话的一部分，谈得上对话时接在消息下面（没有单独的开关）。
  * 右边是主人打的字（门铃上的 AI 替主人说出来），左边是访客说的话（AI 转写）和 AI 自己接待时说的话，
  * 三方按时间排成一条对话，隔得久或跨天时中间标出时间。
  * 只负责展示与输入；状态在 useFace3AiChat，云端历史在 useFace3AiChatHistory。看实时时由 Face3LiveView 渲染进
  * 画面框给的那一层，没在看时画面框自己放一份只显示历史、不能发送的。
  *
- * status：对话到了哪一步（左下角的笔和输入框据此显示）
+ * status：对话到了哪一步（输入框据此显示）
  *   'ready'      已开始聊天、AI 已就绪 —— 可以发送（features.say 为假时只显示访客转写）
- *   'canStart'   AI 开着、实时画面已出画 —— 笔可以点，点了调 onStart
- *   'starting'   点了笔，正在等 AI 就绪（笔转圈）
- *   'preparing'  AI 开着但还不能开始（笔灰着），或已开始后 AI 暂时不可用（输入框灰着并提示）—— 由 started 区分
- *   'aiOff'      在看实时，但这台没开 AI（没有笔）
- *   'notLive'    没在看实时画面（没有笔）
- * started：已经点过笔、开始了这次对话（输入框出现；之后笔只管收起 / 展开输入框）
+ *   'starting'   点了输入框，正在路上：开实时、把 AI 请进房间、等它就绪（发送键转圈）
+ *   'preparing'  已开始后 AI 暂时不可用（输入框灰着并提示）；还没开始时同下面三种
+ *   'canStart'   AI 开着、实时画面已出画
+ *   'aiOff'      在看实时，但这台没开 AI
+ *   'notLive'    没在看实时画面
+ *   后四种只要还没开始（started 为假），输入框都可以点：点了调 onStart，由外面一路走到 ready（见 face3Context 的 beginAiChat）
+ * started：已经点过输入框、开始了这次对话
+ * onStart（可选）：点输入框时调；不给就不能点（如设备离线）
+ * onEnd（可选）：点发送键右边的「结束」时调 —— 通知 AI 结束对聊（退出房间），输入框回到没开始的样子，之后只看文字。
+ *   转圈中、已开始时才有这个按钮
  * features：房间里 AI 声明的能力 { say, transcript }
  * history（可选）：云端历史的读取状态 { status, next, loadingEarlier, loadEarlier, retry }（useFace3AiChatHistory），
  *   用来在顶部显示「查看更早的消息」、加载失败时的重试
@@ -209,6 +193,7 @@ export default function Face3AiChat({
   onSend,
   onResend,
   onStart,
+  onEnd,
   started = false,
 }) {
   const { t, i18n } = useTranslation();
@@ -255,13 +240,13 @@ export default function Face3AiChat({
   const lastKey = last ? `${last.id}:${last.text}` : '';
   const firstId = messages[0]?.id;
   const view = useRef({ first: undefined, last: undefined, height: 0 });
-  const [hidden, setHidden] = useState(readHidden);
-  const toggleHidden = () => {
-    saveHidden(!hidden);
-    /* 重新显示时当作第一次：滚到最新的一句 */
-    view.current = { first: undefined, last: undefined, height: 0 };
-    setHidden(!hidden);
-  };
+  /* 显示还是隐藏由高级功能列表里的开关定（见 face3Pro）。重新显示时当作第一次：滚到最新的一句 */
+  const hidden = useFace3ChatHidden();
+  const wasHidden = useRef(hidden);
+  if (wasHidden.current !== hidden) {
+    wasHidden.current = hidden;
+    if (!hidden) view.current = { first: undefined, last: undefined, height: 0 };
+  }
   useLayoutEffect(() => {
     const el = listRef.current;
     if (!el) return;
@@ -302,25 +287,36 @@ export default function Face3AiChat({
   };
 
   let placeholder = t('face3.aiChat.placeholder');
-  if (!ready) placeholder = t('face3.aiChat.hintPreparing');
+  if (status === 'starting') placeholder = t('face3.aiChat.starting');
+  else if (!ready && !started) placeholder = t('face3.aiChat.start');
+  else if (!ready) placeholder = t('face3.aiChat.hintPreparing');
   else if (!features.say) placeholder = t('face3.aiChat.noSay');
   const emptyText = ready && !features.say ? t('face3.aiChat.emptyListen') : t('face3.aiChat.emptySay');
 
-  /* 在看实时、而且这台开着 AI，才谈得上对话：左下角多一个「开始聊天」的开关；点了、AI 就绪后输入框才出现 */
-  const chatOn = status !== 'notLive' && status !== 'aiOff';
   const starting = status === 'starting';
-  /* started 由外面给（见 face3Context）：'preparing' 有两种 —— 还没出画所以还不能开始、开始之后 AI 暂时不可用 ——
-     光看 status 分不出来 */
-  const canStart = status === 'canStart';
-  /* 开始之后还能把输入框收起来（再点一次笔），不挡画面；再点又出来。对话本身不结束，草稿也还在 */
-  const [inputClosed, setInputClosed] = useState(false);
-  const inputOn = started && !inputClosed;
-  const togglePen = () => {
-    if (canStart) {
-      setInputClosed(false);
-      onStart?.();
-    } else if (started) setInputClosed(!inputClosed);
+  /* 整个对话（消息、输入框）都是高级功能的一项（对话记录，见 face3Pro）：没点亮时什么都不显示。
+     输入框是对话的一部分：对话显示着它就在消息下面，不另设开关（隐藏对话时一起收起，草稿还在）。
+     打字要靠房间里的 AI 替你说，所以还没开始时它是只读的（不能置灰 —— 置灰的输入框不收点击）：
+     点它或光标落进去，外面就去开实时、把 AI 请进房间，期间发送键转圈，AI 就绪后光标自动落进去 */
+  const pro = useFace3Pro();
+  const inputOn = pro && !hidden;
+  const inputRef = useRef(null);
+  const wantFocus = useRef(false);
+  const canBegin = Boolean(onStart) && !started && !starting && !ready;
+  const startChat = () => {
+    if (!canBegin) return;
+    wantFocus.current = true;
+    onStart();
   };
+  /* 没在看实时时点的是画面框自己那一份输入框，开了实时换成这一份：见到转圈就当作点过，就绪后一样落光标 */
+  useEffect(() => {
+    if (starting) wantFocus.current = true;
+  }, [starting]);
+  useEffect(() => {
+    if (!canType || !wantFocus.current) return;
+    wantFocus.current = false;
+    inputRef.current?.focus();
+  }, [canType]);
 
   return (
     <>
@@ -329,7 +325,7 @@ export default function Face3AiChat({
       {/* 消息：贴左下角，新的在下、旧的往上推，到顶部渐隐；往上滚可以看更早的。
           这一列自己接滚轮和手指（气泡之间的空隙也算），滚到头不带着外面的页面一起滚。
           它只占左下一块：播放按钮在正中、右边一竖排是记录按钮，都不被它挡住 */}
-      {!hidden && (
+      {pro && !hidden && (
         <Box
           ref={listRef}
           role="log"
@@ -400,60 +396,13 @@ export default function Face3AiChat({
         </Box>
       )}
 
-      {/* 画面左下角一排是管对话的开关。从左到右：AI（画面框放的，见 Face3Frame；它是例外，一颗醒目的胶囊）、
-          消息的显示 / 隐藏、开始聊天 —— 后两个和底部正中的通话开关一个样子：只有图标，关着带斜线、开着是主题色 */}
-      <IconButton
-        onClick={toggleHidden}
-        aria-pressed={!hidden}
-        aria-label={t(hidden ? 'face3.aiChat.show' : 'face3.aiChat.hide')}
-        sx={{
-          ...frameButtonSx,
-          position: 'absolute',
-          left: FRAME_ROW.messages,
-          bottom: 0,
-          zIndex: 4,
-          pointerEvents: 'auto',
-        }}
-      >
-        {hidden ? <CommentsDisabledOutlinedIcon /> : <CommentOutlinedIcon />}
-      </IconButton>
-
-      {/* 笔：打字对话的开关。第一次点是开始聊天 —— 先查 AI 状态、等它就绪（转圈），就绪后输入框出现；
-          之后再点是收起 / 展开输入框 */}
-      {chatOn && (
-        <IconButton
-          onClick={togglePen}
-          disabled={!canStart && !started && !starting}
-          aria-pressed={inputOn}
-          aria-label={t(
-            starting ? 'face3.aiChat.starting' : started ? 'face3.aiChat.placeholder' : 'face3.aiChat.start'
-          )}
-          sx={{
-            ...frameButtonSx,
-            position: 'absolute',
-            left: FRAME_ROW.pen,
-            bottom: 0,
-            zIndex: 4,
-            pointerEvents: 'auto',
-          }}
-        >
-          {starting ? (
-            <CircularProgress size={18} color="inherit" />
-          ) : inputOn ? (
-            <EditOutlinedIcon />
-          ) : (
-            <EditOffOutlinedIcon />
-          )}
-        </IconButton>
-      )}
-
-      {/* 输入框：叠在画面底部、按钮那一行的上面；右边让出记录按钮那一竖排 */}
+      {/* 输入框：接在消息那一列的下面、与它同宽，在画面底部按钮那一行的上面。还没开始时整块可点（开始聊天） */}
       {inputOn && (
         <Box
           sx={{
             position: 'absolute',
             left: 10,
-            right: 46,
+            width: 'calc(min(74%, 340px) - 10px)',
             bottom: 38,
             zIndex: 4,
             pointerEvents: 'auto',
@@ -468,18 +417,23 @@ export default function Face3AiChat({
             </Box>
           )}
           {shown && (
-            <Box sx={{ display: 'flex', alignItems: 'flex-end', gap: '8px' }}>
+            <Box sx={{ position: 'relative', display: 'flex', alignItems: 'flex-end', gap: '8px' }}>
               <TextField
                 value={draft}
                 onChange={(event) => setDraft(limitChars(event.target.value))}
                 onKeyDown={onKeyDown}
+                inputRef={inputRef}
+                onFocus={startChat}
+                onClick={startChat}
                 placeholder={placeholder}
-                disabled={!canType}
-                multiline
-                maxRows={2}
+                disabled={!canType && !canBegin}
+                /* 能打字时才用多行（自动长高）：多行输入框跟着宽度重算高度，页面刚打开、画面框还在定宽时
+                   会在同一帧里来回变，报 ResizeObserver loop。还不能打字时只是一行提示，用单行 */
+                multiline={canType}
+                maxRows={canType ? 2 : undefined}
                 size="small"
                 fullWidth
-                inputProps={{ 'aria-label': placeholder }}
+                inputProps={{ 'aria-label': placeholder, readOnly: !canType }}
                 InputProps={{
                   /* 字数：输入框里的右下角 */
                   endAdornment: (
@@ -510,9 +464,9 @@ export default function Face3AiChat({
                     py: '8px',
                     '& fieldset, &.Mui-focused fieldset': { border: 0 },
                   },
-                  '& textarea': { WebkitTextFillColor: 'currentColor' },
-                  '& textarea::placeholder': { color: 'rgba(255,255,255,0.6)', opacity: 1 },
-                  '& .Mui-disabled textarea': { WebkitTextFillColor: 'rgba(255,255,255,0.6)' },
+                  '& textarea, & input': { WebkitTextFillColor: 'currentColor', p: 0 },
+                  '& textarea::placeholder, & input::placeholder': { color: 'rgba(255,255,255,0.6)', opacity: 1 },
+                  '& .Mui-disabled textarea, & .Mui-disabled input': { WebkitTextFillColor: 'rgba(255,255,255,0.6)' },
                 }}
               />
               <IconButton
@@ -530,12 +484,36 @@ export default function Face3AiChat({
                   '&.Mui-disabled': { bgcolor: 'rgba(44,44,46,0.72)', color: 'rgba(255,255,255,0.4)' },
                 }}
               >
-                {sending ? (
+                {sending || starting ? (
                   <CircularProgress size={18} color="inherit" />
                 ) : (
                   <ArrowUpwardRoundedIcon sx={{ fontSize: 20 }} />
                 )}
               </IconButton>
+              {/* 结束：通知 AI 结束对聊（让它退出房间），输入框回到没开始的样子，之后只看文字。
+                  接在这一行的右边、不占行内的宽度：它出现 / 消失时输入框不变宽窄（多行输入框跟着宽度重算高度，
+                  同一帧里来回变会报 ResizeObserver loop） */}
+              {onEnd && (starting || started) && (
+                <ButtonBase
+                  onClick={onEnd}
+                  sx={{
+                    position: 'absolute',
+                    left: 'calc(100% + 8px)',
+                    bottom: 2,
+                    height: 32,
+                    px: '12px',
+                    whiteSpace: 'nowrap',
+                    borderRadius: '16px',
+                    fontSize: 13,
+                    color: '#FFFFFF',
+                    bgcolor: 'rgba(44,44,46,0.72)',
+                    backdropFilter: 'blur(12px)',
+                    WebkitBackdropFilter: 'blur(12px)',
+                  }}
+                >
+                  {t('face3.aiChat.end')}
+                </ButtonBase>
+              )}
             </Box>
           )}
         </Box>
@@ -546,7 +524,7 @@ export default function Face3AiChat({
 
 /**
  * 看实时时把文字代聊渲染进画面框给的那一层。slot 是 Face3Provider 的 aiChatSlot：
- * { target, status, started, onStart, history }（status 按 AI 会话、出画与房间能力算出；onStart 即「开始聊天」；
+ * { target, status, started, onStart, onEnd, history }（status 按 AI 会话、出画与房间能力算出；onStart 即「开始聊天」；
  * history 为这台的云端历史，消息已由 useFace3AiChat 合并进 chat.messages）。
  * @param {{ chat: ReturnType<import('./useFace3AiChat').useFace3AiChat>, slot: object | undefined }} props
  */
@@ -562,6 +540,7 @@ export function Face3AiChatPortal({ chat, slot }) {
       onSend={chat.send}
       onResend={chat.resend}
       onStart={slot.onStart}
+      onEnd={slot.onEnd}
     />,
     slot.target
   );

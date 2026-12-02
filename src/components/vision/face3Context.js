@@ -48,6 +48,8 @@ const CARRY_STATE_KEY = 'carryFace3Live';
 /* 点「开始聊天」后最多等 AI 就绪这么久（AI 刚开时要建数字人，实测几十秒），超时提示稍后再试 */
 const AI_CHAT_READY_WAIT_MS = 60000;
 const NOT_STARTING = { id: 0, at: 0, confirmed: false };
+/* 点输入框到能打字最多等这么久：要唤醒设备出画、把 AI 请进房间（冷启动约 25～30 秒）、再等它就绪 */
+const AI_CHAT_BEGIN_WAIT_MS = 120000;
 const AI_ERROR_KEYS = {
   DEVICE_BUSY: 'face3.ai.busy',
   DEVICE_OR_WORKER_BUSY: 'face3.ai.busy',
@@ -122,6 +124,13 @@ export function Face3Provider({ children }) {
   const [aiChatStarting, setAiChatStarting] = useState(NOT_STARTING);
   const [aiChatStarted, setAiChatStarted] = useState({ id: 0, started: false });
   const aiChatWaitRef = useRef(0);
+  /* 点了对话的输入框、还没走到能打字：{ device(对象), id(大写 UUID), at }。走的步骤见 beginAiChat */
+  const [aiChatIntent, setAiChatIntent] = useState(null);
+  const aiChatIntentSteps = useRef({ seenLive: false, asked: false, sawPending: false });
+  /* 为了打字临时请进来的 AI：{ id, active }。不看这台实时了就把它关掉（见下方 effect） */
+  const summonedAi = useRef({ id: '', active: false });
+  /* 点了「结束」、但 AI 还在进房间的路上（这时还停不了）：等它进来就让它退出。记的是设备 UUID */
+  const aiExitWhenIn = useRef('');
   const livePlayback = useRef(null);
   const openingAi = useRef(new Set());
   const sessionRef = useRef(null); // seq：会话编号；hostEl：常驻的画面容器
@@ -324,6 +333,113 @@ export function Face3Provider({ children }) {
     sharedAiActive,
     t,
   ]);
+  /* 点对话的输入框（beginAiChat）：一路走到能打字，中间输入框转圈 ——
+       没在看实时      画面框先开实时（Face3Frame），这里等它
+       这台没开 AI     把 AI 请进房间（同 AI 接待的开关；这一次是临时的，见 summonedAi）
+       AI 开着、已出画 开始聊天（startAiChat：查状态、等就绪，之后的转圈和超时归它）
+     请 AI 失败（开关那边已提示）、实时画面出错或被关掉：安静地放弃；等太久：提示后放弃 */
+  const beginAiChat = useCallback(
+    (device) => {
+      if (!signedIn) {
+        setSnackbarValue({ open: true, severity: 'info', msg: t('face3.ai.loginRequired') });
+        return;
+      }
+      aiChatIntentSteps.current = { seenLive: false, asked: false, sawPending: false };
+      setAiChatIntent({ device, id: device.deviceUUID.toUpperCase(), at: Date.now() });
+    },
+    [setSnackbarValue, signedIn, t]
+  );
+  const intentId = aiChatIntent?.id || '';
+  const intentPending = Boolean(intentId) && Boolean(aiPending[intentId]);
+  useEffect(() => {
+    if (!aiChatIntent) return undefined;
+    const steps = aiChatIntentSteps.current;
+    const drop = () => setAiChatIntent(null);
+    if (liveUUID === intentId) {
+      steps.seenLive = true;
+      if (currentAiChatStarted || currentAiChatStarting || currentLivePhase === 'error') {
+        drop();
+        return undefined;
+      }
+      if (!sharedAiActive) {
+        if (!steps.asked) {
+          if (!intentPending) {
+            steps.asked = true;
+            summonedAi.current = { id: intentId, active: false };
+            toggleAi(aiChatIntent.device);
+          }
+        } else if (intentPending) {
+          steps.sawPending = true;
+        } else if (steps.sawPending) {
+          summonedAi.current = { id: '', active: false };
+          drop();
+          return undefined;
+        }
+      } else if (currentLivePhase === 'playing') {
+        drop();
+        startAiChat();
+        return undefined;
+      }
+    } else if (steps.seenLive) {
+      drop();
+      return undefined;
+    }
+    const timer = setTimeout(
+      () => {
+        setAiChatIntent(null);
+        setSnackbarValue({ open: true, severity: 'warning', msg: t('face3.aiChat.errNotReady') });
+      },
+      Math.max(0, aiChatIntent.at + AI_CHAT_BEGIN_WAIT_MS - Date.now())
+    );
+    return () => clearTimeout(timer);
+  }, [
+    aiChatIntent,
+    currentAiChatStarted,
+    currentAiChatStarting,
+    currentLivePhase,
+    intentId,
+    intentPending,
+    liveUUID,
+    setSnackbarValue,
+    sharedAiActive,
+    startAiChat,
+    t,
+    toggleAi,
+  ]);
+  /* 点发送键右边的「结束」（endAiChat）：收起输入框回到没开始的样子，并让 AI 退出房间（它是为了替你说话才在的）。
+     AI 还在进房间的路上时先记下，等它进来再让它退出 */
+  const endAiChat = useCallback(() => {
+    if (!liveUUID) return;
+    aiChatWaitRef.current = 0;
+    setAiChatIntent(null);
+    setAiChatStarting(NOT_STARTING);
+    setAiChatStarted((current) => (current.started ? { id: 0, started: false } : current));
+    summonedAi.current = { id: '', active: false };
+    if (aiPending[liveUUID]) aiExitWhenIn.current = liveUUID;
+    else if (isFace3AiActive(aiSessions[liveUUID])) toggleAiSession(liveUUID, () => () => {});
+  }, [aiPending, aiSessions, liveUUID, toggleAiSession]);
+  useEffect(() => {
+    const id = aiExitWhenIn.current;
+    if (!id || aiPending[id]) return;
+    aiExitWhenIn.current = '';
+    if (isFace3AiActive(aiSessions[id])) toggleAiSession(id, () => () => {});
+  }, [aiPending, aiSessions, toggleAiSession]);
+  /* 临时请进来的 AI：不看这台实时了就关掉，「AI 接待」的开关回到原样。期间它自己结束了、或被手动关过，就不再管 */
+  const previousLiveUUID = useRef('');
+  useEffect(() => {
+    const previous = previousLiveUUID.current;
+    previousLiveUUID.current = liveUUID;
+    const summoned = summonedAi.current;
+    if (!summoned.id) return;
+    if (liveUUID === summoned.id) {
+      if (sharedAiActive) summoned.active = true;
+      else if (summoned.active) summonedAi.current = { id: '', active: false };
+      return;
+    }
+    if (previous !== summoned.id) return;
+    summonedAi.current = { id: '', active: false };
+    if (isFace3AiActive(aiSessions[summoned.id])) toggleAiSession(summoned.id, () => () => {});
+  }, [aiSessions, liveUUID, sharedAiActive, toggleAiSession]);
   /* AI 关了：下次开 AI 要重新点「开始聊天」 */
   useEffect(() => {
     if (!sharedAiActive) setAiChatStarted((current) => (current.started ? { id: 0, started: false } : current));
@@ -333,7 +449,7 @@ export function Face3Provider({ children }) {
      aiOff     没开 AI
      preparing AI 开着但实时画面还没出画，或已开始聊天后 AI 暂时不可用
      canStart  可以点「开始聊天」
-     starting  点了，正在等 AI 就绪
+     starting  点了输入框，正在请 AI 进房间 / 等出画 / 等 AI 就绪
      ready     已开始，可以发送 */
   let aiChatStatus = 'aiOff';
   if (sharedAiActive) {
@@ -341,8 +457,14 @@ export function Face3Provider({ children }) {
     else if (currentAiChatStarting) aiChatStatus = 'starting';
     else aiChatStatus = currentLivePhase === 'playing' ? 'canStart' : 'preparing';
   }
+  /* 点了输入框、还在路上（请 AI 进房间、等出画）：一律算 starting */
+  if (intentId && intentId === liveUUID && !currentAiChatStarted) aiChatStatus = 'starting';
+  const liveDevice = session?.device;
+  const beginLiveAiChat = useCallback(() => {
+    if (liveDevice) beginAiChat(liveDevice);
+  }, [beginAiChat, liveDevice]);
 
-  /* 交给 Face3LiveView 的文字代聊接口：渲染进哪一层（target）、回报能不能用、状态、是否已开始（started）、开始聊天、
+  /* 交给 Face3LiveView 的文字代聊接口：渲染进哪一层（target）、回报能不能用、状态、是否已开始（started）、开始聊天、结束聊天（onEnd）、
      这台的历史（看实时时与房间里收到的合并显示） */
   const aiChatSlot = useMemo(
     () => ({
@@ -350,10 +472,11 @@ export function Face3Provider({ children }) {
       onAvailableChange: onAiChatChange,
       status: aiChatStatus,
       started: currentAiChatStarted,
-      onStart: startAiChat,
+      onStart: beginLiveAiChat,
+      onEnd: endAiChat,
       history: chatHistory,
     }),
-    [chatTarget, onAiChatChange, aiChatStatus, currentAiChatStarted, startAiChat, chatHistory]
+    [chatTarget, onAiChatChange, aiChatStatus, currentAiChatStarted, beginLiveAiChat, endAiChat, chatHistory]
   );
   const currentLiveWait = liveWait.id === sessionId ? liveWait : null;
   const value = useMemo(
@@ -365,6 +488,7 @@ export function Face3Provider({ children }) {
       notify: setSnackbarValue,
       isAiOn,
       toggleAi,
+      beginAiChat,
       watchAiDevice,
       aiSessions,
       aiPending,
@@ -388,6 +512,7 @@ export function Face3Provider({ children }) {
       setSnackbarValue,
       isAiOn,
       toggleAi,
+      beginAiChat,
       watchAiDevice,
       aiSessions,
       aiPending,
@@ -436,6 +561,7 @@ export function Face3Provider({ children }) {
  * {
  *   devices, listFace3Recordings, playFace3Recording, deleteFace3Recording,
  *   notify(snackbarValue), isAiOn(deviceUUID), toggleAi(device, enabled),
+ *   beginAiChat(device)（点了对话的输入框：请 AI 进房间、等它就绪，一路走到能打字）,
  *   watchAiDevice(deviceUUID)（画面框登记：订阅这台的 AI 状态；返回注销函数）, aiSessions, aiPending,
  *   liveUUID, liveStartedAt, livePhase, liveWait（{ms, ok}：首次出画/出错耗时）, start(device, protocol), stop(), attach(el),
  *   setChatTarget(el)、setChatHistory(history)（正在看的那台的画面框给文字代聊的那一层和它读到的历史，

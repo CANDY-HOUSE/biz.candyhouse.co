@@ -13,6 +13,7 @@ import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { ReactComponent as VisionIcon } from '@assets/svg/vision.svg';
 import { carryFace3Live, useFace3Context } from './face3Context';
 import { selectFace3Protocol } from './protocols';
+import { isFace3ProOn } from './face3Pro';
 import { relativeTime } from './face3Utils';
 import Face3Frame from './Face3Frame';
 import { DataSearch } from '@/components/biz/device/DataSearch';
@@ -249,7 +250,7 @@ export default function Face3DeviceList() {
   const handleWake = (device) => {
     if (!device?.deviceUUID) return;
     // 通话组件统一负责环境预检、唤醒和连接，关闭即取消本轮异步工作。
-    face3.start(device, selectFace3Protocol({ aiEnabled: face3.isAiOn(device.deviceUUID) }));
+    face3.start(device, selectFace3Protocol({ proEnabled: isFace3ProOn() }));
   };
 
   /* 门铃推送点进来：/vision?deviceUUID=<id>&live=1 直接打开这台的实时画面。

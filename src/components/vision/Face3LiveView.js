@@ -19,9 +19,10 @@ import {
   recordingSources,
   saveMedia,
 } from './face3Utils';
-import { FRAME_ROW, Face3FrameClose, Face3LiveTools, RecordingClock, frameButtonSx, guardPress } from './Face3Toolbar';
+import { Face3FrameClose, Face3LiveTools, RecordingClock, frameButtonSx, guardPress } from './Face3Toolbar';
 import { logOperationFailure } from '@/services/operationFailure';
 import { Face3AiChatPortal } from './Face3AiChat';
+import { FRAME_ROW } from './face3Pro';
 import { useFace3AiChat } from './useFace3AiChat';
 import {
   AUTO_RECONNECT_DELAY_MS,
@@ -61,7 +62,7 @@ import {
  * （见 Face3Toolbar）。Vision 列表的卡片和详情页用的是同一个画面框（Face3Frame），所以两处一样。
  * onPhaseChange（可选）：画面阶段变化时回调 phase（connecting | playing | error | ended）
  * aiChatSlot（可选，Face3Provider 给）：文字代聊 { target, onAvailableChange, status, started, onStart, history }。对话渲染进 target
- * （画面框 Face3Frame 给的那一层）：可用时点笔开始（onStart），开始且 AI 就绪（status 为 ready）后才能发送；
+ * （画面框 Face3Frame 给的那一层）：可用时点输入框开始（onStart），开始且 AI 就绪（status 为 ready）后才能发送；
  * 代聊能力由 AI 会话期间的 LiveKit 观看端回报（onAvailableChange）。history 为这台的云端历史，排在本次收到的前面。
  */
 /** 画面顶部一排（左上画质、正中 LIVE / REC、右上关闭）离画面左右边缘的距离：
@@ -720,10 +721,8 @@ function Face3LiveView({
     } else {
       // 状态推送可能被另一个浏览器接收，不能作为握手的必需条件。
       deadlineTimer = setTimeout(() => fail('face3.errLiveTimeout'), CALL_TIMEOUT_MS);
-      if (requireLiveKit) {
-        requestSession(protocol);
-        return cancel;
-      }
+      /* LiveKit 也先唤醒：Bridge 进房后要设备以 KVS Master 应答，设备睡着就一直等到超时。
+         设备已在推流时唤醒只回 already_streaming，不影响已有观看。 */
       wakeTimer = setTimeout(() => fail('face3.errTimeout'), CRED_TIMEOUT_MS);
       try {
         wakeFace3Device(deviceUUID, (message) => {
@@ -1300,7 +1299,7 @@ function Face3LiveView({
       />
 
       {/* 通话：话筒、扬声器、视频对讲，画面底部正中，小号无底色的开关，一格 32px 紧挨着排。
-          底边左侧还有 AI、消息、笔（见 FRAME_ROW）：画面框窄到正中会撞上它们时，就接在笔的后面
+          底边左侧还有高级功能入口（见 face3Pro 的 FRAME_ROW）：画面框窄到正中会撞上它们时，就接在入口的后面
           排成一行（再往右是摄像头画面自带的时间水印）。按画面框自己的宽度算，不看窗口宽度 */}
       {phase === 'playing' && (
         <Box

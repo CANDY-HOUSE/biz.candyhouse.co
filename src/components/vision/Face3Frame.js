@@ -5,13 +5,15 @@ import FullscreenRoundedIcon from '@mui/icons-material/FullscreenRounded';
 import FullscreenExitRoundedIcon from '@mui/icons-material/FullscreenExitRounded';
 import { useTranslation } from 'react-i18next';
 import { ReactComponent as VisionIcon } from '@assets/svg/vision.svg';
-import { Face3AiTool, Face3PlayButton, frameButtonSx } from './Face3Toolbar';
+import { Face3PlayButton, frameButtonSx } from './Face3Toolbar';
 import { Face3LiveSlot, useFace3Context } from './face3Context';
 import { isFace3AiActive, isFace3AiQueued } from './useFace3AiSession';
 import { useFace3AiChatHistory } from './useFace3AiChatHistory';
 import { selectFace3Protocol } from './protocols';
 import { relativeTime } from './face3Utils';
 import Face3AiChat from './Face3AiChat';
+import Face3Services from './Face3Services';
+import { isFace3ProOn } from './face3Pro';
 import useAppLayer from '@/hooks/useAppLayer';
 
 /**
@@ -72,7 +74,7 @@ function LiveWaitBadge({ startedAt, result }) {
  *
  *   - 没在看：正中是播放按钮（标着 ● LIVE），点了看实时；离线时那里写"离线 · 多久以前"
  *   - 看实时：画面由 Face3Provider 里的会话渲染进来（Face3LiveSlot），通话、拍照、录制由 Face3LiveView 自己放
- *   - 左下角管对话：AI 开关（任何时候都在）、消息的显示 / 隐藏、笔（AI 开着且出画后可点）；消息从左下往上排。
+ *   - 左下角：高级功能入口（任何时候都在，点开是 总开关和它点亮的功能，见 Face3Services）；消息从左下往上排。
  *     没在看时这里放一份只看历史的；看实时时 Face3LiveView 把能发送的那份渲染进同一层
  *   - 右上角、叉的左边是全屏：在看实时或放录像时出现。全屏 = 画面框铺满整个窗口（上面的按钮都跟着），
  *     浏览器支持时同时让页面进系统全屏；APP 里没有系统全屏，铺满窗口就是全屏。
@@ -92,6 +94,7 @@ export default function Face3Frame({ device, recording = null, onStartLive, sx }
   const {
     isAiOn,
     toggleAi,
+    beginAiChat,
     watchAiDevice,
     aiSessions,
     aiPending,
@@ -174,7 +177,13 @@ export default function Face3Frame({ device, recording = null, onStartLive, sx }
   /* 不自动开实时：开实时要唤醒设备（耗电、计费），等用户点 */
   const startLive = () => {
     onStartLive?.();
-    start(device, selectFace3Protocol({ aiEnabled: isAiOn(deviceUUID) }));
+    start(device, selectFace3Protocol({ proEnabled: isFace3ProOn() }));
+  };
+
+  /* 没在看实时时点对话的输入框：先开实时，后面请 AI 进房间、等它就绪由 Face3Provider 接着走 */
+  const beginChat = () => {
+    beginAiChat(device);
+    startLive();
   };
 
   const renderContent = () => {
@@ -221,7 +230,8 @@ export default function Face3Frame({ device, recording = null, onStartLive, sx }
           <>
             {renderContent()}
             {/* 文字代聊叠在这一层：消息、消息的显示 / 隐藏、能用时才出现的输入框（放录像时不显示：对话是实时的事，
-              也免得挡住进度条）。看实时时由 Face3LiveView 渲染进来（AI 就绪才能发送），没在看时放一份只看历史的。
+              也免得挡住进度条）。看实时时由 Face3LiveView 渲染进来（AI 就绪才能发送），没在看时放一份看历史的，
+              点它的输入框就开实时并请 AI 进来。
               在实时画面之上；这一层自己不接鼠标，里面的东西才接 */}
             {(live || !recording) && (
               <Box
@@ -229,21 +239,27 @@ export default function Face3Frame({ device, recording = null, onStartLive, sx }
                 sx={{ position: 'absolute', inset: 0, zIndex: 1, pointerEvents: 'none' }}
               >
                 {!live && (
-                  <Face3AiChat status="notLive" messages={chatHistory?.messages} history={chatHistory || undefined} />
+                  <Face3AiChat
+                    status="notLive"
+                    messages={chatHistory?.messages}
+                    history={chatHistory || undefined}
+                    onStart={online ? beginChat : undefined}
+                  />
                 )}
               </Box>
             )}
-            {/* AI 开关：画面左下角那一排管对话的开关里的第一个（其余两个见 Face3AiChat）。任何时候都能点
-              （没在看实时也能开着让它接待）；放录像时往上让出进度条那一行 */}
+            {/* 高级功能入口：画面左下角那一排的第一个，点开是纵向排着的 总开关和它点亮的功能（AI 开关在里面）。
+              任何时候都能点（没在看实时也能开着 AI 让它接待）；放录像时往上让出进度条那一行 */}
             <Box
               sx={{ position: 'absolute', left: 8, bottom: recording && !live ? 40 : 2, zIndex: 4, display: 'flex' }}
             >
-              <Face3AiTool
-                on={isAiOn(deviceUUID) && !aiStopping}
-                pending={aiPending[deviceUUID]}
-                stopping={aiStopping}
-                queued={isFace3AiQueued(aiSession)}
-                onToggle={() => toggleAi(device)}
+              <Face3Services
+                aiOn={isAiOn(deviceUUID) && !aiStopping}
+                aiPending={aiPending[deviceUUID]}
+                aiStopping={aiStopping}
+                aiQueued={isFace3AiQueued(aiSession)}
+                aiState={isAiOn(deviceUUID) ? aiSession?.state : undefined}
+                onToggleAi={() => toggleAi(device)}
               />
             </Box>
             {(live || recording || full) && (

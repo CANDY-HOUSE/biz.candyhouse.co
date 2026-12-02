@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Box, ButtonBase, CircularProgress, IconButton, SvgIcon } from '@mui/material';
+import { Box, ButtonBase, IconButton, SvgIcon } from '@mui/material';
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
 import PlayArrowRoundedIcon from '@mui/icons-material/PlayArrowRounded';
 import { useTranslation } from 'react-i18next';
@@ -9,19 +9,14 @@ import { ios } from '@/theme/appHomeStyle';
  * 画面框上的各种按钮，以及它们用到的图标和录制计时。按"操作的是什么"放：
  *   画面右侧一竖排 —— 记录：看实时是拍照、录制（Face3LiveTools），放录像是下载、删除（Face3RecordingTools）
  *   画面右上角     —— 关闭（Face3FrameClose），它左边是全屏（在 Face3Frame 里）；画面正中 —— 播放（Face3PlayButton）
- *   画面底边一行   —— 左起是对话：AI 开关（Face3AiTool）、消息的显示 / 隐藏、笔（后两个在 Face3AiChat 里）；
- *                    正中是通话：话筒、扬声器、视频对讲（在 Face3LiveView 里）。位置见 FRAME_ROW
+ *   画面底边一行   —— 最左是高级功能入口（Face3Services：点开是总开关和它点亮的功能，AI 开关、对话的显示 / 隐藏都在里面）；
+ *                    正中是通话：话筒、扬声器、视频对讲（在 Face3LiveView 里）。位置见 face3Pro 的 FRAME_ROW
  */
-
-/* 画面底边那一行各按钮的 left（按钮一格 32px）：AI 胶囊在最左（left 8，宽约 81），后面依次是消息开关、笔；
-   通话那组在画面正中，画面框窄到正中放不下时就接在笔的后面（call 是它最靠左能到的位置）。
-   三处分在三个组件里，位置都从这里取，改一个要看另外两个 */
-export const FRAME_ROW = { messages: 96, pen: 128, call: 160 };
 
 /* ── 图标 ──────────────────────────────────────────────────────────────────
  * 细线描边风格（圆角、无填充）。MUI 自带的 Outlined 图标镜头三角等部位仍是实心的，
  * 与设计参考不符，这里自绘。颜色跟随 currentColor（按下 / 开着时由外层变主题色）。 */
-const LineIcon = ({ children, ...props }) => (
+export const LineIcon = ({ children, ...props }) => (
   <SvgIcon viewBox="0 0 24 24" {...props}>
     <g fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
       {children}
@@ -286,70 +281,5 @@ export function Face3RecordingTools({
         icon={<DeleteLineIcon />}
       />
     </FrameTools>
-  );
-}
-
-/**
- * AI 开关：画面左下角第一个。它是例外，要醒目 —— 别的开关只有图标，它是一颗带底色的胶囊：机器人 + "AI" + 小开关。
- * 关着是半透明深色底，开着整颗是主题色；正在开 / 关时图标换成转圈。宽度固定（文字始终是 AI，状态写在 aria-label 里），
- * 右边的开关才好挨着它排。排队中（没有空闲的 AI）显示为开、可点：关掉即取消排队。
- */
-export function Face3AiTool({ on = false, pending = false, stopping = false, queued = false, onToggle }) {
-  const { t } = useTranslation();
-  const label = stopping
-    ? 'face3.ai.stopping'
-    : pending
-      ? 'face3.ai.updating'
-      : queued
-        ? 'face3.ai.queued'
-        : 'face3.ai.label';
-  return (
-    <ButtonBase
-      onClick={guardPress(onToggle)}
-      disabled={pending || stopping}
-      aria-pressed={on}
-      aria-label={t(label)}
-      sx={{
-        height: 28,
-        px: '8px',
-        gap: '5px',
-        borderRadius: 999,
-        color: '#FFFFFF',
-        fontSize: 13,
-        fontWeight: 700,
-        bgcolor: on ? 'primary.main' : 'rgba(0,0,0,0.5)',
-        backdropFilter: 'blur(12px)',
-        WebkitBackdropFilter: 'blur(12px)',
-        transition: 'background-color 150ms',
-        '& .MuiSvgIcon-root': { fontSize: 20 },
-        '&.Mui-disabled': { opacity: 0.7 },
-      }}
-    >
-      {pending || stopping ? <CircularProgress size={16} color="inherit" sx={{ m: '2px' }} /> : <AiBotLineIcon />}
-      AI
-      {/* 小开关只是样子：整颗胶囊就是开关，状态由 aria-pressed 告诉读屏 */}
-      <Box
-        component="span"
-        aria-hidden="true"
-        sx={{
-          position: 'relative',
-          width: 22,
-          height: 12,
-          borderRadius: 6,
-          bgcolor: 'rgba(255,255,255,0.35)',
-          '&::after': {
-            content: '""',
-            position: 'absolute',
-            top: 2,
-            left: on ? 12 : 2,
-            width: 8,
-            height: 8,
-            borderRadius: '50%',
-            bgcolor: '#FFFFFF',
-            transition: 'left 150ms',
-          },
-        }}
-      />
-    </ButtonBase>
   );
 }
