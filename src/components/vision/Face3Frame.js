@@ -12,6 +12,7 @@ import { useFace3AiChatHistory } from './useFace3AiChatHistory';
 import { selectFace3Protocol } from './protocols';
 import { relativeTime } from './face3Utils';
 import Face3AiChat from './Face3AiChat';
+import useAppLayer from '@/hooks/useAppLayer';
 
 /**
  * 点播放后的等待计时，精确到毫秒，叠在画面左上角（画质标签下面）。
@@ -149,6 +150,8 @@ export default function Face3Frame({ device, recording = null, onStartLive, sx }
   }, [full, host]);
   /* 卸载时带走容器。和上面同为 layout effect：两者的清理、重跑顺序才是固定的（先摘、后挂） */
   useLayoutEffect(() => () => host.remove(), [host]);
+  /* APP 里按系统返回键：先退出全屏，而不是离开页面或退出 APP */
+  useAppLayer(full, () => setFull(false));
   const toggleFull = () => {
     if (full) {
       if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
