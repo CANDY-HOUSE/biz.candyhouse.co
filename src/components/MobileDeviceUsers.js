@@ -18,6 +18,7 @@ import {
 import { AddCircleOutlineOutlined, ExpandMore, ExpandLess, MoreHoriz } from '@mui/icons-material';
 import { DataSearch } from '@components/biz/device/DataSearch';
 import { useTranslation } from 'react-i18next';
+import useSearch from '@/hooks/useSearch';
 import { biz3utils } from '@/utils/biz3utils';
 import { SvgArrow } from '@/assets/svg/svgLock';
 import { gUtils } from '@/utils/gUtils';
@@ -37,7 +38,7 @@ const MobileDeviceUsers = ({
   defaultManageMode = false,
   hasMore = false,
 }) => {
-  const [searchResult, setSearchResult] = useState({});
+  const { rows: foundUsers, query, setQuery } = useSearch(users, (user) => user.employeeName);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState({});
   const [expandedItems, setExpandedItems] = useState(new Set());
@@ -86,9 +87,7 @@ const MobileDeviceUsers = ({
     return result;
   }, [users]);
 
-  const displayList = useMemo(() => {
-    return searchResult.key?.length > 0 ? searchResult.result : groupedUsers;
-  }, [users, searchResult, groupedUsers]);
+  const displayList = query ? foundUsers : groupedUsers;
 
   useEffect(() => {
     if (displayList && displayList.length > 0) {
@@ -200,15 +199,7 @@ const MobileDeviceUsers = ({
           </Box>
         )}
         <Box sx={{ p: 2, pb: 1, display: 'flex' }}>
-          <DataSearch
-            callSearch={(e) => {
-              const searchResult = e ? users.filter((it) => it.employeeName.includes(e)) : [];
-              setSearchResult({
-                key: e,
-                result: searchResult,
-              });
-            }}
-          />
+          <DataSearch callSearch={setQuery} placeholder={t('search.users')} />
           <IconButton onClick={onAddClickHandler} sx={{ p: 0, pl: 1 }}>
             <AddCircleOutlineOutlined color="info.light" />
           </IconButton>

@@ -17,6 +17,7 @@ import SesameFloatingAdd from '@/components/biz/device/SesameFloatingAdd';
 import { sesameTouchProAuthType } from '@constants/sesameTouchProAuthType';
 import { PATHS } from '@/routes/manifest';
 import { gUtils } from '@/utils/gUtils';
+import useSearch from '@/hooks/useSearch';
 
 export default function Cards({ location }) {
   const addIcCardRef = useRef(null); // 创建 ref
@@ -27,7 +28,6 @@ export default function Cards({ location }) {
   const navigate = useNavigate();
   const [chooseOpen, setChooseOpen] = useState(false);
   const [touchList, setTouchList] = useState([]);
-  const [tbData, setTbData] = useState([]);
   const [refreshTb, setRefreshTb] = useState(0x111);
   const [tbSelect, setTbSelect] = useState([]);
   const ref = useRef(null);
@@ -137,14 +137,6 @@ export default function Cards({ location }) {
     }
   };
 
-  useEffect(() => {
-    if (!gManageAuthData || !Array.isArray(gManageAuthData.nfcCards) || gManageAuthData.nfcCards.length === 0) {
-      setTbData([]);
-      return;
-    }
-    setTbData(uniqueCards);
-  }, [gManageAuthData.nfcCards]);
-
   const uniqueCards = useMemo(() => {
     const uniqueCardsMap = new Map();
     gManageAuthData.nfcCards.forEach((item) => {
@@ -159,6 +151,12 @@ export default function Cards({ location }) {
     });
     return Array.from(uniqueCardsMap.values());
   }, [gManageAuthData.nfcCards]);
+  const { rows: tbData, setQuery } = useSearch(uniqueCards, (item) => [
+    item.name,
+    gManageEmployee.findEmployeeById(item.subUUID)?.employeeName,
+    item.cardID,
+    biz3utils.formatCardID(item.cardID),
+  ]);
 
   const handleOpenModalCsv = (call) => {
     setModalContent(
@@ -444,21 +442,8 @@ export default function Cards({ location }) {
         callSelects={(lists) => {
           setTbSelect(lists);
         }}
-        callSearch={(e) => {
-          if (!e) {
-            setTbData(uniqueCards);
-          } else {
-            const reuslt = uniqueCards.filter((item) => {
-              const linkedmember = gManageEmployee.findEmployeeById(item.subUUID);
-              const findEmployeeName = linkedmember?.employeeName?.includes(e);
-              const findId = biz3utils.formatCardID(item.cardID).includes(e.toLowerCase());
-              const findSimpleID = item.cardID.toLowerCase().includes(e.toLowerCase());
-              const findCardName = item.name?.includes(e);
-              return findCardName || findEmployeeName || findId || findSimpleID;
-            });
-            setTbData(reuslt);
-          }
-        }}
+        callSearch={setQuery}
+        searchPlaceholder={t('search.cards')}
       />
     </SesameFloatingAdd>
   );

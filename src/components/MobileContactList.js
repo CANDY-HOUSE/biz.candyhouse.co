@@ -3,8 +3,8 @@ import { Box, List, ListItem, ListItemAvatar, ListItemText, Typography } from '@
 import KeyboardArrowRightIcon from '@mui/icons-material/KeyboardArrowRight';
 import { useTranslation } from 'react-i18next';
 import { isAppHome } from '@/services/deviceService';
-import { ios, appSearchSx, appSectionLabelSx, homeCards, hoverSx, hairline } from '@/theme/appHomeStyle';
-import { appStickySearchSx } from '@/services/appNavigation';
+import { ios, appSectionLabelSx, homeCards, hoverSx, hairline } from '@/theme/appHomeStyle';
+import { listSearchSx } from '@/services/appNavigation';
 import { DataSearch } from './biz/device/DataSearch';
 import Avatar from '@mui/material/Avatar';
 import { biz3utils } from '@/utils/biz3utils';
@@ -199,20 +199,8 @@ const MobileContactList = ({ contacts, isEmpty, callRowClick, callSearch, onDrag
     >
       <SortableContext items={sortableData.map((user) => user.subUUID)} strategy={verticalListSortingStrategy}>
         <Box sx={{ width: '100%', bgcolor: homeCards ? undefined : 'background.paper' }}>
-          <Box
-            sx={
-              isAppHome
-                ? appStickySearchSx
-                : homeCards
-                  ? { px: '16px', pt: '4px', pb: '8px' }
-                  : { p: '16px', pb: '8px' }
-            }
-          >
-            <DataSearch
-              callSearch={callSearch}
-              placeholder={homeCards ? t('appHome.searchContacts') : undefined}
-              sx={homeCards ? appSearchSx : undefined}
-            />
+          <Box sx={listSearchSx}>
+            <DataSearch callSearch={callSearch} placeholder={t('appHome.searchContacts')} />
           </Box>
           {homeCards && (
             <Typography sx={appSectionLabelSx}>{t('appHome.contactCount', { count: sortableData.length })}</Typography>

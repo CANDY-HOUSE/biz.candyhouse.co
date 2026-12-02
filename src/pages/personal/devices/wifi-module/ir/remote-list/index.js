@@ -442,7 +442,12 @@ export default function RemoteList() {
         }}
       >
         <Box sx={{ mb: 2 }}>
-          <DataSearch callSearch={handleSearch} initialValue={searchTerm} />
+          <DataSearch
+            callSearch={handleSearch}
+            initialValue={searchTerm}
+            delay={500}
+            placeholder={t('search.remotes')}
+          />
         </Box>
         {!searchTerm.trim() && (
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2, fontSize: '0.875rem', lineHeight: 1.4 }}>

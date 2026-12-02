@@ -20,6 +20,7 @@ import { gUtils } from '@/utils/gUtils';
 import { PATHS } from '@/routes/manifest';
 import { useTranslation } from 'react-i18next';
 import { useSettingsBack, useSettingsLocationState, useSettingsNavigate } from '@/components/settingsSubPage';
+import useSearch from '@/hooks/useSearch';
 
 export default function Passwords() {
   const cfpheaderCardsRef = useRef(null);
@@ -32,7 +33,6 @@ export default function Passwords() {
     useContext(GlobalStateContext);
 
   const ref = useRef(null);
-  const [tableData, setTableData] = useState([]);
   const { title } = state || '';
   const [recentAddedPasswords, setRecentAddedPasswords] = useState([]);
   const { sendCmd } = useOperateIoT();
@@ -49,17 +49,15 @@ export default function Passwords() {
     }
   }, [gManageDevice.filteredAccessControlDevices.length]);
 
-  useEffect(() => {
-    if (state.uuid) {
-      setTableData(passwords);
-    }
-  }, [gManageAuthData.passcodes]);
-
   const passwords = useMemo(() => {
     return gManageAuthData.passcodes
       .filter((item) => item.deviceID === state.uuid)
       .sort((a, b) => b.timestamp - a.timestamp);
   }, [gManageAuthData.passcodes, state.uuid]);
+  const { rows: tableData, setQuery } = useSearch(passwords, (item) => [
+    item.name,
+    biz3utils.convertHexPairsToDecimal(item.passwordID),
+  ]);
 
   useEffect(() => {
     if (!gManageAuthData.passcodeFetchState.done) {
@@ -368,18 +366,8 @@ export default function Passwords() {
           console.log('删除数据', items);
           wifiStateTrue && gManageAuthData.sendDelPasswordsCmd(state.uuid, items);
         }}
-        callSearch={(e) => {
-          if (!e) {
-            setTableData(passwords);
-          } else {
-            const reuslt = passwords.filter((item) => {
-              const findPassword = biz3utils.convertHexPairsToDecimal(item.passwordID)?.includes(e);
-              const findPasswordName = item.name?.includes(e);
-              return findPasswordName || findPassword;
-            });
-            setTableData(reuslt);
-          }
-        }}
+        callSearch={setQuery}
+        searchPlaceholder={t('search.passwords')}
         callRefresh={
           wifiStateTrue
             ? (_e) => {

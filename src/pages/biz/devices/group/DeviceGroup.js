@@ -12,6 +12,7 @@ import SesameFloatingAdd from '@/components/biz/device/SesameFloatingAdd';
 import { PATHS } from '@/routes/manifest';
 import { useTranslation } from 'react-i18next';
 import { ios } from '@/theme/appHomeStyle';
+import useSearch from '@/hooks/useSearch';
 
 const DeviceGroup = () => {
   const {
@@ -27,7 +28,6 @@ const DeviceGroup = () => {
   const [name, setName] = useState('');
   const [choosedItems, setChoosedItems] = useState([]);
   const [submitState, setSubmitState] = useState({ ready: false, loading: false });
-  const [data, setData] = useState([]);
   const navigate = useNavigate();
   const { t } = useTranslation();
   const floatingAddRef = useRef(null);
@@ -39,10 +39,6 @@ const DeviceGroup = () => {
     }
     gManageGroup.getDeviceGroups();
   }, [gStripe.customerInfo.companyID]);
-
-  useEffect(() => {
-    setData(applyGroups);
-  }, [gManageGroup.deviceGroups, gManageEmployee.employeeGroups]);
 
   const applyGroups = useMemo(() => {
     const employeeGroupMap = new Map((gManageEmployee.employeeGroups || []).map((group) => [group.gid, group]));
@@ -58,6 +54,10 @@ const DeviceGroup = () => {
     });
     return nresult;
   }, [gManageGroup.deviceGroups, gManageEmployee.employeeGroups]);
+  const { rows: data, setQuery } = useSearch(applyGroups, (item) => [
+    item.name,
+    ...item.members.map((member) => member.memberGName),
+  ]);
 
   const deviceItems = useMemo(() => {
     return gManageDevice.filteredSsmDevices.filter(
@@ -227,16 +227,8 @@ const DeviceGroup = () => {
             search: createSearchParams({ gids }).toString(),
           });
         }}
-        callSearch={(e) => {
-          if (!e) {
-            setData(applyGroups);
-            return;
-          }
-          const result = applyGroups.filter((item) => {
-            return item.name.includes(e) || item.members.some((member) => member.memberGName.includes(e));
-          });
-          setData(result);
-        }}
+        callSearch={setQuery}
+        searchPlaceholder={t('search.groups')}
       />
     </SesameFloatingAdd>
   );

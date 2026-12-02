@@ -21,6 +21,7 @@ import { DataTableColumns } from '@/components/biz/device/DataTableColumns';
 import SesameFloatingAdd from '@/components/biz/device/SesameFloatingAdd';
 import { accessLabel } from '@/utils/accessLabels';
 import { useTranslation } from 'react-i18next';
+import { textMatches } from '@/hooks/useSearch';
 
 const EmployeeRoles = () => {
   const [tags, setTags] = useState([]);
@@ -203,16 +204,11 @@ const EmployeeRoles = () => {
         callAdd={() => {
           floatingAddRef.current.handleOpen();
         }}
-        callSearch={(e) => {
-          if (!e) {
-            setCompanyRoles(applyRoles);
-          } else {
-            const result = applyRoles.filter((item) => {
-              return item.tag.includes(e) || item.access.some((it) => it.includes(e));
-            });
-            return setCompanyRoles(result);
-          }
-        }}
+        /* 这张表的行可以就地编辑，所以自己留着一份；只有比对规则用共用的 */
+        callSearch={(text) =>
+          setCompanyRoles(applyRoles.filter((item) => textMatches([item.tag, ...item.access], text)))
+        }
+        searchPlaceholder={t('search.roles')}
       />
     </SesameFloatingAdd>
   );

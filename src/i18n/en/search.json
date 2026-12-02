@@ -1,0 +1,10 @@
+{
+  "search": {
+    "users": "Search by name",
+    "cards": "Search by card name, ID or user",
+    "passwords": "Search by name or passcode",
+    "groups": "Search by group or member",
+    "roles": "Search roles",
+    "remotes": "Search by brand or model"
+  }
+}

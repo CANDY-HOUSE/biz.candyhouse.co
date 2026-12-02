@@ -15,6 +15,9 @@ import { carryFace3Live, useFace3Context } from './face3Context';
 import { selectFace3Protocol } from './protocols';
 import { relativeTime } from './face3Utils';
 import Face3Frame from './Face3Frame';
+import { DataSearch } from '@/components/biz/device/DataSearch';
+import useSearch from '@/hooks/useSearch';
+import { listSearchSx } from '@/services/appNavigation';
 import SesameFloatingAdd from '@/components/biz/device/SesameFloatingAdd';
 import { useMasterDetail } from '@/components/MasterDetail';
 import { biz3utils } from '@/utils/biz3utils';
@@ -224,6 +227,12 @@ export default function Face3DeviceList() {
    * 公司设备列表由 useManageDevice 加载，设备状态变化由服务端推送（pubDeviceStateChange）更新。
    * 渲染只看数量：0 → 猫头鹰，>0 → 列表。 */
   const face3Devices = face3.devices;
+  /* 搜索：按名称过滤（与设备页同一套，见 useSearch）。正在看实时的那台不被滤掉 —— 滤掉了画面框跟着卸载，
+     连接却还开着，等于在看不见的地方继续唤醒设备 */
+  const { rows: found, query, setQuery } = useSearch(face3Devices, (device) => device.deviceName);
+  const shownDevices = query
+    ? face3Devices.filter((d) => found.includes(d) || (d.deviceUUID || '').toUpperCase() === face3.liveUUID)
+    : face3Devices;
   const wideGrid = !isAppHome && homeCards;
   const gridColumns = pickedColumns || 2;
   const pickColumns = (columns) => {
@@ -339,11 +348,15 @@ export default function Face3DeviceList() {
 
   return (
     <SesameFloatingAdd ref={floatingAddRef} isMobile={!gStripe.isFromApp} popupComponent={addDeviceMenu}>
-      {wideGrid && (
-        <Box sx={{ display: { xs: 'none', md: 'flex' }, justifyContent: 'flex-end', px: '16px', pt: '8px' }}>
-          <GridColumnsToggle value={gridColumns} onChange={pickColumns} />
-        </Box>
-      )}
+      {/* 第一行：搜索框（各列表同一个位置，滚动时停在顶部）；宽屏时右边是列数切换 */}
+      <Box sx={{ ...listSearchSx, display: 'flex', alignItems: 'center', gap: '12px' }}>
+        <DataSearch callSearch={setQuery} placeholder={t('appHome.searchDevices')} />
+        {wideGrid && (
+          <Box sx={{ display: { xs: 'none', md: 'flex' }, flexShrink: 0 }}>
+            <GridColumnsToggle value={gridColumns} onChange={pickColumns} />
+          </Box>
+        )}
+      </Box>
       {/* APP 一行一个；浏览器够宽时宫格：按用户选的一列 / 两列 / 三列，没选过是两列 */}
       <Box
         sx={{
@@ -352,10 +365,10 @@ export default function Face3DeviceList() {
             ? { xs: 'minmax(0, 1fr)', md: `repeat(${gridColumns}, minmax(0, 1fr))` }
             : 'minmax(0, 1fr)',
           gap: homeCards ? '12px' : 2,
-          p: homeCards ? '8px 16px 16px' : 2,
+          p: homeCards ? '0 16px 16px' : 2,
         }}
       >
-        {face3Devices.map((d) => (
+        {shownDevices.map((d) => (
           <DeviceCard
             key={d.deviceUUID}
             device={d}

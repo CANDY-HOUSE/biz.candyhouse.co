@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { normalizeLanguage } from '@/i18n';
 import { Box, ThemeProvider, Typography } from '@mui/material';
@@ -7,6 +7,7 @@ import { themeFor } from '@/theme/theme';
 import { useAppearance } from '@/theme/appearance';
 import SesameDeviceList from './personal/SesameDeviceList';
 import { deviceService } from '@/services/deviceService';
+import useSearch from '@/hooks/useSearch';
 import { logOperationFailure } from '@/services/operationFailure';
 
 // Share only within this bootstrap lifetime, so session initialization does not clear the local list.
@@ -47,17 +48,11 @@ export default function AppOfflineDevices({ retry, connecting }) {
     };
   }, []);
   const { devices, setDevices } = useContext(AppOfflineStateContext);
-  const [search, setSearch] = useState('');
-  const visibleDevices = useMemo(
-    () =>
-      (devices || [])
-        .filter((device) => device.deviceName?.includes(search))
-        .map((device) => ({
-          ...device,
-          stateInfo: { wm2State: false },
-        })),
-    [devices, search]
+  const offlineDevices = useMemo(
+    () => (devices || []).map((device) => ({ ...device, stateInfo: { wm2State: false } })),
+    [devices]
   );
+  const { rows: visibleDevices, setQuery } = useSearch(offlineDevices, (device) => device.deviceName);
   useEffect(() => {
     let active = true;
     const refreshDevices = () =>
@@ -83,7 +78,7 @@ export default function AppOfflineDevices({ retry, connecting }) {
   return (
     <ThemeProvider theme={themeFor(appearance)}>
       <Box sx={{ width: '100%' }}>
-        <SesameDeviceList devices={visibleDevices} callSearch={setSearch} localOnly />
+        <SesameDeviceList devices={visibleDevices} callSearch={setQuery} localOnly />
         {devices?.length === 0 && (
           <Box
             sx={{

@@ -133,12 +133,22 @@ export default function Face3Frame({ device, recording = null, onStartLive, sx }
     host.style.cssText = full
       ? 'position:fixed;inset:0;z-index:1250;background:#2A2A2E;'
       : 'position:absolute;inset:0;';
-    /* 挪动时浏览器可能把正在放的画面暂停：挪之前在放的，挪完补一次 play（用户自己暂停的不动） */
+    /* 挪动会丢两样东西，挪完补回来：
+       正在放的画面可能被浏览器暂停 —— 挪之前在放的补一次 play（用户自己暂停的不动）；
+       消息那一列的滚动位置会归零（跳到最旧的一句）—— 按"最下面一句下方还藏着多少"还原，画面框变大变小，底边都停在原来那句 */
     const playing = [...host.querySelectorAll('video')].filter((video) => !video.paused);
+    const logs = [...host.querySelectorAll('[role="log"]')].map((log) => [
+      log,
+      log.scrollHeight - log.scrollTop - log.clientHeight,
+    ]);
     (full ? document.body : slotRef.current).appendChild(host);
     playing.forEach((video) => video.play().catch(() => {}));
+    logs.forEach(([log, below]) => {
+      log.scrollTop = log.scrollHeight - log.clientHeight - below;
+    });
   }, [full, host]);
-  useEffect(() => () => host.remove(), [host]);
+  /* 卸载时带走容器。和上面同为 layout effect：两者的清理、重跑顺序才是固定的（先摘、后挂） */
+  useLayoutEffect(() => () => host.remove(), [host]);
   const toggleFull = () => {
     if (full) {
       if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});

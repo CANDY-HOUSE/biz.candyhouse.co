@@ -18,6 +18,7 @@ import useStpDeviceCardsExport from '@hooks/useStpDeviceCardsExport';
 import { PATHS } from '@/routes/manifest';
 import { useTranslation } from 'react-i18next';
 import { useSettingsBack, useSettingsLocationState, useSettingsNavigate } from '@/components/settingsSubPage';
+import useSearch from '@/hooks/useSearch';
 
 export default function VCards() {
   const cfpheaderCardsRef = useRef(null); // 根据刷卡机报告的 录入/验证 状态， 在子组件里 更新UI，
@@ -37,7 +38,6 @@ export default function VCards() {
   } = useContext(GlobalStateContext);
 
   const ref = useRef(null);
-  const [tableData, setTableData] = useState([]);
   const { title } = state || '';
   const [recentAddedCards, setRecentAddedCards] = useState([]);
   const { sendCmd } = useOperateIoT();
@@ -51,18 +51,17 @@ export default function VCards() {
     }
   }, [gManageDevice.filteredAccessControlDevices.length]);
 
-  // 通过 IOT 获取所有卡片
-  useEffect(() => {
-    if (state.uuid) {
-      setTableData(nfcCards);
-    }
-  }, [gManageAuthData.nfcCards]); // eslint-disable-line react-hooks/exhaustive-deps
-
   const nfcCards = useMemo(() => {
     return gManageAuthData.nfcCards
       .filter((item) => item.deviceID === state.uuid)
       .sort((a, b) => b.timestamp - a.timestamp);
   }, [gManageAuthData.nfcCards]);
+  const { rows: tableData, setQuery } = useSearch(nfcCards, (item) => [
+    item.name,
+    gManageEmployee.findEmployeeById(item.subUUID)?.employeeName,
+    item.cardID,
+    biz3utils.formatCardID(item.cardID),
+  ]);
 
   useEffect(() => {
     if (!gManageAuthData.nfcCardFetchState.done) {
@@ -309,21 +308,8 @@ export default function VCards() {
             console.log('删除数据', items);
             wifiStateTrue && gManageAuthData.sendDelCardsCmd(state.uuid, items);
           }}
-          callSearch={(e) => {
-            if (!e) {
-              setTableData(nfcCards);
-            } else {
-              const reuslt = nfcCards.filter((item) => {
-                const linkedmember = gManageEmployee.findEmployeeById(item.subUUID);
-                const findEmployeeName = linkedmember?.employeeName?.includes(e);
-                const findId = biz3utils.formatCardID(item.cardID).includes(e.toLowerCase());
-                const findSimpleID = item.cardID.toLowerCase().includes(e.toLowerCase());
-                const findCardName = item.name?.includes(e);
-                return findCardName || findEmployeeName || findId || findSimpleID;
-              });
-              setTableData(reuslt);
-            }
-          }}
+          callSearch={setQuery}
+          searchPlaceholder={t('search.cards')}
           callRefresh={
             wifiStateTrue
               ? (_e) => {

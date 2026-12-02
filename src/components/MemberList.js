@@ -14,19 +14,17 @@ import MobileContactList from '@/components/MobileContactList';
 import EmployeeItem from '@/pages/biz/employees/list-item/EmployeeItem';
 import { ios } from '@/theme/appHomeStyle';
 import { biz3utils } from '@/utils/biz3utils';
+import useSearch from '@/hooks/useSearch';
 import { PATHS } from '@/routes/manifest';
 import { useTranslation } from 'react-i18next';
-
-const matches = (item, key) => (item.employeeName || '').includes(key) || (item.employeeEmail || '').includes(key);
 
 // One member list for both spaces: the personal space shows contacts as cards, a company shows its users as a table.
 export default function MemberList() {
   const { gManageEmployee, gStripe } = useContext(GlobalStateContext);
   const items = gManageEmployee.employees.Items;
-  const [query, setQuery] = useState('');
-  const rows = useMemo(() => (query ? items.filter((item) => matches(item, query)) : items), [items, query]);
+  const { rows, query, setQuery } = useSearch(items, (item) => [item.employeeName, item.employeeEmail]);
   const View = gStripe.customerInfo.isSesameApp ? ContactCards : UserTable;
-  return <View items={items} rows={rows} query={query} onSearch={(text) => setQuery(text || '')} />;
+  return <View items={items} rows={rows} query={query} onSearch={setQuery} />;
 }
 
 const AddPopup = ({ floatingAddRef, tags }) => (
@@ -85,6 +83,7 @@ const UserTable = ({ rows, onSearch }) => {
         }
         callDelData={(selected) => confirmRemove(() => gManageEmployee.removeEmployees(selected))}
         callSearch={onSearch}
+        searchPlaceholder={t('appHome.searchContacts')}
       />
     </SesameFloatingAdd>
   );

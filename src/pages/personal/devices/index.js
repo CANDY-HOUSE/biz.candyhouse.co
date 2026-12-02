@@ -309,10 +309,6 @@ const Devices = ({ category = 'all' }) => {
     [selectDevice]
   );
 
-  const handleSearch = useCallback((searchText, allData) => {
-    return allData.filter((item) => item.deviceName?.includes(searchText));
-  }, []);
-
   const canDrag = config.sortable && ssmDevices.some((device) => device.orderKey);
   const dragEndHandler = canDrag ? handleDragEnd : undefined;
 
@@ -322,7 +318,6 @@ const Devices = ({ category = 'all' }) => {
       dataSource={ssmDevices}
       onDragEnd={dragEndHandler}
       onItemClick={handleItemClick}
-      onSearch={handleSearch}
       popupComponent={addDeviceComp}
       gIot={gIot}
       enableFloatingAdd={!isAppHome}

@@ -1,37 +1,44 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { Box, IconButton, InputBase } from '@mui/material';
+import CancelRoundedIcon from '@mui/icons-material/CancelRounded';
+import SearchRoundedIcon from '@mui/icons-material/SearchRounded';
 import { useTranslation } from 'react-i18next';
-import { Box, IconButton, TextField } from '@mui/material';
-import ClearIcon from '@mui/icons-material/Clear';
-import SearchIcon from '@mui/icons-material/Search';
-import React, { useRef, useEffect } from 'react';
-import { debounce } from 'lodash';
 import { ios } from '@/theme/appHomeStyle';
 
-export const DataSearch = ({ callSearch, initialValue = '', placeholder, sx }) => {
+/**
+ * The search box of every list: one look (iOS search field), always the first row of the list it filters.
+ * It only reports the text; filtering a list the page already holds is useSearch (hooks/useSearch.js).
+ *
+ * callSearch(text)  called on every change — at once, or after `delay` ms without typing when the
+ *                   search is a server request (the IR remote catalogue)
+ * placeholder       says what is searched ("デバイスを検索"); defaults to the plain "検索"
+ * initialValue      text to start with (a page restoring its search)
+ */
+export const DataSearch = ({ callSearch, initialValue = '', placeholder, delay = 0 }) => {
   const { t } = useTranslation();
-  const [search, setSearch] = React.useState(initialValue);
+  const [search, setSearch] = useState(initialValue);
+  useEffect(() => setSearch(initialValue), [initialValue]);
 
   const callSearchRef = useRef(callSearch);
-  useEffect(() => {
-    callSearchRef.current = callSearch;
-  }, [callSearch]);
+  callSearchRef.current = callSearch;
+  const timerRef = useRef(0);
+  const inputRef = useRef(null);
+  useEffect(() => () => clearTimeout(timerRef.current), []);
 
-  const debouncedSearchRef = useRef(
-    debounce((value) => {
-      if (callSearchRef.current) callSearchRef.current(value);
-    }, 500)
-  );
+  const change = (value, wait) => {
+    setSearch(value);
+    clearTimeout(timerRef.current);
+    if (wait) timerRef.current = setTimeout(() => callSearchRef.current?.(value), wait);
+    else callSearchRef.current?.(value);
+  };
 
-  useEffect(() => {
-    if (initialValue !== search) {
-      setSearch(initialValue);
-    }
-  }, [initialValue]);
-
-  useEffect(() => {
-    return () => {
-      debouncedSearchRef.current.cancel();
-    };
-  }, []);
+  /* 清除：输入法还在组字时（日文、中文），光把文字清掉，候选条会留在画面上。
+     先让输入框失焦结束组字，清空后再把焦点放回去，键盘不收起 */
+  const clear = () => {
+    inputRef.current?.blur();
+    change('', 0);
+    inputRef.current?.focus();
+  };
 
   return (
     <Box
@@ -39,52 +46,35 @@ export const DataSearch = ({ callSearch, initialValue = '', placeholder, sx }) =
         display: 'flex',
         alignItems: 'center',
         width: '100%',
-        position: 'relative',
-        background: ios.field,
-        borderRadius: '32px',
-        height: '40px',
-        ...sx,
+        height: 38,
+        borderRadius: '12px',
+        bgcolor: ios.fill,
       }}
     >
-      <SearchIcon sx={{ color: 'action.active', ml: 2, mr: 1, mt: 0.5 }} />
-      <TextField
-        variant="standard"
-        placeholder={placeholder ?? t('contacts.search')}
+      <SearchRoundedIcon sx={{ ml: '10px', mr: '6px', fontSize: 22, color: ios.secondaryLabel }} />
+      <InputBase
+        inputRef={inputRef}
         value={search}
+        onChange={(event) => change(event.target.value, delay)}
+        placeholder={placeholder ?? t('contacts.search')}
+        inputProps={{ 'aria-label': placeholder ?? t('contacts.search'), enterKeyHint: 'search' }}
         sx={{
-          width: '100%',
-          '& .MuiInputBase-root': {
-            paddingRight: '40px',
-          },
-        }}
-        InputProps={{
-          disableUnderline: true,
-          style: { border: 'none', flexGrow: 1 },
-        }}
-        onChange={(e) => {
-          setSearch(e.target.value);
-          debouncedSearchRef.current(e.target.value);
+          flex: 1,
+          minWidth: 0,
+          fontSize: 17,
+          color: ios.label,
+          '& input': { p: 0 },
+          '& input::placeholder': { color: ios.secondaryLabel, opacity: 1 },
         }}
       />
-
       {search && (
         <IconButton
           aria-label={t('contacts.clearSearch')}
-          onClick={() => {
-            setSearch('');
-            debouncedSearchRef.current.cancel(); // 取消待处理的防抖调用
-            if (callSearchRef.current) callSearchRef.current(''); // 使用 ref 中的最新函数
-          }}
+          onClick={clear}
           size="small"
-          sx={{
-            position: 'absolute',
-            right: '20px', // 已修改为20px
-            top: '50%',
-            transform: 'translateY(-50%)',
-            padding: '4px',
-          }}
+          sx={{ mr: '4px', color: ios.secondaryLabel }}
         >
-          <ClearIcon fontSize="small" />
+          <CancelRoundedIcon sx={{ fontSize: 18 }} />
         </IconButton>
       )}
     </Box>

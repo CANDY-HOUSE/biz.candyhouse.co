@@ -15,12 +15,12 @@ import SesameFloatingAdd from '@/components/biz/device/SesameFloatingAdd';
 import { PATHS } from '@/routes/manifest';
 import { useTranslation } from 'react-i18next';
 import { ios } from '@/theme/appHomeStyle';
+import useSearch from '@/hooks/useSearch';
 
 const EmployeeGroups = () => {
   const { gStripe, gManageEmployee, setModalContent, setCustomModalOpen, gManageGroup, gMediaType } =
     useContext(GlobalStateContext);
   const { t } = useTranslation();
-  const [tbData, settbData] = useState([]);
   const [name, setName] = useState('');
   const [choosedItems, setChoosedItems] = useState([]);
   const [submitState, setSubmitState] = useState({ ready: false, loading: false });
@@ -47,10 +47,6 @@ const EmployeeGroups = () => {
     );
   }, [choosedItems, gManageEmployee.employees.Items]);
 
-  useEffect(() => {
-    settbData(applyGroups);
-  }, [gManageGroup.deviceGroups, gManageEmployee.employeeGroups]);
-
   const applyGroups = useMemo(() => {
     const deviceGroupMap = new Map((gManageGroup.deviceGroups.Items || []).map((group) => [group.gid, group]));
     const nresult =
@@ -65,7 +61,11 @@ const EmployeeGroups = () => {
         };
       }) || [];
     return nresult;
-  }, [[gManageGroup.deviceGroups, gManageEmployee.employeeGroups]]);
+  }, [gManageGroup.deviceGroups, gManageEmployee.employeeGroups]);
+  const { rows: tbData, setQuery } = useSearch(applyGroups, (item) => [
+    item.name,
+    ...item.members.map((member) => member.memberGName),
+  ]);
 
   const addGroupComp = useMemo(() => {
     return (
@@ -205,16 +205,8 @@ const EmployeeGroups = () => {
           const gids = items.map((item) => item.gid);
           gManageEmployee.removeEmployeeGroups(gids);
         }}
-        callSearch={(e) => {
-          if (!e) {
-            settbData(applyGroups);
-            return;
-          }
-          const result = applyGroups.filter((item) => {
-            return item.name.includes(e) || item.members.some((member) => member.memberGName.includes(e));
-          });
-          settbData(result);
-        }}
+        callSearch={setQuery}
+        searchPlaceholder={t('search.groups')}
       />
     </SesameFloatingAdd>
   );

@@ -44,8 +44,8 @@ import MobileHub3RemoteList from '@/components/MobileHub3RemoteList';
 import { AirStatusSummary } from '@/pages/personal/devices/wifi-module/ir/components/AirRemoteStatus.js';
 import ArrowDropUpIcon from '@mui/icons-material/ArrowDropUp';
 import KeyboardArrowDownRoundedIcon from '@mui/icons-material/KeyboardArrowDownRounded';
-import { ios, appSearchSx, appSectionLabelSx, homeCards, hoverSx } from '@/theme/appHomeStyle';
-import { appStickySearchSx } from '@/services/appNavigation';
+import { ios, appSectionLabelSx, homeCards, hoverSx } from '@/theme/appHomeStyle';
+import { listSearchSx } from '@/services/appNavigation';
 import { useTranslation } from 'react-i18next';
 import { gUtils } from '@/utils/gUtils';
 import { Error } from '@mui/icons-material';
@@ -585,20 +585,8 @@ const SesameDeviceList = ({ devices, gIot, callRowClick, onDragEnd, callSearch, 
     >
       <SortableContext items={sortableData.map((device) => device.deviceUUID)} strategy={verticalListSortingStrategy}>
         <Box sx={{ width: '100%', bgcolor: homeCards ? undefined : 'background.paper' }}>
-          <Box
-            sx={
-              isAppHome
-                ? appStickySearchSx
-                : homeCards
-                  ? { px: '16px', pt: '4px', pb: '8px' }
-                  : { p: '16px', pb: '8px' }
-            }
-          >
-            <DataSearch
-              callSearch={callSearch}
-              placeholder={homeCards ? t('appHome.searchDevices') : undefined}
-              sx={homeCards ? appSearchSx : undefined}
-            />
+          <Box sx={listSearchSx}>
+            <DataSearch callSearch={callSearch} placeholder={t('appHome.searchDevices')} />
           </Box>
           {homeCards && (
             <Typography sx={appSectionLabelSx}>{t('appHome.deviceCount', { count: sortableData.length })}</Typography>

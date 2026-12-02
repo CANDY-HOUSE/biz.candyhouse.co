@@ -78,6 +78,7 @@ export default function DataTable({
   callBind,
   callDelData,
   callSearch,
+  searchPlaceholder,
   selectableRows = 'multiple',
   isKey = false,
   isDel = true,
@@ -380,13 +381,13 @@ export default function DataTable({
                       </Typography>
                     )}
                   </Box>
-
-                  {callSearch && (
-                    <Box sx={{ minWidth: '30%' }}>
-                      <DataSearch callSearch={callSearch} />
-                    </Box>
-                  )}
                 </Box>
+                {/* 搜索框是列表的第一行，占满宽度（与卡片式列表同一个位置） */}
+                {callSearch && (
+                  <Box sx={{ width: '100%', mt: 1 }}>
+                    <DataSearch callSearch={callSearch} placeholder={searchPlaceholder} />
+                  </Box>
+                )}
               </Box>
 
               <Box

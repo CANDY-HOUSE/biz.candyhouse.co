@@ -53,15 +53,6 @@ export const ios = {
 // Its box needs a real height (1px, line at the bottom): a box no taller than the line can snap to zero height in WebKit and vanish.
 export const hairline = `0.5px solid ${ios.separator}`;
 
-export const appSearchSx = {
-  bgcolor: ios.fill,
-  borderRadius: '12px',
-  height: '38px',
-  '& .MuiSvgIcon-root': { color: '#8E8E93', fontSize: 22, mt: 0, ml: '10px', mr: '6px' },
-  '& .MuiInputBase-root': { fontSize: 17 },
-  '& input::placeholder': { color: '#8E8E93', opacity: 1 },
-};
-
 export const appSectionLabelSx = {
   pl: '32px',
   pr: '16px',
