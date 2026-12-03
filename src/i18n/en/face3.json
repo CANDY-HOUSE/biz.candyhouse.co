@@ -147,6 +147,8 @@
       "requestFailed": "Could not update the AI session. Try again."
     },
     "pro": {
+      "saveFailed": "Couldn't save. Please try again later",
+      "ownerOnly": "Only the owner or a manager can change this",
       "title": "Premium features",
       "paid": "Paid",
       "ai": "AI reception",

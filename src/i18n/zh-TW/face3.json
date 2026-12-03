@@ -147,6 +147,8 @@
       "requestFailed": "無法更新 AI 工作階段，請重試。"
     },
     "pro": {
+      "saveFailed": "儲存失敗，請稍後再試",
+      "ownerOnly": "只有擁有者或管理員可以修改",
       "title": "進階功能",
       "paid": "付費",
       "ai": "AI 接待",

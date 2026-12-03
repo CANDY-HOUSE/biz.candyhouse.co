@@ -251,8 +251,9 @@ export default function Face3LiveSession({
       onStart: beginChat,
       onEnd: endAiChat,
       history: chatHistory,
+      deviceUUID: uuid,
     }),
-    [chatTarget, aiChatStatus, started, beginChat, endAiChat, chatHistory]
+    [chatTarget, aiChatStatus, started, beginChat, endAiChat, chatHistory, uuid]
   );
   const close = useCallback(() => api.stop(uuid), [api, uuid]);
 

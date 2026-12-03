@@ -2,29 +2,23 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Box, ButtonBase, CircularProgress, Popover, SvgIcon } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { AiBotLineIcon, LineIcon, frameButtonSx, guardPress } from './Face3Toolbar';
-import {
-  setFace3AiReception,
-  setFace3ChatHidden,
-  setFace3Pro,
-  useFace3AiReception,
-  useFace3ChatHidden,
-  useFace3Pro,
-} from './face3Pro';
+import { useFace3Settings } from './face3Pro';
 
 /**
  * 高级功能（付费）：画面左下角第一个，平时只是一颗闪光图标，样子和画面上别的按钮一样；
  * 高级功能点亮、或这台的 AI 会话未结束时是主题色。
  * 点开，在它上方纵向排开（浮在页面最上层的弹出层，不受画面框大小限制：画面框比列表矮时也不被裁掉，
  * 上方放不下就往下挪到放得下的位置；点别处收起）：
- *   高级功能总开关 —— 点亮（见 face3Pro，目前只在本机记一个标记）
+ *   高级功能总开关 —— 点亮（这台设备的设置，存在云端，见 face3Pro）
  *   它点亮的四项，没点亮时变淡、不可用（例外：这台的 AI 会话未结束时「召唤 AI」照常显示状态、可以结束）。顺序：先是现在就能做的（召唤、看对话），再是设置，最后是不用操作的 ——
  *     召唤 AI   —— 行尾是按钮：点了转圈，把 AI 请进房间，门铃上出现数字人；召唤上之后按钮变成「结束」，
  *                  名称下面那行说明换成 AI 此刻的状态（启动中 / 聆听中 / …）（状态、排队、停止中都来自 AI 会话，见 face3Context）
  *     文字对话  —— 行尾的开关管画面上的对话显示还是隐藏；输入框接在对话下面，点它才把 AI 请进来（见 Face3AiChat）
- *     AI 接待   —— 一个开关，只在本机记着，不发任何请求（见 face3Pro；云端按来访自动派 AI 的调度还没做）
+ *     AI 接待   —— 一个开关，只存设置（见 face3Pro；云端按来访自动派 AI 的调度还没做）
  *     多人观看  —— 点亮后始终可用，没有开关
  *   各项前面各有一个对勾，点亮了才打；名称下面各有一行小字说明打开后会怎样
  * 这是付费功能：总开关那一行加粗，旁边标着"付费"。
+ * 三个开关都是这台设备的设置，改要拥有者 / 管理员：读到这个账号不能改时开关不可点。
  * 关掉高级功能时，开着的 AI 一并关掉。入口宽度固定：通话那组按钮窄屏时挨着它排（位置见 face3Pro 的 FRAME_ROW）
  */
 
@@ -256,10 +250,13 @@ const SummonButton = ({ on, pending, stopping, queued, disabled, onClick }) => {
 };
 
 /**
+ * deviceUUID / onSave(deviceUUID, patch)：哪台设备、存设置的函数（Face3Provider 的 saveSettings）
  * aiState：AI 会话的阶段（PREPARING / LISTENING / …，没有会话或已结束时不用给），召唤上之后显示在「召唤 AI」下面
  * aiOn / aiPending / aiStopping / aiQueued / onToggleAi：AI 的状态和开关。排队中显示为开、可点：关掉即取消排队
  */
 export default function Face3Services({
+  deviceUUID,
+  onSave,
   aiOn = false,
   aiPending = false,
   aiStopping = false,
@@ -270,9 +267,10 @@ export default function Face3Services({
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const buttonRef = useRef(null);
-  const pro = useFace3Pro();
-  const chatHidden = useFace3ChatHidden();
-  const reception = useFace3AiReception();
+  const { pro, textChat, aiReception: reception, loaded, canEdit } = useFace3Settings(deviceUUID);
+  /* 读到了且这个账号不能改：开关不可点；还没读到时先放行，保存时由云端判定 */
+  const locked = loaded && !canEdit;
+  const save = (patch) => onSave?.(deviceUUID, patch);
 
   /* AI 会话未结束（含排队、正在退出）。AI 也可能从别的入口（如 AI 助手对话）启动，
      这时高级功能即使关着，入口也高亮、「召唤 AI」也显示状态并可以结束 */
@@ -284,7 +282,7 @@ export default function Face3Services({
   else if (summonEnabled && (aiOn || aiStopping)) summonStatus = t(SUMMON_STATE_KEYS[aiState] || 'face3.pro.stateOn');
   const togglePro = () => {
     if (pro && aiOn) onToggleAi?.();
-    setFace3Pro(!pro);
+    save({ pro: !pro });
   };
 
   return (
@@ -323,7 +321,7 @@ export default function Face3Services({
           tag={t('face3.pro.paid')}
           on={pro}
           strong
-          disabled={pro && aiPending && !aiStopping}
+          disabled={locked || (pro && aiPending && !aiStopping)}
           onToggle={togglePro}
         />
         <Box sx={{ mx: '10px', my: '2px', height: '1px', bgcolor: 'rgba(255,255,255,0.15)' }} />
@@ -352,21 +350,21 @@ export default function Face3Services({
           label={t('face3.pro.textChat')}
           desc={t('face3.pro.textChatDesc')}
           check={pro}
-          on={pro && !chatHidden}
-          disabled={!pro}
+          on={pro && textChat}
+          disabled={!pro || locked}
           dim={!pro}
-          onToggle={() => setFace3ChatHidden(!chatHidden)}
+          onToggle={() => save({ textChat: !textChat })}
         />
-        {/* AI 接待：只记在本机的设置，不发请求 */}
+        {/* AI 接待：只存这个设置，现在不影响行为 */}
         <ServiceRow
           icon={<ReceptionLineIcon />}
           label={t('face3.pro.ai')}
           desc={t('face3.pro.aiDesc')}
           check={pro}
           on={pro && reception}
-          disabled={!pro}
+          disabled={!pro || locked}
           dim={!pro}
-          onToggle={() => setFace3AiReception(!reception)}
+          onToggle={() => save({ aiReception: !reception })}
         />
         <ServiceRow
           icon={<MultiViewLineIcon />}

@@ -147,6 +147,8 @@
       "requestFailed": "更新 AI 会话失败，请重试。"
     },
     "pro": {
+      "saveFailed": "保存失败，请稍后再试",
+      "ownerOnly": "只有拥有者或管理员可以修改",
       "title": "高级功能",
       "paid": "付费",
       "ai": "AI 接待",

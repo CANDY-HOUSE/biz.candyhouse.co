@@ -250,7 +250,7 @@ export default function Face3DeviceList() {
   const handleWake = (device) => {
     if (!device?.deviceUUID) return;
     // 通话组件统一负责环境预检、唤醒和连接，关闭即取消本轮异步工作。
-    face3.start(device, selectFace3Protocol({ proEnabled: isFace3ProOn() }));
+    face3.start(device, selectFace3Protocol({ proEnabled: isFace3ProOn(device.deviceUUID) }));
   };
 
   /* 门铃推送点进来：/vision?deviceUUID=<id>&live=1 直接打开这台的实时画面。

@@ -99,6 +99,8 @@ export default function Face3Frame({ device, recording = null, onStartLive, chat
     toggleAi,
     beginAiChat,
     watchAiDevice,
+    loadSettings,
+    saveSettings,
     aiSessions,
     aiPending,
     liveSessions,
@@ -109,6 +111,10 @@ export default function Face3Frame({ device, recording = null, onStartLive, chat
   } = useFace3Context();
   const deviceUUID = (device?.deviceUUID || '').toUpperCase();
   useEffect(() => (deviceUUID ? watchAiDevice(deviceUUID) : undefined), [deviceUUID, watchAiDevice]);
+  /* 这台的高级功能设置：画面框一出现就从云端读一次（别处改过的在这里跟上） */
+  useEffect(() => {
+    loadSettings(deviceUUID);
+  }, [deviceUUID, loadSettings]);
 
   /* 这台的实时会话（没在看时为 undefined）。同时在看别的台不影响这里 */
   const liveSession = deviceUUID ? liveSessions[deviceUUID] : undefined;
@@ -200,7 +206,7 @@ export default function Face3Frame({ device, recording = null, onStartLive, chat
   /* 不自动开实时：开实时要唤醒设备（耗电、计费），等用户点 */
   const startLive = () => {
     onStartLive?.();
-    start(device, selectFace3Protocol({ proEnabled: isFace3ProOn() }));
+    start(device, selectFace3Protocol({ proEnabled: isFace3ProOn(deviceUUID) }));
   };
 
   /* 没在看实时时点对话的输入框：先开实时，后面请 AI 进房间、等它就绪由 Face3Provider 接着走 */
@@ -259,6 +265,7 @@ export default function Face3Frame({ device, recording = null, onStartLive, chat
               (!recording || docked) &&
               createPortal(
                 <Face3AiChat
+                  deviceUUID={deviceUUID}
                   status="notLive"
                   messages={chatHistory?.messages}
                   history={chatHistory || undefined}
@@ -272,6 +279,8 @@ export default function Face3Frame({ device, recording = null, onStartLive, chat
               sx={{ position: 'absolute', left: 8, bottom: recording && !live ? 40 : 2, zIndex: 4, display: 'flex' }}
             >
               <Face3Services
+                deviceUUID={deviceUUID}
+                onSave={saveSettings}
                 aiOn={isAiOn(deviceUUID) && !aiStopping}
                 aiPending={aiPending[deviceUUID]}
                 aiStopping={aiStopping}

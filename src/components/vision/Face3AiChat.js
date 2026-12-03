@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { AI_SAY_MAX_CHARS, countChars } from './useFace3AiChat';
 import { AiBotLineIcon } from './Face3Toolbar';
-import { useFace3ChatHidden, useFace3Pro } from './face3Pro';
+import { useFace3Settings } from './face3Pro';
 import { ios } from '@/theme/appHomeStyle';
 
 /* 发送失败的原因 → 文案。没列出的（网络、超时等）一律按发送失败 */
@@ -195,6 +195,7 @@ function Bubble({ message, ownerInitial, onResend }) {
  * onEnd（可选）：点发送键右边的「结束」时调 —— 通知 AI 结束对聊（退出房间），输入框回到没开始的样子，之后只看文字。
  *   转圈中、已开始时才有这个按钮
  * features：房间里 AI 声明的能力 { say, transcript }
+ * deviceUUID：哪台设备的对话（显示与否看这台的高级功能设置，见 face3Pro）
  * history（可选）：云端历史的读取状态 { status, next, loadingEarlier, loadEarlier, retry }（useFace3AiChatHistory），
  *   用来在顶部显示「查看更早的消息」、加载失败时的重试
  */
@@ -208,6 +209,7 @@ export default function Face3AiChat({
   onStart,
   onEnd,
   started = false,
+  deviceUUID,
 }) {
   const { t, i18n } = useTranslation();
   /* 主人头像用账号名字（没读到资料时用登录邮箱）的首字母；匿名或都取不到时用人形图标 */
@@ -254,7 +256,8 @@ export default function Face3AiChat({
   const firstId = messages[0]?.id;
   const view = useRef({ first: undefined, last: undefined, height: 0 });
   /* 显示还是隐藏由高级功能列表里的开关定（见 face3Pro）。重新显示时当作第一次：滚到最新的一句 */
-  const hidden = useFace3ChatHidden();
+  const { pro, textChat } = useFace3Settings(deviceUUID);
+  const hidden = !textChat;
   const wasHidden = useRef(hidden);
   if (wasHidden.current !== hidden) {
     wasHidden.current = hidden;
@@ -311,7 +314,6 @@ export default function Face3AiChat({
      输入框是对话的一部分：对话显示着它就在消息下面，不另设开关（隐藏对话时一起收起，草稿还在）。
      打字要靠房间里的 AI 替你说，所以还没开始时它是只读的（不能置灰 —— 置灰的输入框不收点击）：
      点它或光标落进去，外面就去开实时、把 AI 请进房间，期间发送键转圈，AI 就绪后光标自动落进去 */
-  const pro = useFace3Pro();
   const inputOn = pro && !hidden;
   const inputRef = useRef(null);
   const wantFocus = useRef(false);
@@ -640,6 +642,7 @@ export function Face3AiChatPortal({ chat, slot }) {
       onResend={chat.resend}
       onStart={slot.onStart}
       onEnd={slot.onEnd}
+      deviceUUID={slot.deviceUUID}
     />,
     slot.target
   );

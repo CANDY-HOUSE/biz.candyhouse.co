@@ -48,8 +48,8 @@ export { getFace3ViewerEnvironmentError } from './kvsViewer';
 const PROTOCOLS = { [kvsProtocol.mode]: kvsProtocol, [liveKitProtocol.mode]: liveKitProtocol };
 
 /**
- * 想要的协议：点亮了高级功能（多人观看、AI 接待都在 LiveKit 房间里，见 face3Pro）→ LiveKit，否则 KVS 直连。
- * 不看 AI 开关：本机没点亮时开不了 AI，关高级功能时先关 AI（见 Face3Services）；在别处开着的 AI 由云端改签 LiveKit。
+ * 想要的协议：这台点亮了高级功能（多人观看、AI 接待都在 LiveKit 房间里，见 face3Pro）→ LiveKit，否则 KVS 直连
+ * （这台的设置还没从云端读到时按没点亮）。不看 AI 开关：没点亮时开不了 AI，关高级功能时先关 AI（见 Face3Services）；在别处开着的 AI 由云端改签 LiveKit。
  */
 export const selectFace3Protocol = ({ proEnabled }) => (proEnabled ? liveKitProtocol : kvsProtocol);
 

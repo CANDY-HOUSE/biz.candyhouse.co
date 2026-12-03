@@ -24,7 +24,7 @@ import { GlobalStateContext } from '@/context/GlobalContextProvider';
 /**
  * Face3 设置页「欢迎回家」分组里的「识别成功动画」：识别成功时门铃屏幕播放的视频，从服务端的片库里选。
  *
- * 数据都从 Face3_qr 取（useFace3 的 getFace3WelcomeVid / listFace3WelcomeVids / setFace3WelcomeVid）。
+ * 数据都从 Face3_qr 取（useFace3 的 getFace3Settings / listFace3WelcomeVids / setFace3WelcomeVid；当前选择与设备的其他设置一起读）。
  * Face3 一律显示这一组：打开设置页先查当前选择，查不到（网络或云端尚未支持）时行上显示「未获取」，
  * 仍可点开 —— 点开时再查一次，片库加载失败可点击重试；能否保存由云端按钥匙级别判定。
  * 片库分页加载，滚到底自动加载下一页。默认那个（云端回包的 defaultVid）就是固件出厂内置的那段，
@@ -69,7 +69,7 @@ const centerSx = { position: 'absolute', inset: 0, display: 'flex', alignItems: 
 export default function Face3UnlockClipSetting({ deviceUUID }) {
   const { t, i18n } = useTranslation();
   const { gFace3, setSnackbarValue } = useContext(GlobalStateContext);
-  const { getFace3WelcomeVid, listFace3WelcomeVids, setFace3WelcomeVid } = gFace3;
+  const { getFace3Settings, listFace3WelcomeVids, setFace3WelcomeVid } = gFace3;
 
   /* 当前选择：status 为 loading / ok / error；ok 时带 welcomeVid、canEdit、item（当前那项） */
   const [current, setCurrent] = useState({ status: 'loading' });
@@ -104,7 +104,7 @@ export default function Face3UnlockClipSetting({ deviceUUID }) {
     getAbortRef.current?.abort();
     const controller = new AbortController();
     getAbortRef.current = controller;
-    getFace3WelcomeVid(deviceUUID, controller.signal).then((res) => {
+    getFace3Settings(deviceUUID, controller.signal).then((res) => {
       if (controller.signal.aborted) return;
       if (res?.success && res.data?.welcomeVid) {
         const { welcomeVid, canEdit, item } = res.data;
@@ -115,7 +115,7 @@ export default function Face3UnlockClipSetting({ deviceUUID }) {
         setCurrent((prev) => (prev.status === 'ok' ? prev : { status: 'error' }));
       }
     });
-  }, [deviceUUID, getFace3WelcomeVid]);
+  }, [deviceUUID, getFace3Settings]);
 
   useEffect(() => {
     setCurrent({ status: 'loading' });

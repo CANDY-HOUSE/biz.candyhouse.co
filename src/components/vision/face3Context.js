@@ -15,6 +15,7 @@ import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { isGuestAppSession } from '@/services/appSession';
 import { gConfig } from '@constants/gConfig';
 import Face3LiveSession from './Face3LiveSession';
+import { getFace3Settings, putFace3Settings } from './face3Pro';
 import { liveKitProtocol } from './protocols';
 import { isFace3AiActive, useFace3AiSession } from './useFace3AiSession';
 
@@ -95,6 +96,8 @@ export function Face3Provider({ children }) {
     onAiSessionState,
     listFace3AiChat,
     viewFace3Device,
+    getFace3Settings: requestSettings,
+    setFace3Premium: requestSaveSettings,
   } = gFace3;
 
   /* ── AI 开关 ── */
@@ -114,6 +117,64 @@ export function Face3Provider({ children }) {
         return index < 0 ? ids : [...ids.slice(0, index), ...ids.slice(index + 1)];
       });
   }, []);
+
+  /* ── 高级功能的设置（云端一台一份；这次打开期间读到的那份在 face3Pro，不存本机）──
+     loadSettings：画面框挂载时读这台的；未登录不读（都当作没开）。
+     saveSettings：先改界面上的那份（立刻跟着变），再存云端。各台另记一份「云端确认过的」开关：
+     存上了就记进去；这台在路上的保存都回来后，界面一律回到它 —— 没存上的那几项自然改回去，
+     连点几下、有的成有的败时也不会停在和云端不一样的值上。没存上时提示。 */
+  const settled = useRef(new Map()); // 大写 UUID → 云端确认过的 { pro, aiReception, textChat }
+  const saving = useRef(new Map()); // 大写 UUID → 在路上的保存数
+  const saveSeq = useRef(0);
+  const loadSettings = useCallback(
+    async (deviceUUID) => {
+      const id = String(deviceUUID || '').toUpperCase();
+      if (!signedIn || !id) return;
+      const seq = saveSeq.current;
+      const response = await requestSettings(id);
+      if (!response?.success || !response.data) return;
+      const { canEdit, pro, aiReception, textChat } = response.data;
+      putFace3Settings(id, { loaded: true, canEdit: Boolean(canEdit) });
+      /* 读的期间这边存过设置：这份开关可能是存之前的，不用它 */
+      if (seq !== saveSeq.current) return;
+      /* 打字发音没存过时是开（云端给的就是 true）；这里只把明确的 false 当关 */
+      const flags = { pro: pro === true, aiReception: aiReception === true, textChat: textChat !== false };
+      settled.current.set(id, flags);
+      putFace3Settings(id, flags);
+    },
+    [requestSettings, signedIn]
+  );
+  const saveSettings = useCallback(
+    async (deviceUUID, patch) => {
+      const id = String(deviceUUID || '').toUpperCase();
+      if (!signedIn) {
+        setSnackbarValue({ open: true, severity: 'info', msg: t('face3.ai.loginRequired') });
+        return false;
+      }
+      if (!settled.current.has(id)) {
+        const { pro, aiReception, textChat } = getFace3Settings(id);
+        settled.current.set(id, { pro, aiReception, textChat });
+      }
+      saveSeq.current += 1;
+      saving.current.set(id, (saving.current.get(id) || 0) + 1);
+      putFace3Settings(id, patch);
+      const response = await requestSaveSettings(id, patch);
+      const left = saving.current.get(id) - 1;
+      saving.current.set(id, left);
+      if (response?.success) settled.current.set(id, { ...settled.current.get(id), ...patch });
+      if (!left) putFace3Settings(id, settled.current.get(id));
+      if (response?.success) return true;
+      const denied = response?.message === 'no_permission';
+      if (denied) putFace3Settings(id, { loaded: true, canEdit: false });
+      setSnackbarValue({
+        open: true,
+        severity: 'warning',
+        msg: t(denied ? 'face3.pro.ownerOnly' : 'face3.pro.saveFailed'),
+      });
+      return false;
+    },
+    [requestSaveSettings, setSnackbarValue, signedIn, t]
+  );
 
   /* ── 实时画面会话（一台一路，可以同时看几台）── */
   const [sessions, setSessions] = useState([]); // [{ id, device, protocol, path, pausedForAi, startedAt, hostEl }]
@@ -358,6 +419,8 @@ export function Face3Provider({ children }) {
       toggleAi,
       beginAiChat,
       watchAiDevice,
+      loadSettings,
+      saveSettings,
       aiSessions,
       aiPending,
       liveSessions,
@@ -379,6 +442,8 @@ export function Face3Provider({ children }) {
       toggleAi,
       beginAiChat,
       watchAiDevice,
+      loadSettings,
+      saveSettings,
       aiSessions,
       aiPending,
       liveSessions,
@@ -425,6 +490,7 @@ export function Face3Provider({ children }) {
  *   notify(snackbarValue), isAiOn(deviceUUID), toggleAi(device, enabled),
  *   beginAiChat(device)（点了对话的输入框：请 AI 进房间、等它就绪，一路走到能打字）,
  *   watchAiDevice(deviceUUID)（画面框登记：订阅这台的 AI 状态；返回注销函数）, aiSessions, aiPending,
+ *   loadSettings(deviceUUID)、saveSettings(deviceUUID, patch)（高级功能的设置：读 / 存云端，值在 face3Pro 里按设备订阅）,
  *   liveSessions（正在看的各台：{ [大写 UUID]: { id, startedAt, phase, wait（{ms, ok}：首次出画/出错耗时，未定为 null） } }）,
  *   start(device, protocol), stop(deviceUUID), attach(deviceUUID, el),
  *   setChatTarget(deviceUUID, el)、setChatHistory(deviceUUID, history)（这台的画面框给文字代聊的那一层和它读到的历史，

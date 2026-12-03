@@ -18,7 +18,7 @@ import Face3Frame from './Face3Frame';
 import Face3RecordingPlayer from './Face3RecordingPlayer';
 import { Face3FrameClose, Face3RecordingTools } from './Face3Toolbar';
 import { useFace3Context } from './face3Context';
-import { useFace3ChatHidden, useFace3Pro } from './face3Pro';
+import { useFace3Settings } from './face3Pro';
 import Face3EventRecordings, { recordingErrorKey, recordingTime } from './Face3EventRecordings';
 import { canSaveMedia, mediaFileName, saveMedia } from './face3Utils';
 
@@ -91,9 +91,8 @@ function Face3DevicePanel({ deviceUUID: rawDeviceUUID, deviceName = '', keyLevel
      宽屏、放在设备列表旁的面板（fill）没有这块空，对话照旧叠在画面上。
      没有对话可显示时（高级功能没点亮，或对话被隐藏）不留这一块，这一列和以前一样只有画面框和事件录像 */
   const narrow = useMediaQuery((theme) => theme.breakpoints.down('md'), { noSsr: true });
-  const pro = useFace3Pro();
-  const chatHidden = useFace3ChatHidden();
-  const chatShown = pro && !chatHidden;
+  const { pro, textChat } = useFace3Settings(deviceUUID);
+  const chatShown = pro && textChat;
   const [chatDock, setChatDock] = useState(null);
 
   const playback = useRecordingPlayback(device?.deviceUUID, face3.playFace3Recording);
