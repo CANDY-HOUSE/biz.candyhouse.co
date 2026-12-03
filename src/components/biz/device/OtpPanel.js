@@ -75,8 +75,17 @@ const errorKey = (code) => {
   if (code === 'timeout') return 'otp.error.timeout';
   return 'otp.error.failed';
 };
-/* 提示里带上代码，方便对照后端日志 */
-const failureText = (t, code) => withFailureReason(t(errorKey(code)), String(code ?? ''));
+/* 签发太频繁（429）：后端给了还要等多少秒（retryAfter）就说出来，不到 1 小时按分钟，否则按小时 */
+const rateLimitedText = (t, retryAfter) => {
+  if (!(retryAfter > 0)) return t('otp.error.rateLimited');
+  const minutes = Math.ceil(retryAfter / 60);
+  return minutes < 60
+    ? t('otp.error.rateLimitedMinutes', { n: minutes })
+    : t('otp.error.rateLimitedHours', { n: Math.ceil(minutes / 60) });
+};
+/* 提示里带上代码，方便对照后端日志。data：失败回包里的附加信息 */
+const failureText = (t, code, data) =>
+  withFailureReason(code === 429 ? rateLimitedText(t, data?.retryAfter) : t(errorKey(code)), String(code ?? ''));
 
 const writeClipboard = async (text) => {
   if (navigator.clipboard?.writeText) {
@@ -210,8 +219,8 @@ export default function OtpPanel({ deviceUUID, sx }) {
 
   /* 失败一律弹提示（带代码）；一个号码都还没有时，卡片里留一行「点按重试」 */
   const fail = useCallback(
-    (scope, code) => {
-      notifyOperationFailure(setSnackbarValue, `components/OtpPanel.${scope}`, failureText(t, code));
+    (scope, code, data) => {
+      notifyOperationFailure(setSnackbarValue, `components/OtpPanel.${scope}`, failureText(t, code, data));
       setError(true);
     },
     [setSnackbarValue, t]
@@ -232,7 +241,7 @@ export default function OtpPanel({ deviceUUID, sx }) {
           setItems((old) => [{ ...item, label, status: 'unused' }, ...old.filter((it) => it.count !== item.count)]);
           return;
         }
-        fail('issue', response.code);
+        fail('issue', response.code, response.data);
       }
     );
   }, [deviceUUID, fail, issueOtp, request, t]);

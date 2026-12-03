@@ -8,6 +8,9 @@
       "notRegistered": "This device isn't registered to the cloud (device key not found)",
       "invalid": "Invalid input",
       "timeout": "No response. Check the list to see whether the passcodes were issued",
+      "rateLimited": "Too many passcodes issued. Please try again later (up to 10 per hour and 100 per day for one device)",
+      "rateLimitedMinutes": "Too many passcodes issued. Try again in {{n}} min (up to 10 per hour and 100 per day)",
+      "rateLimitedHours": "Too many passcodes issued. Try again in about {{n}} h (up to 10 per hour and 100 per day)",
       "failed": "Something went wrong. Please try again later"
     },
     "refresh": "Get a new passcode",
