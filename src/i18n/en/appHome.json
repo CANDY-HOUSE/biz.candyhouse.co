@@ -3,7 +3,7 @@
     "unloginHistoryTag": "Unlogin user",
     "registrationNetworkRequired": "Connect to the internet to register",
     "resetToRegister": "Reset the device before registering",
-    "noDevices": "Press ⊕ to register a new device, or scan the QR code to obtain access to an already registered device",
+    "noDevices": "Press + to register a new device, or scan the QR code to obtain access to an already registered device",
     "sesame": "Sesame",
     "vision": "Vision",
     "contacts": "Contacts",

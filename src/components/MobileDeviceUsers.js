@@ -1,3 +1,4 @@
+import ActionMenu, { ActionMenuItem } from './ActionMenu';
 import BackButton from '@/components/BackButton';
 import { isAppHome } from '@/services/deviceService';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -11,11 +12,12 @@ import {
   IconButton,
   Chip,
   Typography,
-  Drawer,
   Collapse,
   SvgIcon,
 } from '@mui/material';
-import { AddCircleOutlineOutlined, ExpandMore, ExpandLess, MoreHoriz } from '@mui/icons-material';
+import { Add, MoreHoriz } from '@mui/icons-material';
+import DisclosureChevron from './DisclosureChevron';
+import { circleButtonSx } from '@/theme/appHomeStyle';
 import { DataSearch } from '@components/biz/device/DataSearch';
 import { useTranslation } from 'react-i18next';
 import useSearch from '@/hooks/useSearch';
@@ -200,8 +202,8 @@ const MobileDeviceUsers = ({
         )}
         <Box sx={{ p: 2, pb: 1, display: 'flex' }}>
           <DataSearch callSearch={setQuery} placeholder={t('search.users')} />
-          <IconButton onClick={onAddClickHandler} sx={{ p: 0, pl: 1 }}>
-            <AddCircleOutlineOutlined color="info.light" />
+          <IconButton onClick={onAddClickHandler} sx={{ ...circleButtonSx, ml: 1 }}>
+            <Add />
           </IconButton>
         </Box>
         <List sx={{ pt: 0 }}>
@@ -262,7 +264,7 @@ const MobileDeviceUsers = ({
                     }}
                     sx={{ mr: 0, color: user.items?.length > 0 ? 'title.main' : 'info.light' }}
                   >
-                    {expandedItems.has(user.guestKeyId) ? <ExpandLess /> : <ExpandMore />}
+                    <DisclosureChevron open={expandedItems.has(user.guestKeyId)} />
                   </IconButton>
                 )}
               </ListItem>
@@ -307,62 +309,40 @@ const MobileDeviceUsers = ({
             </Box>
           ))}
         </List>
-        <Drawer
-          anchor="bottom"
-          open={drawerOpen}
-          onClose={() => setDrawerOpen(false)}
-          PaperProps={{
-            sx: {
-              borderTopLeftRadius: '16px',
-              borderTopRightRadius: '16px',
-              maxHeight: '50vh',
-            },
-          }}
-        >
-          <Box sx={{ width: '100%', '& .MuiListItem-root': { justifyContent: 'center' } }}>
-            <List>
-              <ListItem>
-                <Typography sx={{ color: 'info.light' }}>{selectedUser.employeeName}</Typography>
-              </ListItem>
-              {selectedUser.guestKeyId?.length > 0 && (
-                <>
-                  <ListItem
-                    onClick={() => {
-                      setDrawerOpen(false);
-                      onModifyGuestTag(selectedUser);
-                    }}
-                  >
-                    <Typography>{t('pages.sesameAccessControlDevice.index.ModifyGuestKeyTag')}</Typography>
-                  </ListItem>
-                  <ListItem
-                    onClick={() => {
-                      setDrawerOpen(false);
-                      onShareGuestQRCode(selectedUser);
-                    }}
-                  >
-                    <Typography>{t('pages.sesameAccessControlDevice.index.ShareTheKey')}</Typography>
-                  </ListItem>
-                </>
-              )}
-              <ListItem
+        <ActionMenu open={drawerOpen} title={selectedUser.employeeName} onClose={() => setDrawerOpen(false)}>
+          {selectedUser.guestKeyId?.length > 0 && (
+            <>
+              <ActionMenuItem
                 onClick={() => {
-                  onRemoveUser(selectedUser);
                   setDrawerOpen(false);
+                  onModifyGuestTag(selectedUser);
                 }}
               >
-                <Typography color="error.main">{t('deviceMember.opt.revoke')}</Typography>
-              </ListItem>
-              {selectedUser.subUUID && (
-                <ListItem onClick={handleAddContact}>
-                  <Typography>{t('deviceMember.opt.addContact')}</Typography>
-                </ListItem>
-              )}
-              <ListItem onClick={() => setDrawerOpen(false)}>
-                <Typography>{t('deviceMember.opt.cancel')}</Typography>
-              </ListItem>
-            </List>
-          </Box>
-        </Drawer>
+                {t('pages.sesameAccessControlDevice.index.ModifyGuestKeyTag')}
+              </ActionMenuItem>
+              <ActionMenuItem
+                onClick={() => {
+                  setDrawerOpen(false);
+                  onShareGuestQRCode(selectedUser);
+                }}
+              >
+                {t('pages.sesameAccessControlDevice.index.ShareTheKey')}
+              </ActionMenuItem>
+            </>
+          )}
+          <ActionMenuItem
+            danger
+            onClick={() => {
+              onRemoveUser(selectedUser);
+              setDrawerOpen(false);
+            }}
+          >
+            {t('deviceMember.opt.revoke')}
+          </ActionMenuItem>
+          {selectedUser.subUUID && (
+            <ActionMenuItem onClick={handleAddContact}>{t('deviceMember.opt.addContact')}</ActionMenuItem>
+          )}
+        </ActionMenu>
       </Box>
     );
   }

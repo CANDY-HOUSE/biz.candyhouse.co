@@ -1,6 +1,8 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Box, Button, CircularProgress, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
+import { GlobalStateContext } from '@/context/GlobalContextProvider';
+import { notifyOperationFailure } from '@/services/operationFailure';
 import { formatDateTime } from '@/utils/dateTime';
 
 export const PAGE_SIZE = 50;
@@ -16,6 +18,16 @@ export const usePagedLog = (query) => {
   const [loading, setLoading] = useState(false);
   // null / 'failed' / 'forbidden'
   const [error, setError] = useState(null);
+  const { setSnackbarValue } = useContext(GlobalStateContext);
+  const { t } = useTranslation();
+  /* 失败弹提示；列表为空时的说明由 LogEmpty 写 */
+  const fail = useCallback(
+    (kind) => {
+      setError(kind);
+      notifyOperationFailure(setSnackbarValue, `pages/hub3-pro-log.${kind}`, errorText(kind, t));
+    },
+    [setSnackbarValue, t]
+  );
   // 每次请求递增，丢弃过期或超时后的响应
   const reqIdRef = useRef(0);
   const timerRef = useRef(null);
@@ -34,7 +46,7 @@ export const usePagedLog = (query) => {
         if (reqId !== reqIdRef.current) return;
         reqIdRef.current++;
         setLoading(false);
-        setError('failed');
+        fail('failed');
       }, REQUEST_TIMEOUT_MS);
 
       query(key || undefined, (resp) => {
@@ -42,7 +54,7 @@ export const usePagedLog = (query) => {
         clearTimeout(timerRef.current);
         setLoading(false);
         if (resp?.success === false) {
-          setError(Number(resp?.code) === 403 ? 'forbidden' : 'failed');
+          fail(Number(resp?.code) === 403 ? 'forbidden' : 'failed');
           return;
         }
         const payload = resp?.data && !Array.isArray(resp.data) ? resp.data : resp || {};
@@ -51,7 +63,7 @@ export const usePagedLog = (query) => {
         setLastKey(payload.lastKey || null);
       });
     },
-    [query]
+    [fail, query]
   );
 
   useEffect(() => () => clearTimeout(timerRef.current), []);
@@ -66,24 +78,19 @@ export const LogEmpty = ({ error }) => {
   const { t } = useTranslation();
   return (
     <Box sx={{ p: 3 }}>
-      <Typography variant="body2" sx={{ color: error ? 'error.main' : 'info.light' }}>
+      <Typography variant="body2" sx={{ color: 'text.secondary' }}>
         {error ? errorText(error, t) : t('hub3ProLog.noData')}
       </Typography>
     </Box>
   );
 };
 
-// 列表底部：加载中、追加失败提示、加载更多
-export const LogFooter = ({ loading, error, hasItems, lastKey, onLoadMore }) => {
+// 列表底部：加载中、加载更多
+export const LogFooter = ({ loading, lastKey, onLoadMore }) => {
   const { t } = useTranslation();
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', pb: 3 }}>
       {loading && <CircularProgress size={24} />}
-      {!loading && hasItems && error && (
-        <Typography variant="body2" sx={{ color: 'error.main', mb: 1 }}>
-          {errorText(error, t)}
-        </Typography>
-      )}
       {!loading && lastKey && (
         <Button variant="text" onClick={onLoadMore}>
           {t('hub3ProLog.loadMore')}

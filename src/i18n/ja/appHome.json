@@ -3,7 +3,7 @@
     "unloginHistoryTag": "未登録利用者",
     "registrationNetworkRequired": "登録するにはインターネットに接続してください",
     "resetToRegister": "リセットしてから登録してください",
-    "noDevices": "⊕から新規デバイスを登録するか、QRコードをスキャンして登録済みデバイスのアクセス権を取得",
+    "noDevices": "＋から新規デバイスを登録するか、QRコードをスキャンして登録済みデバイスのアクセス権を取得",
     "sesame": "セサミ",
     "vision": "ビジョン",
     "contacts": "連絡先",

@@ -1,17 +1,7 @@
+import ActionMenu, { ActionMenuItem } from './ActionMenu';
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
-import {
-  CircularProgress,
-  Backdrop,
-  Box,
-  Tooltip,
-  IconButton,
-  Drawer,
-  List,
-  ListItem,
-  ListItemButton,
-  ListItemText,
-} from '@mui/material';
+import { CircularProgress, Backdrop, Box, Tooltip, IconButton } from '@mui/material';
 import { gUtils } from '@/utils/gUtils';
 import { biz3utils } from '@/utils/biz3utils';
 import { Buffer } from 'buffer';
@@ -223,27 +213,11 @@ export default function DeviceHistory({
       <BlurOverlay enabled={disableInteraction} style={fullHeight ? undefined : { height: '100%' }}>
         {content}
       </BlurOverlay>
-      <Drawer anchor="bottom" open={menuState.open} onClose={handleCloseMenu}>
-        <List sx={{ pb: 1, justifyContent: 'center' }} disablePadding>
-          <ListItem disablePadding>
-            <ListItemButton onClick={handleItemDetails}>
-              <ListItemText
-                primary={t('pages.ir.remote.delete')}
-                sx={{
-                  textAlign: 'center',
-                  color: 'error.main',
-                  fontWeight: 500,
-                }}
-              />
-            </ListItemButton>
-          </ListItem>
-          <ListItem disablePadding>
-            <ListItemButton onClick={handleCloseMenu}>
-              <ListItemText primary={t('pages.ir.remote.cancel')} sx={{ textAlign: 'center' }} />
-            </ListItemButton>
-          </ListItem>
-        </List>
-      </Drawer>
+      <ActionMenu open={menuState.open} onClose={handleCloseMenu}>
+        <ActionMenuItem danger onClick={handleItemDetails}>
+          {t('pages.ir.remote.delete')}
+        </ActionMenuItem>
+      </ActionMenu>
     </>
   );
 }

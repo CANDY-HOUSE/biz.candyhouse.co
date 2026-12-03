@@ -51,6 +51,7 @@ import { PATHS } from '@/routes/manifest';
 import { useSettingsNavigate } from '@/components/settingsSubPage';
 import { useAppOnlyNotice } from '@/hooks/useBleSnapshot';
 import { formatDateTime } from '@/utils/dateTime';
+import { useOperationFailed } from '@/hooks/useFailureToast';
 
 const MobileWifiModule = () => {
   const { gManageDevice } = useContext(GlobalStateContext);
@@ -64,6 +65,7 @@ const MobileWifiModule = () => {
 
 const ExistingWifiModule = () => {
   const { gManageDevice, setSnackbarValue, gIot, gMediaType, gStripe } = useContext(GlobalStateContext);
+  const operationFailed = useOperationFailed();
   const [searchParams] = useSearchParams();
   const did = searchParams.get('deviceUUID') || '';
   const isFromApp = searchParams.get('fromType') === 'app';
@@ -86,15 +88,8 @@ const ExistingWifiModule = () => {
         .then(() => {
           if (watching) setWatchedHub(did);
         })
-        .catch(() => {
-          if (watching)
-            setSnackbarValue({
-              logScope: 'components/MobileWifiModule.start',
-              logReason: 'lockSettings.failed',
-              open: true,
-              msg: t('lockSettings.failed'),
-              severity: 'error',
-            });
+        .catch((e) => {
+          if (watching) operationFailed('components/MobileWifiModule.start', e);
         });
     }, 0);
     return () => {
@@ -445,30 +440,18 @@ const ExistingWifiModule = () => {
             <Typography sx={{ color: 'title.other' }}>{deviceModelDisplayName(currentDevice.deviceModel)}</Typography>
           </ListItem>
           <Divider variant="middle" sx={{ opacity: 0.4 }} />
+          {/* 蓝牙没连上时这一行置灰、点了不动：原因由页面顶部的状态条说明 */}
           <ListItem
+            aria-disabled={isAppHome && !bleAvailable}
+            sx={isAppHome && !bleAvailable ? { opacity: 0.38 } : undefined}
             onClick={() => {
               if (isAppHome) {
-                if (!bleAvailable) {
-                  setSnackbarValue({
-                    logScope: 'components/MobileWifiModule.ExistingWifiModule',
-                    logReason: 'lockSettings.failed',
-                    open: true,
-                    msg: t('lockSettings.failed'),
-                    severity: 'error',
-                  });
-                  return;
-                }
+                if (!bleAvailable) return;
                 setWifiOpen(true);
                 // The native scan gate reuses an active scan or results less than 30 seconds old.
-                deviceService.request('hubSettings', { deviceUUID: did, operation: 'scan' }).catch(() =>
-                  setSnackbarValue({
-                    logScope: 'components/MobileWifiModule.ExistingWifiModule',
-                    logReason: 'lockSettings.failed',
-                    open: true,
-                    msg: t('lockSettings.failed'),
-                    severity: 'error',
-                  })
-                );
+                deviceService
+                  .request('hubSettings', { deviceUUID: did, operation: 'scan' })
+                  .catch((e) => operationFailed('components/MobileWifiModule.ExistingWifiModule', e));
               } else if (isFromApp) requestConfigureInternetFromApp({ deviceUUID: did });
               else appOnly();
             }}

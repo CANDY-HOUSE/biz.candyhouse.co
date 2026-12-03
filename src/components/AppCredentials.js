@@ -1,3 +1,4 @@
+import ActionMenu, { ActionMenuItem } from './ActionMenu';
 import PageHeader from '@/components/PageHeader';
 import { syncCredentials } from '@/services/credentialSync';
 import { useContext, useEffect, useRef, useState } from 'react';
@@ -7,19 +8,15 @@ import {
   Button,
   CircularProgress,
   Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
   Divider,
-  Drawer,
   IconButton,
   List,
   ListItem,
   ListItemText,
-  TextField,
   Typography,
 } from '@mui/material';
 import { Add, Close, Fingerprint, CreditCard, Dialpad, Face, BackHand } from '@mui/icons-material';
+import { NameSheet, Sheet, SheetAction, SheetField, SheetNote, sheetCardSx } from '@/components/Sheet';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
@@ -40,8 +37,9 @@ import usePeripheralSettings from '@/hooks/usePeripheralSettings';
 import { useAppOnlyNotice, useCloudReadable } from '@/hooks/useBleSnapshot';
 import { loadCredentials } from '@/services/bleSnapshot';
 import BleStatusBar from './BleStatusBar';
-import { ios, illustrationSx } from '@/theme/appHomeStyle';
+import { circleButtonSx, ios, illustrationSx } from '@/theme/appHomeStyle';
 import SettingsGroup, { groupedRowsSx, settingsHeaderSx } from './SettingsGroup';
+import EditMark from './EditMark';
 import OtpPanel, { supportsOtp } from './biz/device/OtpPanel';
 import fingerImage from '@/assets/peripheral/gif_finger.gif';
 import faceImage from '@/assets/peripheral/face_tips.png';
@@ -49,6 +47,8 @@ import faceProImage from '@/assets/peripheral/facepro_tips.png';
 import palmImage from '@/assets/peripheral/palm_tips.png';
 import palmProImage from '@/assets/peripheral/palmpro_tips.png';
 import nfcCardIcon from '@/assets/peripheral/nfc_card.png';
+import { useFailureToast } from '@/hooks/useFailureToast';
+import { failureReason, notifyOperationFailure } from '@/services/operationFailure';
 
 export default function AppCredentials() {
   const [params] = useSearchParams();
@@ -84,6 +84,7 @@ export function Credentials({ deviceUUID: id, kind, deviceModel, onBack, embedde
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
+  useFailureToast(error, 'components/AppCredentials');
   const [syncing, setSyncing] = useState(false);
   const alive = useRef(false);
   const queue = useRef(Promise.resolve());
@@ -94,12 +95,13 @@ export function Credentials({ deviceUUID: id, kind, deviceModel, onBack, embedde
   const [manual, setManual] = useState(false);
   const [manualName, setManualName] = useState('');
   const [manualValue, setManualValue] = useState('');
-  const [manualErrors, setManualErrors] = useState({});
   const importFile = useRef(null);
   const importRevision = useRef(null);
   const pressTimer = useRef(null);
   const longPressed = useRef(false);
+  /* notify：选错文件、超过上限这类要用户自己改的；importFailed：导入真的失败了 */
   const notify = (msg) => setSnackbarValue({ open: true, msg, severity: 'warning' });
+  const importFailed = (msg) => notifyOperationFailure(setSnackbarValue, 'components/AppCredentials.import', msg);
   useEffect(() => {
     if (data?.loadFailed || data?.failureRevision > 0) setError(true);
   }, [data?.failureRevision, data?.loadFailed]);
@@ -132,8 +134,8 @@ export function Credentials({ deviceUUID: id, kind, deviceModel, onBack, embedde
         );
         setCloudItems(list);
       })
-      .catch(() => {
-        if (active && !isAppHome) setError(true);
+      .catch((e) => {
+        if (active && !isAppHome) setError(failureReason(e));
       });
     return () => {
       active = false;
@@ -146,8 +148,8 @@ export function Credentials({ deviceUUID: id, kind, deviceModel, onBack, embedde
     lastSynced.current = null;
     revision.current = -1;
     setError(false);
-    request('credentials', { kind }).catch(() => {
-      if (active) setError(true);
+    request('credentials', { kind }).catch((e) => {
+      if (active) setError(failureReason(e));
     });
     return () => {
       active = false;
@@ -207,12 +209,12 @@ export function Credentials({ deviceUUID: id, kind, deviceModel, onBack, embedde
     }
     importRevision.current = data.importRevision;
     if (data.importError) {
-      notify(t('peripheral.importFailed', { message: data.importError }));
+      importFailed(t('peripheral.importFailed', { message: data.importError }));
       return;
     }
     // Same as the retry action: read the whole list again after a JSON import.
     revision.current = -1;
-    request('credentials', { kind }).catch(() => setError(true));
+    request('credentials', { kind }).catch((e) => setError(failureReason(e)));
   }, [data?.importRevision, data?.importing]);
   const label = (item) =>
     names[item.credentialId.toUpperCase()] || credentialItem(item).name || t(`peripheral.default_${kind}`);
@@ -222,8 +224,8 @@ export function Credentials({ deviceUUID: id, kind, deviceModel, onBack, embedde
     setError(false);
     try {
       await task();
-    } catch (_) {
-      if (alive.current) setError(true);
+    } catch (e) {
+      if (alive.current) setError(failureReason(e));
     } finally {
       if (alive.current) setBusy(false);
     }
@@ -267,7 +269,7 @@ export function Credentials({ deviceUUID: id, kind, deviceModel, onBack, embedde
       // Cloud sync follows the confirmed BLE list revision, including face/palm delete notifications.
       if (alive.current) setSelected(null);
     });
-  // Long press on ⊕ (outside enrolment) opens manual entry, as in the former card and passcode pages.
+  // Long press on + (outside enrolment) opens manual entry, as in the former card and passcode pages.
   const longPress = manualKind
     ? {
         onPointerDown: () => {
@@ -278,7 +280,6 @@ export function Credentials({ deviceUUID: id, kind, deviceModel, onBack, embedde
             longPressed.current = true;
             setManualName('');
             setManualValue('');
-            setManualErrors({});
             setManual(true);
           }, 500);
         },
@@ -295,17 +296,11 @@ export function Credentials({ deviceUUID: id, kind, deviceModel, onBack, embedde
     setEdit(false);
     setManual(false);
   }, [offline]);
+  /* 名称和号码都填了才能确定；卡号是十六进制，位数要成对 */
+  const manualReady =
+    !!manualName.trim() && !!manualValue.trim() && !(kind === 'card' && manualValue.trim().length % 2);
   const confirmManual = () => {
-    const errors = {
-      name: manualName.trim() ? '' : t('peripheral.manualNameHint'),
-      value: manualValue.trim()
-        ? kind === 'card' && manualValue.trim().length % 2
-          ? t('peripheral.manualCardIdHint')
-          : ''
-        : t(kind === 'card' ? 'peripheral.manualCardIdRequired' : 'peripheral.manualPasswordRequired'),
-    };
-    setManualErrors(errors);
-    if (errors.name || errors.value) return;
+    if (!manualReady) return;
     const value = credentialValueHex(kind, manualValue.trim());
     const nameValue = manualName.trim();
     setManual(false);
@@ -327,7 +322,7 @@ export function Credentials({ deviceUUID: id, kind, deviceModel, onBack, embedde
     try {
       payload = credentialImport(kind, await file.text());
     } catch (readError) {
-      notify(t('peripheral.importReadFailed', { message: readError.message }));
+      importFailed(t('peripheral.importReadFailed', { message: readError.message }));
       return;
     }
     // A batch import replaces the device list (seen on Touch 2 Pro), so only the file must fit 1000 cards / 100 passcodes.
@@ -337,7 +332,7 @@ export function Credentials({ deviceUUID: id, kind, deviceModel, onBack, embedde
     }
     if (!native?.bleConnected) return;
     request('credentialImport', { data: payload.data }).catch((importError) =>
-      notify(t('peripheral.importFailed', { message: importError.message }))
+      importFailed(t('peripheral.importFailed', { message: importError.message }))
     );
   };
   const ItemIcon = { card: CreditCard, fingerprint: Fingerprint, passcode: Dialpad, face: Face, palm: BackHand }[kind];
@@ -375,6 +370,8 @@ export function Credentials({ deviceUUID: id, kind, deviceModel, onBack, embedde
             )}
             <IconButton
               {...longPress}
+              /* 距右边 16px，与首页右上角的同一颗按钮对齐 */
+              sx={{ ...circleButtonSx, mr: '16px' }}
               disabled={
                 isAppHome &&
                 (busy ||
@@ -406,29 +403,22 @@ export function Credentials({ deviceUUID: id, kind, deviceModel, onBack, embedde
       />
       {isAppHome && <BleStatusBar deviceUUID={id} />}
       {error && (
-        <Alert
-          severity="error"
-          sx={{ mx: '16px', mt: '8px', borderRadius: '12px' }}
-          action={
-            <Button
-              onClick={() => {
-                setError(false);
-                if (!isAppHome) {
-                  setReload((n) => n + 1);
-                  return;
-                }
-                revision.current = -1;
-                request('credentials', { kind })
-                  .then(() => setError(false))
-                  .catch(() => setError(true));
-              }}
-            >
-              {t('peripheral.retry')}
-            </Button>
-          }
+        <Button
+          sx={{ mx: '16px', mt: '8px' }}
+          onClick={() => {
+            setError(false);
+            if (!isAppHome) {
+              setReload((n) => n + 1);
+              return;
+            }
+            revision.current = -1;
+            request('credentials', { kind })
+              .then(() => setError(false))
+              .catch((e) => setError(failureReason(e)));
+          }}
         >
-          {t('lockSettings.failed')}
-        </Alert>
+          {t('bizui.common.retry')}
+        </Button>
       )}
       <Box sx={{ display: kind === 'fingerprint' ? 'flex' : 'block', alignItems: 'center', px: '16px', pt: '8px' }}>
         {illustration && (
@@ -454,6 +444,8 @@ export function Credentials({ deviceUUID: id, kind, deviceModel, onBack, embedde
       </Box>
       {items.length > 0 && (
         <SettingsGroup
+          /* 与下面「只能用一次」的一次性密码对着看：这里的一直能用，直到删除 */
+          header={kind === 'passcode' && supportsOtp(model) ? t('peripheral.permanentPasscode') : undefined}
           sx={{ mt: '12px' }}
           cardSx={{ '& .MuiDivider-root': { ...groupedRowsSx['& .MuiDivider-root'], ml: '64px' } }}
         >
@@ -484,7 +476,12 @@ export function Credentials({ deviceUUID: id, kind, deviceModel, onBack, embedde
                     <ItemIcon sx={{ fontSize: 36, color: ios.secondaryLabel, mr: '12px', flexShrink: 0 }} />
                   )}
                   <ListItemText
-                    primary={label(item)}
+                    primary={
+                      <>
+                        {label(item)}
+                        <EditMark />
+                      </>
+                    }
                     primaryTypographyProps={{ sx: { fontSize: 17, fontWeight: 600, wordBreak: 'break-all' } }}
                     secondary={credentialDisplayId(kind, item.credentialId)}
                     secondaryTypographyProps={{
@@ -500,85 +497,57 @@ export function Credentials({ deviceUUID: id, kind, deviceModel, onBack, embedde
       )}
       {/* 一次性密码只走云端，不随蓝牙连接状态置灰 */}
       {kind === 'passcode' && supportsOtp(model) && <OtpPanel deviceUUID={id} sx={{ mt: '12px' }} />}
-      <Drawer anchor="bottom" open={!!selected && !edit} onClose={() => !busy && setSelected(null)}>
-        <List>
-          <ListItem>
-            <ListItemText
-              sx={{ textAlign: 'center', color: 'text.secondary' }}
-              primary={selected ? credentialDisplayId(kind, selected.credentialId) : ''}
-            />
-          </ListItem>
-          <ListItem onClick={() => setEdit(true)} sx={{ color: 'primary.main' }}>
-            <ListItemText sx={{ textAlign: 'center' }} primary={t('peripheral.rename')} />
-          </ListItem>
-          <ListItem onClick={remove} sx={{ color: 'error.main', pointerEvents: busy ? 'none' : 'auto' }}>
-            <ListItemText sx={{ textAlign: 'center' }} primary={t('peripheral.delete')} />
-          </ListItem>
-          <ListItem onClick={() => !busy && setSelected(null)}>
-            <ListItemText sx={{ textAlign: 'center' }} primary={t('deviceMember.opt.cancel')} />
-          </ListItem>
-        </List>
-      </Drawer>
+      <ActionMenu
+        open={!!selected && !edit}
+        title={selected ? credentialDisplayId(kind, selected.credentialId) : ''}
+        onClose={() => !busy && setSelected(null)}
+      >
+        <ActionMenuItem onClick={() => setEdit(true)}>{t('peripheral.rename')}</ActionMenuItem>
+        <ActionMenuItem danger busy={busy} onClick={remove}>
+          {t('peripheral.delete')}
+        </ActionMenuItem>
+      </ActionMenu>
       {manualKind && (
         <>
-          <Dialog
+          <Sheet
             open={manual}
+            title={t(`peripheral.default_${kind}`)}
+            confirmLabel={t('bizui.common.confirm')}
+            canConfirm={manualReady}
             onClose={() => setManual(false)}
-            fullWidth
-            maxWidth="xs"
-            PaperProps={{ sx: { borderRadius: 4 } }}
+            onConfirm={confirmManual}
           >
-            <DialogContent sx={{ p: 2.5 }}>
-              <Typography sx={{ fontSize: 16, fontWeight: 700, color: 'text.primary' }}>
-                {t('peripheral.manualName')}
-              </Typography>
-              <TextField
-                fullWidth
-                variant="standard"
-                value={manualName}
-                placeholder={t('peripheral.manualNameHint')}
-                error={!!manualErrors.name}
-                helperText={manualErrors.name || ' '}
-                onChange={(e) => setManualName(e.target.value)}
-                sx={{ mt: 1 }}
-              />
-              <Typography sx={{ mt: 1, fontSize: 16, fontWeight: 700, color: 'text.primary' }}>
-                {t(kind === 'card' ? 'peripheral.manualCardId' : 'peripheral.manualPassword')}
-              </Typography>
-              <TextField
-                fullWidth
-                variant="standard"
-                value={manualValue}
-                placeholder={t(kind === 'card' ? 'peripheral.manualCardIdHint' : 'peripheral.manualPasswordHint')}
-                error={!!manualErrors.value}
-                helperText={manualErrors.value || ' '}
-                inputProps={{
-                  maxLength: manualCredentialMaxLength[kind],
-                  inputMode: kind === 'card' ? 'text' : 'numeric',
-                  autoCapitalize: 'off',
-                  autoCorrect: 'off',
-                  spellCheck: false,
-                }}
-                onChange={(e) => setManualValue(e.target.value.replace(kind === 'card' ? /[^0-9a-f]/gi : /\D/g, ''))}
-                sx={{ mt: 1 }}
-              />
-              <Box sx={{ display: 'flex', gap: 1, mt: 2.5 }}>
-                {[
-                  ['peripheral.manualCancel', () => setManual(false), 700],
-                  ['peripheral.batchAdd', startImport, 400],
-                  ['peripheral.manualConfirm', confirmManual, 400],
-                ].map(([text, onClick, fontWeight]) => (
-                  <Button
-                    key={text}
-                    onClick={onClick}
-                    sx={{ flex: 1, color: 'text.primary', fontSize: 17, fontWeight, textTransform: 'none' }}
-                  >
-                    {t(text)}
-                  </Button>
-                ))}
+            <Box>
+              <Box sx={sheetCardSx}>
+                <SheetField
+                  autoFocus
+                  label={t('peripheral.manualName')}
+                  value={manualName}
+                  placeholder={t('peripheral.manualName')}
+                  onChange={setManualName}
+                  onEnter={confirmManual}
+                />
+                <SheetField
+                  label={t(kind === 'card' ? 'peripheral.manualCardId' : 'peripheral.manualPassword')}
+                  value={manualValue}
+                  placeholder={t(kind === 'card' ? 'peripheral.manualCardId' : 'peripheral.manualPassword')}
+                  maxLength={manualCredentialMaxLength[kind]}
+                  inputProps={{
+                    inputMode: kind === 'card' ? 'text' : 'numeric',
+                    autoCapitalize: 'off',
+                    autoCorrect: 'off',
+                    spellCheck: false,
+                  }}
+                  onChange={(value) => setManualValue(value.replace(kind === 'card' ? /[^0-9a-f]/gi : /\D/g, ''))}
+                  onEnter={confirmManual}
+                />
               </Box>
-            </DialogContent>
-          </Dialog>
+              <SheetNote>{kind === 'card' && t('peripheral.manualCardIdHint')}</SheetNote>
+            </Box>
+            <Box sx={sheetCardSx}>
+              <SheetAction onClick={startImport}>{t('peripheral.batchAdd')}</SheetAction>
+            </Box>
+          </Sheet>
           <Dialog
             open={!!data?.importing}
             PaperProps={{ elevation: 0, sx: { bgcolor: 'transparent', boxShadow: 'none' } }}
@@ -589,7 +558,7 @@ export function Credentials({ deviceUUID: id, kind, deviceModel, onBack, embedde
                 variant="determinate"
                 value={data?.importProgress || 0}
                 size={100}
-                sx={{ color: '#28aeb1' }}
+                sx={{ color: 'primary.main' }}
               />
               <Typography
                 sx={{
@@ -609,26 +578,15 @@ export function Credentials({ deviceUUID: id, kind, deviceModel, onBack, embedde
           <input ref={importFile} type="file" accept="application/json,.json" hidden onChange={readImport} />
         </>
       )}
-      <Dialog open={edit} onClose={() => !busy && setEdit(false)} fullWidth maxWidth="xs">
-        <DialogTitle>{t('peripheral.rename')}</DialogTitle>
-        <DialogContent>
-          <TextField
-            autoFocus
-            fullWidth
-            value={name}
-            inputProps={{ maxLength: 256 }}
-            onChange={(e) => setName(e.target.value)}
-          />
-        </DialogContent>
-        <DialogActions>
-          <Button disabled={busy} onClick={() => setEdit(false)}>
-            {t('deviceMember.opt.cancel')}
-          </Button>
-          <Button disabled={busy} onClick={rename}>
-            {t('deviceMember.opt.ok')}
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <NameSheet
+        open={edit}
+        title={t('peripheral.rename')}
+        value={name}
+        onChange={setName}
+        busy={busy}
+        onClose={() => setEdit(false)}
+        onConfirm={rename}
+      />
     </Box>
   );
 }

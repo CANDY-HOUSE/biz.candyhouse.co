@@ -6,7 +6,6 @@
     "sendFailed": "Failed to send",
     "connected": "Connected",
     "disconnected": "Not connected",
-    "cancel": "Cancel",
     "unit": {
       "d": "{{n}}d",
       "h": "{{n}}h",

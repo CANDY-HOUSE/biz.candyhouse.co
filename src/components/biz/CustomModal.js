@@ -1,25 +1,11 @@
-import React, { useContext, useEffect } from 'react';
-import { Modal, Box, Typography } from '@mui/material';
+import { useContext, useEffect } from 'react';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
+import { Sheet } from '@/components/Sheet';
 
-// 为组件命名
-const CustomModal = ({ open, onClose, children, title }) => {
-  const { modalTitle, setModalTitle, gMediaType } = useContext(GlobalStateContext);
-  const isMobile = gMediaType.isMobile;
-
-  const style = {
-    position: 'absolute',
-    top: '50%',
-    left: '50%',
-    transform: 'translate(-50%, -50%)',
-    minWidth: isMobile ? '280px' : '550px',
-    width: isMobile ? '90%' : 'auto',
-    bgcolor: 'background.paper',
-    borderRadius: '5px',
-    border: 'none',
-    outline: 'none',
-    padding: isMobile ? '12px' : '16px',
-  };
+/* 全局弹窗：各页面用 setModalContent / setCustomModalOpen 往里放内容（表单、勾选表、确认等，按钮在内容里）。
+ * 外壳就是全项目同一个 Sheet。keep：内容必须走完（如付款），点旁边不关、也没有「关闭」 */
+const CustomModal = ({ open, keep, onClose, children, title }) => {
+  const { modalTitle, setModalTitle } = useContext(GlobalStateContext);
 
   useEffect(() => {
     if (!open) {
@@ -28,20 +14,15 @@ const CustomModal = ({ open, onClose, children, title }) => {
   }, [open]);
 
   return (
-    <Modal open={open} onClose={onClose}>
-      <Box sx={style}>
-        <Typography
-          sx={{
-            fontSize: isMobile ? 16 : 18,
-            fontWeight: 'bold',
-            wordBreak: 'break-word',
-          }}
-        >
-          {modalTitle} {title}
-        </Typography>
-        {children}
-      </Box>
-    </Modal>
+    <Sheet
+      open={open}
+      title={[modalTitle, title].filter(Boolean).join(' ')}
+      maxWidth="sm"
+      dismissable={!keep}
+      onClose={onClose}
+    >
+      {children}
+    </Sheet>
   );
 };
 

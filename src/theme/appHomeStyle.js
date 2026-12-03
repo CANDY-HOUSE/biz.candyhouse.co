@@ -20,8 +20,6 @@ const iosColors = {
   bar: ['rgba(255,255,255,0.8)', 'rgba(28,28,30,0.8)'],
   groupedBar: ['rgba(242,242,247,0.8)', 'rgba(0,0,0,0.8)'],
   menu: ['rgba(250,250,250,0.86)', 'rgba(44,44,46,0.86)'],
-  sheet: ['rgba(248,248,248,0.95)', 'rgba(44,44,46,0.95)'],
-  sheetSeparator: ['rgba(60,60,67,0.29)', 'rgba(84,84,88,0.6)'],
   tabBar: ['rgba(255,255,255,0.72)', 'rgba(28,28,30,0.72)'],
   tabBarBorder: ['rgba(255,255,255,0.8)', 'rgba(255,255,255,0.12)'],
   tabSelected: ['rgba(0,0,0,0.05)', 'rgba(255,255,255,0.1)'],
@@ -53,6 +51,24 @@ export const ios = {
 // The one separator line for every list and panel; a border (not a 0.5px-tall box) so it lands on a single device pixel.
 // Its box needs a real height (1px, line at the bottom): a box no taller than the line can snap to zero height in WebKit and vanish.
 export const hairline = `0.5px solid ${ios.separator}`;
+
+// The round button for a page-level action in the header (add, stop): a raised circle with the glyph inside,
+// so it reads as a button on any background. Home's "+" and every page header's "+" share it.
+export const circleButtonSx = {
+  flexShrink: 0,
+  width: 36,
+  height: 36,
+  p: 0,
+  borderRadius: '50%',
+  bgcolor: ios.elevated,
+  color: ios.label,
+  boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
+  transition: `transform 0.2s ${ios.spring}`,
+  '& .MuiSvgIcon-root': { fontSize: 24 },
+  '&:hover': { bgcolor: ios.elevated },
+  '&:active': { transform: 'scale(0.9)' },
+  '&.Mui-disabled': { bgcolor: ios.elevated, color: ios.tertiaryLabel },
+};
 
 export const appSectionLabelSx = {
   pl: '32px',

@@ -64,9 +64,11 @@ import SettingsGroup, {
   settingsHeaderSx,
   settingsPageSx,
 } from './SettingsGroup';
+import { useOperationFailed } from '@/hooks/useFailureToast';
 
 export default function PeripheralDeviceSetting({ showBack = true }) {
   const { gManageDevice, gStripe, setSnackbarValue } = useContext(GlobalStateContext);
+  const operationFailed = useOperationFailed();
   const { t } = useTranslation();
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
@@ -132,14 +134,7 @@ export default function PeripheralDeviceSetting({ showBack = true }) {
   useEffect(() => {
     if (id) gManageDevice.getDeviceStatus(id);
   }, [id]);
-  const fail = () =>
-    setSnackbarValue({
-      logScope: 'components/PeripheralDeviceSetting.fail',
-      logReason: 'lockSettings.failed',
-      open: true,
-      msg: t('lockSettings.failed'),
-      severity: 'error',
-    });
+  const fail = (e) => operationFailed('components/PeripheralDeviceSetting.fail', e);
   const available = () => {
     if (!isAppHome) {
       appOnly();

@@ -3,7 +3,7 @@ import { Box, Typography, IconButton, Menu, MenuItem } from '@mui/material';
 import AddCircleIcon from '@mui/icons-material/AddCircle';
 import DeleteIcon from '@mui/icons-material/Delete';
 import EditableText from '../../EditableText';
-import EditIcon from '@mui/icons-material/Edit';
+import EditMark from '@/components/EditMark';
 import { useTranslation } from 'react-i18next';
 import { wordLabel } from '@/constants/wordConfig';
 
@@ -37,7 +37,7 @@ const InfoItem = ({ label, value, onEdit, onDelete, onAdd, isMobile }) => {
             <Typography sx={{ color: 'title.main' }}>{value}</Typography>
             {onEdit && (
               <IconButton size="small" color="primary" onClick={() => onEdit(label, value)}>
-                <EditIcon fontSize="small" />
+                <EditMark sx={{ ml: 0, fontSize: 20 }} />
               </IconButton>
             )}
           </Box>
@@ -51,7 +51,7 @@ const InfoItem = ({ label, value, onEdit, onDelete, onAdd, isMobile }) => {
           <Typography sx={{ color: 'title.main' }}>{value}</Typography>
           {onEdit && (
             <IconButton size="small" color="primary" onClick={() => onEdit(label, value)}>
-              <EditIcon fontSize="small" />
+              <EditMark sx={{ ml: 0, fontSize: 20 }} />
             </IconButton>
           )}
         </Box>

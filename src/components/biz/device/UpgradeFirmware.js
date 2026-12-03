@@ -1,9 +1,10 @@
+import ActionMenu, { ActionMenuItem } from '@/components/ActionMenu';
 import { isPeripheralModel, peripheralCapabilities } from '@/services/peripheralSettings';
 import { isBotModel } from '@/services/botScripts';
 import { deviceService, isAppHome } from '@/services/deviceService';
 import { appOperation } from '@/services/appOperations';
 import { isAppLockModel } from '@/services/appLockSettings';
-import { Box, Drawer, ListItem, ListItemIcon, ListItemText, List, Typography } from '@mui/material';
+import { Box, ListItem, ListItemIcon, ListItemText, Typography } from '@mui/material';
 import { Error } from '@mui/icons-material';
 import { useTranslation } from 'react-i18next';
 import { gConfig } from '@/constants/gConfig';
@@ -12,6 +13,7 @@ import { useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncE
 import { gUtils } from '@/utils/gUtils';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
 import { biz3utils } from '@/utils/biz3utils';
+import { useOperationFailed } from '@/hooks/useFailureToast';
 
 // DFU 进度状态码, 负数表示不同的中间状态， 0-100 表示百分比进度
 const DFU_PROGRESS_CONNECTING = -1;
@@ -60,6 +62,7 @@ const UpgradeFirmware = ({ device: currentDevice, Hub3DeviceUUID, bleAvailable =
   const appHub = isAppHome && ['hub_3', 'hub_3_pro'].includes(currentDevice.deviceModel);
   const [nativeUpdating, setNativeUpdating] = useState(false);
   const { gIot, gManageDevice, gFace3, setSnackbarValue } = useContext(GlobalStateContext);
+  const operationFailed = useOperationFailed();
   /* Face3 在 Biz 网页上走云端 otaStart（Face3#22）：门铃收到后走与本机设置页「开始升级」同一套流程 */
   const face3Remote = !isAppHome && currentDevice.deviceModel === gConfig.sesameDeviceModel.sesame_face_3;
   const face3OtaPending = useRef(false);
@@ -236,15 +239,9 @@ const UpgradeFirmware = ({ device: currentDevice, Hub3DeviceUUID, bleAvailable =
       setReportedProgress(0);
       deviceService
         .request('hubSettings', { deviceUUID: currentDevice.deviceUUID, operation: 'firmware' })
-        .catch(() => {
+        .catch((e) => {
           setReportedProgress(null);
-          setSnackbarValue({
-            logScope: 'components/biz/device/UpgradeFirmware.requestDeviceFWUpgradeFromApp',
-            logReason: 'lockSettings.failed',
-            open: true,
-            msg: t('lockSettings.failed'),
-            severity: 'error',
-          });
+          operationFailed('components/biz/device/UpgradeFirmware.requestDeviceFWUpgradeFromApp', e);
         })
         .finally(() => {
           preparingUpdate.current = false;
@@ -519,17 +516,11 @@ const UpgradeFirmware = ({ device: currentDevice, Hub3DeviceUUID, bleAvailable =
       if (firmware?.ok !== true || !firmware.zipUrl) throw new Error('Firmware unavailable');
       await deviceService.request('firmwareStart', { deviceUUID: currentDevice.deviceUUID, url: firmware.zipUrl });
       setReportedProgress(-11);
-    } catch (_) {
+    } catch (e) {
       trace('failed');
       transport.current = null;
       setNativeUpdating(false);
-      setSnackbarValue({
-        logScope: 'components/biz/device/UpgradeFirmware.startAppUpdate',
-        logReason: 'lockSettings.failed',
-        severity: 'error',
-        open: true,
-        msg: t('lockSettings.failed'),
-      });
+      operationFailed('components/biz/device/UpgradeFirmware.startAppUpdate', e);
     } finally {
       preparingUpdate.current = false;
     }
@@ -622,44 +613,28 @@ const UpgradeFirmware = ({ device: currentDevice, Hub3DeviceUUID, bleAvailable =
           sx={{ color: 'title.other' }}
         >{`${displayVer}${isLatestVer ? t('pages.sesameAccessControlDevice.index.Latest') : ''}`}</Typography>
       </ListItem>
-      <Drawer
-        anchor="bottom"
+      <ActionMenu
         open={drawerOpen}
+        title={t('pages.sesameAccessControlDevice.index.OSUpdate')}
         onClose={() => setDrawerOpen(false)}
-        PaperProps={{
-          sx: {
-            borderTopLeftRadius: '16px',
-            borderTopRightRadius: '16px',
-            maxHeight: '50vh',
-          },
-        }}
       >
-        <Box sx={{ width: '100%', '& .MuiListItem-root': { justifyContent: 'center' } }}>
-          <List>
-            <ListItem>
-              <Typography sx={{ color: 'info.light' }}>
-                {t('pages.sesameAccessControlDevice.index.OSUpdate')}
-              </Typography>
-            </ListItem>
-            <ListItem
-              onClick={() => {
-                setDrawerOpen(false);
-                if (face3Remote) {
-                  startFace3Ota();
-                } else if (appLock) {
-                  startAppUpdate();
-                } else if (bleAvailable) {
-                  requestDeviceFWUpgradeFromApp();
-                } else {
-                  handleOSUpdate();
-                }
-              }}
-            >
-              <Typography>{t('deviceMember.opt.ok')}</Typography>
-            </ListItem>
-          </List>
-        </Box>
-      </Drawer>
+        <ActionMenuItem
+          onClick={() => {
+            setDrawerOpen(false);
+            if (face3Remote) {
+              startFace3Ota();
+            } else if (appLock) {
+              startAppUpdate();
+            } else if (bleAvailable) {
+              requestDeviceFWUpgradeFromApp();
+            } else {
+              handleOSUpdate();
+            }
+          }}
+        >
+          {t('bizui.common.confirm')}
+        </ActionMenuItem>
+      </ActionMenu>
     </>
   );
 };

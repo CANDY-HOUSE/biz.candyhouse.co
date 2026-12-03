@@ -1,173 +1,102 @@
-import React, { useEffect, useState, useRef, useLayoutEffect } from 'react';
-import { TextField, IconButton, InputAdornment, Box, Typography, CircularProgress } from '@mui/material';
-import EditRoundedIcon from '@mui/icons-material/EditRounded';
-import CheckIcon from '@mui/icons-material/Check';
-import CloseIcon from '@mui/icons-material/Close';
+import { useEffect, useState } from 'react';
+import { Box, ButtonBase } from '@mui/material';
+import { useTranslation } from 'react-i18next';
+import EditMark from './EditMark';
+import { NameSheet } from './Sheet';
 
-const EditableText = ({ style = null, initialValue = '', placeHolder = '', onSave }) => {
-  const [isEditing, setIsEditing] = useState(false);
-  const [value, setValue] = useState(initialValue);
-  const [lastSavedValue, setLastSavedValue] = useState(initialValue);
-  const [width, setWidth] = useState('auto');
-  const [isSaving, setIsSaving] = useState(false);
-  const textRef = useRef(null);
-  const inputRef = useRef(null);
-  const iconRef = useRef(null);
-  const canvasRef = useRef(document.createElement('canvas'));
+/* 页面上一段可以改的文字：文字后面跟一支小铅笔，点一下弹出只有一行的弹窗来改。全项目「点了就改」的文字都用它。
+ * onSave(新值, 完成回调(是否成功))：不传就只是显示文字、不能改。成功后先显示新值，等外面的数据跟上；
+ *   失败时弹窗照样关、文字不变，失败的提示由调用的地方自己发（notifyOperationFailure）。
+ * title：弹窗标题，不传就是「编辑」。allowEmpty：能不能清空（默认不能，空着时保存不动作）。
+ * style：文字的字号、粗细、颜色等。placeHolder：没有值时显示的淡色文字，也是输入框的提示 */
+export default function EditableText({
+  style = null,
+  initialValue = '',
+  placeHolder = '',
+  title,
+  allowEmpty = false,
+  onSave,
+}) {
+  const { t } = useTranslation();
+  const [shown, setShown] = useState(initialValue || '');
+  const [value, setValue] = useState('');
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    setValue(initialValue);
-    setLastSavedValue(initialValue);
-  }, [initialValue]);
+  useEffect(() => setShown(initialValue || ''), [initialValue]);
 
-  useLayoutEffect(() => {
-    const updateWidth = () => {
-      if (inputRef.current && !isEditing) {
-        const canvas = canvasRef.current;
-        const ctx = canvas.getContext('2d');
-        const computedStyle = window.getComputedStyle(inputRef.current);
-        ctx.font = `${computedStyle.fontWeight} ${computedStyle.fontSize} ${computedStyle.fontFamily}`;
-        const letterSpacing = parseFloat(computedStyle.letterSpacing) || 0;
-        const textWidth = ctx.measureText(value).width + letterSpacing * (value.length - 1);
-        const iconWidth = iconRef?.current?.offsetWidth || 0;
-        const paddingLeft = parseFloat(computedStyle.paddingLeft);
-        const paddingRight = parseFloat(computedStyle.paddingRight);
-        const newWidth = Math.ceil(textWidth + iconWidth + paddingLeft + paddingRight + 8);
-        setWidth(newWidth);
-      }
-    };
-    updateWidth();
-  }, [value, isEditing, style]);
+  /* 文字本身：外面给了不换行就按不换行截断，否则长了自动折行 */
+  const text = (
+    <Box
+      component="span"
+      sx={{
+        minWidth: 0,
+        ...(style?.whiteSpace === 'nowrap'
+          ? { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }
+          : { overflowWrap: 'anywhere' }),
+      }}
+    >
+      {shown || placeHolder}
+    </Box>
+  );
+  const textSx = { ...style, ...(!shown && { color: 'text.disabled' }) };
+  if (!onSave) {
+    return (
+      <Box component="span" sx={{ display: 'inline-flex', maxWidth: '100%', ...textSx }}>
+        {text}
+      </Box>
+    );
+  }
 
-  const handleEdit = () => {
-    setIsEditing(true);
-    setWidth(Math.max(width, 200));
-  };
-
-  const handleCancel = () => {
-    setIsEditing(false);
-    setValue(initialValue);
-  };
-
-  const handleSave = () => {
-    if (!value) {
+  const save = () => {
+    const next = value.trim();
+    if (busy || (!next && !allowEmpty)) return;
+    if (next === shown) {
+      setOpen(false);
       return;
     }
-    if (value === lastSavedValue) {
-      setIsEditing(false);
-      return;
-    }
-    setIsSaving(true);
-    onSave(value, (saveSuccessful) => {
-      setIsSaving(false);
-      if (saveSuccessful) {
-        setValue(value);
-        setLastSavedValue(value);
-      } else {
-        setValue(lastSavedValue);
-      }
-      setIsEditing(false);
+    setBusy(true);
+    onSave(next, (ok) => {
+      setBusy(false);
+      if (ok) setShown(next);
+      setOpen(false);
     });
   };
 
-  const commonInputStyle = {
-    fontSize: style?.fontSize || 'inherit',
-    fontWeight: style?.fontWeight || 'inherit',
-    lineHeight: style?.lineHeight || 'inherit',
-    fontFamily: style?.fontFamily || 'inherit',
-  };
-
   return (
-    <Box width={width} sx={{ display: 'inline-block', maxWidth: '100%' }}>
-      {/* 添加这些样式 */}
-      <TextField
-        inputRef={inputRef}
-        value={value}
-        placeholder={placeHolder}
-        onChange={(e) => setValue(e.target.value)}
-        size="small"
-        disabled={!isEditing}
-        fullWidth
-        InputProps={
-          onSave && {
-            endAdornment: (
-              <InputAdornment position="end" sx={{ ml: '0px', mr: '2px' }} ref={iconRef}>
-                {isEditing ? (
-                  <>
-                    <IconButton size="small" onClick={handleSave} disabled={isSaving}>
-                      {isSaving ? (
-                        <CircularProgress size={20} color="primary" />
-                      ) : (
-                        <CheckIcon fontSize="small" color="primary" />
-                      )}
-                    </IconButton>
-                    <IconButton size="small" onClick={handleCancel} disabled={isSaving}>
-                      <CloseIcon fontSize="small" color="error" />
-                    </IconButton>
-                  </>
-                ) : (
-                  <EditRoundedIcon fontSize="inherit" sx={{ color: 'primary.main', fontSize: '14px' }} />
-                )}
-              </InputAdornment>
-            ),
-            style: {
-              backgroundColor: 'transparent',
-              paddingRight: '0px',
-              ...commonInputStyle,
-            },
-          }
-        }
-        sx={{
-          '& .MuiOutlinedInput-root': {
-            '& fieldset': {
-              borderRadius: '0',
-              borderColor: isEditing ? '#28aeb1' : 'transparent',
-              borderWidth: isEditing ? '1px' : '0',
-              borderTop: 'none',
-              borderLeft: 'none',
-              borderRight: 'none',
-            },
-            '&:hover fieldset': {
-              borderColor: isEditing ? '#28aeb1' : 'transparent',
-              borderWidth: isEditing ? '1px' : '0',
-            },
-          },
-          '& .MuiInputBase-input.Mui-disabled': {
-            WebkitTextFillColor: style?.color || ((theme) => theme.palette.text.primary),
-            color: style?.color || 'text.primary',
-            cursor: 'pointer',
-          },
-          '& .MuiInputBase-input': {
-            cursor: isEditing ? 'text' : 'pointer',
-            padding: '8px',
-            paddingLeft: 0,
-            paddingRight: 0,
-            display: 'flex',
-            alignItems: 'center',
-            ...style,
-            color: isEditing ? style?.color : style?.color || 'text.primary',
-            '&::placeholder': {
-              color: 'text.disabled', // 设置为灰色
-              opacity: 1, // 确保 placeholder 可见
-            },
-          },
+    <>
+      <ButtonBase
+        onClick={() => {
+          setValue(shown);
+          setBusy(false);
+          setOpen(true);
         }}
-        onClick={() => !isEditing && handleEdit()}
-      />
-      <Typography
-        ref={textRef}
+        aria-label={title || t('bizui.common.edit')}
         sx={{
-          position: 'absolute',
-          visibility: 'hidden',
-          whiteSpace: 'pre',
-          ...commonInputStyle,
-          ...style,
+          maxWidth: '100%',
+          justifyContent: 'flex-start',
+          textAlign: 'left',
+          borderRadius: '6px',
+          font: 'inherit',
+          color: 'text.primary',
+          ...textSx,
+          overflow: 'visible',
+          '&:active': { opacity: 0.4 },
         }}
       >
-        {value}
-      </Typography>
-    </Box>
+        {text}
+        <EditMark />
+      </ButtonBase>
+      <NameSheet
+        open={open}
+        title={title || t('bizui.common.edit')}
+        value={value}
+        onChange={setValue}
+        placeholder={placeHolder}
+        busy={busy}
+        onClose={() => setOpen(false)}
+        onConfirm={save}
+      />
+    </>
   );
-};
-
-export default EditableText;
+}

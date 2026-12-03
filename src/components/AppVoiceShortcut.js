@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { Button, Dialog, Divider, ListItem, ListItemText, Stack } from '@mui/material';
+import { Box, Divider, ListItem, ListItemText } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { requestNative } from '@/services/appBridge';
-import { ios } from '@/theme/appHomeStyle';
+import { Sheet, SheetAction, sheetCardSx } from './Sheet';
 
 const LOCK_MODELS = [
   'sesame_2',
@@ -43,32 +43,19 @@ export default function AppVoiceShortcut({ deviceUUID, deviceModel }) {
         <ListItemText primary={t('pages.sesameAccessControlDevice.index.SiriCustomPhrase')} />
       </ListItem>
       <Divider variant="middle" sx={{ opacity: 0.4 }} />
-      <Dialog
+      <Sheet
         open={open}
+        title={t('pages.sesameAccessControlDevice.index.SiriCustomPhrase')}
         onClose={() => setOpen(false)}
-        PaperProps={{ sx: { borderRadius: '28px', width: 'min(320px, calc(100% - 32px))', m: 2, p: 2.5 } }}
       >
-        <Stack spacing={1.5}>
+        <Box sx={sheetCardSx}>
           {operations.map((operation) => (
-            <Button
-              key={operation}
-              onClick={() => addToSiri(operation)}
-              sx={{
-                borderRadius: '999px',
-                py: 1.5,
-                bgcolor: ios.fill,
-                color: 'text.primary',
-                fontWeight: 'bold',
-                fontSize: 17,
-                textTransform: 'none',
-                '&:hover': { bgcolor: ios.pressedCard },
-              }}
-            >
+            <SheetAction key={operation} onClick={() => addToSiri(operation)}>
               {t(`voiceShortcut.${operation}`)}
-            </Button>
+            </SheetAction>
           ))}
-        </Stack>
-      </Dialog>
+        </Box>
+      </Sheet>
     </>
   );
 }

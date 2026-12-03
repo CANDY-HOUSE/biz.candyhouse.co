@@ -31,7 +31,7 @@ import { QrCode } from '@mui/icons-material';
 import { biz3utils } from '@/utils/biz3utils';
 import { URLs } from '@/constants/URLs';
 import { PATHS } from '@/routes/manifest';
-import ActionSheet from './ActionSheet';
+import ActionMenu, { ActionMenuItem } from './ActionMenu';
 
 const appCardSx = { bgcolor: ios.card, borderRadius: ios.cardRadius, overflow: 'hidden' };
 
@@ -124,7 +124,7 @@ const MobileMyHomepage = () => {
   const activePromotion = isAppHome ? webPromotion : legacyPromotion;
   const [authState, setAuthState] = useState(null); // { signedIn, state }
   const [appVersion, setAppVersion] = useState(null); // { display, downloadURL, ... }
-  const [actionSheet, setActionSheet] = useState(null); // { title, onConfirm }
+  const [pendingConfirm, setPendingConfirm] = useState(null); // { title, onConfirm }
   const appearance = useAppearance();
 
   const requestNotificationStatus = useCallback(() => {
@@ -269,7 +269,7 @@ const MobileMyHomepage = () => {
     });
   }, []);
 
-  // 登出（native bridge；确认交互由 H5 actionSheet 处理，native 只执行登出）
+  // 登出（native bridge；确认交互由 H5 pendingConfirm 处理，native 只执行登出）
   const requestSignOut = useCallback(() => {
     return new Promise((resolve) => {
       const requestId = Date.now().toString();
@@ -406,8 +406,8 @@ const MobileMyHomepage = () => {
     if (res?.success) setAuthState({ signedIn: false, state: 'signedOut' });
   };
 
-  const handleLogout = () => setActionSheet({ title: t('setting.logout'), onConfirm: doSignOut });
-  const handleDeleteAccount = () => setActionSheet({ title: t('setting.deleteAccount'), onConfirm: doSignOut });
+  const handleLogout = () => setPendingConfirm({ title: t('setting.logout'), onConfirm: doSignOut });
+  const handleDeleteAccount = () => setPendingConfirm({ title: t('setting.deleteAccount'), onConfirm: doSignOut });
 
   const handleShopClick = async () => {
     const targetUrl = activePromotion?.targetUrl || URLs.shop;
@@ -443,17 +443,20 @@ const MobileMyHomepage = () => {
         ? t('setting.notificationEnabled')
         : t('setting.notificationDisabled');
 
-  const actionSheetView = (
-    <ActionSheet
-      open={!!actionSheet}
-      title={actionSheet?.title}
-      onConfirm={() => {
-        const confirm = actionSheet?.onConfirm;
-        setActionSheet(null);
-        confirm && confirm();
-      }}
-      onClose={() => setActionSheet(null)}
-    />
+  /* 没有要说明的内容、只是「做 / 不做」，所以是底部菜单而不是弹窗 */
+  const confirmMenu = (
+    <ActionMenu open={!!pendingConfirm} title={pendingConfirm?.title} onClose={() => setPendingConfirm(null)}>
+      <ActionMenuItem
+        danger
+        onClick={() => {
+          const confirm = pendingConfirm?.onConfirm;
+          setPendingConfirm(null);
+          confirm && confirm();
+        }}
+      >
+        {t('bizui.common.confirm')}
+      </ActionMenuItem>
+    </ActionMenu>
   );
 
   if (isAppHome) {
@@ -602,7 +605,7 @@ const MobileMyHomepage = () => {
             </Box>
           </>
         )}
-        {actionSheetView}
+        {confirmMenu}
       </Box>
     );
   }
@@ -736,7 +739,7 @@ const MobileMyHomepage = () => {
           </Box>
         </>
       )}
-      {actionSheetView}
+      {confirmMenu}
     </Box>
   );
 };

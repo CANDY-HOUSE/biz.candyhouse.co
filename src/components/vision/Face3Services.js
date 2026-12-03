@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Box, ButtonBase, CircularProgress, Popover, SvgIcon } from '@mui/material';
 import { useTranslation } from 'react-i18next';
-import { AiBotLineIcon, LineIcon, frameButtonSx, guardPress } from './Face3Toolbar';
+import LineIcon from '@/components/LineIcon';
+import { AiBotLineIcon, frameButtonSx, guardPress } from './Face3Toolbar';
 import { useFace3Settings } from './face3Pro';
 
 /**

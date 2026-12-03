@@ -1,30 +1,18 @@
 import { useRef, useState, useSyncExternalStore } from 'react';
-import {
-  Alert,
-  Box,
-  Button,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  Drawer,
-  IconButton,
-  List,
-  ListItemButton,
-  ListItemIcon,
-  ListItemText,
-  TextField,
-  Typography,
-} from '@mui/material';
+import { Box, Drawer, IconButton, List, ListItemButton, ListItemIcon, ListItemText, Typography } from '@mui/material';
 import { Close, Wifi, Wifi1Bar, Wifi2Bar } from '@mui/icons-material';
 import { useTranslation } from 'react-i18next';
 import { deviceService } from '@/services/deviceService';
 import { lockSettingsInteraction } from './lockSettingsInteraction';
 import AppRefreshIndicator from './AppRefreshIndicator';
-import { logOperationFailure } from '@/services/operationFailure';
+import { failureReason, logOperationFailure } from '@/services/operationFailure';
+import { Sheet, SheetField, sheetCardSx } from './Sheet';
+import { useFailureToast, useOperationFailed } from '@/hooks/useFailureToast';
+import BleStatusBar from './BleStatusBar';
 
 export default function AppHubWifi({ deviceUUID, onClose, connectAfterPassword = false }) {
   const { t } = useTranslation();
+  const operationFailed = useOperationFailed();
   const devices = useSyncExternalStore(deviceService.subscribe, deviceService.getSnapshot);
   const device = devices[deviceUUID.toUpperCase()];
   const networks = [...(device?.hub?.wifiScan || [])].sort((a, b) => b.rssi - a.rssi);
@@ -33,6 +21,7 @@ export default function AppHubWifi({ deviceUUID, onClose, connectAfterPassword =
   const [selected, setSelected] = useState(null);
   const [password, setPassword] = useState('');
   const [failed, setFailed] = useState(false);
+  useFailureToast(failed || !!device?.hub?.wifiScanFailed, 'components/AppHubWifi');
   const [pullDistance, setPullDistance] = useState(0);
   const pull = useRef(null);
   const scanPending = useRef(false);
@@ -43,10 +32,27 @@ export default function AppHubWifi({ deviceUUID, onClose, connectAfterPassword =
     setFailed(false);
     try {
       await request('scan', { refresh: true });
-    } catch (_) {
-      setFailed(true);
+    } catch (e) {
+      setFailed(failureReason(e));
     } finally {
       scanPending.current = false;
+    }
+  };
+  const connect = async () => {
+    if (busy || !device?.bleConnected) return;
+    setBusy(true);
+    try {
+      await request('password', { password });
+      // WM2 replies only after trying the AP; close now and leave the result to the network status.
+      if (connectAfterPassword)
+        request('connectWifi').catch(() =>
+          logOperationFailure('components/AppHubWifi.connectWifi', 'hubWifi.connectFailed')
+        );
+      onClose();
+    } catch (e) {
+      operationFailed('components/AppHubWifi.password', e);
+    } finally {
+      setBusy(false);
     }
   };
   // The settings page owns scanning; this drawer subscribes and can explicitly refresh.
@@ -66,8 +72,7 @@ export default function AppHubWifi({ deviceUUID, onClose, connectAfterPassword =
           <Close />
         </IconButton>
       </Box>
-      {(failed || device?.hub?.wifiScanFailed) && <Alert severity="error">{t('lockSettings.failed')}</Alert>}
-      {!device?.bleConnected && <Alert severity="info">{t('bleStatus.noSignal')}</Alert>}
+      <BleStatusBar deviceUUID={deviceUUID} top={0} />
       <AppRefreshIndicator distance={pullDistance} refreshing={scanning} />
       <Box
         sx={{ flex: 1, overflowY: 'auto', overscrollBehavior: 'contain' }}
@@ -126,8 +131,8 @@ export default function AppHubWifi({ deviceUUID, onClose, connectAfterPassword =
                     await request('ssid', { ssid });
                     setSelected(ssid);
                     setPassword('');
-                  } catch (_) {
-                    setFailed(true);
+                  } catch (e) {
+                    setFailed(failureReason(e));
                   } finally {
                     setBusy(false);
                   }
@@ -145,51 +150,28 @@ export default function AppHubWifi({ deviceUUID, onClose, connectAfterPassword =
       <Typography sx={{ textAlign: 'center', p: 1, pb: 'max(8px, env(safe-area-inset-bottom))' }}>
         {t('hubWifi.refresh')}
       </Typography>
-      <Dialog open={selected !== null} onClose={() => !busy && setSelected(null)}>
-        <DialogTitle>{t('hubWifi.password')}</DialogTitle>
-        <DialogContent>
-          <Typography>{selected}</Typography>
-          <TextField
+      <Sheet
+        open={selected !== null}
+        title={selected || ''}
+        busy={busy}
+        canConfirm={!!device?.bleConnected}
+        confirmLabel={t('bizui.common.confirm')}
+        onClose={() => setSelected(null)}
+        onConfirm={connect}
+      >
+        <Box sx={sheetCardSx}>
+          <SheetField
             autoFocus
-            fullWidth
-            margin="dense"
-            type="text"
+            label={t('pages.sesameAccessControlDevice.index.WiFiPWD')}
+            placeholder={t('hubWifi.password')}
             inputProps={{ autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false }}
             value={password}
             disabled={busy}
-            label={t('pages.sesameAccessControlDevice.index.WiFiPWD')}
-            onChange={(e) => setPassword(e.target.value)}
+            onChange={setPassword}
+            onEnter={connect}
           />
-          {failed && <Alert severity="error">{t('lockSettings.failed')}</Alert>}
-        </DialogContent>
-        <DialogActions>
-          <Button disabled={busy} onClick={() => setSelected(null)}>
-            {t('deviceMember.opt.cancel')}
-          </Button>
-          <Button
-            disabled={busy || !device?.bleConnected}
-            onClick={async () => {
-              setBusy(true);
-              setFailed(false);
-              try {
-                await request('password', { password });
-                // WM2 replies only after trying the AP; close now and leave the result to the network status.
-                if (connectAfterPassword)
-                  request('connectWifi').catch(() =>
-                    logOperationFailure('components/AppHubWifi.connectWifi', 'hubWifi.connectFailed')
-                  );
-                onClose();
-              } catch (_) {
-                setFailed(true);
-              } finally {
-                setBusy(false);
-              }
-            }}
-          >
-            {t('deviceMember.opt.ok')}
-          </Button>
-        </DialogActions>
-      </Dialog>
+        </Box>
+      </Sheet>
     </Drawer>
   );
 }

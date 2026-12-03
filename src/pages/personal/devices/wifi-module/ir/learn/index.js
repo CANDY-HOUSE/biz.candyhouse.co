@@ -1,6 +1,6 @@
 import PageHeader, { pageHeaderTitleStyle } from '@/components/PageHeader';
 import React, { useState, useEffect, useContext, useCallback, useMemo } from 'react';
-import { Card, CardContent, Box, Typography, IconButton, Alert, CircularProgress } from '@mui/material';
+import { Card, CardContent, Box, Typography, IconButton, CircularProgress } from '@mui/material';
 import { SignalWifiConnectedNoInternet4Rounded } from '@mui/icons-material';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
@@ -21,6 +21,7 @@ import RemoteHeaderActions from '../components/RemoteHeaderActions.js';
 import KeyHints from '../components/KeyHints.js';
 import { mergeRemoteKeys } from '../utils/remoteKeys.js';
 import { illustrationSx } from '@/theme/appHomeStyle';
+import StatusBar from '@/components/StatusBar';
 
 const RemoteLearn = () => {
   const navigate = useNavigate();
@@ -420,6 +421,7 @@ const RemoteLearn = () => {
           }
           action={<RemoteHeaderActions onExitLearn={canLearn && isLearnMode ? toggleLearnMode : undefined} />}
         />
+        {!isConnected && <StatusBar text={t('pages.ir.remote.networkError')} top={0} />}
         <Box
           sx={{
             flex: 1,
@@ -443,13 +445,6 @@ const RemoteLearn = () => {
               maxWidth: 1080,
             }}
           >
-            {/* 连接错误提示 */}
-            {!isConnected && (
-              <Alert severity="error" sx={{ mb: 2, flexShrink: 0 }}>
-                {t('pages.ir.remote.networkError')}
-              </Alert>
-            )}
-
             {/* 内容区域 */}
             <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto', ...scrollSx }}>
               {/* 还没有按键：上方显示学习示意图和说明，下方网格里只有「学习新按键」一格 */}

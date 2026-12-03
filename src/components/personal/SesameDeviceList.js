@@ -42,8 +42,7 @@ import { restrictToVerticalAxis } from '@dnd-kit/modifiers';
 import { DataSearch } from '../biz/device/DataSearch';
 import MobileHub3RemoteList from '@/components/MobileHub3RemoteList';
 import { AirStatusSummary } from '@/pages/personal/devices/wifi-module/ir/components/AirRemoteStatus.js';
-import ArrowDropUpIcon from '@mui/icons-material/ArrowDropUp';
-import KeyboardArrowDownRoundedIcon from '@mui/icons-material/KeyboardArrowDownRounded';
+import DisclosureChevron from '@/components/DisclosureChevron';
 import { ios, appSectionLabelSx, homeCards, hoverSx } from '@/theme/appHomeStyle';
 import { listSearchSx } from '@/services/appNavigation';
 import { useTranslation } from 'react-i18next';
@@ -352,17 +351,7 @@ const SortableItemComponent = ({
                     minWidth: 'auto',
                   }}
                 >
-                  <ArrowDropUpIcon
-                    fontSize="small"
-                    sx={{
-                      width: '32px',
-                      height: '32px',
-                      marginRight: '-4px',
-                      marginLeft: '-8px',
-                      transform: isExpanded ? 'rotate(180deg)' : 'rotate(90deg)',
-                      transition: 'transform 0.2s ease-in-out',
-                    }}
-                  />
+                  <DisclosureChevron open={isExpanded} sx={{ ml: '-4px' }} />
                 </Box>
               )}
               <ListItemText primary={device.deviceName} />
@@ -470,14 +459,7 @@ const SortableItemComponent = ({
           }}
         >
           {t(isHub3 ? 'pages.ir.remote.remoteControl' : 'botSettings.script')}
-          <KeyboardArrowDownRoundedIcon
-            sx={{
-              fontSize: 24,
-              color: isExpanded ? ios.tint : ios.tertiaryLabel,
-              transform: isExpanded ? 'none' : 'rotate(-90deg)',
-              transition: `transform 0.3s ${ios.spring}, color 0.25s ease`,
-            }}
-          />
+          <DisclosureChevron open={isExpanded} sx={isExpanded ? { color: ios.tint } : undefined} />
         </ButtonBase>
       )}
 

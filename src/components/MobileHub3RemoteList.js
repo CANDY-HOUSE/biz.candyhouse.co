@@ -1,7 +1,8 @@
 // Hub3RemoteList.js
+import ActionMenu, { ActionMenuItem } from './ActionMenu';
 import React, { useState, useContext, useEffect } from 'react';
 import { useNavigate, createSearchParams } from 'react-router-dom';
-import { Box, Typography, Divider, List, ListItem, ListItemText, ListItemIcon, Drawer } from '@mui/material';
+import { Box, Typography, Divider, List, ListItem, ListItemText, ListItemIcon } from '@mui/material';
 import { Add, MoreHoriz } from '@mui/icons-material';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { useTranslation } from 'react-i18next';
@@ -212,40 +213,19 @@ export default function MobileHub3RemoteList({ deviceUUID, editable = true, devi
         )}
       </List>
       {/* 移动端底部抽屉 */}
-      <Drawer
-        anchor="bottom"
+      <ActionMenu
         open={drawerOpen}
+        title={selectedRemote?.alias || `Remote ${selectedIndex + 1}`}
         onClose={() => setDrawerOpen(false)}
-        PaperProps={{
-          sx: {
-            borderTopLeftRadius: '16px',
-            borderTopRightRadius: '16px',
-            maxHeight: '50vh',
-          },
-        }}
       >
-        <Box sx={{ width: '100%', '& .MuiListItem-root': { justifyContent: 'center' } }}>
-          <List>
-            <ListItem>
-              <Typography sx={{ color: 'info.light', ...singleLineTextSx }}>
-                {selectedRemote?.alias || `Remote ${selectedIndex + 1}`}
-              </Typography>
-            </ListItem>
-            <ListItem onClick={() => gotoRemoteControl(selectedRemote)}>
-              <Typography>{t('pages.ir.remote.detail')}</Typography>
-            </ListItem>
-            <ListItem onClick={() => duplicateRemote(selectedRemote)}>
-              <Typography>{t('pages.ir.remote.duplicate')}</Typography>
-            </ListItem>
-            <ListItem onClick={() => deleteRemote(selectedRemote)}>
-              <Typography color="error.main">{t('pages.ir.remote.delete')}</Typography>
-            </ListItem>
-            <ListItem onClick={() => setDrawerOpen(false)}>
-              <Typography>{t('deviceMember.opt.cancel')}</Typography>
-            </ListItem>
-          </List>
-        </Box>
-      </Drawer>
+        <ActionMenuItem onClick={() => gotoRemoteControl(selectedRemote)}>{t('pages.ir.remote.detail')}</ActionMenuItem>
+        <ActionMenuItem onClick={() => duplicateRemote(selectedRemote)}>
+          {t('pages.ir.remote.duplicate')}
+        </ActionMenuItem>
+        <ActionMenuItem danger onClick={() => deleteRemote(selectedRemote)}>
+          {t('pages.ir.remote.delete')}
+        </ActionMenuItem>
+      </ActionMenu>
     </Box>
   );
 }

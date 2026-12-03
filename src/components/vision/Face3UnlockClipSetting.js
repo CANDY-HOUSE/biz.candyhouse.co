@@ -1,12 +1,10 @@
 import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { Sheet } from '@/components/Sheet';
 import {
   Box,
   Button,
   ButtonBase,
   CircularProgress,
-  Dialog,
-  DialogActions,
-  DialogContent,
   ListItem,
   ListItemText,
   SvgIcon,
@@ -20,6 +18,7 @@ import { useTranslation } from 'react-i18next';
 import { SvgArrow } from '@/assets/svg/svgLock';
 import SettingsGroup from '../SettingsGroup';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
+import { notifyOperationFailure } from '@/services/operationFailure';
 
 /**
  * Face3 设置页「欢迎回家」分组里的「识别成功动画」：识别成功时门铃屏幕播放的视频，从服务端的片库里选。
@@ -85,7 +84,6 @@ export default function Face3UnlockClipSetting({ deviceUUID }) {
   const [picked, setPicked] = useState(null);
   const [playing, setPlaying] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState('');
   const videoRef = useRef(null);
   const contentRef = useRef(null);
   const listRef = useRef(null);
@@ -224,17 +222,17 @@ export default function Face3UnlockClipSetting({ deviceUUID }) {
     setItems([]);
     setNextCursor(undefined);
     setListError(false);
-    setSaveError('');
     setOpen(true);
   };
 
   const save = async () => {
     setSaving(true);
-    setSaveError('');
     const res = await setFace3WelcomeVid(deviceUUID, picked);
     setSaving(false);
     if (!res?.success) {
-      setSaveError(
+      notifyOperationFailure(
+        setSnackbarValue,
+        'components/Face3UnlockClipSetting.save',
         t(res?.message === 'no_permission' ? 'face3.unlockClip.noPermission' : 'face3.unlockClip.saveFailed')
       );
       return;
@@ -276,19 +274,19 @@ export default function Face3UnlockClipSetting({ deviceUUID }) {
         </ListItem>
       </SettingsGroup>
 
-      <Dialog
+      <Sheet
         open={open}
+        title={t('face3.unlockClip.title')}
+        busy={saving}
+        canConfirm={!!picked && picked !== current.welcomeVid}
+        /* 预览区 600px（电脑上按门铃屏幕 1:1 显示）+ 左右各 16px 内边距；横向时再加右栏片库 */
+        maxWidth={wide ? SCREEN_W + COLUMN_GAP + LIST_W + 32 : SCREEN_W + 32}
         onClose={close}
-        fullWidth
-        maxWidth={false}
-        /* 预览区 600px（电脑上按门铃屏幕 1:1 显示）+ 左右各 24px 内边距；横向时再加右栏片库 */
-        PaperProps={{ sx: { maxWidth: wide ? SCREEN_W + COLUMN_GAP + LIST_W + 48 : SCREEN_W + 48 } }}
-        aria-label={t('face3.unlockClip.title')}
+        onConfirm={save}
       >
-        <DialogContent
+        <Box
           ref={contentRef}
           sx={{
-            pb: 1,
             display: 'flex',
             flexDirection: { xs: 'column', md: 'row' },
             gap: { md: `${COLUMN_GAP}px` },
@@ -338,8 +336,8 @@ export default function Face3UnlockClipSetting({ deviceUUID }) {
             <Typography sx={{ textAlign: 'center', color: 'text.secondary', fontSize: 13, minHeight: 20 }}>
               {descOf(picked)}
             </Typography>
-            <Typography sx={{ mt: 1, color: saveError ? 'error.main' : 'text.secondary', fontSize: 12 }}>
-              {saveError || t('face3.unlockClip.syncHint')}
+            <Typography sx={{ mt: 1, color: 'text.secondary', fontSize: 12 }}>
+              {t('face3.unlockClip.syncHint')}
             </Typography>
           </Box>
 
@@ -434,21 +432,8 @@ export default function Face3UnlockClipSetting({ deviceUUID }) {
               )}
             </Box>
           </Box>
-        </DialogContent>
-        <DialogActions sx={{ pt: 0 }}>
-          <Button size="small" onClick={close}>
-            {t('face3.unlockClip.cancel')}
-          </Button>
-          <Button
-            size="small"
-            variant="contained"
-            onClick={save}
-            disabled={saving || !picked || picked === current.welcomeVid}
-          >
-            {t('face3.unlockClip.save')}
-          </Button>
-        </DialogActions>
-      </Dialog>
+        </Box>
+      </Sheet>
     </>
   );
 }

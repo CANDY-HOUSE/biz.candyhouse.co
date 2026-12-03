@@ -4,6 +4,8 @@ import { deviceService, isAppHome } from '@/services/deviceService';
 import { rememberBleSnapshot } from '@/services/bleSnapshot';
 import { biz3utils } from '@/utils/biz3utils.js';
 import { useAppOnlyNotice, useBleSnapshot } from './useBleSnapshot';
+import { useFailureToast } from './useFailureToast';
+import { failureReason } from '@/services/operationFailure';
 
 // Settings come from BLE snapshots. Firmware version is read separately after DFU.
 export function useAppLockSettings(deviceUUID) {
@@ -15,6 +17,7 @@ export function useAppLockSettings(deviceUUID) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   const [readFailed, setReadFailed] = useState(false);
+  useFailureToast(error, 'hooks/useAppLockSettings.command');
   const [refresh, setRefresh] = useState(0);
   const pending = useRef(false);
   const { gManageDevice } = useContext(GlobalStateContext);
@@ -68,8 +71,8 @@ export function useAppLockSettings(deviceUUID) {
         rememberBleSnapshot(deviceUUID, 'settings', data);
       }
       return data || {};
-    } catch (_) {
-      setError(true);
+    } catch (e) {
+      setError(failureReason(e));
       return null;
     } finally {
       pending.current = false;
@@ -85,7 +88,6 @@ export function useAppLockSettings(deviceUUID) {
       },
       connected: true,
       busy: false,
-      error: false,
       readFailed: false,
       readOnly: true,
       command: async () => {
@@ -95,5 +97,5 @@ export function useAppLockSettings(deviceUUID) {
       retryRead: () => {},
     };
   }
-  return { settings, connected, busy, error, readFailed, command, retryRead: () => setRefresh((n) => n + 1) };
+  return { settings, connected, busy, readFailed, command, retryRead: () => setRefresh((n) => n + 1) };
 }

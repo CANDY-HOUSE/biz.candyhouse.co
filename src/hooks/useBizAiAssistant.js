@@ -101,7 +101,7 @@ export default function useBizAiAssistant() {
     back: t('aiAssistant.history.back'),
     loading: t('aiAssistant.history.loading'),
     loadFailed: t('aiAssistant.history.loadFailed'),
-    retry: t('aiAssistant.history.retry'),
+    retry: t('bizui.common.retry'),
     channelsEmpty: t('aiAssistant.history.channelsEmpty'),
     historyEmpty: t('aiAssistant.history.historyEmpty'),
     readOnly: t('aiAssistant.history.readOnly'),

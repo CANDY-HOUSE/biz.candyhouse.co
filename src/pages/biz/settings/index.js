@@ -15,18 +15,16 @@ import { useNavigate } from 'react-router-dom';
 import LanguageMenu from '@/components/LanguageMenu';
 import { followsSystemLanguage } from '@/i18n';
 import { PcPage, PcRow, PcSection } from '@/components/PcGrouped';
-import { logOperationFailure } from '@/services/operationFailure';
+import { notifyOperationFailure } from '@/services/operationFailure';
 import { ios } from '@/theme/appHomeStyle';
 import { setAppearance, useAppearance } from '@/theme/appearance';
 import { iosSwitchSx } from '@/components/SettingsGroup';
 
 const DeleteConfirm = ({ t, onCancel, onConfirm }) => {
   const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState('');
   return (
     <Box>
       <Typography sx={{ mt: '8px', lineHeight: 1.6 }}>{t('setting.deleteOrgConfirm')}</Typography>
-      {error && <Typography sx={{ mt: '8px', lineHeight: 1.6, color: 'error.main' }}>{error}</Typography>}
       <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: '16px' }}>
         <Button size="small" disabled={isLoading} onClick={onCancel}>
           {t('setting.cancel')}
@@ -40,11 +38,7 @@ const DeleteConfirm = ({ t, onCancel, onConfirm }) => {
           sx={{ ml: '8px' }}
           onClick={() => {
             setIsLoading(true);
-            setError('');
-            onConfirm((message) => {
-              setIsLoading(false);
-              setError(message || '');
-            });
+            onConfirm(() => setIsLoading(false));
           }}
         >
           {t('setting.delete')}
@@ -122,9 +116,9 @@ export default function Settings() {
         onConfirm={(done) => {
           gStripe.deleteCompany((res) => {
             if (!res.success) {
-              logOperationFailure('pages/biz/settings/index.confirmDelete');
-              // Error toasts are log-only, so the reason the server refused is shown inside the dialog.
-              done(
+              notifyOperationFailure(
+                setSnackbarValue,
+                'pages/biz/settings/index.confirmDelete',
                 t(
                   res.code === 400
                     ? 'setting.deleteOrgDowngrade'
@@ -133,6 +127,7 @@ export default function Settings() {
                       : 'setting.deleteOrgFailed'
                 )
               );
+              done();
               return;
             }
             done();

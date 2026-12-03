@@ -136,13 +136,7 @@ const Hub3ProDiagDetail = () => {
         </List>
       )}
 
-      <LogFooter
-        loading={loading}
-        error={error}
-        hasItems={items.length > 0}
-        lastKey={lastKey}
-        onLoadMore={() => load(lastKey)}
-      />
+      <LogFooter loading={loading} lastKey={lastKey} onLoadMore={() => load(lastKey)} />
     </Box>
   );
 };

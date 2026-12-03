@@ -1,7 +1,7 @@
 import React, { useState, forwardRef, useImperativeHandle } from 'react';
-import { Fab, Dialog, IconButton, Box } from '@mui/material';
+import { Fab } from '@mui/material';
+import { Sheet } from '@/components/Sheet';
 import AddIcon from '@mui/icons-material/Add';
-import CloseIcon from '@mui/icons-material/Close';
 
 const SesameFloatingAdd = forwardRef(({ children, popupComponent, isMobile = false, onClose, fabSx }, ref) => {
   const [open, setOpen] = useState(false);
@@ -48,36 +48,9 @@ const SesameFloatingAdd = forwardRef(({ children, popupComponent, isMobile = fal
         </Fab>
       )}
       {popupComponent && (
-        <Dialog
-          open={open}
-          onClose={handleClose}
-          PaperProps={{
-            sx: {
-              minWidth: isMobile ? '280px' : '60%',
-              width: '90%',
-              maxHeight: '65%',
-              bgcolor: 'background.paper',
-              borderRadius: '5px',
-              padding: 0,
-              overflow: 'auto',
-            },
-          }}
-        >
-          <Box sx={{ position: 'relative', p: 2 }}>
-            <IconButton
-              onClick={handleClose}
-              sx={{
-                position: 'absolute',
-                right: 0,
-                top: 0,
-                zIndex: 1,
-              }}
-            >
-              <CloseIcon />
-            </IconButton>
-            {popupComponent}
-          </Box>
-        </Dialog>
+        <Sheet open={open} maxWidth="md" onClose={handleClose}>
+          {popupComponent}
+        </Sheet>
       )}
     </>
   );

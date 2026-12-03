@@ -1,12 +1,7 @@
 import React, { useEffect, useState } from 'react';
+import DisclosureChevron from './DisclosureChevron';
 import { Box, Collapse, Divider, ListItem, ListItemText, Typography } from '@mui/material';
-import {
-  ExpandLess,
-  ExpandMore,
-  RadioButtonChecked,
-  RadioButtonUnchecked,
-  WarningAmberRounded,
-} from '@mui/icons-material';
+import { RadioButtonChecked, RadioButtonUnchecked, WarningAmberRounded } from '@mui/icons-material';
 import { useTranslation } from 'react-i18next';
 
 // 仅 Hub3 Pro：网络掉线次数（展开显示各网络 1 小时内掉线次数）/ 接入方式。
@@ -136,7 +131,7 @@ const Hub3ProNetworkSwitch = ({ info, connectivity = {}, onSetAccessMode }) => {
         <Typography sx={unstableLinks.length ? warnColor : valueColor}>
           {data ? k('SwitchesIn1h', { n: totalDrops }) : '—'}
         </Typography>
-        {dropOpen ? <ExpandLess sx={valueColor} /> : <ExpandMore sx={valueColor} />}
+        <DisclosureChevron open={dropOpen} />
       </ListItem>
       <Collapse in={dropOpen} timeout="auto" unmountOnExit>
         <Box sx={{ px: 2, pb: 1.5 }}>
@@ -177,7 +172,7 @@ const Hub3ProNetworkSwitch = ({ info, connectivity = {}, onSetAccessMode }) => {
       <ListItem onClick={() => setModeOpen((v) => !v)} sx={{ cursor: 'pointer' }}>
         <ListItemText primary={k('AccessMode')} />
         <Typography sx={valueColor}>{modeLabel}</Typography>
-        {modeOpen ? <ExpandLess sx={valueColor} /> : <ExpandMore sx={valueColor} />}
+        <DisclosureChevron open={modeOpen} />
       </ListItem>
       <Collapse in={modeOpen} timeout="auto" unmountOnExit>
         <Box sx={{ px: 2, pb: 1.5 }}>

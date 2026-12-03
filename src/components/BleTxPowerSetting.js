@@ -6,6 +6,7 @@ import { useAppOnlyNotice, useBleSnapshot } from '@/hooks/useBleSnapshot';
 import { lockSettingsInteraction } from './lockSettingsInteraction';
 import SettingsGroup from './SettingsGroup';
 import SliderSetting from './SliderSetting';
+import { useOperationFailed } from '@/hooks/useFailureToast';
 
 const MIN_DBM = -4;
 const MAX_DBM = 20;
@@ -16,6 +17,7 @@ const MAX_DBM = 20;
 export default function BleTxPowerSetting({ deviceUUID, settingsAction = 'lockSettings' }) {
   const { t } = useTranslation();
   const { setSnackbarValue } = useContext(GlobalStateContext);
+  const operationFailed = useOperationFailed();
   const devices = useSyncExternalStore(deviceService.subscribe, deviceService.getSnapshot);
   const native = devices[deviceUUID.toUpperCase()];
   const cloud = useBleSnapshot(deviceUUID);
@@ -26,14 +28,7 @@ export default function BleTxPowerSetting({ deviceUUID, settingsAction = 'lockSe
   useEffect(() => {
     setPower(txPower ?? MIN_DBM);
   }, [deviceUUID, txPower]);
-  const error = () =>
-    setSnackbarValue({
-      logScope: 'components/BleTxPowerSetting.error',
-      logReason: 'lockSettings.failed',
-      open: true,
-      msg: t('lockSettings.failed'),
-      severity: 'error',
-    });
+  const error = (e) => operationFailed('components/BleTxPowerSetting.error', e);
   return (
     <SettingsGroup footer={t('lockExtras.txPowerHint')} sx={lockSettingsInteraction} cardSx={{ overflow: 'visible' }}>
       <SliderSetting

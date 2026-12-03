@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import {
-  Alert,
   Button,
   Divider,
   ListItem,
@@ -28,7 +27,7 @@ export default function AppLockSettings({ deviceUUID, deviceModel }) {
   const { t } = useTranslation();
   const navigate = useSettingsNavigate();
   const location = useLocation();
-  const { settings, connected, busy, error, readFailed, readOnly, retryRead, command } = useAppLockSettings(deviceUUID);
+  const { settings, connected, busy, readFailed, readOnly, retryRead, command } = useAppLockSettings(deviceUUID);
   const [sensorOpen, setSensorOpen] = useState(false);
   const [autoOpen, setAutoOpen] = useState(false);
   const [enabling, setEnabling] = useState(false);
@@ -61,7 +60,6 @@ export default function AppLockSettings({ deviceUUID, deviceModel }) {
   const autoEnabled = enabling || settings.autoLockSeconds > 0;
   return (
     <Box sx={lockSettingsInteraction}>
-      {error && <Alert severity="error">{t('lockSettings.failed')}</Alert>}
       <ListItemButton onClick={() => navigate({ pathname: PATHS.deviceSetting.angle, search: location.search })}>
         <ListItemText primary={t('pages.sesameAccessControlDevice.index.SetAngle')} />
         <SvgIcon component={SvgArrow} />
@@ -97,7 +95,7 @@ export default function AppLockSettings({ deviceUUID, deviceModel }) {
       <ListItem>
         <ListItemText primary={t('pages.sesameAccessControlDevice.index.AutoLockCountdown')} />
         {readFailed && settings.autoLockSeconds === undefined && (
-          <Button onClick={retryRead}>{t('lockSettings.retry')}</Button>
+          <Button onClick={retryRead}>{t('bizui.common.retry')}</Button>
         )}
         {settings.autoLockSeconds > 0 && (
           <Button

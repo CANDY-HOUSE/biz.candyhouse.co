@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Box, Button, ButtonBase, CircularProgress, Typography } from '@mui/material';
+import { Box, Button, ButtonBase, CircularProgress, Typography } from '@mui/material';
 import DirectionsWalkRoundedIcon from '@mui/icons-material/DirectionsWalkRounded';
 import NotificationsActiveRoundedIcon from '@mui/icons-material/NotificationsActiveRounded';
 import KeyRoundedIcon from '@mui/icons-material/KeyRounded';
@@ -7,6 +7,7 @@ import VideocamRoundedIcon from '@mui/icons-material/VideocamRounded';
 import { useTranslation } from 'react-i18next';
 import { ReactComponent as VisionIcon } from '@assets/svg/vision.svg';
 import { ios } from '@/theme/appHomeStyle';
+import { useFailureToast } from '@/hooks/useFailureToast';
 
 export const recordingTime = (item) => Number(item.startTs) * 1000;
 
@@ -194,17 +195,11 @@ export default function Face3EventRecordings({ device, listRecordings, selectedR
     return () => observer.disconnect();
   }, [next, load]);
 
+  useFailureToast(!!listError, 'components/Face3EventRecordings.list', listError ? t(listError) : undefined);
+
   return (
     <Box component="section" aria-labelledby={titleId}>
-      {listError && (
-        <Alert
-          severity="error"
-          sx={{ mb: 1 }}
-          action={<Button onClick={() => load(requestRef.current.failedBefore)}>{t('face3.retry')}</Button>}
-        >
-          {t(listError)}
-        </Alert>
-      )}
+      {listError && <Button onClick={() => load(requestRef.current.failedBefore)}>{t('bizui.common.retry')}</Button>}
 
       <Box sx={{ position: 'relative' }}>
         {/* 小标题不单独占一行：压在录像带左上角，与日期同一行。带底色，日期滚到它下面时被它盖住 */}

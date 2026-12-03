@@ -15,7 +15,6 @@
       "back": "戻る",
       "loading": "読み込み中",
       "loadFailed": "読み込めませんでした。",
-      "retry": "再試行",
       "channelsEmpty": "まだ会話の履歴がありません。",
       "historyEmpty": "この会話にはメッセージがありません。",
       "readOnly": "閲覧のみ。続きはそれぞれのアプリでどうぞ。",

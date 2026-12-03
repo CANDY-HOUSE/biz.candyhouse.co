@@ -1,19 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import {
-  Box,
-  Button,
-  CircularProgress,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogContentText,
-  DialogTitle,
-  Typography,
-  useMediaQuery,
-} from '@mui/material';
+import { Sheet, SheetText } from '@/components/Sheet';
+import { Box, Button, CircularProgress, Typography, useMediaQuery } from '@mui/material';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import { useTranslation } from 'react-i18next';
-import { logOperationFailure } from '@/services/operationFailure';
+import { notifyOperationFailure, withFailureReason } from '@/services/operationFailure';
 import Face3Frame from './Face3Frame';
 import Face3RecordingPlayer from './Face3RecordingPlayer';
 import { Face3FrameClose, Face3RecordingTools } from './Face3Toolbar';
@@ -111,13 +101,14 @@ function Face3DevicePanel({ deviceUUID: rawDeviceUUID, deviceName = '', keyLevel
     playback.play(item);
   };
 
-  /* 放录像时画面右侧的下载、删除。
-     拍照、录制的失败提示同理：全局提示条不显示 error 级，用 warning 并另记诊断日志。 */
+  /* 放录像时画面右侧的下载、删除。失败的提示里带上底层原因 */
   const notify = (severity, key) => setSnackbarValue({ open: true, severity, msg: t(key) });
-  const notifyFailure = (action, reason, key) => {
-    logOperationFailure(`components/vision/Face3DevicePanel.${action}`, reason);
-    notify('warning', key);
-  };
+  const notifyFailure = (action, reason, key) =>
+    notifyOperationFailure(
+      setSnackbarValue,
+      `components/vision/Face3DevicePanel.${action}`,
+      withFailureReason(t(key), reason)
+    );
   /* 访客（keyLevel 2）只能看不能删；拿不到级别时交给云端判断 */
   const canDelete = keyLevel === undefined || keyLevel === null || keyLevel === '' || Number(keyLevel) <= 1;
   const [downloading, setDownloading] = useState(false);
@@ -220,7 +211,7 @@ function Face3DevicePanel({ deviceUUID: rawDeviceUUID, deviceName = '', keyLevel
                 onClick={() => playback.play(playback.selected)}
                 sx={{ color: 'white', borderColor: 'rgba(255,255,255,0.5)' }}
               >
-                {t('face3.retry')}
+                {t('bizui.common.retry')}
               </Button>
             </>
           ) : (
@@ -284,24 +275,21 @@ function Face3DevicePanel({ deviceUUID: rawDeviceUUID, deviceName = '', keyLevel
       </Box>
 
       {/* 删除录像前确认：删了云端就没有了 */}
-      <Dialog open={deleteStep !== null} onClose={() => !deleting && setDeleteStep(null)} maxWidth="xs" fullWidth>
-        <DialogTitle>{t('face3.recordings.deleteConfirmTitle')}</DialogTitle>
-        <DialogContent>
-          <DialogContentText>
-            {playback.selected ? recordingLabel(playback.selected) : ''}
-            {' · '}
-            {t('face3.recordings.deleteConfirmText')}
-          </DialogContentText>
-        </DialogContent>
-        <DialogActions>
-          <Button disabled={deleting} onClick={() => setDeleteStep(null)}>
-            {t('face3.cancel')}
-          </Button>
-          <Button color="error" variant="contained" disableElevation disabled={deleting} onClick={deleteRecording}>
-            {deleting ? <CircularProgress size={18} color="inherit" /> : t('face3.recordings.delete')}
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <Sheet
+        open={deleteStep !== null}
+        title={t('face3.recordings.deleteConfirmTitle')}
+        busy={deleting}
+        danger
+        confirmLabel={t('face3.recordings.delete')}
+        onClose={() => setDeleteStep(null)}
+        onConfirm={deleteRecording}
+      >
+        <SheetText>
+          {playback.selected ? recordingLabel(playback.selected) : ''}
+          {' · '}
+          {t('face3.recordings.deleteConfirmText')}
+        </SheetText>
+      </Sheet>
     </Box>
   );
 }

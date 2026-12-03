@@ -1,13 +1,13 @@
-import { useTranslation } from 'react-i18next';
 import { useContext, useEffect, useRef, useSyncExternalStore } from 'react';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
 import { deviceService, isAppHome } from '@/services/deviceService';
 import { botScriptRows, initializeBotScripts, isScriptBotModel, saveBotScript } from '@/services/botScripts';
 import { useAppOnlyNotice, useBleSnapshot } from './useBleSnapshot';
+import { useOperationFailed } from '@/hooks/useFailureToast';
 
 export function useBotScripts(deviceUUID, model, localOnly = false, settingsPage = false) {
-  const { t } = useTranslation();
-  const { gManageDevice, setSnackbarValue } = useContext(GlobalStateContext);
+  const { gManageDevice } = useContext(GlobalStateContext);
+  const operationFailed = useOperationFailed();
   const devices = useSyncExternalStore(deviceService.subscribe, deviceService.getSnapshot);
   const native = devices[deviceUUID.toUpperCase()];
   const device = gManageDevice?.companyDevices.find(
@@ -38,15 +38,8 @@ export function useBotScripts(deviceUUID, model, localOnly = false, settingsPage
       .then((rows) => {
         if (active) update(rows);
       })
-      .catch(() => {
-        if (active)
-          setSnackbarValue({
-            logScope: 'hooks/useBotScripts',
-            logReason: 'lockSettings.failed',
-            open: true,
-            msg: t('lockSettings.failed'),
-            severity: 'error',
-          });
+      .catch((e) => {
+        if (active) operationFailed('hooks/useBotScripts', e);
       });
     return () => {
       active = false;

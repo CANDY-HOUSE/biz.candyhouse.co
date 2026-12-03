@@ -156,7 +156,7 @@ export default function Face3RecordingPlayer({ media, durationMs, label, onRetry
         <Alert
           severity="warning"
           sx={{ position: 'absolute', top: 40, left: 8, right: 8 }}
-          action={<Button onClick={onRetry}>{t('face3.retry')}</Button>}
+          action={<Button onClick={onRetry}>{t('bizui.common.retry')}</Button>}
         >
           {t('face3.recordings.seekStalled')}
         </Alert>
@@ -229,7 +229,7 @@ export default function Face3RecordingPlayer({ media, durationMs, label, onRetry
             onClick={onRetry}
             sx={{ color: 'white', borderColor: 'rgba(255,255,255,0.5)' }}
           >
-            {t('face3.retry')}
+            {t('bizui.common.retry')}
           </Button>
         </Box>
       )}

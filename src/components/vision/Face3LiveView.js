@@ -20,7 +20,7 @@ import {
   saveMedia,
 } from './face3Utils';
 import { Face3FrameClose, Face3LiveTools, RecordingClock, frameButtonSx, guardPress } from './Face3Toolbar';
-import { logOperationFailure } from '@/services/operationFailure';
+import { logOperationFailure, notifyOperationFailure, withFailureReason } from '@/services/operationFailure';
 import { Face3AiChatPortal } from './Face3AiChat';
 import { FRAME_ROW } from './face3Pro';
 import { useFace3AiChat } from './useFace3AiChat';
@@ -162,12 +162,13 @@ function Face3LiveView({
   /* 拍照：截门口画面当前这一帧（原始分辨率），白光闪一下，再按环境保存（见 face3Utils） */
   const [snapshotBusy, setSnapshotBusy] = useState(false);
   const notify = (severity, key) => setSnackbarValue({ open: true, severity, msg: t(key) });
-  /* 全局提示条不显示 error 级（只记日志，见 services/operationFailure）。拍照、录制是用户刚按的，
-     失败要让人看到：用 warning 提示，另记一条带原因的诊断日志 */
-  const notifyFailure = (action, reason, key) => {
-    logOperationFailure(`components/vision/Face3LiveView.${action}`, reason);
-    notify('warning', key);
-  };
+  /* 拍照、录制失败：提示里带上底层原因 */
+  const notifyFailure = (action, reason, key) =>
+    notifyOperationFailure(
+      setSnackbarValue,
+      `components/vision/Face3LiveView.${action}`,
+      withFailureReason(t(key), reason)
+    );
   const mediaName = device?.deviceName || device?.deviceUUID;
   const takeSnapshot = async () => {
     if (snapshotBusy) return;
@@ -1271,7 +1272,7 @@ function Face3LiveView({
                 onClick={retry}
                 sx={{ color: 'white', borderColor: 'rgba(255,255,255,0.5)' }}
               >
-                {t('face3.retry')}
+                {t('bizui.common.retry')}
               </Button>
             </>
           ) : (

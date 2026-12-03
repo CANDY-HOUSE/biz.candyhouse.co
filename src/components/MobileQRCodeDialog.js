@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { Box, Dialog, ListItem, ListItemText, Switch, Typography } from '@mui/material';
+import { Box, ListItem, ListItemText, Switch, Typography } from '@mui/material';
 import VerifiedUserIcon from '@mui/icons-material/VerifiedUser';
 import { useTranslation } from 'react-i18next';
 import siteIcon from '@assets/site-icon.png';
-import { hairline, ios } from '@/theme/appHomeStyle';
+import { ios } from '@/theme/appHomeStyle';
 import { groupCardSx, groupedRowsSx, rowSeparatorSx } from './SettingsGroup';
+import { Sheet } from './Sheet';
 
 /* 屏幕再窄二维码也不超出去；Face3 的摄像头无法调焦，小了扫码困难，所以给到这么大 */
 const QR_SIZE = { xs: 'min(320px, calc(100vw - 96px))', md: 380 };
@@ -14,8 +15,8 @@ const noSelect = { pointerEvents: 'none', userSelect: 'none', WebkitUserSelect: 
  * 一张二维码，全项目同一个样子：名称、白底圆角卡片里的二维码（正中是 logo）、两行说明，下面一组设置行。
  * 钥匙分享（整页）、成员列表里的访客钥匙、Hub 的 Matter 配对码、「把我加到联系人」都用它。
  *
- * fullScreen：铺在页面里（分组背景）；否则是居中的弹窗
- * userName：最上面的名称；title / subtitle：二维码下面的两行说明（都有默认值；title 不要再重复名称）
+ * fullScreen：铺在页面里（分组背景），名称写在二维码上面；否则是全项目同一种弹窗（Sheet），名称是弹窗的标题
+ * userName：名称；title / subtitle：二维码下面的两行说明（都有默认值；title 不要再重复名称）
  * onEncryptChange：给了就多一行「加密，10 分钟内有效」的开关（默认开）
  * children：加在那一组设置行最前面的行（如钥匙分享页的「角色与权限」）
  */
@@ -36,10 +37,12 @@ const MobileQRCodeDialog = ({
   subtitle = subtitle || t('pages.sesameAccessControlDevice.index.AddDeviceKeyByScanHint');
 
   const content = (
-    <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', px: '16px', textAlign: 'center' }}>
-      <Typography sx={{ mb: '20px', fontSize: 22, fontWeight: 700, lineHeight: '28px', color: ios.label }}>
-        {userName}
-      </Typography>
+    <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' }}>
+      {fullScreen && (
+        <Typography sx={{ mb: '20px', fontSize: 22, fontWeight: 700, lineHeight: '28px', color: ios.label }}>
+          {userName}
+        </Typography>
+      )}
       {/* 二维码要白底才扫得出来：深色外观下这张卡片也是白的 */}
       <Box
         sx={{
@@ -126,29 +129,13 @@ const MobileQRCodeDialog = ({
     </Box>
   );
 
-  if (fullScreen) return <Box sx={{ width: '100%', maxWidth: 560, mx: 'auto', pt: '8px', pb: '32px' }}>{content}</Box>;
+  if (fullScreen)
+    return <Box sx={{ width: '100%', maxWidth: 560, mx: 'auto', px: '16px', pt: '8px', pb: '32px' }}>{content}</Box>;
 
   return (
-    <Dialog
-      open={Boolean(open)}
-      onClose={onClose}
-      maxWidth="sm"
-      PaperProps={{
-        sx: {
-          m: '16px',
-          py: '28px',
-          borderRadius: ios.cardRadius,
-          bgcolor: ios.background,
-          backgroundImage: 'none',
-          /* 深色外观下底色与遮罩都是黑的，描一圈细线才看得出弹窗的边 */
-          border: hairline,
-          maxHeight: 'calc(100dvh - 32px)',
-          overflowY: 'auto',
-        },
-      }}
-    >
+    <Sheet open={Boolean(open)} title={userName} maxWidth="sm" onClose={onClose}>
       {content}
-    </Dialog>
+    </Sheet>
   );
 };
 

@@ -5,7 +5,7 @@ import { useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import BackButton from '@/components/BackButton';
 import useAppLayer from '@/hooks/useAppLayer';
-import { ios } from '@/theme/appHomeStyle';
+import { circleButtonSx, ios } from '@/theme/appHomeStyle';
 import { appRouteInfo, appTabHeaderSx, appTabTopBarHeight, appTopBarHeight } from '@/services/appNavigation';
 import { ContactIcon, CubeIcon, ScanIcon } from './appIcons';
 import { PATHS } from '@/routes/manifest';
@@ -101,21 +101,9 @@ export default function AppTopBar() {
           disableRipple
           aria-label={t('appHome.addNewDevice')}
           onClick={() => setMenuOpen(true)}
-          sx={{
-            position: 'absolute',
-            right: 16,
-            top: 8,
-            width: 36,
-            height: 36,
-            borderRadius: '50%',
-            bgcolor: ios.elevated,
-            color: ios.label,
-            boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
-            transition: `transform 0.2s ${ios.spring}`,
-            '&:active': { transform: 'scale(0.9)' },
-          }}
+          sx={{ ...circleButtonSx, position: 'absolute', right: 16, top: 8 }}
         >
-          <AddIcon sx={{ fontSize: 24 }} />
+          <AddIcon />
         </ButtonBase>
       )}
       <Popover

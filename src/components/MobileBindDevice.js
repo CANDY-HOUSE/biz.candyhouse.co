@@ -1,5 +1,6 @@
+import ActionMenu, { ActionMenuItem } from './ActionMenu';
 import React, { useContext, useEffect, useMemo, useState } from 'react';
-import { Box, Typography, Divider, List, ListItem, ListItemText, ListItemIcon, Drawer } from '@mui/material';
+import { Box, Typography, Divider, List, ListItem, ListItemText, ListItemIcon } from '@mui/material';
 import { MoreHoriz, Add as AddIcon } from '@mui/icons-material';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
 import { useTranslation } from 'react-i18next';
@@ -180,42 +181,24 @@ const MobileBindDevice = ({ device: currentDevice, editable = true }) => {
           </>
         )}
       </List>
-      <Drawer
-        anchor="bottom"
+      <ActionMenu
         open={drawerOpen}
+        title={selectedDevice?.deviceName || selectedDevice?.deviceUUID}
         onClose={() => setDrawerOpen(false)}
-        PaperProps={{
-          sx: {
-            borderTopLeftRadius: '16px',
-            borderTopRightRadius: '16px',
-            maxHeight: '50vh',
-          },
-        }}
       >
-        <Box sx={{ width: '100%', '& .MuiListItem-root': { justifyContent: 'center' } }}>
-          <List>
-            <ListItem>
-              <Typography sx={{ color: 'info.light', ...singleLineTextSx }}>
-                {selectedDevice?.deviceName || selectedDevice?.deviceUUID}
-              </Typography>
-            </ListItem>
-            <ListItem onClick={() => handleOSUpdateClick(selectedDevice)}>
-              <Typography>{t('pages.sesameAccessControlDevice.index.OSUpdate')}</Typography>
-            </ListItem>
-            <ListItem
-              onClick={() => {
-                setDrawerOpen(false);
-                onDelSesameButtonClickHandler(selectedDevice);
-              }}
-            >
-              <Typography color="error.main">{t('pages.ir.remote.delete')}</Typography>
-            </ListItem>
-            <ListItem onClick={() => setDrawerOpen(false)}>
-              <Typography>{t('deviceMember.opt.cancel')}</Typography>
-            </ListItem>
-          </List>
-        </Box>
-      </Drawer>
+        <ActionMenuItem onClick={() => handleOSUpdateClick(selectedDevice)}>
+          {t('pages.sesameAccessControlDevice.index.OSUpdate')}
+        </ActionMenuItem>
+        <ActionMenuItem
+          danger
+          onClick={() => {
+            setDrawerOpen(false);
+            onDelSesameButtonClickHandler(selectedDevice);
+          }}
+        >
+          {t('pages.ir.remote.delete')}
+        </ActionMenuItem>
+      </ActionMenu>
     </Box>
   );
 };

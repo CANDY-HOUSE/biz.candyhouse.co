@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Button, Dialog, DialogActions, DialogContent, DialogTitle, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { onNativeEvent, requestNative } from '@/services/appBridge';
+import { Sheet, SheetText } from './Sheet';
 
 // Amplify build variable; set to 'off' and redeploy to skip the disclosure.
 const disclosureEnabled = process.env.REACT_APP_LOCATION_DISCLOSURE !== 'off';
@@ -27,17 +27,15 @@ export default function AppLocationDisclosure() {
   };
 
   return (
-    <Dialog open={open}>
-      <DialogTitle sx={{ color: 'text.primary', fontWeight: 'bold', fontSize: 20 }}>
-        {t('locationDisclosure.title')}
-      </DialogTitle>
-      <DialogContent>
-        <Typography>{t('locationDisclosure.message')}</Typography>
-      </DialogContent>
-      <DialogActions>
-        <Button onClick={() => answer(false)}>{t('deviceMember.opt.cancel')}</Button>
-        <Button onClick={() => answer(true)}>{t('locationDisclosure.continue')}</Button>
-      </DialogActions>
-    </Dialog>
+    <Sheet
+      open={open}
+      title={t('locationDisclosure.title')}
+      confirmLabel={t('locationDisclosure.continue')}
+      dismissable={false}
+      onClose={() => answer(false)}
+      onConfirm={() => answer(true)}
+    >
+      <SheetText>{t('locationDisclosure.message')}</SheetText>
+    </Sheet>
   );
 }

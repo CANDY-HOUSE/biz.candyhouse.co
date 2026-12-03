@@ -49,7 +49,6 @@
       "cancelSeek": "取消定位",
       "seekStalled": "目標片段載入暫無進度，請重試或取消定位。"
     },
-    "retry": "重試",
     "errInvalidQr": "QR Code 無法識別，請確認掃的是 Face3 裝置上顯示的碼",
     "errNotAuthenticated": "請先登入後再掃碼綁定",
     "errTimeout": "網路沒有回應，請檢查網路後重試",
@@ -125,7 +124,6 @@
       "group": "歡迎回家",
       "title": "辨識成功動畫",
       "unavailable": "未取得",
-      "cancel": "取消",
       "save": "儲存",
       "defaultTag": "預設",
       "loadMore": "載入更多",

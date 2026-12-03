@@ -1,6 +1,7 @@
+import ActionMenu, { ActionMenuItem } from './ActionMenu';
 import BackButton from '@/components/BackButton';
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Box, Card, Typography, Switch, List, ListItem, ListItemText, Drawer, ListItemButton } from '@mui/material';
+import { Box, Card, Typography, Switch, List, ListItem, ListItemText } from '@mui/material';
 import { ACTION_TYPES } from '@constants/messageConstants';
 import { useWebSocket, sendMessage } from '@hooks/useWebSocket.ts';
 import MobileBatteryTrendChart from './MobileBatteryTrendChart';
@@ -184,27 +185,11 @@ const MobileBatteryChart = ({ deviceUUID: userDeviceUUID }) => {
           </List>
         )}
       </Card>
-      <Drawer anchor="bottom" open={menuState.open} variant="temporary" onClose={handleCloseMenu}>
-        <List sx={{ pb: 1, justifyContent: 'center' }} disablePadding>
-          <ListItem disablePadding>
-            <ListItemButton onClick={handleDeleteRecord}>
-              <ListItemText
-                primary={t('pages.ir.remote.delete')}
-                sx={{
-                  textAlign: 'center',
-                  color: 'error.main',
-                  fontWeight: 500,
-                }}
-              />
-            </ListItemButton>
-          </ListItem>
-          <ListItem disablePadding>
-            <ListItemButton onClick={handleCloseMenu}>
-              <ListItemText primary={t('pages.ir.remote.cancel')} sx={{ textAlign: 'center' }} />
-            </ListItemButton>
-          </ListItem>
-        </List>
-      </Drawer>
+      <ActionMenu open={menuState.open} onClose={handleCloseMenu}>
+        <ActionMenuItem danger onClick={handleDeleteRecord}>
+          {t('pages.ir.remote.delete')}
+        </ActionMenuItem>
+      </ActionMenu>
     </>
   );
 };

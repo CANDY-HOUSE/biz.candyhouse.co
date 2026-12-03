@@ -6,7 +6,6 @@
     "sendFailed": "发送失败",
     "connected": "已连接",
     "disconnected": "未连接",
-    "cancel": "取消",
     "unit": {
       "d": "{{n}}天",
       "h": "{{n}}小时",

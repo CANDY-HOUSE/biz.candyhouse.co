@@ -11,6 +11,7 @@ import { gUtils } from '@/utils/gUtils';
 import { biz3utils } from '@/utils/biz3utils';
 import LanguageMenu from '@/components/LanguageMenu';
 import { followsSystemLanguage } from '@/i18n';
+import { notifyOperationFailure } from '@/services/operationFailure';
 
 const LoginIndex = () => {
   const navigate = useNavigate();
@@ -27,10 +28,7 @@ const LoginIndex = () => {
   const redirectPath = searchParams.get('redirect') || '/';
   const loginBtn = useRef(null);
 
-  const notifyLoginFailure = (logScope, msgKey) => {
-    setSnackbarValue({ logScope, severity: 'error', open: true });
-    setSnackbarValue({ open: true, severity: 'warning', msg: t(msgKey) });
-  };
+  const notifyLoginFailure = (logScope, msgKey) => notifyOperationFailure(setSnackbarValue, logScope, t(msgKey));
 
   const handleAutoLogin = async () => {
     setMail(searchParams.get('email').trim());

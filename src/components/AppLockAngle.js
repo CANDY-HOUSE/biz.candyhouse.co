@@ -1,9 +1,10 @@
 import { useContext, useEffect, useRef, useState } from 'react';
-import { Alert, Box, Button, ButtonBase, Typography } from '@mui/material';
+import { Box, Button, ButtonBase, Typography } from '@mui/material';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
 import { deviceService, isAppHome } from '@/services/deviceService';
+import { useFailureToast } from '@/hooks/useFailureToast';
 import { useAppLockSettings } from '@/hooks/useAppLockSettings';
 import LockSettingWheel from './LockSettingWheel';
 import LockCalibrationGraphic from './LockCalibrationGraphic';
@@ -14,6 +15,7 @@ import locked from '@/assets/lock-settings/locked.svg';
 import unlocked from '@/assets/lock-settings/unlocked.svg';
 import { ios, hairline } from '@/theme/appHomeStyle';
 import { groupCardSx, groupLabelSx, settingsHeaderSx } from './SettingsGroup';
+import { failureReason } from '@/services/operationFailure';
 
 const rowSx = {
   width: '100%',
@@ -48,10 +50,11 @@ export function LockAngle({ deviceUUID, onBack, embedded = false }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { gManageDevice, setSnackbarValue } = useContext(GlobalStateContext);
-  const { settings, connected, busy, error, readOnly, command } = useAppLockSettings(deviceUUID);
+  const { settings, connected, busy, readOnly, command } = useAppLockSettings(deviceUUID);
   const [frequencyOpen, setFrequencyOpen] = useState(false);
   const [pendingModel, setPendingModel] = useState(null);
   const [syncFailed, setSyncFailed] = useState(false);
+  useFailureToast(syncFailed, 'components/AppLockAngle.syncModel');
   const [syncing, setSyncing] = useState(false);
   const hold = useRef(null);
   const longPressed = useRef(false);
@@ -70,6 +73,7 @@ export function LockAngle({ deviceUUID, onBack, embedded = false }) {
   const coming = () => setSnackbarValue({ open: true, msg: t('bizui.credential.comingSoon'), severity: 'info' });
   const syncModel = async (model) => {
     setSyncing(true);
+    setSyncFailed(false);
     try {
       const device = gManageDevice.companyDevices.find((d) => d.deviceUUID?.toUpperCase() === deviceUUID.toUpperCase());
       if (!device) throw new Error('Device unavailable');
@@ -82,8 +86,8 @@ export function LockAngle({ deviceUUID, onBack, embedded = false }) {
       gManageDevice.updateDeviceState(updated);
       setPendingModel(null);
       setSyncFailed(false);
-    } catch (_) {
-      setSyncFailed(true);
+    } catch (e) {
+      setSyncFailed(failureReason(e));
     } finally {
       setSyncing(false);
     }
@@ -162,15 +166,11 @@ export function LockAngle({ deviceUUID, onBack, embedded = false }) {
           {calibration('unlockPosition', t('lockSettings.setUnlocked'), unlocked)}
           {calibration('switchPoint', t('lockSettings.switchPoint'), null, settings.switchPoint !== undefined)}
         </Box>
-        {(error || syncFailed) && (
-          <Alert severity="error" sx={{ mx: '16px', mt: '12px', borderRadius: '12px' }}>
-            {t('lockSettings.failed')}
-            {pendingModel && (
-              <Button disabled={disabled} onClick={() => syncModel(pendingModel)}>
-                {t('lockSettings.retry')}
-              </Button>
-            )}
-          </Alert>
+        {/* 机型已写进设备、还没同步到云端：留一个重试 */}
+        {syncFailed && pendingModel && (
+          <Button disabled={disabled} onClick={() => syncModel(pendingModel)}>
+            {t('bizui.common.retry')}
+          </Button>
         )}
         <Box sx={{ height: 400 }} />
         <Typography sx={{ ...groupLabelSx, mx: '16px', pb: '6px' }}>{t('lockSettings.frequencyHint')}</Typography>

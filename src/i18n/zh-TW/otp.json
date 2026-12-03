@@ -1,50 +1,24 @@
 {
   "otp": {
-    "title": "一次性密碼",
-    "description": "透過雲端產生只能使用一次的 12 位數字密碼，無需藍牙連線。",
-    "issue": "產生一次性密碼",
-    "issued": "已產生的一次性密碼",
-    "defaultLabel": "一次性密碼",
-    "issuedAt": "產生時間：{{time}}",
-    "status": {
-      "unused": "有效",
-      "used": "已使用",
-      "expired": "已失效",
-      "revoked": "已失效"
-    },
-    "usedAt": "使用時間：{{time}}",
-    "reason": {
-      "expired": "已有更新的號碼被使用，超出有效範圍",
-      "revoked": "產生後裝置重新註冊過"
-    },
-    "statusNote": "狀態依雲端收到的開鎖歷史顯示。裝置離線期間的使用，要等歷史上傳後才會更新。",
-    "empty": "尚無產生紀錄",
+    "title": "只能用一次的一次性密碼\n（測試中，本月底開放使用）",
     "loadMore": "載入更多",
-    "retry": "點按重試",
     "label": "名稱",
-    "labelHint": "可留空，最多 64 個字元",
-    "count": "數量",
-    "countHint": "1～{{max}} 個",
-    "generate": "產生",
-    "cancel": "取消",
-    "done": "完成",
-    "copy": "複製",
-    "copyAll": "全部複製",
-    "copied": "已複製",
-    "copyFailed": "複製失敗",
-    "resultTitle": "已產生 {{n}} 個",
-    "usage": {
-      "title": "使用方式",
-      "enter": "在鍵盤上輸入 12 位數字後按 ✓（確認鍵）即可開鎖。",
-      "once": "每組號碼只能使用一次。",
-      "expire": "請在產生後盡快使用。之後若有 32 組以上較新的號碼被使用，較早的號碼會失效。"
-    },
     "error": {
       "forbidden": "沒有權限",
       "notRegistered": "裝置尚未註冊到雲端（找不到裝置金鑰）",
       "invalid": "輸入內容有誤",
       "timeout": "請求無回應，請在列表中確認是否已產生",
       "failed": "操作失敗，請稍後再試"
-    }
+    },
+    "refresh": "換一組新號碼",
+    "past": "過去的號碼",
+    "status": {
+      "used": "已使用",
+      "expired": "已失效"
+    },
+    "copy": "複製",
+    "copied": "已複製",
+    "copyFailed": "複製失敗",
+    "defaultLabel": "客"
   }
 }

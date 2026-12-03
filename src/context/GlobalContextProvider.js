@@ -67,15 +67,7 @@ const GlobalContextProvider = ({ children, location }) => {
     >
       {children}
       <GSnackbar value={gSnackbarValue} />
-      <CustomModal
-        open={customModalOpen}
-        onClose={(event, reason) => {
-          if (reason === 'backdropClick' && customModalKeep) {
-            return;
-          }
-          setCustomModalOpen(false);
-        }}
-      >
+      <CustomModal open={customModalOpen} keep={customModalKeep} onClose={() => setCustomModalOpen(false)}>
         <ThemeProvider theme={themeFor(appearance)}>{modalContent}</ThemeProvider>
       </CustomModal>
     </GlobalStateContext.Provider>

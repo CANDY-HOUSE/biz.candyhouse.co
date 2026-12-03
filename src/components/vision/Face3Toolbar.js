@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { Box, ButtonBase, IconButton, SvgIcon } from '@mui/material';
+import { Box, ButtonBase, IconButton } from '@mui/material';
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
 import PlayArrowRoundedIcon from '@mui/icons-material/PlayArrowRounded';
 import { useTranslation } from 'react-i18next';
 import { ios } from '@/theme/appHomeStyle';
+import LineIcon from '@/components/LineIcon';
 
 /**
  * 画面框上的各种按钮，以及它们用到的图标和录制计时。按"操作的是什么"放：
@@ -16,14 +17,6 @@ import { ios } from '@/theme/appHomeStyle';
 /* ── 图标 ──────────────────────────────────────────────────────────────────
  * 细线描边风格（圆角、无填充）。MUI 自带的 Outlined 图标镜头三角等部位仍是实心的，
  * 与设计参考不符，这里自绘。颜色跟随 currentColor（按下 / 开着时由外层变主题色）。 */
-export const LineIcon = ({ children, ...props }) => (
-  <SvgIcon viewBox="0 0 24 24" {...props}>
-    <g fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
-      {children}
-    </g>
-  </SvgIcon>
-);
-
 /** 拍照：相机 */
 const SnapshotLineIcon = () => (
   <LineIcon>

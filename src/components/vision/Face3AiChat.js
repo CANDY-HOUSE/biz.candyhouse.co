@@ -430,7 +430,7 @@ export default function Face3AiChat({
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexShrink: 0 }}>
               {t('face3.aiChat.historyFailed')}
               <Button size="small" onClick={history.retry} sx={{ minWidth: 0, px: 0.5, py: 0, fontSize: 12 }}>
-                {t('face3.retry')}
+                {t('bizui.common.retry')}
               </Button>
             </Box>
           )}

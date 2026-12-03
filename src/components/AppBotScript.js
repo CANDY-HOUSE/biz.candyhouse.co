@@ -3,20 +3,8 @@ import { DndContext, MouseSensor, TouchSensor, closestCenter, useSensor, useSens
 import { SortableContext, useSortable, arrayMove, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { restrictToVerticalAxis } from '@dnd-kit/modifiers';
 import { useEffect, useRef, useState } from 'react';
-import {
-  Alert,
-  Box,
-  Button,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  Drawer,
-  IconButton,
-  ListItem,
-  TextField,
-  Typography,
-} from '@mui/material';
-import { AddCircleOutline, DeleteOutline, RotateRight, RotateLeft, Stop, Pause } from '@mui/icons-material';
+import { Box, Button, Drawer, IconButton, ListItem, Typography } from '@mui/material';
+import { Add, DeleteOutline, RotateRight, RotateLeft, Stop, Pause } from '@mui/icons-material';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { deviceService } from '@/services/deviceService';
@@ -26,8 +14,12 @@ import { rememberBleSnapshot } from '@/services/bleSnapshot';
 import LockSettingWheel from './LockSettingWheel';
 import BleStatusBar from './BleStatusBar';
 import { lockSettingsInteraction } from './lockSettingsInteraction';
-import { ios } from '@/theme/appHomeStyle';
+import { circleButtonSx, ios } from '@/theme/appHomeStyle';
+import EditMark from './EditMark';
+import { NameSheet } from './Sheet';
 import { groupCardSx, groupLabelSx, settingsHeaderSx } from './SettingsGroup';
+import { useFailureToast } from '@/hooks/useFailureToast';
+import { failureReason } from '@/services/operationFailure';
 
 const icons = [RotateRight, RotateLeft, Stop, Pause];
 const times = Array.from({ length: 255 }, (_, i) => i + 1);
@@ -88,6 +80,7 @@ export function BotScript({ deviceUUID, index, onBack, embedded = false }) {
   const [script, setScript] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
+  useFailureToast(error, 'components/AppBotScript');
   const [retry, setRetry] = useState(0);
   const [editing, setEditing] = useState(null);
   const [rename, setRename] = useState(null);
@@ -107,8 +100,8 @@ export function BotScript({ deviceUUID, index, onBack, embedded = false }) {
         rememberBleSnapshot(deviceUUID, `script${index}`, { actions: data.actions });
         if (active) setScript(data);
       })
-      .catch(() => {
-        if (active) setError(true);
+      .catch((e) => {
+        if (active) setError(failureReason(e));
       })
       .finally(() => {
         if (active) setBusy(false);
@@ -132,8 +125,8 @@ export function BotScript({ deviceUUID, index, onBack, embedded = false }) {
       setPendingCloud(data);
       await bot.save(index, { ...data, isDefault: 1 });
       setPendingCloud(null);
-    } catch (_) {
-      setError(true);
+    } catch (e) {
+      setError(failureReason(e));
     } finally {
       setBusy(false);
     }
@@ -160,17 +153,19 @@ export function BotScript({ deviceUUID, index, onBack, embedded = false }) {
             onClick={() => (bot.readOnly ? appOnly() : setRename(alias.replace(/^🎬\s*/, '')))}
             sx={{ minWidth: 0, p: 0, color: 'text.primary' }}
           >
-            {alias} 🖊 ({shown?.actions.length ?? 0}/20)
+            {alias}
+            <EditMark /> ({shown?.actions.length ?? 0}/20)
           </Button>
         }
         action={
           <IconButton
             disableRipple
             aria-label={t('botSettings.add')}
+            sx={{ ...circleButtonSx, mr: '16px' }}
             disabled={disabled || script.actions.length >= 20}
             onClick={() => persist({ ...script, actions: [...script.actions, { type: 0, time: 0 }] })}
           >
-            <AddCircleOutline />
+            <Add />
           </IconButton>
         }
       />
@@ -181,35 +176,28 @@ export function BotScript({ deviceUUID, index, onBack, embedded = false }) {
         })}
       </Typography>
       {error && (
-        <Alert
-          severity="error"
-          sx={{ mx: '16px', mb: '12px', borderRadius: '12px' }}
-          action={
-            <Button
-              disabled={busy}
-              onClick={async () => {
-                if (!pendingCloud) {
-                  setRetry((n) => n + 1);
-                  return;
-                }
-                setBusy(true);
-                try {
-                  await bot.save(index, { ...pendingCloud, isDefault: 1 });
-                  setPendingCloud(null);
-                  setError(false);
-                } catch (_) {
-                  setError(true);
-                } finally {
-                  setBusy(false);
-                }
-              }}
-            >
-              {t('lockSettings.retry')}
-            </Button>
-          }
+        <Button
+          sx={{ mx: '16px', mb: '12px' }}
+          disabled={busy}
+          onClick={async () => {
+            if (!pendingCloud) {
+              setRetry((n) => n + 1);
+              return;
+            }
+            setBusy(true);
+            setError(false);
+            try {
+              await bot.save(index, { ...pendingCloud, isDefault: 1 });
+              setPendingCloud(null);
+            } catch (e) {
+              setError(failureReason(e));
+            } finally {
+              setBusy(false);
+            }
+          }}
         >
-          {t('lockSettings.failed')}
-        </Alert>
+          {t('bizui.common.retry')}
+        </Button>
       )}
       <DndContext
         sensors={sensors}
@@ -284,37 +272,26 @@ export function BotScript({ deviceUUID, index, onBack, embedded = false }) {
           />
         )}
       </Drawer>
-      <Dialog open={rename !== null} onClose={() => !busy && setRename(null)}>
-        <DialogContent>
-          <TextField
-            autoFocus
-            value={rename || ''}
-            onChange={(e) => setRename(e.target.value)}
-            inputProps={{ maxLength: 250 }}
-          />
-        </DialogContent>
-        <DialogActions>
-          <Button disabled={busy} onClick={() => setRename(null)}>
-            {t('deviceMember.opt.cancel')}
-          </Button>
-          <Button
-            disabled={busy}
-            onClick={async () => {
-              setBusy(true);
-              try {
-                await bot.save(index, { alias: `🎬 ${rename.replace(/^🎬\s*/, '').trim()}` });
-                setRename(null);
-              } catch (_) {
-                setError(true);
-              } finally {
-                setBusy(false);
-              }
-            }}
-          >
-            OK
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <NameSheet
+        open={rename !== null}
+        title={t('peripheral.rename')}
+        value={rename || ''}
+        onChange={setRename}
+        busy={busy}
+        onClose={() => setRename(null)}
+        onConfirm={async () => {
+          setBusy(true);
+          setError(false);
+          try {
+            await bot.save(index, { alias: `🎬 ${rename.replace(/^🎬\s*/, '').trim()}` });
+            setRename(null);
+          } catch (e) {
+            setError(failureReason(e));
+          } finally {
+            setBusy(false);
+          }
+        }}
+      />
     </Box>
   );
 }

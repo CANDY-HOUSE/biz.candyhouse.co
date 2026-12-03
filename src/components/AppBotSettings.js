@@ -1,22 +1,26 @@
 import { useState } from 'react';
-import { Box, Divider, IconButton, ListItem, ListItemText, SvgIcon, Typography } from '@mui/material';
-import { ArrowRight, ArrowDropDown } from '@mui/icons-material';
+import { Box, Divider, IconButton, ListItem, ListItemText, SvgIcon } from '@mui/material';
 import { useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { SvgArrow } from '@/assets/svg/svgLock';
+import { useOperationFailed } from '@/hooks/useFailureToast';
 import { useBotScripts } from '@/hooks/useBotScripts';
 import { useAppOnlyNotice } from '@/hooks/useBleSnapshot';
+import DisclosureChevron from './DisclosureChevron';
 import LockSettingWheel from './LockSettingWheel';
 import { lockSettingsInteraction } from './lockSettingsInteraction';
 import { PATHS } from '@/routes/manifest';
 import { useSettingsNavigate } from '@/components/settingsSubPage';
+
+/* 场记板表情占的宽度：按字号算，表情比一个字略宽，写死 20px 会压到后面的名称 */
+const clapperSx = { width: '1.5em', flexShrink: 0 };
 
 export default function AppBotSettings({ deviceUUID }) {
   const bot = useBotScripts(deviceUUID, undefined, false, true);
   const appOnly = useAppOnlyNotice();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const operationFailed = useOperationFailed();
   const { t } = useTranslation();
   const navigate = useSettingsNavigate();
   const location = useLocation();
@@ -43,7 +47,7 @@ export default function AppBotSettings({ deviceUUID }) {
         aria-hidden="true"
         sx={{ display: 'flex', alignItems: 'center', gap: '2px', visibility: 'hidden' }}
       >
-        <Box component="span" sx={{ width: 20, flexShrink: 0 }}>
+        <Box component="span" sx={clapperSx}>
           🎬
         </Box>
         <Box component="span" sx={{ overflow: 'hidden', whiteSpace: 'nowrap' }}>
@@ -51,8 +55,11 @@ export default function AppBotSettings({ deviceUUID }) {
         </Box>
       </Box>
       {showArrow && (
-        <Box component="span" sx={{ position: 'absolute', left: 0, top: 0, display: 'flex', width: 24 }}>
-          {open ? <ArrowDropDown sx={{ fontSize: 30 }} /> : <ArrowRight sx={{ fontSize: 30 }} />}
+        <Box
+          component="span"
+          sx={{ position: 'absolute', left: 0, top: 0, display: 'flex', alignItems: 'center', height: 30 }}
+        >
+          <DisclosureChevron open={open} />
         </Box>
       )}
       <Box
@@ -67,7 +74,7 @@ export default function AppBotSettings({ deviceUUID }) {
           gap: '2px',
         }}
       >
-        <Box component="span" sx={{ width: 20, flexShrink: 0 }}>
+        <Box component="span" sx={clapperSx}>
           🎬
         </Box>
         <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -78,8 +85,9 @@ export default function AppBotSettings({ deviceUUID }) {
   );
   return (
     <Box sx={lockSettingsInteraction}>
-      <ListItem sx={{ display: 'grid', gridTemplateColumns: '1fr minmax(0, 2fr) 1fr' }}>
-        <ListItemText primary={t('botSettings.script')} />
+      {/* 标签按自己的字宽、不折行；中间的脚本名占剩下的地方，太长就截断 */}
+      <ListItem sx={{ display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr) auto', columnGap: '12px' }}>
+        <ListItemText primary={t('botSettings.script')} sx={{ whiteSpace: 'nowrap' }} />
         <Box
           component="button"
           onClick={() => (bot.readOnly ? appOnly() : setOpen(!open))}
@@ -112,7 +120,6 @@ export default function AppBotSettings({ deviceUUID }) {
           <SvgIcon component={SvgArrow} />
         </IconButton>
       </ListItem>
-      {failed && <Typography color="error">{t('lockSettings.failed')}</Typography>}
       {open && (
         <LockSettingWheel
           title={t('botSettings.script')}
@@ -128,12 +135,11 @@ export default function AppBotSettings({ deviceUUID }) {
           disabled={busy || !(bot.connected || bot.readOnly)}
           onChange={async (index) => {
             setBusy(true);
-            setFailed(false);
             try {
               await bot.select(index);
               setOpen(false);
-            } catch (_) {
-              setFailed(true);
+            } catch (e) {
+              operationFailed('components/AppBotSettings.select', e);
             } finally {
               setBusy(false);
             }

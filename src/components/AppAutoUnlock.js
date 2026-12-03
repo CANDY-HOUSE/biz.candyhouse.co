@@ -1,19 +1,7 @@
 import PageHeader from '@/components/PageHeader';
 import LockSettingsSlider from './LockSettingsSlider';
-import { useContext, useEffect, useRef, useState } from 'react';
-import {
-  Box,
-  Button,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  IconButton,
-  ListItem,
-  ListItemText,
-  Switch,
-  Typography,
-} from '@mui/material';
+import { useEffect, useRef, useState } from 'react';
+import { Box, IconButton, ListItem, ListItemText, Switch, Typography } from '@mui/material';
 import MyLocationIcon from '@mui/icons-material/MyLocation';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -21,11 +9,12 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { deviceService } from '@/services/deviceService';
 import { appAlwaysLocationOption, onNativeEvent } from '@/services/appBridge';
-import { GlobalStateContext } from '@/context/GlobalContextProvider';
 import { mapTiles } from '@/constants/mapTiles';
 import markerIcon from '@assets/sesame-map-marker.png';
 import { lockSettingsInteraction } from './lockSettingsInteraction';
+import { Sheet, SheetText } from './Sheet';
 import { groupCardSx, groupedRowsSx, groupLabelSx, settingsHeaderSx, settingsPageSx } from './SettingsGroup';
+import { useOperationFailed } from '@/hooks/useFailureToast';
 
 const ZOOM = 17;
 // Shown until the stored point or the phone location arrives; the main market is Japan.
@@ -45,7 +34,7 @@ export default function AppAutoUnlock() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const deviceUUID = params.get('deviceUUID');
-  const { setSnackbarValue } = useContext(GlobalStateContext);
+  const operationFailed = useOperationFailed();
   const container = useRef();
   const map = useRef();
   const layers = useRef({});
@@ -55,15 +44,8 @@ export default function AppAutoUnlock() {
   const waiting = useRef(null);
   const [preferences, setPreferences] = useState({ radius: 150, autoUnlock: false });
   const [disclosure, setDisclosure] = useState(null);
-  const error = () => {
-    if (active.current)
-      setSnackbarValue({
-        logScope: 'components/AppAutoUnlock.error',
-        logReason: 'lockSettings.failed',
-        open: true,
-        msg: t('lockSettings.failed'),
-        severity: 'error',
-      });
+  const error = (e) => {
+    if (active.current) operationFailed('components/AppAutoUnlock.error', e);
   };
   const apply = (data) => {
     latest.current = data;
@@ -146,8 +128,11 @@ export default function AppAutoUnlock() {
       deviceService.request('openWebPage', { url: link.href }).catch(error);
     };
     container.current.addEventListener('click', openAttribution, true);
+    // This effect's map may already be removed when the reply arrives (deviceUUID changed, page left).
+    let mounted = true;
     request('get')
       .then((data) => {
+        if (!mounted) return undefined;
         if (hasPoint(data)) view.setView([data.latitude, data.longitude], ZOOM);
         return locate();
       })
@@ -170,6 +155,7 @@ export default function AppAutoUnlock() {
       }
     });
     return () => {
+      mounted = false;
       active.current = false;
       waiting.current = null;
       off();
@@ -304,20 +290,15 @@ export default function AppAutoUnlock() {
           </Box>
         </Box>
       </Box>
-      <Dialog open={!!disclosure} onClose={closeDisclosure}>
-        <DialogTitle sx={{ color: 'text.primary', fontWeight: 'bold', fontSize: 20 }}>
-          {t('lockExtras.locationTitle')}
-        </DialogTitle>
-        <DialogContent>
-          <Typography>{t('lockExtras.locationMessage', { option: t(ALWAYS_LOCATION_OPTION) })}</Typography>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={closeDisclosure}>{t('deviceMember.opt.cancel')}</Button>
-          <Button onClick={confirmDisclosure}>
-            {t(disclosure === 'permission' ? 'lockExtras.continue' : 'lockExtras.openSettings')}
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <Sheet
+        open={!!disclosure}
+        title={t('lockExtras.locationTitle')}
+        confirmLabel={t(disclosure === 'permission' ? 'lockExtras.continue' : 'lockExtras.openSettings')}
+        onClose={closeDisclosure}
+        onConfirm={confirmDisclosure}
+      >
+        <SheetText>{t('lockExtras.locationMessage', { option: t(ALWAYS_LOCATION_OPTION) })}</SheetText>
+      </Sheet>
     </Box>
   );
 }

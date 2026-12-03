@@ -1,8 +1,8 @@
-import { useContext, useEffect, useState } from 'react';
-import { Box, Divider, Drawer, ListItem, ListItemText, Switch, Typography, SvgIcon } from '@mui/material';
+import ActionMenu, { ActionMenuItem } from './ActionMenu';
+import { useEffect, useState } from 'react';
+import { Box, Divider, ListItem, ListItemText, Switch, Typography, SvgIcon } from '@mui/material';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { GlobalStateContext } from '@/context/GlobalContextProvider';
 import { deviceService, isAppHome } from '@/services/deviceService';
 import { isAppShell, onNativeEvent } from '@/services/appBridge';
 import { appHostSupports } from '@/services/appSession';
@@ -10,12 +10,13 @@ import { SvgArrow } from '@/assets/svg/svgLock';
 import { lockSettingsInteraction } from './lockSettingsInteraction';
 import { PATHS } from '@/routes/manifest';
 import SettingsGroup from './SettingsGroup';
+import { useOperationFailed } from '@/hooks/useFailureToast';
 
 // Per-phone preferences of a device inside the APP shell: NFC tag, notification widget, auto unlock.
 // Nothing outside the shell. (BLE transmit power is a device setting: see BleTxPowerSetting.)
 export default function LockSettingsExtras({ deviceUUID, autoUnlock = true, showPreferences = true }) {
   const { t } = useTranslation();
-  const { setSnackbarValue } = useContext(GlobalStateContext);
+  const operationFailed = useOperationFailed();
   const navigate = useNavigate();
   const location = useLocation();
   const [preferences, setPreferences] = useState({});
@@ -23,14 +24,7 @@ export default function LockSettingsExtras({ deviceUUID, autoUnlock = true, show
   const nativePreferences = isAppHome && isAppShell && showPreferences;
   const nfc = nativePreferences && appHostSupports('nfc');
   const widget = nativePreferences && appHostSupports('widget');
-  const error = () =>
-    setSnackbarValue({
-      logScope: 'components/LockSettingsExtras.error',
-      logReason: 'lockSettings.failed',
-      open: true,
-      msg: t('lockSettings.failed'),
-      severity: 'error',
-    });
+  const error = (e) => operationFailed('components/LockSettingsExtras.error', e);
   const request = (operation, extra = {}) =>
     deviceService
       .request('devicePreferences', { deviceUUID, operation, ...extra })
@@ -114,21 +108,18 @@ export default function LockSettingsExtras({ deviceUUID, autoUnlock = true, show
         )}
       </SettingsGroup>
       <Box sx={{ height: 48 }} />
-      <Drawer anchor="bottom" open={reset} onClose={() => setReset(false)}>
-        <ListItem
+      <ActionMenu open={reset} onClose={() => setReset(false)}>
+        <ActionMenuItem
+          danger
           onClick={() =>
             request('clearNfc')
               .then(() => setReset(false))
               .catch(error)
           }
-          sx={{ justifyContent: 'center', color: 'error.main' }}
         >
           {t('lockExtras.nfcReset')}
-        </ListItem>
-        <ListItem onClick={() => setReset(false)} sx={{ justifyContent: 'center' }}>
-          {t('deviceMember.opt.cancel')}
-        </ListItem>
-      </Drawer>
+        </ActionMenuItem>
+      </ActionMenu>
     </Box>
   );
 }

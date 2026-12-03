@@ -9,6 +9,7 @@ import MobileQRCodeDialog from '@/components/MobileQRCodeDialog';
 import { SvgArrow } from '@/assets/svg/svgLock';
 import { useTranslation } from 'react-i18next';
 import KeyboardArrowRightIcon from '@mui/icons-material/KeyboardArrowRight';
+import DisclosureChevron from '@/components/DisclosureChevron';
 import StorefrontRoundedIcon from '@mui/icons-material/StorefrontRounded';
 import { isAppHome } from '@/services/deviceService';
 import { webPromotion } from '@/services/appPromotion';
@@ -265,15 +266,7 @@ const Me = () => {
                   </Typography>
                 </Box>
                 <Typography sx={{ fontSize: 15, color: ios.secondaryLabel }}>{recentLogins.length}</Typography>
-                <KeyboardArrowRightIcon
-                  sx={{
-                    fontSize: 22,
-                    color: ios.tertiaryLabel,
-                    flexShrink: 0,
-                    transform: loginsOpen ? 'rotate(90deg)' : 'none',
-                    transition: 'transform 0.2s',
-                  }}
-                />
+                <DisclosureChevron open={loginsOpen} />
               </Box>
               <Collapse in={loginsOpen} unmountOnExit>
                 <List disablePadding sx={{ borderTop: hairline }}>

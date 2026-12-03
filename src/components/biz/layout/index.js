@@ -1,4 +1,5 @@
 import deferredComponent from '@/components/deferredComponent';
+import { NameSheet, Sheet } from '@/components/Sheet';
 import { appTabBarHeight, appTabPaths } from '@/services/appNavigation';
 import { isAppHome } from '@/services/deviceService';
 import { ios, pcCardPaths, hairline } from '@/theme/appHomeStyle';
@@ -12,14 +13,10 @@ import KeyboardDoubleArrowLeftRoundedIcon from '@mui/icons-material/KeyboardDoub
 import MenuIcon from '@mui/icons-material/Menu';
 import PersonIcon from '@mui/icons-material/Person';
 import SpaceDashboardIcon from '@mui/icons-material/SpaceDashboard';
-import { LoadingButton } from '@mui/lab';
 import {
   AppBar,
   Box,
-  Button,
   ButtonBase,
-  Dialog,
-  DialogContent,
   Drawer,
   GlobalStyles,
   Grid2,
@@ -28,8 +25,6 @@ import {
   ListItem,
   Menu,
   MenuItem,
-  Modal,
-  TextField,
   Toolbar,
   Typography,
 } from '@mui/material';
@@ -66,17 +61,6 @@ const Layout = () => {
   const [csTool, setCsTool] = useState(null);
   const isMobile = gMediaType.isMobile;
   const isFromApp = gStripe.isFromApp;
-
-  const style = {
-    position: 'absolute',
-    top: '50%',
-    left: '50%',
-    transform: 'translate(-50%, -50%)',
-    width: isMobile ? '90%' : 500,
-    bgcolor: 'background.paper',
-    borderRadius: '5px',
-    padding: 4,
-  };
 
   const [navCollapsed, setNavCollapsed] = useState(savedNavCollapsed);
   const collapseNav = (collapsed) => {
@@ -364,96 +348,35 @@ const Layout = () => {
               </Menu>
             </Toolbar>
 
-            {/* 彈窗 */}
-            <Modal
+            {/* 新增公司 */}
+            <NameSheet
               open={open}
-              onClose={(event, reason) => {
-                if (reason === 'backdropClick') return;
-                handleClose();
+              title={t('company.add')}
+              value={newCompany}
+              onChange={setNewCompany}
+              placeholder={t('company.name')}
+              busy={isPending}
+              canConfirm={newCompany !== ''}
+              confirmLabel={t('company.register')}
+              dismissable={false}
+              onClose={() => {
+                setOpen(false);
+                setAnchorEl(null);
               }}
-            >
-              <Box sx={style}>
-                {/* 切換公司名稱或新增公司 */}
-                <Box>
-                  <Typography variant="h3" sx={{ fontWeight: 'bold', paddingBottom: '16px' }}>
-                    {t('company.add')}
-                  </Typography>
-                  <Box
-                    fullWidth="true"
-                    sx={{
-                      display: 'flex',
-                      mt: '5px',
-                      flexDirection: isMobile ? 'column' : 'row',
-                      alignItems: isMobile ? 'flex-start' : 'center',
-                    }}
-                  >
-                    <Typography sx={{ mr: '5px', mb: isMobile ? '5px' : '0' }}>{t('company.name')}</Typography>
-                    <TextField
-                      required
-                      size="small"
-                      sx={{
-                        border: `1px solid ${ios.line}`,
-                        borderRadius: '5px',
-                        width: isMobile ? '100%' : '60%',
-                      }}
-                      value={newCompany}
-                      onChange={(e) => {
-                        setNewCompany(e.target.value);
-                      }}
-                      onKeyDown={(e) => {
-                        e.stopPropagation();
-                      }}
-                    />
-                  </Box>
-
-                  <Box
-                    sx={{
-                      display: 'flex',
-                      justifyContent: 'flex-end',
-                      mt: '10px',
-                    }}
-                  >
-                    <Button
-                      disabled={isPending}
-                      size="small"
-                      sx={{ mr: '10px' }}
-                      onClick={() => {
-                        setOpen(false);
-                        setAnchorEl(null);
-                      }}
-                    >
-                      {t('setting.cancel')}
-                    </Button>
-                    <LoadingButton
-                      loading={isPending}
-                      disableElevation
-                      size="small"
-                      variant="contained"
-                      sx={{
-                        color: 'white',
-                        minWidth: '120px',
-                      }}
-                      disabled={newCompany === ''}
-                      onClick={() => {
-                        setIsPending(true);
-                        gStripe.addCompany(
-                          newCompany,
-                          gStripe.customerInfo.employeeEmail,
-                          gStripe.customerInfo.subUUID,
-                          (_res) => {
-                            setIsPending(false);
-                            handleClose();
-                            setNewCompany('');
-                          }
-                        );
-                      }}
-                    >
-                      {t('company.register')}
-                    </LoadingButton>
-                  </Box>
-                </Box>
-              </Box>
-            </Modal>
+              onConfirm={() => {
+                setIsPending(true);
+                gStripe.addCompany(
+                  newCompany,
+                  gStripe.customerInfo.employeeEmail,
+                  gStripe.customerInfo.subUUID,
+                  (_res) => {
+                    setIsPending(false);
+                    handleClose();
+                    setNewCompany('');
+                  }
+                );
+              }}
+            />
           </AppBar>
           {!isMobile && !isFromApp ? (
             <Grid2
@@ -540,27 +463,8 @@ const Layout = () => {
             <LoadingPage />
           </Grid2>
         )}
-        <Dialog
-          open={Boolean(csTool)}
-          onClose={() => setCsTool(null)}
-          PaperProps={{
-            sx: {
-              p: 2,
-              borderRadius: '5px',
-              width: '80vw',
-              height: { xs: 'min(70vh, 420px)', sm: 420 },
-              minWidth: 360,
-              minHeight: { xs: 420, sm: 280 },
-              maxWidth: 'calc(100vw - 32px)',
-              maxHeight: 'calc(100vh - 32px)',
-              boxSizing: 'border-box',
-              overflow: 'hidden',
-              resize: 'both',
-              m: { xs: 2, sm: 4 },
-            },
-          }}
-        >
-          <DialogContent sx={{ p: 0, height: '100%', overflow: 'auto' }}>
+        <Sheet open={Boolean(csTool)} maxWidth="lg" onClose={() => setCsTool(null)}>
+          <Box sx={{ height: 'min(70vh, 420px)', overflow: 'auto' }}>
             {csTool === 'search' && (
               <CSUserSearchDialog
                 open={csTool === 'search'}
@@ -571,8 +475,8 @@ const Layout = () => {
             )}
             {csTool === 'repair' && <RepairCsv gManageEmployee={gManageEmployee} setSnackbarValue={setSnackbarValue} />}
             {csTool === 'yamatoShipping' && <YamatoShippingCsv />}
-          </DialogContent>
-        </Dialog>
+          </Box>
+        </Sheet>
       </Box>
     </PrivateRoute>
   );

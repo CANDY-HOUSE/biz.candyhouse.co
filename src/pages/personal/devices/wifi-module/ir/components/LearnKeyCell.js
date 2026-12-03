@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Box, Button, Dialog, IconButton, Typography } from '@mui/material';
+import { Box, IconButton, Typography } from '@mui/material';
+import { Sheet, SheetText } from '@/components/Sheet';
 import { alpha, keyframes } from '@mui/material/styles';
 import AddRoundedIcon from '@mui/icons-material/AddRounded';
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
@@ -15,54 +16,19 @@ const pulse = keyframes`
   100% { box-shadow: 0 0 0 0 rgba(229, 72, 77, 0); }
 `;
 
-/** 学习说明图层：示意图 + 说明文字，点「知道了」、✕ 或遮罩关闭 */
+/** 学习说明图层：示意图 + 说明文字，点「关闭」或遮罩关闭 */
 export const LearnGuideDialog = ({ open, onClose }) => {
   const { t } = useTranslation();
   return (
-    <Dialog
-      open={open}
-      onClose={onClose}
-      maxWidth="xs"
-      fullWidth
-      PaperProps={{
-        sx: { borderRadius: '20px', mx: 3, px: 2.75, pt: 3.25, pb: 2.25, textAlign: 'center', position: 'relative' },
-      }}
-    >
-      <IconButton
-        aria-label="close"
-        onClick={onClose}
-        sx={{ position: 'absolute', top: 8, right: 8, color: 'text.disabled' }}
-      >
-        <CloseRoundedIcon />
-      </IconButton>
+    <Sheet open={open} onClose={onClose}>
       <Box
         component="img"
         src={irLearnImage}
         alt=""
         sx={{ width: '100%', height: 150, objectFit: 'contain', ...illustrationSx }}
       />
-      <Typography sx={{ mt: 2.25, fontSize: '16px', lineHeight: 1.7, color: 'title.main' }}>
-        {t('pages.ir.remote.learnGuide')}
-      </Typography>
-      <Button
-        fullWidth
-        variant="contained"
-        disableElevation
-        onClick={onClose}
-        sx={{
-          mt: 2.5,
-          height: 46,
-          borderRadius: '23px',
-          fontSize: '16px',
-          fontWeight: 600,
-          color: '#fff',
-          bgcolor: 'primary.main',
-          '&:hover': { bgcolor: 'primary.dark' },
-        }}
-      >
-        {t('pages.ir.remote.gotIt')}
-      </Button>
-    </Dialog>
+      <SheetText>{t('pages.ir.remote.learnGuide')}</SheetText>
+    </Sheet>
   );
 };
 

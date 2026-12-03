@@ -49,7 +49,6 @@
       "cancelSeek": "Cancel seek",
       "seekStalled": "The selected section is not loading. Retry or cancel the seek."
     },
-    "retry": "Retry",
     "errInvalidQr": "This QR code could not be read. Make sure you scanned the code shown on the Face3 device",
     "errNotAuthenticated": "Please log in before scanning to bind",
     "errTimeout": "No response from the network. Check your connection and try again",
@@ -125,7 +124,6 @@
       "group": "Welcome home",
       "title": "Recognition animation",
       "unavailable": "Unavailable",
-      "cancel": "Cancel",
       "save": "Save",
       "defaultTag": "Default",
       "loadMore": "Load more",

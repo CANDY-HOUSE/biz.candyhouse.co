@@ -49,7 +49,6 @@
       "cancelSeek": "取消定位",
       "seekStalled": "目标片段加载暂无进展，请重试或取消定位。"
     },
-    "retry": "重试",
     "errInvalidQr": "二维码无法识别，请确认扫的是 Face3 设备上显示的码",
     "errNotAuthenticated": "请先登录后再扫码绑定",
     "errTimeout": "网络没有响应，请检查网络后重试",
@@ -125,7 +124,6 @@
       "group": "欢迎回家",
       "title": "识别成功动画",
       "unavailable": "未获取",
-      "cancel": "取消",
       "save": "保存",
       "defaultTag": "默认",
       "loadMore": "加载更多",

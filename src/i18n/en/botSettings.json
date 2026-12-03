@@ -14,7 +14,7 @@
     "type1": "Reverse",
     "type2": "Stop",
     "type3": "Sleep",
-    "hint": "Click ⊕ to add actions.\nIf the duration is \\\"forever\\\" and executed, {{deviceName}} will never stop until switched to another script and executed.\nMotor speed varies. Make press time longer than release slightly.",
+    "hint": "Click + to add actions.\nIf the duration is \"forever\" and executed, {{deviceName}} will never stop until switched to another script and executed.\nMotor speed varies. Make press time longer than release slightly.",
     "forever": "forever"
   }
 }

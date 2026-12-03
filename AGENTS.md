@@ -17,6 +17,9 @@ Biz 是 PC、Android Web APP、iOS Web APP 三端共用的 UI 与业务逻辑；
 - 需要蓝牙的设备设置项只按机型能力决定显示与否，不因蓝牙未连接或尚未读到值而隐藏；APP 蓝牙未连接时控件置灰（`disabled`），原因由页面顶部的 `BleStatusBar` 统一说明，控件自身不再弹提示。
 - 界面统一为苹果（iOS）风格：分组灰底、圆角卡片、分组列表、iOS 开关。新增页面按这个风格做，复用 `theme/appHomeStyle.js` 的 `ios` 和 `components/SettingsGroup.js` 的分组样式，不另起一套；排查页面时，不符合这个风格也算问题，在任务范围内的一并改，范围外的只提醒。
 - 颜色用主题色（MUI palette 的 `text.*` / `background.*`，或 `appHomeStyle.js` 的 `ios`），不写死色值，否则深色模式下不跟随；品牌色、二维码底色等固定色除外。`grey.*`、`common.black` 不随外观切换，不要用。
+- 弹窗统一用 `components/Sheet.js`（`Sheet`、只填一行的 `NameSheet`，内容用 `SheetText` / `SheetField` / `SheetNote` / `SheetAction`），不直接写 MUI 的 `Dialog` / `Modal`；全局弹窗（`setModalContent`）的外壳也是它。「点一项后选做什么」的底部操作菜单用 `components/ActionMenu.js`（`ActionMenu` + `ActionMenuItem`），不直接写 `Drawer`；从底部滑出、里面是一整块内容的面板（滚轮、设备列表）仍用 `Drawer`。
+- 页面上「点了就改」的文字用 `EditableText`（文字 + 小铅笔，弹出 `NameSheet`）；只需要标出「可改名」时用 `EditMark`。原地展开的行用 `DisclosureChevron`，自绘的细线图标画在 `LineIcon` 里。
+- 操作失败的提示用 `services/operationFailure.js` 的 `notifyOperationFailure`。失败不掩盖：底层给了原因（后端代码、原生壳的原因、异常原文）就原样带上，翻译好的句子在前、原因用括号附在后面（`withFailureReason` / `failureReason`），不吞掉、不过滤；只要不让页面崩溃即可。页面用一个「失败了」的状态记结果时用 `hooks/useFailureToast.js`；不在页面上放红色横幅（`Alert severity="error"`），需要重试就留一个普通的「重试」按钮。界面上不写红字报错：填的内容不对时，弹窗右上角的按钮按不了（`canConfirm`）；聊天里某条消息发送失败的标记除外。
 - 页面标题栏用 `PageHeader`；自己实现时外层用 `<header>` 标签，APP 状态栏按它取色（`hooks/usePageColors.js`）。
 - 本仓库推送 master 后同步到公开仓库：新增含密钥或内部配置的文件时，同一提交中在 `.github/workflows/sync-to-public.yml` 加排除规则。
 

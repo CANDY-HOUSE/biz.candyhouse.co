@@ -18,6 +18,7 @@ import Face3LiveSession from './Face3LiveSession';
 import { getFace3Settings, putFace3Settings } from './face3Pro';
 import { liveKitProtocol } from './protocols';
 import { isFace3AiActive, useFace3AiSession } from './useFace3AiSession';
+import { notifyOperationFailure, withFailureReason } from '@/services/operationFailure';
 
 /**
  * Vision（Face3）的共享环境：挂在路由之外（App 里包住页面），Vision 各组件从 useFace3Context() 取。
@@ -166,11 +167,11 @@ export function Face3Provider({ children }) {
       if (response?.success) return true;
       const denied = response?.message === 'no_permission';
       if (denied) putFace3Settings(id, { loaded: true, canEdit: false });
-      setSnackbarValue({
-        open: true,
-        severity: 'warning',
-        msg: t(denied ? 'face3.pro.ownerOnly' : 'face3.pro.saveFailed'),
-      });
+      notifyOperationFailure(
+        setSnackbarValue,
+        'components/vision/face3Context.saveSettings',
+        withFailureReason(t(denied ? 'face3.pro.ownerOnly' : 'face3.pro.saveFailed'), response?.message)
+      );
       return false;
     },
     [requestSaveSettings, setSnackbarValue, signedIn, t]
@@ -276,7 +277,11 @@ export function Face3Provider({ children }) {
   const aiDeviceIds = useMemo(() => (aiDeviceKey ? aiDeviceKey.split(',') : []), [aiDeviceKey]);
   const showAiError = useCallback(
     (reason) =>
-      setSnackbarValue({ open: true, severity: 'warning', msg: t(AI_ERROR_KEYS[reason] || 'face3.ai.requestFailed') }),
+      notifyOperationFailure(
+        setSnackbarValue,
+        'components/vision/face3Context.ai',
+        withFailureReason(t(AI_ERROR_KEYS[reason] || 'face3.ai.requestFailed'), reason)
+      ),
     [setSnackbarValue, t]
   );
   const {

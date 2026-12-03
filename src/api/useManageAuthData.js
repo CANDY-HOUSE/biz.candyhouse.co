@@ -18,6 +18,7 @@ const AuthDataOpType = {
   getCardsByStpDevice: 'getCardsByStpDevice',
   issueOtp: 'issueOtp',
   getOtps: 'getOtps',
+  renameOtp: 'renameOtp',
 };
 export const useManageAuthData = (gManageDevice, gStripe) => {
   const [deviceCards, setDeviceCards] = useState({});
@@ -190,6 +191,7 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
         case AuthDataOpType.getCardsByStpDevice:
         case AuthDataOpType.issueOtp:
         case AuthDataOpType.getOtps:
+        case AuthDataOpType.renameOtp:
           invokeCallbacks(message);
           break;
         case PubedCardLinkedDeviceIDs:
@@ -793,6 +795,13 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
     [sendOtpRequest]
   );
 
+  // 改名：给第 count 号改名称（可空）。回包 code 200 成功。
+  const renameOtp = useCallback(
+    ({ deviceUUID, count, label = '' }, cb) =>
+      sendOtpRequest(AuthDataOpType.renameOtp, { deviceUUID, count, label }, cb),
+    [sendOtpRequest]
+  );
+
   return {
     nfcCards,
     findCardsByCardID,
@@ -817,5 +826,6 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
     getAllPasscodes,
     issueOtp,
     getOtps,
+    renameOtp,
   };
 };

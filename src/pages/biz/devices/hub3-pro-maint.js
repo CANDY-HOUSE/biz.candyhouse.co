@@ -1,14 +1,10 @@
 import PageHeader from '@/components/PageHeader';
+import { Sheet, SheetText } from '@/components/Sheet';
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Box,
   Button,
   CircularProgress,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogContentText,
-  DialogTitle,
   Divider,
   IconButton,
   List,
@@ -27,6 +23,7 @@ import { getIotCallbacks, registerIotCallback, unregisterIotCallback } from '@/h
 import { netTypeLabel } from '@/components/Hub3ProNetworkSwitch';
 import { modelNameByProductType } from '@/constants/sesameDeviceModel';
 import { formatDateTime } from '@/utils/dateTime';
+import { notifyOperationFailure } from '@/services/operationFailure';
 
 // 发出命令后等待设备回复的时长
 const DEVICE_REPLY_TIMEOUT_MS = 10000;
@@ -64,9 +61,11 @@ const formatNet = (t, net) => {
 
 const formatConnected = (t, v) => (has(v) ? t(v ? 'hub3ProMaint.connected' : 'hub3ProMaint.disconnected') : EMPTY);
 
-// 发一条命令并等待同 op 的回复；只接收本设备、本页面发出后的回复，超时记为 timeout
-const useDeviceCommand = (deviceUUID, op, send) => {
-  const [state, setState] = useState({ loading: false, data: null, error: null });
+// 发一条命令并等待同 op 的回复；只接收本设备、本页面发出后的回复。无应答或发送失败时弹提示（title 说明是哪一组）
+const useDeviceCommand = (deviceUUID, op, send, title) => {
+  const { setSnackbarValue } = useContext(GlobalStateContext);
+  const { t } = useTranslation();
+  const [state, setState] = useState({ loading: false, data: null });
   const pendingRef = useRef(false);
   const timerRef = useRef(null);
   const callbackRef = useRef(null);
@@ -82,22 +81,31 @@ const useDeviceCommand = (deviceUUID, op, send) => {
       const handleReply = (uuid, message) => {
         if (!pendingRef.current || !sameUUID(uuid, deviceUUID)) return;
         const data = message?.payload ?? null;
-        settle({ data, error: null });
+        settle({ data });
         onReply?.(data);
       };
       callbackRef.current = handleReply;
       registerIotCallback(op, handleReply);
       pendingRef.current = true;
-      setState((prev) => ({ ...prev, loading: true, error: null }));
+      setState((prev) => ({ ...prev, loading: true }));
+      const fail = (key) => {
+        if (!pendingRef.current) return;
+        settle({});
+        notifyOperationFailure(
+          setSnackbarValue,
+          `pages/hub3-pro-maint.${key}`,
+          `${title}：${t(`hub3ProMaint.${key}`)}`
+        );
+      };
       clearTimeout(timerRef.current);
       timerRef.current = setTimeout(() => {
-        if (pendingRef.current) settle({ error: 'timeout' });
+        fail('noReply');
       }, DEVICE_REPLY_TIMEOUT_MS);
       Promise.resolve(send(op, iotPayload)).catch(() => {
-        if (pendingRef.current) settle({ error: 'failed' });
+        fail('sendFailed');
       });
     },
-    [deviceUUID, op, send]
+    [deviceUUID, op, send, setSnackbarValue, t, title]
   );
 
   useEffect(
@@ -128,17 +136,12 @@ const SubTitle = ({ children }) => (
   </Typography>
 );
 
-// 分组标题栏：标题 + 状态（加载中 / 设备无应答）+ 刷新按钮
-const SectionHeader = ({ title, loading, error, onRefresh, disabled }) => {
+// 分组标题栏：标题 + 加载中 / 刷新按钮
+const SectionHeader = ({ title, loading, onRefresh, disabled }) => {
   const { t } = useTranslation();
   return (
     <Box sx={{ bgcolor: 'secondary.main', display: 'flex', alignItems: 'center', pl: 2, pr: 1, minHeight: 40 }}>
       <Typography sx={{ fontWeight: 500, flex: 1 }}>{title}</Typography>
-      {!loading && error && (
-        <Typography variant="body2" sx={{ color: 'error.main', mr: 1 }}>
-          {t(error === 'timeout' ? 'hub3ProMaint.noReply' : 'hub3ProMaint.sendFailed')}
-        </Typography>
-      )}
       {onRefresh &&
         (loading ? (
           <CircularProgress size={20} sx={{ m: 1 }} />
@@ -287,10 +290,10 @@ const Hub3ProMaintDetail = () => {
     [gIot, deviceUUID, secretKey]
   );
 
-  const deviceInfo = useDeviceCommand(deviceUUID, HUB3_ITEM_CODE_DEVICE_INFO, send);
-  const netInfo = useDeviceCommand(deviceUUID, HUB3_ITEM_CODE_NET_INFO, send);
-  const pairedInfo = useDeviceCommand(deviceUUID, HUB3_ITEM_CODE_PAIRED_INFO, send);
-  const reboot = useDeviceCommand(deviceUUID, HUB3_ITEM_CODE_REBOOT, send);
+  const deviceInfo = useDeviceCommand(deviceUUID, HUB3_ITEM_CODE_DEVICE_INFO, send, t('hub3ProMaint.deviceInfo.title'));
+  const netInfo = useDeviceCommand(deviceUUID, HUB3_ITEM_CODE_NET_INFO, send, t('hub3ProMaint.netInfo.title'));
+  const pairedInfo = useDeviceCommand(deviceUUID, HUB3_ITEM_CODE_PAIRED_INFO, send, t('hub3ProMaint.pairedInfo.title'));
+  const reboot = useDeviceCommand(deviceUUID, HUB3_ITEM_CODE_REBOOT, send, t('hub3ProMaint.reboot.title'));
   const ready = !!deviceUUID && !!secretKey;
 
   const autoLoadedRef = useRef(false);
@@ -314,24 +317,19 @@ const Hub3ProMaintDetail = () => {
 
   // 待确认的重启方式：'app' | 'os' | null
   const [confirmKind, setConfirmKind] = useState(null);
-  const [rebootResult, setRebootResult] = useState(null);
 
   const handleReboot = () => {
     const kind = confirmKind;
     setConfirmKind(null);
-    setRebootResult(null);
     reboot.request({ kind: gConfig.hub3RebootKind[kind] }, (data) => {
       const accepted = data?.accepted === true;
-      const msg = accepted
-        ? t('hub3ProMaint.reboot.accepted')
-        : t('hub3ProMaint.reboot.rejected', { error: data?.error || EMPTY });
-      setRebootResult({ accepted, msg });
-      setSnackbarValue({
-        open: true,
-        severity: accepted ? 'success' : 'error',
-        logScope: 'pages/hub3-pro-maint.reboot',
-        msg,
-      });
+      if (accepted) setSnackbarValue({ open: true, severity: 'success', msg: t('hub3ProMaint.reboot.accepted') });
+      else
+        notifyOperationFailure(
+          setSnackbarValue,
+          'pages/hub3-pro-maint.reboot',
+          t('hub3ProMaint.reboot.rejected', { error: data?.error || EMPTY })
+        );
     });
   };
 
@@ -342,7 +340,6 @@ const Hub3ProMaintDetail = () => {
       <SectionHeader
         title={t('hub3ProMaint.deviceInfo.title')}
         loading={deviceInfo.loading}
-        error={deviceInfo.error}
         onRefresh={() => requestDeviceInfo()}
         disabled={!ready}
       />
@@ -351,7 +348,6 @@ const Hub3ProMaintDetail = () => {
       <SectionHeader
         title={t('hub3ProMaint.netInfo.title')}
         loading={netInfo.loading}
-        error={netInfo.error}
         onRefresh={() => requestNetInfo()}
         disabled={!ready}
       />
@@ -360,13 +356,12 @@ const Hub3ProMaintDetail = () => {
       <SectionHeader
         title={t('hub3ProMaint.pairedInfo.title')}
         loading={pairedInfo.loading}
-        error={pairedInfo.error}
         onRefresh={() => requestPairedInfo()}
         disabled={!ready}
       />
       <PairedInfoRows data={pairedInfo.data} />
 
-      <SectionHeader title={t('hub3ProMaint.reboot.title')} loading={reboot.loading} error={reboot.error} />
+      <SectionHeader title={t('hub3ProMaint.reboot.title')} loading={reboot.loading} />
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, p: 2 }}>
         {/* reboot-app 入口暂不显示：固件里应用与系统是同一个程序，两种方式都是重启整台设备 */}
         <Button
@@ -377,25 +372,18 @@ const Hub3ProMaintDetail = () => {
         >
           {t('hub3ProMaint.reboot.os')}
         </Button>
-        {!reboot.loading && rebootResult && (
-          <Typography variant="body2" sx={{ color: rebootResult.accepted ? 'success.main' : 'error.main' }}>
-            {rebootResult.msg}
-          </Typography>
-        )}
       </Box>
 
-      <Dialog open={!!confirmKind} onClose={() => setConfirmKind(null)}>
-        <DialogTitle>{confirmKind && t(`hub3ProMaint.reboot.${confirmKind}`)}</DialogTitle>
-        <DialogContent>
-          <DialogContentText>{confirmKind && t(`hub3ProMaint.reboot.confirm_${confirmKind}`)}</DialogContentText>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setConfirmKind(null)}>{t('hub3ProMaint.cancel')}</Button>
-          <Button color="error" onClick={handleReboot}>
-            {t('hub3ProMaint.reboot.confirm')}
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <Sheet
+        open={!!confirmKind}
+        title={confirmKind ? t(`hub3ProMaint.reboot.${confirmKind}`) : ''}
+        danger
+        confirmLabel={t('hub3ProMaint.reboot.confirm')}
+        onClose={() => setConfirmKind(null)}
+        onConfirm={handleReboot}
+      >
+        <SheetText>{confirmKind && t(`hub3ProMaint.reboot.confirm_${confirmKind}`)}</SheetText>
+      </Sheet>
     </Box>
   );
 };

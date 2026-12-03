@@ -17,7 +17,10 @@ function send(message, isCurrent, queue = false) {
     };
     const receive = (message) => {
       if (message.requestId !== requestId) return;
-      if (!isCurrent() || !message.success) finish(new Error('App operation failed'));
+      if (!isCurrent()) finish(new Error('Session changed'));
+      // Pass on what the backend said (code and message) instead of a generic sentence.
+      else if (!message.success)
+        finish(new Error([message.code, message.message].filter(Boolean).join(' ') || 'App operation failed'));
       else finish(null, message.data);
     };
     WebSocketManager.subscribe(action, receive);

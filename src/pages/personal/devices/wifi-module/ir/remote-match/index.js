@@ -1,7 +1,7 @@
 import PageHeader from '@/components/PageHeader';
 import { useRemotePageFrame } from '../hooks/useRemotePageFrame.js';
 import React, { useState, useEffect, useContext } from 'react';
-import { Card, CardContent, Box, Typography, List, ListItem, Alert, CircularProgress } from '@mui/material';
+import { Card, CardContent, Box, Typography, List, ListItem, CircularProgress } from '@mui/material';
 import { useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { useRemoteCtrl } from '@/api/useRemoteCtrl.js';
@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { illustrationSx } from '@/theme/appHomeStyle';
 
 import RemoteFooter from '../components/RemoteFooter.js';
+import StatusBar from '@/components/StatusBar';
 const RemoteMatch = () => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -272,6 +273,7 @@ const RemoteMatch = () => {
       }}
     >
       <PageHeader onBack={showBack ? goBack : undefined} title={remote.model} />
+      {!isConnected && <StatusBar text={t('pages.ir.remote.networkError')} top={0} />}
 
       <CardContent
         sx={{
@@ -285,12 +287,6 @@ const RemoteMatch = () => {
           pb: '0 !important',
         }}
       >
-        {!isConnected && (
-          <Alert severity="error" sx={{ mb: 2, flexShrink: 0 }}>
-            {t('pages.ir.remote.networkError')}
-          </Alert>
-        )}
-
         <Box sx={{ flexShrink: 0 }}>
           <Box sx={{ display: 'flex', justifyContent: 'center', mb: 2 }}>
             <Box

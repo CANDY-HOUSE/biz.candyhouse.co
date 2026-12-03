@@ -1,20 +1,10 @@
+import ActionMenu, { ActionMenuItem } from './ActionMenu';
 import React, { useState } from 'react';
-import {
-  Box,
-  Typography,
-  List,
-  ListItem,
-  ListItemText,
-  IconButton,
-  Divider,
-  Button,
-  Drawer,
-  CircularProgress,
-} from '@mui/material';
-import AddCircleIcon from '@mui/icons-material/AddCircle';
+import { Box, Typography, List, ListItem, ListItemText, IconButton, Divider, Button } from '@mui/material';
+import AddIcon from '@mui/icons-material/Add';
 import DeleteItem from '@/components/biz/DeleteItem';
 import { useTranslation } from 'react-i18next';
-import { ios } from '@/theme/appHomeStyle';
+import { circleButtonSx, ios } from '@/theme/appHomeStyle';
 import SettingsGroup from './SettingsGroup';
 
 const MobileUserDevices = ({ deviceKeys, onAddButtonClickHandler, onDelete, onRemoveUser }) => {
@@ -39,8 +29,8 @@ const MobileUserDevices = ({ deviceKeys, onAddButtonClickHandler, onDelete, onRe
           header={
             <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               {t('pages.sesameAccessControlDevice.index.UserKeyList')}
-              <IconButton onClick={onAddButtonClickHandler} sx={{ my: '-8px', mr: '-8px' }}>
-                <AddCircleIcon sx={{ fontSize: 24, color: ios.tint }} />
+              <IconButton onClick={onAddButtonClickHandler} sx={{ ...circleButtonSx, my: '-8px' }}>
+                <AddIcon />
               </IconButton>
             </Box>
           }
@@ -128,40 +118,22 @@ const MobileUserDevices = ({ deviceKeys, onAddButtonClickHandler, onDelete, onRe
             </Button>
           </SettingsGroup>
         )}
-        <Drawer
-          anchor="bottom"
-          open={drawerOpen}
-          onClose={() => setDrawerOpen(false)}
-          PaperProps={{
-            sx: {
-              borderTopLeftRadius: '16px',
-              borderTopRightRadius: '16px',
-              maxHeight: '50vh',
-              pb: '16px',
-            },
-          }}
-        >
-          <Box sx={{ width: '100%', '& .MuiListItem-root': { justifyContent: 'center' } }}>
-            <List>
-              <ListItem
-                onClick={() => {
-                  setRemoveLoading(true);
-                  onRemoveUser &&
-                    onRemoveUser(() => {
-                      setRemoveLoading(false);
-                      setDrawerOpen(false);
-                    });
-                }}
-              >
-                <Typography color="error.main">{t('pages.ir.remote.delete')}</Typography>
-                {removeLoading && <CircularProgress size={16} sx={{ ml: 1 }} />}
-              </ListItem>
-              <ListItem onClick={() => setDrawerOpen(false)}>
-                <Typography>{t('deviceMember.opt.cancel')}</Typography>
-              </ListItem>
-            </List>
-          </Box>
-        </Drawer>{' '}
+        <ActionMenu open={drawerOpen} onClose={() => setDrawerOpen(false)}>
+          <ActionMenuItem
+            danger
+            busy={removeLoading}
+            onClick={() => {
+              setRemoveLoading(true);
+              onRemoveUser &&
+                onRemoveUser(() => {
+                  setRemoveLoading(false);
+                  setDrawerOpen(false);
+                });
+            }}
+          >
+            {t('pages.ir.remote.delete')}
+          </ActionMenuItem>
+        </ActionMenu>
       </Box>
     </>
   );

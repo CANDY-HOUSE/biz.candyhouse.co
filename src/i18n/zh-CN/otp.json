@@ -1,50 +1,24 @@
 {
   "otp": {
-    "title": "一次性密码",
-    "description": "通过云端生成只能使用一次的 12 位数字密码，无需蓝牙连接。",
-    "issue": "生成一次性密码",
-    "issued": "已生成的一次性密码",
-    "defaultLabel": "一次性密码",
-    "issuedAt": "生成时间：{{time}}",
-    "status": {
-      "unused": "有效",
-      "used": "已使用",
-      "expired": "已失效",
-      "revoked": "已失效"
-    },
-    "usedAt": "使用时间：{{time}}",
-    "reason": {
-      "expired": "已有更新的号码被使用，超出有效范围",
-      "revoked": "生成后设备重新注册过"
-    },
-    "statusNote": "状态根据云端收到的开锁历史显示。设备离线期间的使用，要等历史上传后才会更新。",
-    "empty": "暂无生成记录",
+    "title": "只能用一次的一次性密码\n（测试中，本月底开放使用）",
     "loadMore": "加载更多",
-    "retry": "点按重试",
     "label": "名称",
-    "labelHint": "可留空，最多 64 个字符",
-    "count": "数量",
-    "countHint": "1～{{max}} 个",
-    "generate": "生成",
-    "cancel": "取消",
-    "done": "完成",
-    "copy": "复制",
-    "copyAll": "全部复制",
-    "copied": "已复制",
-    "copyFailed": "复制失败",
-    "resultTitle": "已生成 {{n}} 个",
-    "usage": {
-      "title": "使用方法",
-      "enter": "在键盘上输入 12 位数字后按 ✓（确认键）即可开锁。",
-      "once": "每个号码只能使用一次。",
-      "expire": "请在生成后尽快使用。之后若有 32 个以上更新的号码被使用，较早的号码会失效。"
-    },
     "error": {
       "forbidden": "没有权限",
       "notRegistered": "设备尚未注册到云端（找不到设备密钥）",
       "invalid": "输入内容有误",
       "timeout": "请求无响应，请在列表中确认是否已生成",
       "failed": "操作失败，请稍后重试"
-    }
+    },
+    "refresh": "换一个新号码",
+    "past": "过去的号码",
+    "status": {
+      "used": "已使用",
+      "expired": "已失效"
+    },
+    "copy": "复制",
+    "copied": "已复制",
+    "copyFailed": "复制失败",
+    "defaultLabel": "客"
   }
 }
