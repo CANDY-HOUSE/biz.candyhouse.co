@@ -4,7 +4,7 @@ import { biz3utils } from '@/utils/biz3utils';
 
 /* 状态由云端推送（op:'aiSessionState'）：status 请求同时订阅该设备，之后阶段变化直接推过来。
    启动中、停止中超过这么久没有变化时补查一次，兜住云端写入成功但推送丢失的情况；冷启动出画约 25～30 秒。
-   排队中不补查：排队最长 3 分钟，分到 AI 或超时结束都会推送。 */
+   排队中不补查：排队最长 5 分钟，分到 AI 或超时结束都会推送。 */
 const TRANSITION_RECHECK_MS = 45000;
 const EMPTY = {};
 const PHASE_RANK = { PREPARING: 0, STOPPING: 2, ENDED: 3 };

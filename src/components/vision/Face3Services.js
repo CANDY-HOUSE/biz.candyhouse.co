@@ -12,11 +12,12 @@ import {
 } from './face3Pro';
 
 /**
- * 高级功能（付费）：画面左下角第一个，平时只是一颗闪光图标，样子和画面上别的按钮一样（点亮后是主题色）。
+ * 高级功能（付费）：画面左下角第一个，平时只是一颗闪光图标，样子和画面上别的按钮一样；
+ * 高级功能点亮、或这台的 AI 会话未结束时是主题色。
  * 点开，在它上方纵向排开（浮在页面最上层的弹出层，不受画面框大小限制：画面框比列表矮时也不被裁掉，
  * 上方放不下就往下挪到放得下的位置；点别处收起）：
  *   高级功能总开关 —— 点亮（见 face3Pro，目前只在本机记一个标记）
- *   它点亮的四项，没点亮时变淡、不可用。顺序：先是现在就能做的（召唤、看对话），再是设置，最后是不用操作的 ——
+ *   它点亮的四项，没点亮时变淡、不可用（例外：这台的 AI 会话未结束时「召唤 AI」照常显示状态、可以结束）。顺序：先是现在就能做的（召唤、看对话），再是设置，最后是不用操作的 ——
  *     召唤 AI   —— 行尾是按钮：点了转圈，把 AI 请进房间，门铃上出现数字人；召唤上之后按钮变成「结束」，
  *                  名称下面那行说明换成 AI 此刻的状态（启动中 / 聆听中 / …）（状态、排队、停止中都来自 AI 会话，见 face3Context）
  *     文字对话  —— 行尾的开关管画面上的对话显示还是隐藏；输入框接在对话下面，点它才把 AI 请进来（见 Face3AiChat）
@@ -273,10 +274,14 @@ export default function Face3Services({
   const chatHidden = useFace3ChatHidden();
   const reception = useFace3AiReception();
 
+  /* AI 会话未结束（含排队、正在退出）。AI 也可能从别的入口（如 AI 助手对话）启动，
+     这时高级功能即使关着，入口也高亮、「召唤 AI」也显示状态并可以结束 */
+  const aiLive = aiOn || aiQueued || aiStopping;
+  const summonEnabled = pro || aiLive;
   /* 召唤上之后（含排队、正在退出）AI 到了哪一步 */
   let summonStatus = '';
-  if (pro && aiQueued) summonStatus = t('face3.pro.stateQueued');
-  else if (pro && (aiOn || aiStopping)) summonStatus = t(SUMMON_STATE_KEYS[aiState] || 'face3.pro.stateOn');
+  if (summonEnabled && aiQueued) summonStatus = t('face3.pro.stateQueued');
+  else if (summonEnabled && (aiOn || aiStopping)) summonStatus = t(SUMMON_STATE_KEYS[aiState] || 'face3.pro.stateOn');
   const togglePro = () => {
     if (pro && aiOn) onToggleAi?.();
     setFace3Pro(!pro);
@@ -329,14 +334,14 @@ export default function Face3Services({
           desc={t('face3.pro.summonDesc')}
           status={summonStatus}
           check={pro}
-          dim={!pro}
+          dim={!summonEnabled}
           action={
             <SummonButton
-              on={pro && aiOn}
-              pending={pro && aiPending}
-              stopping={pro && aiStopping}
-              queued={pro && aiQueued}
-              disabled={!pro}
+              on={summonEnabled && aiOn}
+              pending={summonEnabled && aiPending}
+              stopping={summonEnabled && aiStopping}
+              queued={summonEnabled && aiQueued}
+              disabled={!summonEnabled}
               onClick={guardPress(onToggleAi)}
             />
           }
@@ -376,7 +381,7 @@ export default function Face3Services({
         onClick={() => setOpen(!open)}
         aria-expanded={open}
         aria-label={t('face3.pro.title')}
-        aria-pressed={pro}
+        aria-pressed={pro || aiLive}
         /* 画面左下角常有摄像头自己烙在画面里的台标，图标直接叠上去会看不出来：垫一块半透明深色圆底
            （与右上角的叉同一种），什么画面上都看得见 */
         sx={{
