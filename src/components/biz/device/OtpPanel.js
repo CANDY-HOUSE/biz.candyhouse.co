@@ -2,23 +2,18 @@ import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Box, ButtonBase, CircularProgress, Collapse, IconButton, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
-import { gConfig } from '@constants/gConfig';
 import { hairline, ios } from '@/theme/appHomeStyle';
 import SettingsGroup from '@/components/SettingsGroup';
 import DisclosureChevron from '@/components/DisclosureChevron';
 import EditableText from '@/components/EditableText';
 import LineIcon from '@/components/LineIcon';
 import { notifyOperationFailure, withFailureReason } from '@/services/operationFailure';
+import { peripheralCapabilities } from '@/services/peripheralSettings';
 
-// 固件已开启一次性按键密码（OTP）的键盘机型：Touch 1 Pro、Face 1 Pro、Face 1 Pro AI。
-// 二代（Touch 2 Pro、Face 2 Pro、Face 2 Pro AI）与一代是同一套固件代码（SesameOS3_OM6621_2933 的 app_touch_face），
-// 只是 OTP 的编译条件还没把它们列进去；固件开了之后在这里加上机型即可。Face 3 尚未确认。
-const OTP_MODELS = [
-  gConfig.sesameDeviceModel.ssm_touch_pro,
-  gConfig.sesameDeviceModel.sesame_face_pro,
-  gConfig.sesameDeviceModel.sesame_face_pro_ai,
-];
-export const supportsOtp = (model) => OTP_MODELS.includes(model);
+// 有数字密码的机型就有一次性密码（OTP），不另列一份机型表：跟着 peripheralSettings 的能力表走。
+// 一代、二代的 Pro 是同一个固件文件（开机检测到二代硬件后只换广播里的机型号），OTP 都在；
+// Face 3 的固件还没有数字键盘和 OTP，界面先放出来，签发的号码设备暂时不认。
+export const supportsOtp = (model) => peripheralCapabilities(model).includes('passcode');
 
 /* 复制：前后两张叠着的圆角纸 */
 const CopyLineIcon = (props) => (
