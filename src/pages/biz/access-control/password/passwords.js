@@ -1,6 +1,6 @@
 import React, { useState, useContext, useEffect, useRef, useMemo } from 'react';
 import { Buffer } from 'buffer';
-import { Card, TextField, Typography } from '@mui/material';
+import { Box, Card, TextField, Typography } from '@mui/material';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import CfpheaderCards from '@/components/biz/CfpHeaderCards';
 import DataTable from '@/components/biz/device/DataTable';
@@ -21,6 +21,8 @@ import { PATHS } from '@/routes/manifest';
 import { useTranslation } from 'react-i18next';
 import { useSettingsBack, useSettingsLocationState, useSettingsNavigate } from '@/components/settingsSubPage';
 import useSearch from '@/hooks/useSearch';
+import OtpPanel, { supportsOtp } from '@/components/biz/device/OtpPanel';
+import { ios } from '@/theme/appHomeStyle';
 
 export default function Passwords() {
   const cfpheaderCardsRef = useRef(null);
@@ -156,6 +158,14 @@ export default function Passwords() {
     const device = gManageDevice.filteredAccessControlDevices.find((item) => item.deviceUUID === state.uuid);
     return Boolean(device?.stateInfo?.wm2State);
   }, [state.uuid, gManageDevice.filteredAccessControlDevices]);
+
+  // 一次性密码只走云端，与 Hub 是否在线无关
+  const showOtp = useMemo(() => {
+    const device = gManageDevice.companyDevices.find(
+      (item) => item.deviceUUID?.toUpperCase() === String(state.uuid || '').toUpperCase()
+    );
+    return supportsOtp(device?.deviceModel);
+  }, [state.uuid, gManageDevice.companyDevices]);
 
   const manualAddPasscode = async () => {
     const payload = biz3utils.buildPayloadPasscodeAdd({ password: biz3utils.formatPasscodeID(manualAdd.passwordID) });
@@ -376,6 +386,20 @@ export default function Passwords() {
             : null
         }
       />
+      {showOtp && (
+        <Box
+          sx={{
+            mx: '16px',
+            mb: gMediaType.isMobile ? '88px' : '16px',
+            pt: '16px',
+            bgcolor: ios.background,
+            borderRadius: ios.cardRadius,
+            overflow: 'hidden',
+          }}
+        >
+          <OtpPanel deviceUUID={state.uuid} />
+        </Box>
+      )}
     </SesameFloatingAdd>
   );
 }

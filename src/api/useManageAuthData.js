@@ -16,6 +16,8 @@ const AuthDataOpType = {
   getCards: 'getCards',
   getPasscodes: 'getPasscodes',
   getCardsByStpDevice: 'getCardsByStpDevice',
+  issueOtp: 'issueOtp',
+  getOtps: 'getOtps',
 };
 export const useManageAuthData = (gManageDevice, gStripe) => {
   const [deviceCards, setDeviceCards] = useState({});
@@ -186,6 +188,8 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
           setNfcCardFetchState((prev) => ({ ...prev, done: true }));
           break;
         case AuthDataOpType.getCardsByStpDevice:
+        case AuthDataOpType.issueOtp:
+        case AuthDataOpType.getOtps:
           invokeCallbacks(message);
           break;
         case PubedCardLinkedDeviceIDs:
@@ -741,6 +745,54 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
     [registerCallback]
   );
 
+  // 一次性按键密码（OTP）：签发与签发记录都只走云端，不经过蓝牙或 Hub。
+  // 回包的 reqContext 是请求的 obj 原样回传；同一 op 的回调调用一次就清空，
+  // 所以回包不属于这次请求（别的设备或别的分页）时把回调重新挂回去，等属于自己的那条。
+  const sendOtpRequest = useCallback(
+    (op, obj, cb) => {
+      const companyID = gStripe.customerInfo.companyID;
+      if (!companyID || !obj.deviceUUID) {
+        cb?.({ action: ACTION_TYPES.BIZ3_MANAGE_AC_AUTHDATA, op, code: 0, success: false, data: {} });
+        return;
+      }
+      const message = { action: ACTION_TYPES.BIZ3_MANAGE_AC_AUTHDATA, op, obj: { companyID, ...obj } };
+      const sameDevice = (value) => String(value || '').toUpperCase() === obj.deviceUUID.toUpperCase();
+      const isMine = (response) => {
+        const req = response.reqContext;
+        if (!req) return sameDevice(response.data?.deviceUUID);
+        return (
+          sameDevice(req.deviceUUID) &&
+          req.companyID === companyID &&
+          (op !== AuthDataOpType.getOtps || (req.lastKey ?? null) === (obj.lastKey ?? null))
+        );
+      };
+      const handle = (response) => {
+        if (!isMine(response)) {
+          registerCallback(message.action, op, handle);
+          return;
+        }
+        cb?.(response);
+      };
+      registerCallback(message.action, op, handle);
+      sendMessage(message);
+    },
+    [gStripe.customerInfo.companyID, registerCallback]
+  );
+
+  // 签发 OTP：label 名称（≤64 字符，可空），n 数量 1～20。
+  // 回包 data: { deviceUUID, items: [{ passcode, count, nameUUID }] }；code 403 无权限，404 找不到设备密钥。
+  const issueOtp = useCallback(
+    ({ deviceUUID, label = '', n = 1 }, cb) => sendOtpRequest(AuthDataOpType.issueOtp, { deviceUUID, label, n }, cb),
+    [sendOtpRequest]
+  );
+
+  // 签发记录，按编号从大到小分页。回包 data: { deviceUUID, items, lastKey }，lastKey 为 null 表示没有更多。
+  const getOtps = useCallback(
+    ({ deviceUUID, limit = 50, lastKey = null }, cb) =>
+      sendOtpRequest(AuthDataOpType.getOtps, { deviceUUID, limit, lastKey }, cb),
+    [sendOtpRequest]
+  );
+
   return {
     nfcCards,
     findCardsByCardID,
@@ -763,5 +815,7 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
     sendDelPasswordsCmd,
     getAllCards,
     getAllPasscodes,
+    issueOtp,
+    getOtps,
   };
 };

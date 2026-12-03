@@ -1,0 +1,39 @@
+{
+  "otp": {
+    "title": "一次性密码",
+    "description": "通过云端生成只能使用一次的 12 位数字密码，无需蓝牙连接。",
+    "issue": "生成一次性密码",
+    "issued": "已生成的一次性密码",
+    "defaultLabel": "一次性密码",
+    "issuedAt": "生成时间：{{time}}",
+    "used": "已使用",
+    "empty": "暂无生成记录",
+    "loadMore": "加载更多",
+    "retry": "点按重试",
+    "label": "名称",
+    "labelHint": "可留空，最多 64 个字符",
+    "count": "数量",
+    "countHint": "1～{{max}} 个",
+    "generate": "生成",
+    "cancel": "取消",
+    "done": "完成",
+    "copy": "复制",
+    "copyAll": "全部复制",
+    "copied": "已复制",
+    "copyFailed": "复制失败",
+    "resultTitle": "已生成 {{n}} 个",
+    "usage": {
+      "title": "使用方法",
+      "enter": "在键盘上输入 12 位数字后按 ✓（确认键）即可开锁。",
+      "once": "每个号码只能使用一次。",
+      "expire": "请在生成后尽快使用。之后若有 32 个以上更新的号码被使用，较早的号码会失效。"
+    },
+    "error": {
+      "forbidden": "没有权限",
+      "notRegistered": "设备尚未注册到云端（找不到设备密钥）",
+      "invalid": "输入内容有误",
+      "timeout": "请求无响应，请在列表中确认是否已生成",
+      "failed": "操作失败，请稍后重试"
+    }
+  }
+}

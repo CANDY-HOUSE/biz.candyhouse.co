@@ -42,6 +42,7 @@ import { loadCredentials } from '@/services/bleSnapshot';
 import BleStatusBar from './BleStatusBar';
 import { ios, illustrationSx } from '@/theme/appHomeStyle';
 import SettingsGroup, { groupedRowsSx, settingsHeaderSx } from './SettingsGroup';
+import OtpPanel, { supportsOtp } from './biz/device/OtpPanel';
 import fingerImage from '@/assets/peripheral/gif_finger.gif';
 import faceImage from '@/assets/peripheral/face_tips.png';
 import faceProImage from '@/assets/peripheral/facepro_tips.png';
@@ -497,6 +498,8 @@ export function Credentials({ deviceUUID: id, kind, deviceModel, onBack, embedde
           </List>
         </SettingsGroup>
       )}
+      {/* 一次性密码只走云端，不随蓝牙连接状态置灰 */}
+      {kind === 'passcode' && supportsOtp(model) && <OtpPanel deviceUUID={id} sx={{ mt: '12px' }} />}
       <Drawer anchor="bottom" open={!!selected && !edit} onClose={() => !busy && setSelected(null)}>
         <List>
           <ListItem>

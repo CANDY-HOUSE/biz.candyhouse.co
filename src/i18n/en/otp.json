@@ -1,0 +1,39 @@
+{
+  "otp": {
+    "title": "One-Time Passcodes",
+    "description": "Issue 12-digit passcodes from the cloud that work only once. No Bluetooth connection needed.",
+    "issue": "Issue One-Time Passcode",
+    "issued": "Issued One-Time Passcodes",
+    "defaultLabel": "One-time passcode",
+    "issuedAt": "Issued: {{time}}",
+    "used": "Used",
+    "empty": "No passcodes issued yet",
+    "loadMore": "Load more",
+    "retry": "Tap to retry",
+    "label": "Name",
+    "labelHint": "Optional, up to 64 characters",
+    "count": "Quantity",
+    "countHint": "1 to {{max}}",
+    "generate": "Issue",
+    "cancel": "Cancel",
+    "done": "Done",
+    "copy": "Copy",
+    "copyAll": "Copy all",
+    "copied": "Copied",
+    "copyFailed": "Could not copy",
+    "resultTitle": "Issued: {{n}}",
+    "usage": {
+      "title": "How to use",
+      "enter": "Enter the 12 digits on the keypad, then press ✓ (confirm) to unlock.",
+      "once": "Each passcode works only once.",
+      "expire": "Use passcodes soon after issuing. Once 32 or more newer passcodes have been used, older ones stop working."
+    },
+    "error": {
+      "forbidden": "You don't have permission",
+      "notRegistered": "This device isn't registered to the cloud (device key not found)",
+      "invalid": "Invalid input",
+      "timeout": "No response. Check the list to see whether the passcodes were issued",
+      "failed": "Something went wrong. Please try again later"
+    }
+  }
+}
