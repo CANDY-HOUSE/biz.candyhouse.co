@@ -26,6 +26,8 @@ const DISCONNECT_GRACE_MS = 15000;
 const CAMERA_STREAM_FPS = 15;
 // WebRTC maxBitrate uses bits per second (256 kbps).
 const CAMERA_MAX_BITRATE_BPS = 256000;
+/* 发给门口的视频在带宽 / CPU 不够时让什么：按顺序试，第一个浏览器认的生效（见开摄像头处） */
+export const CAMERA_DEGRADATION_PREFERENCES = ['maintain-framerate-and-resolution', 'maintain-resolution'];
 
 /**
  * 重发 offer 的间隔。
@@ -514,14 +516,26 @@ export function startFace3Viewer(
         rotatedCameraStream = outputStream;
         drawTimer = setInterval(draw, 1000 / CAMERA_STREAM_FPS);
         sender = videoTr.sender;
-        const parameters = sender.getParameters();
-        if (!parameters.encodings?.length) throw new Error('Video sender has no negotiated encoding');
-        parameters.encodings.forEach((encoding) => {
-          encoding.maxBitrate = CAMERA_MAX_BITRATE_BPS;
-          encoding.maxFramerate = CAMERA_STREAM_FPS;
-        });
-        parameters.degradationPreference = 'maintain-framerate';
-        await sender.setParameters(parameters);
+        /* 带宽 / CPU 不够时只降码率（画面变糊），分辨率、帧率都不让浏览器主动降：门口按固定的 450x600
+           解码显示，中途换分辨率它要重新适配，会卡。浏览器不认这个取值（setParameters 报错）时退一步，
+           只保分辨率。 */
+        for (const preference of CAMERA_DEGRADATION_PREFERENCES) {
+          const parameters = sender.getParameters();
+          if (!parameters.encodings?.length) throw new Error('Video sender has no negotiated encoding');
+          parameters.encodings.forEach((encoding) => {
+            encoding.maxBitrate = CAMERA_MAX_BITRATE_BPS;
+            encoding.maxFramerate = CAMERA_STREAM_FPS;
+          });
+          parameters.degradationPreference = preference;
+          try {
+            // eslint-disable-next-line no-await-in-loop
+            await sender.setParameters(parameters);
+            break;
+          } catch (error) {
+            if (preference === CAMERA_DEGRADATION_PREFERENCES.at(-1)) throw error;
+          }
+        }
+        logi(`camera degradationPreference ${sender.getParameters().degradationPreference}`);
         if (!active()) return;
         outgoingTrack = outputStream.getVideoTracks()[0];
         if (!outgoingTrack) throw new DOMException('Canvas video track unavailable', 'NotSupportedError');

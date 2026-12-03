@@ -1,4 +1,5 @@
 import { Room, RoomEvent, RpcError, Track, ConnectionState } from 'livekit-client';
+import { CAMERA_DEGRADATION_PREFERENCES } from './kvsViewer';
 
 /**
  * Face3 多人观看 / 多方通话观看端（LiveKit）。
@@ -27,6 +28,7 @@ const DISCONNECT_GRACE_MS = 15000;
 /* 门口屏幕是 450x600 竖屏，设备只解 H.264。参数与 kvsViewer 保持一致。 */
 const CAMERA_STREAM_FPS = 15;
 const CAMERA_MAX_BITRATE_BPS = 256000;
+const [KEEP_ALL, KEEP_RESOLUTION] = CAMERA_DEGRADATION_PREFERENCES;
 
 const DOOR_PREFIX = 'bridge:';
 const DOOR_AUDIO_WAIT_MS = 1500;
@@ -251,8 +253,18 @@ export function startFace3LiveKitViewer(
           backupCodec: false,
           simulcast: false,
           videoEncoding: { maxBitrate: CAMERA_MAX_BITRATE_BPS, maxFramerate: CAMERA_STREAM_FPS },
-          degradationPreference: 'maintain-framerate',
+          /* 带宽 / CPU 不够时只降码率，分辨率、帧率都不让浏览器主动降（同 kvsViewer：门口按固定的 450x600 解码显示） */
+          degradationPreference: KEEP_ALL,
         });
+        /* 浏览器不认这个取值时 livekit-client 只记一条警告、什么都没设上：退一步，只保分辨率 */
+        const sent = pub?.track;
+        if (sent?.sender) {
+          await sent.setDegradationPreference(KEEP_ALL);
+          if (sent.sender.getParameters().degradationPreference !== KEEP_ALL) {
+            await sent.setDegradationPreference(KEEP_RESOLUTION);
+          }
+          logi('camera degradationPreference', sent.sender.getParameters().degradationPreference);
+        }
         const cleanup = async () => {
           try {
             if (pub?.track) await room.localParticipant.unpublishTrack(pub.track, true);
