@@ -1,10 +1,16 @@
-import DatePicker from 'react-datepicker';
+import DatePicker, { registerLocale } from 'react-datepicker';
+import { enUS, ja, zhCN, zhTW } from 'date-fns/locale';
 import { Box, TextField, Typography } from '@mui/material';
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+registerLocale('ja', ja);
+registerLocale('en', enUS);
+registerLocale('zh-CN', zhCN);
+registerLocale('zh-TW', zhTW);
+
 export const CmDataPicker = ({ callTime, sTitle, eTitle, sx = {} }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [startDate, setStartDate] = useState(new Date());
   const [endDate, setEndDate] = useState(new Date(Date.now() + 1800000)); // 1800秒后的时间
 
@@ -35,8 +41,8 @@ export const CmDataPicker = ({ callTime, sTitle, eTitle, sx = {} }) => {
           <DatePicker
             selectsStart
             showTimeSelect
-            locale="ja"
-            dateFormat="Pp"
+            locale={i18n.language}
+            dateFormat="yyyy/MM/dd HH:mm"
             timeCaption={t('bizui.datePicker.time')}
             popperPlacement="top-start"
             selected={startDate}
@@ -75,8 +81,8 @@ export const CmDataPicker = ({ callTime, sTitle, eTitle, sx = {} }) => {
         <DatePicker
           selectsStart
           showTimeSelect
-          locale="ja"
-          dateFormat="Pp"
+          locale={i18n.language}
+          dateFormat="yyyy/MM/dd HH:mm"
           timeCaption={t('bizui.datePicker.time')}
           popperPlacement="top-start"
           selected={endDate}

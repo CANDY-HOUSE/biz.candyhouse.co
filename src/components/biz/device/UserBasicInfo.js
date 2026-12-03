@@ -30,7 +30,7 @@ const UserBasicInfo = ({ data, employeeEmail, isSesameApp, onSave }) => {
           <Typography variant="h4" sx={{ color: 'title.main' }}>
             {t('pages.sesameAccessControlDevice.index.Email')}
           </Typography>
-          <Typography variant="h4" sx={{ color: 'info.light' }}>
+          <Typography variant="h4" sx={{ color: 'text.secondary' }}>
             {data.employeeEmail ?? employeeEmail}
           </Typography>
         </ListItem>
@@ -52,7 +52,7 @@ const UserBasicInfo = ({ data, employeeEmail, isSesameApp, onSave }) => {
         <Typography variant="h4" sx={{ color: 'title.main' }}>
           {t('pages.sesameAccessControlDevice.index.Email')}
         </Typography>
-        <Typography variant="h4" sx={{ color: 'info.light' }}>
+        <Typography variant="h4" sx={{ color: 'text.secondary' }}>
           {data.employeeEmail}
         </Typography>
       </ListItem>
@@ -76,7 +76,7 @@ const UserBasicInfo = ({ data, employeeEmail, isSesameApp, onSave }) => {
         <Typography variant="h4" sx={{ color: 'title.main' }}>
           {t('pages.sesameAccessControlDevice.index.UUID')}
         </Typography>
-        <Typography variant="h4" sx={{ color: 'info.light' }}>
+        <Typography variant="h4" sx={{ color: 'text.secondary' }}>
           {data.subUUID}
         </Typography>
       </ListItem>

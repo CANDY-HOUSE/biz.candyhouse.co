@@ -207,7 +207,7 @@ export function Credentials({ deviceUUID: id, kind, deviceModel, onBack, embedde
     }
     importRevision.current = data.importRevision;
     if (data.importError) {
-      notify(`Password import failed: ${data.importError}`);
+      notify(t('peripheral.importFailed', { message: data.importError }));
       return;
     }
     // Same as the retry action: read the whole list again after a JSON import.
@@ -320,14 +320,14 @@ export function Credentials({ deviceUUID: id, kind, deviceModel, onBack, embedde
     event.target.value = '';
     if (!file) return;
     if (!file.name.toLowerCase().endsWith('.json')) {
-      notify('Please select a JSON file');
+      notify(t('peripheral.importSelectJson'));
       return;
     }
     let payload;
     try {
       payload = credentialImport(kind, await file.text());
     } catch (readError) {
-      notify(`Failed to read file: ${readError.message}`);
+      notify(t('peripheral.importReadFailed', { message: readError.message }));
       return;
     }
     // A batch import replaces the device list (seen on Touch 2 Pro), so only the file must fit 1000 cards / 100 passcodes.
@@ -337,7 +337,7 @@ export function Credentials({ deviceUUID: id, kind, deviceModel, onBack, embedde
     }
     if (!native?.bleConnected) return;
     request('credentialImport', { data: payload.data }).catch((importError) =>
-      notify(`Password import failed: ${importError.message}`)
+      notify(t('peripheral.importFailed', { message: importError.message }))
     );
   };
   const ItemIcon = { card: CreditCard, fingerprint: Fingerprint, passcode: Dialpad, face: Face, palm: BackHand }[kind];

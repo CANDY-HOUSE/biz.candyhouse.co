@@ -224,7 +224,7 @@ export default function AppRegistration() {
           <Typography sx={{ textAlign: 'center', fontSize: 17, mb: '20px', color: ios.label }}>
             {t('appHome.noBleDevices')}
           </Typography>
-          <Typography sx={{ whiteSpace: 'pre-line', fontSize: 12, lineHeight: '22px', color: 'info.light' }}>
+          <Typography sx={{ whiteSpace: 'pre-line', fontSize: 12, lineHeight: '22px', color: 'text.secondary' }}>
             {t('appHome.noBleDevicesDescription')}
           </Typography>
         </Box>

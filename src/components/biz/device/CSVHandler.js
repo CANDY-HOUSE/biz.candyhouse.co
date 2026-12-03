@@ -1,6 +1,6 @@
 import Button from '@mui/material/Button';
 import React, { useContext, useState, useRef, useEffect } from 'react';
-import { Box, Typography } from '@mui/material';
+import { alpha, Box, Typography } from '@mui/material';
 import { parse } from 'papaparse';
 import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 import FileUploadIcon from '@mui/icons-material/FileUpload';
@@ -127,7 +127,7 @@ export const CSVbutton = ({ hint, setData, isShowFileClick, loading }) => {
       {hint?.length && (
         <Box
           sx={{
-            backgroundColor: '#FFF8F0',
+            backgroundColor: (theme) => alpha(theme.palette.warning.main, 0.12),
             p: 2,
             borderRadius: '4px',
             mb: 3,

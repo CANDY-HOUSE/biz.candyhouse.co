@@ -47,6 +47,9 @@ const AUTH_EVENTS = {
   USER_DELETED: 'userDeleted',
 };
 
+// Cognito rejected the session itself; any other refresh failure (offline, throttling) is temporary.
+const SESSION_REJECTED = ['NotAuthorizedException', 'UserNotFoundException', 'PasswordResetRequiredException'];
+
 export const useAuthState = () => {
   const [loginState, setLoginState] = useState(
     isAppHome && initialAppToken() ? gConfig.loginState.login : gConfig.loginState.loginOut
@@ -112,7 +115,7 @@ export const useAuthState = () => {
         case AUTH_EVENTS.TOKEN_REFRESH_FAILURE:
           console.log('令牌刷新失败', data);
           // 处理令牌刷新失败
-          handleSignout();
+          if (!isAppHome || SESSION_REJECTED.includes(data?.code)) handleSignout();
           break;
 
         case AUTH_EVENTS.COGNITO_HOSTED_UI:

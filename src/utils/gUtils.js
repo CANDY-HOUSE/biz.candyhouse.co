@@ -4,6 +4,7 @@ import { modelNameByProductType } from '@constants/sesameDeviceModel';
 import { biz3utils } from './biz3utils';
 import { csvUtils } from './csvutils';
 import i18n from '@/i18n';
+import { formatDateTime, formatMonthDayTime } from './dateTime';
 
 const uuidsToNames = (uuids, alltouchs) => {
   if (!uuids || uuids.length === 0) {
@@ -125,12 +126,7 @@ function formatTimestampToMonthDayLocal(time) {
   if (!/^\d{10}$/.test(timeStr)) {
     return null;
   }
-  const date = new Date(parseInt(timeStr, 10) * 1000);
-  const month = (date.getMonth() + 1).toString();
-  const day = date.getDate().toString();
-  const hours = date.getHours().toString();
-  const minutes = date.getMinutes().toString();
-  return `${month}/${day} ${hours}:${minutes}`;
+  return formatMonthDayTime(parseInt(timeStr, 10) * 1000);
 }
 
 const isContainPage = (access, id, isSesameApp = false) => {
@@ -320,38 +316,7 @@ function getStartTimeEndTime(item) {
   let st = item.startTime ? item.startTime : item.startAt;
   let et = item.startTime ? item.endTime : item.endAt;
 
-  let startDate = new Date(st * 1000);
-  let endDate = new Date(et * 1000);
-
-  // Format the date and time in the desired format
-  // Example format: "2023-03-01 12:00:00"
-  let startFormatted =
-    startDate.getFullYear() +
-    '-' +
-    ('0' + (startDate.getMonth() + 1)).slice(-2) +
-    '-' +
-    ('0' + startDate.getDate()).slice(-2) +
-    ' ' +
-    ('0' + startDate.getHours()).slice(-2) +
-    ':' +
-    ('0' + startDate.getMinutes()).slice(-2) +
-    ':' +
-    ('0' + startDate.getSeconds()).slice(-2);
-
-  let endFormatted =
-    endDate.getFullYear() +
-    '-' +
-    ('0' + (endDate.getMonth() + 1)).slice(-2) +
-    '-' +
-    ('0' + endDate.getDate()).slice(-2) +
-    ' ' +
-    ('0' + endDate.getHours()).slice(-2) +
-    ':' +
-    ('0' + endDate.getMinutes()).slice(-2) +
-    ':' +
-    ('0' + endDate.getSeconds()).slice(-2);
-
-  return startFormatted + ' - ' + endFormatted;
+  return formatDateTime(st * 1000) + ' - ' + formatDateTime(et * 1000);
 }
 
 function isValidEmail(strEmail) {

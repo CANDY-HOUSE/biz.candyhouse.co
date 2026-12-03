@@ -27,22 +27,26 @@ const BOT_HISTORY_MANUAL_TYPE = 4;
 const ManualContent = ({ type }) => {
   switch (type) {
     case 6:
-      return 'AUTO';
+      return i18n.t('pages.sesameAccessControlDevice.event.autoLock');
     case 7:
       return i18n.t('pages.sesameAccessControlDevice.event.manualLock');
     case 8:
     case 9:
       return i18n.t('pages.sesameAccessControlDevice.event.manualUnlock');
     case 18:
-      return 'Bluetooth Click';
+      return i18n.t('pages.sesameAccessControlDevice.event.bluetoothClick');
     case 19:
-      return 'Wifi Click';
+      return i18n.t('pages.sesameAccessControlDevice.event.wifiClick');
     case 20:
-      return 'Web Click';
+      return i18n.t('pages.sesameAccessControlDevice.event.webClick');
     default:
       return '';
   }
 };
+
+const WidgetClickContent = ({ name }) => i18n.t('pages.sesameAccessControlDevice.event.widgetClick', { name });
+
+const ManualClickContent = () => i18n.t('pages.sesameAccessControlDevice.event.manualClick');
 
 const ViaView = ({ type, botViaType, botHistoryMode }) => {
   // bot2 script history
@@ -186,4 +190,6 @@ export const CmHistoryExt = {
   ViaView,
   StatusView,
   ManualContent,
+  WidgetClickContent,
+  ManualClickContent,
 };

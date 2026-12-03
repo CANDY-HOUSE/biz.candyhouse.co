@@ -1,12 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Box, Button, CircularProgress, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
+import { formatDateTime } from '@/utils/dateTime';
 
 export const PAGE_SIZE = 50;
 // 无响应（离线、路由未就绪）时停止转圈的超时
 const REQUEST_TIMEOUT_MS = 15000;
 
-export const formatTime = (ts) => (ts ? new Date(Number(ts)).toLocaleString() : '-');
+export const formatTime = (ts) => (ts ? formatDateTime(Number(ts)) : '-');
 
 // 分页查询状态；query(lastKey, cb) 发出一次请求，lastKey 为空表示从头加载
 export const usePagedLog = (query) => {

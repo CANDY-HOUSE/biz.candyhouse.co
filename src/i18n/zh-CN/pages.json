@@ -101,7 +101,13 @@
       },
       "event": {
         "manualLock": "手转上锁",
-        "manualUnlock": "手转解锁"
+        "manualUnlock": "手转解锁",
+        "autoLock": "自动上锁",
+        "bluetoothClick": "蓝牙点击",
+        "wifiClick": "Wi-Fi 点击",
+        "webClick": "Web 点击",
+        "widgetClick": "{{name}} 小部件点击",
+        "manualClick": "手动点击"
       }
     },
     "ir": {

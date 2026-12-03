@@ -44,6 +44,9 @@
     "manualCardId": "Card ID",
     "manualCardIdHint": "Please enter Card ID (0-9, A-F, a-f)",
     "manualCardIdRequired": "Please enter Card ID",
-    "importOverLimit": "Over capacity: {{incoming}} entries exceed the limit of {{limit}}"
+    "importOverLimit": "Over capacity: {{incoming}} entries exceed the limit of {{limit}}",
+    "importSelectJson": "Please select a JSON file",
+    "importReadFailed": "Failed to read file: {{message}}",
+    "importFailed": "Import failed: {{message}}"
   }
 }

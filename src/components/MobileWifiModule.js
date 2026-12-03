@@ -50,6 +50,7 @@ import { loadHub3LedPercent, saveHub3LedPercent } from '@/services/hub3LedCache'
 import { PATHS } from '@/routes/manifest';
 import { useSettingsNavigate } from '@/components/settingsSubPage';
 import { useAppOnlyNotice } from '@/hooks/useBleSnapshot';
+import { formatDateTime } from '@/utils/dateTime';
 
 const MobileWifiModule = () => {
   const { gManageDevice } = useContext(GlobalStateContext);
@@ -543,7 +544,7 @@ const ExistingWifiModule = () => {
             <ListItem>
               <ListItemText primary={t('pages.sesameAccessControlDevice.index.RegisterTime')} />
               <Typography sx={{ color: 'title.other' }}>
-                {new Date(Number(currentDevice.stateInfo.registerTime)).toLocaleString()}
+                {formatDateTime(Number(currentDevice.stateInfo.registerTime))}
               </Typography>
             </ListItem>
           )}

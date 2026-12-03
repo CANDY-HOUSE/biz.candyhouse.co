@@ -9,6 +9,7 @@ import { GlobalStateContext } from '@/context/GlobalContextProvider';
 import { biz3utils } from '@/utils/biz3utils';
 import { gUtils } from '@/utils/gUtils';
 import { gConfig } from '@constants/gConfig';
+import { formatDateTime, formatNumericDate } from '@/utils/dateTime';
 import { useSettingsBack, useSettingsSearchParams } from '@/components/settingsSubPage';
 
 const MobileBatteryChart = ({ deviceUUID: userDeviceUUID }) => {
@@ -38,7 +39,8 @@ const MobileBatteryChart = ({ deviceUUID: userDeviceUUID }) => {
     if (message.action !== ACTION_TYPES.BIZ3_GET_BATTERY_RECORD) return;
     if (message.op === 'batch-get') {
       const processedData = (message.data.records || []).map((item) => ({
-        time: new Date(item.ts * 1000).toLocaleString(),
+        time: formatDateTime(item.ts * 1000),
+        date: formatNumericDate(item.ts * 1000),
         timestamp: item.ts,
         light: item.light / 1000,
         heavy: item.heavy > -1 ? item.heavy / 1000 : undefined,

@@ -116,12 +116,11 @@ const MobileBatteryTrendChart = ({
     };
   }, [enablePressDeleteTrigger, onDeleteItemPress]);
 
-  const formatXAxis = (value) => {
-    if (value && typeof value === 'string') {
-      return value.split(' ')[0];
-    }
-    return value;
-  };
+  const dateLabels = useMemo(
+    () => new Map(chartData.map((item) => [item[xAxisDataKey], item.date])),
+    [chartData, xAxisDataKey]
+  );
+  const formatXAxis = (value) => dateLabels.get(value) ?? value;
 
   const closePopper = () => {
     setPopperOpen(false);
@@ -258,7 +257,7 @@ const MobileBatteryTrendChart = ({
       color: ios.label,
       '&:hover': { bgcolor: 'transparent' },
       '&.Mui-selected, &.Mui-selected:hover': {
-        bgcolor: ios.card,
+        bgcolor: ios.segment,
         fontWeight: 600,
         boxShadow: '0 3px 8px rgba(0,0,0,0.12), 0 0 0 0.5px rgba(0,0,0,0.04)',
       },

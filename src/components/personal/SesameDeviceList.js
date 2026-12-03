@@ -287,7 +287,7 @@ const SortableItemComponent = ({
         }
       >
         {homeCards ? (
-          <Box sx={{ flexGrow: 1, minWidth: 0, pt: expandable ? '11px' : 0 }}>
+          <Box sx={{ position: 'relative', flexGrow: 1, minWidth: 0, pt: expandable ? '11px' : 0 }}>
             <Stack direction="row" spacing="10px" alignItems="center" sx={{ minHeight: 22 }}>
               {native?.showBle && <BluetoothIcon sx={{ fontSize: 19, color: statusColor(native.bleConnected) }} />}
               <WifiIcon sx={{ fontSize: 20, color: statusColor(device.stateInfo.wm2State === true) }} />
@@ -298,7 +298,24 @@ const SortableItemComponent = ({
               <FitName>{device.deviceName}</FitName>
             </Box>
             {native?.showBle && !native.bleConnected && native.bleState && native.bleState !== 'noBleSignal' && (
-              <Typography sx={{ display: 'block', mt: '4px', fontSize: 13, color: ios.tertiaryLabel }}>
+              <Typography
+                noWrap
+                sx={{
+                  display: 'block',
+                  mt: '4px',
+                  fontSize: 13,
+                  color: ios.tertiaryLabel,
+                  // Floats in the card's bottom padding so the name does not jump when it appears; a footer row leaves no room.
+                  ...(!expandable && {
+                    position: 'absolute',
+                    top: '100%',
+                    left: 0,
+                    right: 0,
+                    mt: 0,
+                    lineHeight: '18px',
+                  }),
+                }}
+              >
                 {bleStateLabel(native.bleState)}
               </Typography>
             )}
@@ -514,7 +531,16 @@ const loadExpandedDevices = () => {
   }
 };
 
-const SesameDeviceList = ({ devices, gIot, callRowClick, onDragEnd, callSearch, localOnly = false, selectedUUID }) => {
+const SesameDeviceList = ({
+  devices,
+  gIot,
+  callRowClick,
+  onDragEnd,
+  callSearch,
+  localOnly = false,
+  selectedUUID,
+  showCount = true,
+}) => {
   const { t } = useTranslation();
   const [sortableData, setSortableData] = useState(devices);
   const [expandedDevices, setExpandedDevices] = useState(loadExpandedDevices); // 存储展开的设备 UUID
@@ -588,7 +614,7 @@ const SesameDeviceList = ({ devices, gIot, callRowClick, onDragEnd, callSearch, 
           <Box sx={listSearchSx}>
             <DataSearch callSearch={callSearch} placeholder={t('appHome.searchDevices')} />
           </Box>
-          {homeCards && (
+          {homeCards && showCount && (
             <Typography sx={appSectionLabelSx}>{t('appHome.deviceCount', { count: sortableData.length })}</Typography>
           )}
           <List

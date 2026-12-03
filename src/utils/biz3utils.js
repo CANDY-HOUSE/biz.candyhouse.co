@@ -5,42 +5,6 @@ import { qrMode } from '@constants/qrType';
 import { sesameTouchProAuthType } from '@constants/sesameTouchProAuthType';
 import { modelNameByProductType } from '@/constants/sesameDeviceModel';
 import { PATHS } from '@/routes/manifest';
-import i18n from '@/i18n';
-
-function timestampToTime(timestamp, ymd = true) {
-  if (!timestamp) {
-    return '';
-  }
-  try {
-    let timestampStr = timestamp.toString();
-    let date;
-    if (timestampStr.length === 10) {
-      date = new Date(parseInt(timestamp) * 1000);
-    } else {
-      date = new Date(parseInt(timestamp));
-    }
-    // 将时间戳转换为Date对象
-    let year = date.getFullYear();
-    // JavaScript的getMonth方法返回0-11，所以需要+1
-    let month = ('0' + (date.getMonth() + 1)).slice(-2);
-    let day = ('0' + date.getDate()).slice(-2);
-    // 获取小时数，如果小于12则为'午前'，否则为'午後'
-    let hours = date.getHours();
-    let meridiem = hours < 12 ? 'AM' : 'PM';
-    hours = hours % 12;
-    hours = hours ? hours : 12; // 0小时转换为12
-    let minutes = ('0' + date.getMinutes()).slice(-2);
-    let seconds = ('0' + date.getSeconds()).slice(-2);
-    if (ymd) {
-      return `${i18n.t('manage.date.ymd', { year, month, day })} ${hours}:${minutes}:${seconds} ${meridiem}`;
-    } else {
-      return `${meridiem} ${hours}:${minutes}:${seconds}`;
-    }
-  } catch (e) {
-    console.log(e);
-  }
-  return '';
-}
 
 const hasListObj = (listA, listB, pc) => {
   return listA.some((itemA) => listB.some((itemB) => itemB[pc] === itemA[pc]));
@@ -556,7 +520,6 @@ const hub3TopicId = (deviceUuid) => {
 };
 
 export const biz3utils = {
-  timestampToTime,
   parseUserQrcode,
   readUserQrcode,
   readQrcode,

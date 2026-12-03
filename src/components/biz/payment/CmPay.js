@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Elements, PaymentElement, useStripe, useElements } from '@stripe/react-stripe-js';
-import { Typography } from '@mui/material';
+import { Typography, useTheme } from '@mui/material';
 import getStripe from '@/utils/stripe';
 import { LoadingButton } from '@mui/lab';
 import { useTranslation } from 'react-i18next';
@@ -10,9 +10,10 @@ const stripeLocales = { ja: 'ja', en: 'en', 'zh-CN': 'zh', 'zh-TW': 'zh-TW' };
 
 export const CmPay = ({ gStripe, submit }) => {
   const { i18n } = useTranslation();
+  const theme = useTheme();
   const [clientSecret, setClientSecret] = useState('');
   const appearance = {
-    theme: 'stripe',
+    theme: theme.palette.mode === 'dark' ? 'night' : 'stripe',
     variables: {
       colorPrimary: '#28aeb1',
     },

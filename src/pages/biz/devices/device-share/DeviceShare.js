@@ -6,8 +6,6 @@ import { Fragment, useContext, useEffect, useState } from 'react';
 import { CmDataPicker } from '@/components/biz/device/CmDataPicker';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { LoadingButton } from '@mui/lab';
-import { registerLocale } from 'react-datepicker';
-import { ja } from 'date-fns/locale';
 import 'react-datepicker/dist/react-datepicker.css';
 import { DataTableColumns } from '@/components/biz/device/DataTableColumns';
 import KeyLevelSelector from '@/components/biz/KeyLevelSelector';
@@ -15,7 +13,6 @@ import { useTranslation } from 'react-i18next';
 import { PcPage, PcRow, PcSection } from '@/components/PcGrouped';
 import { ios } from '@/theme/appHomeStyle';
 import { RoleLabel } from '@/utils/accessLabels';
-registerLocale('ja', ja);
 
 const DeviceShare = () => {
   const { gManageGroup, gManageEmployee, gManageDevice, gMediaType } = useContext(GlobalStateContext);

@@ -113,7 +113,7 @@ export default function DeviceDetailPanel({ onBack }) {
                 fontSize: 14,
                 fontWeight: tab === key ? 600 : 500,
                 color: ios.label,
-                bgcolor: tab === key ? ios.card : 'transparent',
+                bgcolor: tab === key ? ios.segment : 'transparent',
                 boxShadow: tab === key ? '0 3px 8px rgba(0,0,0,0.12), 0 0 0 0.5px rgba(0,0,0,0.04)' : 'none',
                 transition: 'background-color 0.2s ease, box-shadow 0.2s ease',
               }}

@@ -29,3 +29,72 @@ a {
 .react-datepicker-wrapper {
   width: unset !important;
 }
+
+html[data-theme='dark'] .react-datepicker {
+  background-color: var(--ios-elevated);
+  color: var(--ios-label);
+  border-color: var(--ios-separator);
+}
+
+html[data-theme='dark'] .react-datepicker__header {
+  background-color: var(--ios-card);
+  border-bottom-color: var(--ios-separator);
+}
+
+html[data-theme='dark'] .react-datepicker__current-month,
+html[data-theme='dark'] .react-datepicker-time__header,
+html[data-theme='dark'] .react-datepicker__day-name,
+html[data-theme='dark'] .react-datepicker__day {
+  color: var(--ios-label);
+}
+
+html[data-theme='dark'] .react-datepicker__day--disabled {
+  color: var(--ios-tertiaryLabel);
+}
+
+html[data-theme='dark']
+  .react-datepicker__day--weekend:not(.react-datepicker__day--selected):not(.react-datepicker__day--keyboard-selected),
+html[data-theme='dark'] .react-datepicker__day--keyboard-selected,
+html[data-theme='dark'] .react-datepicker__day:not([aria-disabled='true']):not(.react-datepicker__day--selected):hover {
+  background-color: var(--ios-fill);
+}
+
+html[data-theme='dark'] .react-datepicker-popper .react-datepicker__triangle {
+  stroke: var(--ios-separator);
+}
+
+html[data-theme='dark'] .react-datepicker-popper[data-placement^='bottom'] .react-datepicker__triangle {
+  fill: var(--ios-card);
+  color: var(--ios-card);
+}
+
+html[data-theme='dark'] .react-datepicker-popper[data-placement^='top'] .react-datepicker__triangle {
+  fill: var(--ios-elevated);
+  color: var(--ios-elevated);
+}
+
+html[data-theme='dark'] .react-datepicker__time-container {
+  border-left-color: var(--ios-separator);
+}
+
+html[data-theme='dark'] .react-datepicker__time-container .react-datepicker__time {
+  background: var(--ios-elevated);
+}
+
+html[data-theme='dark']
+  .react-datepicker__time-container
+  .react-datepicker__time
+  .react-datepicker__time-box
+  ul.react-datepicker__time-list
+  li.react-datepicker__time-list-item:not(.react-datepicker__time-list-item--selected):hover {
+  background-color: var(--ios-fill);
+}
+
+html[data-theme='dark']
+  .react-datepicker__time-container
+  .react-datepicker__time
+  .react-datepicker__time-box
+  ul.react-datepicker__time-list
+  li.react-datepicker__time-list-item--disabled {
+  color: var(--ios-tertiaryLabel);
+}

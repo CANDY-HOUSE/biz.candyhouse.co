@@ -67,7 +67,7 @@ export function LockAngle({ deviceUUID, onBack, embedded = false }) {
     ms === 0 ? t('lockSettings.stopped') : t('lockSettings.hertz', { count: Math.round(1000 / ms) });
   const disabled = !connected || busy || syncing;
   // All entries stay visible; firmware without the capability answers with Coming soon.
-  const coming = () => setSnackbarValue({ open: true, msg: 'Coming soon', severity: 'info' });
+  const coming = () => setSnackbarValue({ open: true, msg: t('bizui.credential.comingSoon'), severity: 'info' });
   const syncModel = async (model) => {
     setSyncing(true);
     try {

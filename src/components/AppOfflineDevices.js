@@ -53,6 +53,8 @@ export default function AppOfflineDevices({ retry, connecting }) {
     [devices]
   );
   const { rows: visibleDevices, setQuery } = useSearch(offlineDevices, (device) => device.deviceName);
+  // Online with no local keys, the cloud list is still on its way: an empty list is not "no devices" yet.
+  const pending = !devices?.length && navigator.onLine;
   useEffect(() => {
     let active = true;
     const refreshDevices = () =>
@@ -78,8 +80,8 @@ export default function AppOfflineDevices({ retry, connecting }) {
   return (
     <ThemeProvider theme={themeFor(appearance)}>
       <Box sx={{ width: '100%' }}>
-        <SesameDeviceList devices={visibleDevices} callSearch={setQuery} localOnly />
-        {devices?.length === 0 && (
+        <SesameDeviceList devices={visibleDevices} callSearch={setQuery} localOnly showCount={!pending} />
+        {devices?.length === 0 && !pending && (
           <Box
             sx={{
               position: 'absolute',

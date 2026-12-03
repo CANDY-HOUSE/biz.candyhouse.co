@@ -84,7 +84,7 @@ export default function AppNavigation() {
             '& .MuiBottomNavigationAction-root': {
               minWidth: 0,
               px: 0,
-              color: '#777',
+              color: 'text.secondary',
               transition: 'color 0.3s ease, transform 0.2s cubic-bezier(0.32, 0.72, 0, 1)',
               '&:active': { transform: 'scale(0.92)' },
             },

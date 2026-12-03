@@ -21,6 +21,7 @@
     "gallery": "图库",
     "close": "关闭",
     "qrNotFound": "图片中未发现二维码",
+    "qrRedeemFailed": "通过二维码获取钥匙失败",
     "searchDevices": "搜索设备",
     "deviceCount": "设备（{{count}}台）",
     "searchContacts": "搜索姓名或邮箱",

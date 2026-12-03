@@ -101,7 +101,13 @@
       },
       "event": {
         "manualLock": "手轉上鎖",
-        "manualUnlock": "手轉解鎖"
+        "manualUnlock": "手轉解鎖",
+        "autoLock": "自動上鎖",
+        "bluetoothClick": "藍牙點擊",
+        "wifiClick": "Wi-Fi 點擊",
+        "webClick": "Web 點擊",
+        "widgetClick": "{{name}} 小工具點擊",
+        "manualClick": "手動點擊"
       }
     },
     "ir": {
@@ -139,7 +145,7 @@
         "dehumidifyMode": "除濕模式",
         "delete": "刪除",
         "deleteIRCodeFail": "紅外線按鍵刪除失敗",
-        "detail": "细节",
+        "detail": "細節",
         "displayKey": "顯示",
         "down": "下",
         "fanMode": "送風模式",
@@ -234,7 +240,7 @@
         "sbRecord": "錄製",
         "sbRed": "紅",
         "sbRemoteReturn": "返回",
-        "sbRemoteSetting": "設置",
+        "sbRemoteSetting": "設定",
         "sbRewind": "倒退",
         "sbRhythm": "舒適",
         "sbSchedule": "預約",

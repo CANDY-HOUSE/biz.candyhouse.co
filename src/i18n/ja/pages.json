@@ -101,7 +101,13 @@
       },
       "event": {
         "manualLock": "手動施錠",
-        "manualUnlock": "手動解錠"
+        "manualUnlock": "手動解錠",
+        "autoLock": "オートロック",
+        "bluetoothClick": "Bluetooth クリック",
+        "wifiClick": "Wi-Fi クリック",
+        "webClick": "Web クリック",
+        "widgetClick": "{{name}} ウィジェットクリック",
+        "manualClick": "手動クリック"
       }
     },
     "ir": {

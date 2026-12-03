@@ -66,7 +66,7 @@
         "Matter": "Matter",
         "BindDeviceToHub3Hint": "Add Sesame to be connected within 5 meters of this {{deviceName}}:",
         "BindIRToHub3Hint": "Add Infrared device to be connected within 5 meters of this Hub3:",
-        "OSUpdate": "Software Update＆Restart",
+        "OSUpdate": "Software Update & Restart",
         "Latest": "(Latest)",
         "UpgradeHint": "Update {{sesame}} firmware: Please ensure {{sesame}} maintains Bluetooth connection with {{hub}} and {{hub}}'s network environment is stable",
         "AddSesame": "Add Sesame...",
@@ -101,7 +101,13 @@
       },
       "event": {
         "manualLock": "Manually Locked",
-        "manualUnlock": "Manually Unlocked"
+        "manualUnlock": "Manually Unlocked",
+        "autoLock": "AUTO",
+        "bluetoothClick": "Bluetooth Click",
+        "wifiClick": "Wifi Click",
+        "webClick": "Web Click",
+        "widgetClick": "{{name}} Widget Click",
+        "manualClick": "Manual Click"
       }
     },
     "ir": {

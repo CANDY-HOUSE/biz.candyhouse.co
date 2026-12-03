@@ -71,7 +71,7 @@ const GridColumnsToggle = ({ value, onChange }) => (
           height: 28,
           borderRadius: '7px',
           color: value === columns ? ios.label : ios.secondaryLabel,
-          bgcolor: value === columns ? ios.card : 'transparent',
+          bgcolor: value === columns ? ios.segment : 'transparent',
           boxShadow: value === columns ? '0 3px 8px rgba(0,0,0,0.12), 0 0 0 0.5px rgba(0,0,0,0.04)' : 'none',
           transition: 'background-color 0.2s ease, box-shadow 0.2s ease',
         }}

@@ -55,7 +55,7 @@ export const useIotCtrl = (gAuth, gStripe, gManageDevice) => {
         history,
         device_id,
       };
-      await WebSocketManager.sendMessage(msgData, !isAppHome);
+      await WebSocketManager.sendMessage(msgData, false);
     },
     [gStripe.customerInfo.subUUID]
   );

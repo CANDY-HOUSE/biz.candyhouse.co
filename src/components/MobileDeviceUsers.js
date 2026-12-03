@@ -242,12 +242,12 @@ const MobileDeviceUsers = ({
                   secondary={
                     <>
                       {user.employeeEmail && (
-                        <Typography component="span" sx={{ color: 'info.light', fontSize: '0.7rem' }}>
+                        <Typography component="span" sx={{ color: 'text.secondary', fontSize: '0.7rem' }}>
                           {user.employeeEmail}
                         </Typography>
                       )}
                       {user.msgdata && (
-                        <Typography component="span" sx={{ color: 'info.light', fontSize: '0.7rem' }}>
+                        <Typography component="span" sx={{ color: 'text.secondary', fontSize: '0.7rem' }}>
                           {user.msgdata}
                         </Typography>
                       )}
@@ -293,7 +293,7 @@ const MobileDeviceUsers = ({
                         secondary={
                           <>
                             {subUser.employeeEmail && (
-                              <Typography component="span" sx={{ color: 'info.light', fontSize: '0.7rem' }}>
+                              <Typography component="span" sx={{ color: 'text.secondary', fontSize: '0.7rem' }}>
                                 {subUser.employeeEmail}
                               </Typography>
                             )}

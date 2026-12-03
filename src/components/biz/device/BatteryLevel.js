@@ -58,6 +58,21 @@ export const BatteryLevel = ({ opacity = 1, level }) => {
   );
 };
 
+const badgeNumberSx = {
+  position: 'absolute',
+  top: 0,
+  bottom: 0,
+  left: 0,
+  width: 34,
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  fontSize: 11.5,
+  fontWeight: 700,
+  lineHeight: 1,
+  letterSpacing: 0,
+};
+
 export const BatteryBadge = ({ level }) => {
   if (typeof level !== 'number') {
     return <></>;
@@ -78,24 +93,24 @@ export const BatteryBadge = ({ level }) => {
           bgcolor: ios.batteryTrack,
         }}
       >
-        <Box sx={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: `${batteryLevel}%`, bgcolor: fillColor }} />
-        <Typography
-          component="span"
-          sx={{
-            position: 'absolute',
-            inset: 0,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            fontSize: 11.5,
-            fontWeight: 700,
-            lineHeight: 1,
-            letterSpacing: 0,
-            color: '#111',
-          }}
-        >
+        <Typography component="span" sx={{ ...badgeNumberSx, color: ios.label }}>
           {batteryLevel}
         </Typography>
+        <Box
+          sx={{
+            position: 'absolute',
+            top: 0,
+            bottom: 0,
+            left: 0,
+            width: `${batteryLevel}%`,
+            overflow: 'hidden',
+            bgcolor: fillColor,
+          }}
+        >
+          <Typography component="span" aria-hidden sx={{ ...badgeNumberSx, color: '#111' }}>
+            {batteryLevel}
+          </Typography>
+        </Box>
       </Box>
       <Box sx={{ width: '2px', height: 6, ml: '1px', borderRadius: '0 1px 1px 0', bgcolor: ios.batteryTip }} />
     </Box>

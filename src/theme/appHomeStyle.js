@@ -14,6 +14,7 @@ const iosColors = {
   pressed: ['rgba(0,0,0,0.04)', 'rgba(255,255,255,0.08)'],
   pressedCard: ['#E5E5EA', '#2C2C2E'],
   elevated: ['#FFFFFF', '#2C2C2E'],
+  segment: ['#FFFFFF', '#636366'],
   switchTrack: ['#E9E9EA', '#39393D'],
   sidebar: ['#FAFAFC', '#1C1C1E'],
   bar: ['rgba(255,255,255,0.8)', 'rgba(28,28,30,0.8)'],

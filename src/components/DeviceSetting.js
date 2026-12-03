@@ -30,6 +30,7 @@ import { PATHS } from '@/routes/manifest';
 import { useOpenCredential } from '@/hooks/useOpenCredential';
 import { useSettingsNavigate } from '@/components/settingsSubPage';
 import SettingsGroup, { settingsHeaderSx, settingsPageSx } from './SettingsGroup';
+import { formatDateTime } from '@/utils/dateTime';
 
 export default function DeviceSetting(props) {
   const { gManageDevice } = useContext(GlobalStateContext);
@@ -64,7 +65,7 @@ function ExistingDeviceSetting({ showBack = true }) {
   const onClickSetAngle = () => {
     setSnackbarValue({
       open: true,
-      msg: 'Coming soon',
+      msg: t('bizui.credential.comingSoon'),
       severity: 'info',
     });
   };
@@ -231,7 +232,7 @@ function ExistingDeviceSetting({ showBack = true }) {
               <ListItem>
                 <ListItemText primary={t('pages.sesameAccessControlDevice.index.RegisterTime')} />
                 <Typography sx={{ color: 'title.other' }}>
-                  {new Date(Number(currentDevice.stateInfo.registerTime)).toLocaleString()}
+                  {formatDateTime(Number(currentDevice.stateInfo.registerTime))}
                 </Typography>
               </ListItem>
               <Divider variant="middle" sx={{ opacity: 0.4 }} />

@@ -26,6 +26,7 @@ import { gConfig } from '@/constants/gConfig';
 import { getIotCallbacks, registerIotCallback, unregisterIotCallback } from '@/hooks/useIotCallbackRegistry';
 import { netTypeLabel } from '@/components/Hub3ProNetworkSwitch';
 import { modelNameByProductType } from '@/constants/sesameDeviceModel';
+import { formatDateTime } from '@/utils/dateTime';
 
 // 发出命令后等待设备回复的时长
 const DEVICE_REPLY_TIMEOUT_MS = 10000;
@@ -36,7 +37,7 @@ const { HUB3_ITEM_CODE_REBOOT, HUB3_ITEM_CODE_NET_INFO, HUB3_ITEM_CODE_DEVICE_IN
 const sameUUID = (a, b) => !!a && !!b && String(a).toUpperCase() === String(b).toUpperCase();
 const has = (v) => v !== undefined && v !== null && v !== '';
 const show = (v, suffix = '') => (has(v) ? `${v}${suffix}` : EMPTY);
-const formatTime = (ms) => (has(ms) ? new Date(Number(ms)).toLocaleString() : EMPTY);
+const formatTime = (ms) => (has(ms) ? formatDateTime(Number(ms)) : EMPTY);
 
 // 秒数 → 「1天 2小时 3分 4秒」，省略前导 0 单位
 const formatDuration = (t, seconds) => {

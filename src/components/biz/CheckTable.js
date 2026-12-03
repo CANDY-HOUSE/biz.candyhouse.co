@@ -42,10 +42,7 @@ const CheckTable = ({
         primary: {
           main: '#28aeb1',
         },
-        info: {
-          light: '#cccccc',
-          main: '#666666',
-        },
+        info: outerTheme.palette.info,
         error: {
           light: '#db807c',
           main: '#CC4A44',

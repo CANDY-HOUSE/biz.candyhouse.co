@@ -24,6 +24,7 @@ const DeviceGroup = () => {
     gManageEmployee,
     gIot,
     gMediaType,
+    setSnackbarValue,
   } = useContext(GlobalStateContext);
   const [name, setName] = useState('');
   const [choosedItems, setChoosedItems] = useState([]);
@@ -210,7 +211,14 @@ const DeviceGroup = () => {
             list.forEach((it) => {
               const device = deviceItems.find((item) => item.deviceUUID === it);
               if (device) {
-                gIot.sendCommandToWM2({ device_id: it, cmd, sescretKey: device.secretKey });
+                gIot.sendCommandToWM2({ device_id: it, cmd, sescretKey: device.secretKey }).catch((error) =>
+                  setSnackbarValue({
+                    logScope: 'pages/biz/devices/group/DeviceGroup.clickCall',
+                    severity: 'error',
+                    open: true,
+                    msg: error.message,
+                  })
+                );
               }
             });
           },

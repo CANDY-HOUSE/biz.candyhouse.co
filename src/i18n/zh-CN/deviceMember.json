@@ -1,6 +1,6 @@
 {
   "deviceMember": {
-    "user": "利用者",
+    "user": "用户",
     "permission": "角色与权限",
     "role": {
       "owner": "群主",

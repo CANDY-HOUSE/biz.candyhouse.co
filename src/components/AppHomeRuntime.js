@@ -178,7 +178,7 @@ export default function AppHomeRuntime() {
       }
       ctx.gManageGroup.redeemQRToken(value, (response) => {
         if (!response.success) {
-          showError(response.message || 'QR redemption failed');
+          showError(response.message || t('appHome.qrRedeemFailed'));
           return;
         }
         // Redemption now binds the device on the server; only inspect the model for navigation.

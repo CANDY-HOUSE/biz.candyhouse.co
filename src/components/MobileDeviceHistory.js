@@ -3,7 +3,7 @@ import { Box, CircularProgress, List, ListItem, ListItemIcon, ListItemText, SvgI
 import { SvgArrow } from '@/assets/svg/svgLock';
 import { CmHistoryExt } from './biz/device/CmHistoryExt';
 import { Buffer } from 'buffer';
-import { biz3utils } from '@/utils/biz3utils';
+import { formatTime, formatWeekdayDate } from '@/utils/dateTime';
 import { ios, hairline } from '@/theme/appHomeStyle';
 
 // Rows scroll under the sticky date; these corners keep the card's top rounded to match its bottom.
@@ -47,21 +47,16 @@ const MobileDeviceHistory = ({
     const sorted = [...histories].sort((a, b) => a.timestamp - b.timestamp);
     const grouped = {};
     sorted.forEach((item) => {
-      const date = new Date(item.timestamp);
-      const daysOfWeek = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-      const dayOfWeek = daysOfWeek[date.getDay()];
-      const dateKey = `${date.getFullYear()}/${String(date.getMonth() + 1).padStart(2, '0')}/${String(date.getDate()).padStart(2, '0')} ${dayOfWeek}`;
+      const dateKey = formatWeekdayDate(item.timestamp);
       if (!grouped[dateKey]) {
         grouped[dateKey] = [];
       }
       grouped[dateKey].push(item);
     });
-    return Object.keys(grouped)
-      .sort((a, b) => new Date(a) - new Date(b))
-      .map((date) => ({
-        date,
-        items: grouped[date],
-      }));
+    return Object.keys(grouped).map((date) => ({
+      date,
+      items: grouped[date],
+    }));
   };
 
   const prevScrollInfo = useRef({ height: 0, top: 0 });
@@ -172,12 +167,12 @@ const MobileDeviceHistory = ({
 
     // Bot2/Bot3 widget click history
     if (item.botHistoryMode === 'widget') {
-      return `${userName} Widget Click`;
+      return CmHistoryExt.WidgetClickContent({ name: userName });
     }
 
     // Bot2/Bot3 manual click history
     if (item.botHistoryMode === 'manual') {
-      return 'Manual Click';
+      return CmHistoryExt.ManualClickContent();
     }
 
     return userName;
@@ -283,7 +278,7 @@ const MobileDeviceHistory = ({
                     }
                     secondary={
                       <Typography sx={{ fontSize: 13, color: ios.secondaryLabel, mt: '2px' }}>
-                        {biz3utils.timestampToTime(item.timestamp, false)}
+                        {formatTime(item.timestamp)}
                       </Typography>
                     }
                   />
