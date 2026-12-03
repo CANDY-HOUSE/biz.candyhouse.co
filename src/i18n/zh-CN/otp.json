@@ -6,7 +6,18 @@
     "issued": "已生成的一次性密码",
     "defaultLabel": "一次性密码",
     "issuedAt": "生成时间：{{time}}",
-    "used": "已使用",
+    "status": {
+      "unused": "有效",
+      "used": "已使用",
+      "expired": "已失效",
+      "revoked": "已失效"
+    },
+    "usedAt": "使用时间：{{time}}",
+    "reason": {
+      "expired": "已有更新的号码被使用，超出有效范围",
+      "revoked": "生成后设备重新注册过"
+    },
+    "statusNote": "状态根据云端收到的开锁历史显示。设备离线期间的使用，要等历史上传后才会更新。",
     "empty": "暂无生成记录",
     "loadMore": "加载更多",
     "retry": "点按重试",

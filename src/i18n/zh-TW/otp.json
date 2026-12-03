@@ -6,7 +6,18 @@
     "issued": "已產生的一次性密碼",
     "defaultLabel": "一次性密碼",
     "issuedAt": "產生時間：{{time}}",
-    "used": "已使用",
+    "status": {
+      "unused": "有效",
+      "used": "已使用",
+      "expired": "已失效",
+      "revoked": "已失效"
+    },
+    "usedAt": "使用時間：{{time}}",
+    "reason": {
+      "expired": "已有更新的號碼被使用，超出有效範圍",
+      "revoked": "產生後裝置重新註冊過"
+    },
+    "statusNote": "狀態依雲端收到的開鎖歷史顯示。裝置離線期間的使用，要等歷史上傳後才會更新。",
     "empty": "尚無產生紀錄",
     "loadMore": "載入更多",
     "retry": "點按重試",

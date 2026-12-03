@@ -6,7 +6,18 @@
     "issued": "Issued One-Time Passcodes",
     "defaultLabel": "One-time passcode",
     "issuedAt": "Issued: {{time}}",
-    "used": "Used",
+    "status": {
+      "unused": "Valid",
+      "used": "Used",
+      "expired": "Expired",
+      "revoked": "Expired"
+    },
+    "usedAt": "Used: {{time}}",
+    "reason": {
+      "expired": "Newer passcodes have been used, so this one is out of range",
+      "revoked": "The device was registered again after this was issued"
+    },
+    "statusNote": "Status is based on the unlock history received by the cloud. Use while the device is offline appears only after its history is uploaded.",
     "empty": "No passcodes issued yet",
     "loadMore": "Load more",
     "retry": "Tap to retry",

@@ -42,6 +42,27 @@ const TIMEOUT_MS = 30000;
 // 12 位号码按 4-4-4 分组显示：000157702457 → 0001-5770-2457
 export const formatOtp = (passcode) => String(passcode || '').replace(/(\d{4})(?=\d)/g, '$1-');
 
+// 签发记录的状态（后端 getOtps 给出，是云端根据已上传的开锁历史得到的）：
+// unused 有效；used 已使用；expired 已有编号大 32 以上的号码被使用；revoked 签发后设备重新注册过。
+// 旧版后端不带 status，按有没有 usedAt 判断。
+const OTP_STATUSES = ['unused', 'used', 'expired', 'revoked'];
+const otpStatus = (item) => (OTP_STATUSES.includes(item.status) ? item.status : item.usedAt ? 'used' : 'unused');
+
+const statusChipSx = {
+  flexShrink: 0,
+  fontSize: 12,
+  px: 1,
+  py: 0.25,
+  borderRadius: '8px',
+  whiteSpace: 'nowrap',
+};
+const statusColors = {
+  unused: { bgcolor: ios.tintFill, color: ios.tint },
+  used: { bgcolor: ios.fill, color: ios.secondaryLabel },
+  expired: { bgcolor: ios.redFill, color: ios.red },
+  revoked: { bgcolor: ios.redFill, color: ios.red },
+};
+
 const errorKey = (code) => {
   if (code === 403) return 'otp.error.forbidden';
   if (code === 404) return 'otp.error.notRegistered';
@@ -340,7 +361,7 @@ export default function OtpPanel({ deviceUUID, sx }) {
           <ListItemText primary={t('otp.issue')} primaryTypographyProps={{ sx: { color: `${ios.tint} !important` } }} />
         </ListItemButton>
       </SettingsGroup>
-      <SettingsGroup header={t('otp.issued')}>
+      <SettingsGroup header={t('otp.issued')} footer={items.length > 0 ? t('otp.statusNote') : undefined}>
         <List disablePadding>
           {items.map((item) => (
             <Box key={item.count}>
@@ -365,8 +386,8 @@ export default function OtpPanel({ deviceUUID, sx }) {
                           ...codeSx,
                           display: 'block',
                           fontSize: 15,
-                          color: item.usedAt ? ios.secondaryLabel : ios.label,
-                          textDecoration: item.usedAt ? 'line-through' : 'none',
+                          color: otpStatus(item) === 'unused' ? ios.label : ios.secondaryLabel,
+                          textDecoration: otpStatus(item) === 'unused' ? 'none' : 'line-through',
                         }}
                       >
                         {formatOtp(item.passcode)}
@@ -374,28 +395,24 @@ export default function OtpPanel({ deviceUUID, sx }) {
                       <Box component="span" sx={{ display: 'block' }}>
                         {t('otp.issuedAt', { time: formatTime(item.issuedAt) })}
                       </Box>
+                      {otpStatus(item) === 'used' && item.usedAt && (
+                        <Box component="span" sx={{ display: 'block' }}>
+                          {t('otp.usedAt', { time: formatTime(item.usedAt) })}
+                        </Box>
+                      )}
+                      {(otpStatus(item) === 'expired' || otpStatus(item) === 'revoked') && (
+                        <Box component="span" sx={{ display: 'block' }}>
+                          {t(`otp.reason.${otpStatus(item)}`)}
+                        </Box>
+                      )}
                     </>
                   }
                   secondaryTypographyProps={{ component: 'div', sx: { fontSize: 13, color: ios.secondaryLabel } }}
                 />
-                {item.usedAt ? (
-                  <Typography
-                    sx={{
-                      flexShrink: 0,
-                      fontSize: 12,
-                      px: 1,
-                      py: 0.25,
-                      borderRadius: '8px',
-                      bgcolor: ios.fill,
-                      color: ios.secondaryLabel,
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    {t('otp.used')}
-                  </Typography>
-                ) : (
-                  <CopyButton code={item.passcode} />
-                )}
+                <Typography sx={{ ...statusChipSx, ...statusColors[otpStatus(item)] }}>
+                  {t(`otp.status.${otpStatus(item)}`)}
+                </Typography>
+                {otpStatus(item) === 'unused' && <CopyButton code={item.passcode} />}
               </ListItem>
               <Divider />
             </Box>
