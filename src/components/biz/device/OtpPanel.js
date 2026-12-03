@@ -41,10 +41,8 @@ const TIMEOUT_MS = 30000;
 export const formatOtp = (passcode) => String(passcode || '').replace(/(\d{4})(?=\d)/g, '$1-');
 
 // 号码旁的状态标签：只标确定知道的两种 —— 已使用、已失效（云端收到开锁历史后才会有）。还能用的不标。
-// 后端 getOtps 给出 status：used 已使用；expired 已有更新的号码被使用；revoked 签发后设备重新注册过。
-// 旧版后端不带 status，按有没有 usedAt 判断。
-const STATUS_LABELS = { used: 'used', expired: 'expired', revoked: 'expired' };
-const statusLabel = (item) => STATUS_LABELS[item.status] || (item.usedAt ? 'used' : null);
+// 后端 getOtps 给出 status：used 已使用；expired 已失效（已有更新的号码被使用，或设备重新注册过）；unused 还能用。
+const statusLabel = (item) => (item.status === 'used' || item.status === 'expired' ? item.status : null);
 const statusColors = {
   used: { bgcolor: ios.fill, color: ios.secondaryLabel },
   expired: { bgcolor: ios.redFill, color: ios.red },
@@ -196,6 +194,8 @@ export default function OtpPanel({ deviceUUID, sx }) {
   const { t } = useTranslation();
   const { gManageAuthData, setSnackbarValue } = useContext(GlobalStateContext);
   const request = useOtpRequest();
+  /* 推送触发的重新取列表单独一条线：不然它会顶掉正在等回包的签发 / 改名 */
+  const quietRequest = useOtpRequest();
   const [items, setItems] = useState([]);
   const [lastKey, setLastKey] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -206,7 +206,7 @@ export default function OtpPanel({ deviceUUID, sx }) {
     (count, label) => setItems((old) => old.map((item) => (item.count === count ? { ...item, label } : item))),
     []
   );
-  const { getOtps, issueOtp } = gManageAuthData;
+  const { getOtps, issueOtp, otpChange } = gManageAuthData;
 
   /* 失败一律弹提示（带代码）；一个号码都还没有时，卡片里留一行「点按重试」 */
   const fail = useCallback(
@@ -224,15 +224,12 @@ export default function OtpPanel({ deviceUUID, sx }) {
     /* 新号码先叫这个默认名（按签发时的界面语言），之后可以改 */
     const label = t('otp.defaultLabel');
     return request(
-      (cb) => issueOtp({ deviceUUID, label, n: 1 }, cb),
+      (cb) => issueOtp({ deviceUUID, label }, cb),
       (response) => {
         setIssuing(false);
         const item = Array.isArray(response.data?.items) ? response.data.items[0] : null;
         if (response.code === 200 && item) {
-          setItems((old) => [
-            { ...item, label, issuedAt: Date.now(), status: 'unused' },
-            ...old.filter((it) => it.count !== item.count),
-          ]);
+          setItems((old) => [{ ...item, label, status: 'unused' }, ...old.filter((it) => it.count !== item.count)]);
           return;
         }
         fail('issue', response.code);
@@ -242,21 +239,24 @@ export default function OtpPanel({ deviceUUID, sx }) {
 
   /* 进页面时一个都没有：自动签发第一个。每台设备只自动一次，失败了由用户点重试 */
   const autoIssued = useRef(null);
+  /* quiet：服务端推来「有变化」时的重新取列表，不清空、不转圈，取到了直接换上 */
   const load = useCallback(
-    (from = null) => {
+    (from = null, quiet = false) => {
       if (!deviceUUID) return undefined;
-      setLoading(true);
-      setError(false);
-      if (from === null) {
-        setItems([]);
-        setLastKey(null);
+      if (!quiet) {
+        setLoading(true);
+        setError(false);
+        if (from === null) {
+          setItems([]);
+          setLastKey(null);
+        }
       }
-      return request(
+      return (quiet ? quietRequest : request)(
         (cb) => getOtps({ deviceUUID, limit: PAGE_SIZE, lastKey: from }, cb),
         (response) => {
-          setLoading(false);
+          if (!quiet) setLoading(false);
           if (response.code !== 200) {
-            fail('load', response.code);
+            if (!quiet) fail('load', response.code);
             return;
           }
           const page = Array.isArray(response.data?.items) ? response.data.items : [];
@@ -275,10 +275,17 @@ export default function OtpPanel({ deviceUUID, sx }) {
         }
       );
     },
-    [deviceUUID, fail, getOtps, issue, request]
+    [deviceUUID, fail, getOtps, issue, quietRequest, request]
   );
 
   useEffect(() => load(null), [load]);
+
+  /* 状态同步：号码被用掉、别处签发了新号码（含第三方 WebAPI）、改名、设备重新注册，服务端都会推过来 */
+  useEffect(() => {
+    if (!otpChange || String(otpChange.deviceUUID).toUpperCase() !== String(deviceUUID || '').toUpperCase())
+      return undefined;
+    return load(null, true);
+  }, [otpChange, deviceUUID, load]);
 
   const [current, ...past] = items;
   const busy = loading || issuing;

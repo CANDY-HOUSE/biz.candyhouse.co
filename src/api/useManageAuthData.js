@@ -12,6 +12,8 @@ import i18n from '@/i18n';
 
 const PubedCardLinkedDeviceIDs = 'pubCardLinkedIDs';
 const PubedPasscodeLinkedDeviceIDs = 'pubPasscodeLinkedIDs';
+// 服务端推送：某台设备的一次性密码有变化（签发、被用掉、改名、设备重新注册；也包括第三方用 WebAPI 签发的）
+const PubedOtpChanged = 'pubOtpChanged';
 const AuthDataOpType = {
   getCards: 'getCards',
   getPasscodes: 'getPasscodes',
@@ -27,6 +29,8 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
   const { registerCallback, invokeCallbacks } = useCallbacks();
   const [nfcCardFetchState, setNfcCardFetchState] = useState({ start: false, done: false });
   const [passcodeFetchState, setPasscodeFetchState] = useState({ start: false, done: false });
+  // 最近一次收到的 pubOtpChanged：{ deviceUUID, at }。OtpPanel 看到自己那台设备就重新取列表
+  const [otpChange, setOtpChange] = useState(null);
 
   const accessControlDevicesCount = useMemo(
     () => gManageDevice.filteredAccessControlDevices.length,
@@ -267,6 +271,9 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
             });
             return;
           }
+          break;
+        case PubedOtpChanged:
+          if (message.data?.deviceUUID) setOtpChange({ deviceUUID: message.data.deviceUUID, at: Date.now() });
           break;
         case 'postCards':
         case 'postPasscodes':
@@ -781,14 +788,14 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
     [gStripe.customerInfo.companyID, registerCallback]
   );
 
-  // 签发 OTP：label 名称（≤64 字符，可空），n 数量 1～20。
-  // 回包 data: { deviceUUID, items: [{ passcode, count, nameUUID }] }；code 403 无权限，404 找不到设备密钥。
+  // 签发下一个 OTP：label 名称（≤64 字符，可空）。一次一个。
+  // 回包 data: { deviceUUID, items: [{ passcode, count, nameUUID }] }（items 固定一条）；code 403 无权限，404 找不到设备密钥。
   const issueOtp = useCallback(
-    ({ deviceUUID, label = '', n = 1 }, cb) => sendOtpRequest(AuthDataOpType.issueOtp, { deviceUUID, label, n }, cb),
+    ({ deviceUUID, label = '' }, cb) => sendOtpRequest(AuthDataOpType.issueOtp, { deviceUUID, label }, cb),
     [sendOtpRequest]
   );
 
-  // 签发记录，按编号从大到小分页。回包 data: { deviceUUID, items, lastKey }，lastKey 为 null 表示没有更多。
+  // 签发记录，按编号从大到小分页。回包 data: { deviceUUID, items: [{ count, passcode, label, status }], lastKey }，lastKey 为 null 表示没有更多。
   const getOtps = useCallback(
     ({ deviceUUID, limit = 50, lastKey = null }, cb) =>
       sendOtpRequest(AuthDataOpType.getOtps, { deviceUUID, limit, lastKey }, cb),
@@ -827,5 +834,6 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
     issueOtp,
     getOtps,
     renameOtp,
+    otpChange,
   };
 };
