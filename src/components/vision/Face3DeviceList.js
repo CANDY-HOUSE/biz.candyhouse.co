@@ -228,11 +228,11 @@ export default function Face3DeviceList() {
    * 公司设备列表由 useManageDevice 加载，设备状态变化由服务端推送（pubDeviceStateChange）更新。
    * 渲染只看数量：0 → 猫头鹰，>0 → 列表。 */
   const face3Devices = face3.devices;
-  /* 搜索：按名称过滤（与设备页同一套，见 useSearch）。正在看实时的那台不被滤掉 —— 滤掉了画面框跟着卸载，
+  /* 搜索：按名称过滤（与设备页同一套，见 useSearch）。正在看实时的那些不被滤掉 —— 滤掉了画面框跟着卸载，
      连接却还开着，等于在看不见的地方继续唤醒设备 */
   const { rows: found, query, setQuery } = useSearch(face3Devices, (device) => device.deviceName);
   const shownDevices = query
-    ? face3Devices.filter((d) => found.includes(d) || (d.deviceUUID || '').toUpperCase() === face3.liveUUID)
+    ? face3Devices.filter((d) => found.includes(d) || Boolean(face3.liveSessions[(d.deviceUUID || '').toUpperCase()]))
     : face3Devices;
   const wideGrid = !isAppHome && homeCards;
   const gridColumns = pickedColumns || 2;
@@ -245,7 +245,7 @@ export default function Face3DeviceList() {
     }
   };
 
-  /* 实时画面是 Face3Provider 里的会话（同一时刻一路），换页面不断开；关闭按钮在画面里，关了即结束会话 */
+  /* 实时画面是 Face3Provider 里的会话（一台一路，可以同时看几台），进这台的详情页不断开；关闭按钮在画面里，关了即结束这一路 */
 
   const handleWake = (device) => {
     if (!device?.deviceUUID) return;

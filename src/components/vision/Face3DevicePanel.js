@@ -80,7 +80,7 @@ function useRecordingPlayback(deviceId, playFace3Recording) {
 function Face3DevicePanel({ deviceUUID: rawDeviceUUID, deviceName = '', keyLevel, fill = false }) {
   const { t, i18n } = useTranslation();
   const face3 = useFace3Context();
-  const { devices, liveUUID, notify: setSnackbarValue } = face3;
+  const { devices, notify: setSnackbarValue } = face3;
   const deviceUUID = (rawDeviceUUID || '').toUpperCase();
   /* 录像按 Face3 的绑定关系鉴权，列表里还没有这台时先用详情页传来的编号和名称 */
   const device = deviceUUID
@@ -99,7 +99,7 @@ function Face3DevicePanel({ deviceUUID: rawDeviceUUID, deviceName = '', keyLevel
   const playback = useRecordingPlayback(device?.deviceUUID, face3.playFace3Recording);
   /* 实时画面是 Face3Provider 里的会话：在 Vision 首页看着点进来，连接不断、直接接着看 */
   const stopLive = () => {
-    if (deviceUUID && liveUUID === deviceUUID) face3.stop();
+    if (deviceUUID) face3.stop(deviceUUID);
   };
 
   /* 点一条录像：在画面框里播放；再点一次正在看的那条就取消选中，回到默认（Vision logo + 播放按钮） */

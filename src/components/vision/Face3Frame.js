@@ -73,7 +73,8 @@ function LiveWaitBadge({ startedAt, result }) {
  * 所以两处看到的、能做的完全一样；详情页只是在它下面多了事件录像（见 Face3DevicePanel）。
  *
  *   - 没在看：正中是播放按钮（标着 ● LIVE），点了看实时；离线时那里写"离线 · 多久以前"
- *   - 看实时：画面由 Face3Provider 里的会话渲染进来（Face3LiveSlot），通话、拍照、录制由 Face3LiveView 自己放
+ *   - 看实时：画面由 Face3Provider 里这台的会话渲染进来（Face3LiveSlot），通话、拍照、录制由 Face3LiveView 自己放；
+ *     几张卡片可以同时看，各看各的
  *   - 左下角：高级功能入口（任何时候都在，点开是 总开关和它点亮的功能，见 Face3Services）；消息从左下往上排。
  *     没在看时这里放一份只看历史的；看实时时 Face3LiveView 把能发送的那份渲染进同一层
  *   - 右上角、叉的左边是全屏：在看实时或放录像时出现。全屏 = 画面框铺满整个窗口（上面的按钮都跟着），
@@ -100,9 +101,7 @@ export default function Face3Frame({ device, recording = null, onStartLive, chat
     watchAiDevice,
     aiSessions,
     aiPending,
-    liveUUID,
-    liveStartedAt,
-    liveWait,
+    liveSessions,
     start,
     setChatTarget,
     setChatHistory,
@@ -111,7 +110,9 @@ export default function Face3Frame({ device, recording = null, onStartLive, chat
   const deviceUUID = (device?.deviceUUID || '').toUpperCase();
   useEffect(() => (deviceUUID ? watchAiDevice(deviceUUID) : undefined), [deviceUUID, watchAiDevice]);
 
-  const live = Boolean(deviceUUID) && liveUUID === deviceUUID;
+  /* 这台的实时会话（没在看时为 undefined）。同时在看别的台不影响这里 */
+  const liveSession = deviceUUID ? liveSessions[deviceUUID] : undefined;
+  const live = Boolean(liveSession);
   const aiSession = aiSessions[deviceUUID];
   const aiStopping = aiSession?.state === 'STOPPING';
   /* 文字代聊的历史（云端落库的对话文字）：一进来就读。实时画面开关、AI 会话开始或结束时重读，
@@ -124,9 +125,9 @@ export default function Face3Frame({ device, recording = null, onStartLive, chat
   const chatHistory = deviceUUID && history.deviceId === deviceUUID ? history : null;
   useEffect(() => {
     if (!live) return undefined;
-    setChatHistory(chatHistory);
-    return () => setChatHistory(null);
-  }, [live, chatHistory, setChatHistory]);
+    setChatHistory(deviceUUID, chatHistory);
+    return () => setChatHistory(deviceUUID, null);
+  }, [live, deviceUUID, chatHistory, setChatHistory]);
 
   /* 全屏：画面框铺满窗口。进系统全屏的是整个页面而不是画面框 —— 确认框、提示条挂在 body 上，
      只让画面框全屏的话它们会看不见。按 Esc 等方式退出系统全屏时，画面框跟着还原。
@@ -172,9 +173,9 @@ export default function Face3Frame({ device, recording = null, onStartLive, chat
   /* 看实时时，对话由 Face3LiveView 渲染进这一层 */
   useEffect(() => {
     if (!live) return undefined;
-    setChatTarget(chatHost);
-    return () => setChatTarget(null);
-  }, [live, chatHost, setChatTarget]);
+    setChatTarget(deviceUUID, chatHost);
+    return () => setChatTarget(deviceUUID, null);
+  }, [live, deviceUUID, chatHost, setChatTarget]);
   /* APP 里按系统返回键：先退出全屏，而不是离开页面或退出 APP */
   useAppLayer(full, () => setFull(false));
   const toggleFull = () => {
@@ -209,7 +210,7 @@ export default function Face3Frame({ device, recording = null, onStartLive, chat
   };
 
   const renderContent = () => {
-    if (live) return <Face3LiveSlot />;
+    if (live) return <Face3LiveSlot key={liveSession.id} deviceUUID={deviceUUID} />;
     if (recording) return recording;
     /* 什么都没播：Vision logo 下面是播放按钮；离线时换成"离线 · 多久以前" */
     return (
@@ -289,7 +290,9 @@ export default function Face3Frame({ device, recording = null, onStartLive, chat
               </IconButton>
             )}
             {/* 点了播放之后：出画前毫秒计时；首次出画（或出错）后定格为「本次唤醒耗时 / 未能出画 x.xxx s」，结束观看才消失 */}
-            {live && liveStartedAt && <LiveWaitBadge startedAt={liveStartedAt} result={liveWait} />}
+            {live && liveSession.startedAt && (
+              <LiveWaitBadge startedAt={liveSession.startedAt} result={liveSession.wait} />
+            )}
           </>,
           host
         )}
