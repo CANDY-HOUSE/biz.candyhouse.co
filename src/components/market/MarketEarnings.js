@@ -21,6 +21,12 @@ const RETURN_ORIGINS = ['https://biz.candyhouse.co', 'http://localhost:3000'];
 
 const ONBOARD_POLL_MS = 5000;
 
+const stateOf = (seller) => {
+  if (!seller) return 'none';
+  if (seller.chargesEnabled) return seller.requirementsDue ? 'infoDue' : 'ready';
+  return seller.detailsSubmitted ? 'reviewing' : 'incomplete';
+};
+
 const rowSx = { display: 'flex', alignItems: 'center', gap: '12px', minHeight: 52, px: '16px', py: '8px' };
 
 /** 收益：把自己的作品卖给别人的收款账户（Stripe 托管开户）和卖出记录。买家付的钱直接进作者的收款账户，平台只收手续费。 */
@@ -68,7 +74,8 @@ export default function MarketEarnings() {
   }, [load]);
 
   /* APP 里开户页盖在本页上面，关掉它时本页收不到通知：点过开通后隔几秒读一次状态，直到开通 */
-  const ready = !!seller?.chargesEnabled;
+  const state = stateOf(seller);
+  const ready = state === 'ready';
   useEffect(() => {
     if (!awaiting || ready) return undefined;
     const timer = setInterval(async () => {
@@ -122,13 +129,6 @@ export default function MarketEarnings() {
   const paid = sales.filter((sale) => sale.status === 'paid');
   const gross = paid.reduce((sum, sale) => sum + sale.amountJpy, 0);
   const fee = paid.reduce((sum, sale) => sum + sale.feeJpy, 0);
-  const state = !seller
-    ? 'none'
-    : seller.chargesEnabled
-      ? 'ready'
-      : seller.detailsSubmitted
-        ? 'reviewing'
-        : 'incomplete';
   const dateOf = (ms) =>
     new Date(ms).toLocaleDateString(i18n.language, { year: 'numeric', month: 'numeric', day: 'numeric' });
 
@@ -172,6 +172,9 @@ export default function MarketEarnings() {
               )}
             </Box>
             <Typography sx={{ ...groupLabelSx, mt: '6px' }}>{t('market.earnings.accountNote')}</Typography>
+            {state !== 'ready' && (
+              <Typography sx={{ ...groupLabelSx, mt: '6px' }}>{t('market.earnings.kycNote')}</Typography>
+            )}
 
             <Box sx={{ ...groupCardSx, mt: 3 }}>
               {[

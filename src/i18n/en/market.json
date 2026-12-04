@@ -116,12 +116,14 @@
         "none": "Not set up",
         "incomplete": "Details incomplete",
         "reviewing": "Under review",
-        "ready": "Active"
+        "ready": "Active",
+        "infoDue": "More info needed"
       },
       "start": "Set up payouts",
       "resume": "Continue setup",
       "onboardFailed": "Couldn't open the setup page",
       "accountNote": "Payouts are handled by Stripe: buyers pay into your payout account directly, and the platform keeps a 20% fee.",
+      "kycNote": "To set up, you enter your identity details and add a bank account for payouts on Stripe's page. Payment regulations require this of anyone receiving money, so it can't be skipped. Your details go straight to Stripe, which verifies and stores them.",
       "gross": "Sales",
       "fee": "Fees",
       "net": "Net",

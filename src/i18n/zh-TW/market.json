@@ -116,12 +116,14 @@
         "none": "未開通",
         "incomplete": "資料未填完",
         "reviewing": "審核中",
-        "ready": "已開通"
+        "ready": "已開通",
+        "infoDue": "待補資料"
       },
       "start": "開通收款",
       "resume": "繼續填寫",
       "onboardFailed": "無法開啟開通頁面",
       "accountNote": "收款由 Stripe 辦理：買家付的款直接進入你的收款帳戶，平台收取 20% 手續費。",
+      "kycNote": "開通時需要在 Stripe 的頁面填寫本人身分資訊，並綁定收款的銀行帳戶。這是支付法規對收款方的要求，無法省略；資料直接提交給 Stripe，由 Stripe 審核與保管。",
       "gross": "銷售額",
       "fee": "手續費",
       "net": "淨收入",

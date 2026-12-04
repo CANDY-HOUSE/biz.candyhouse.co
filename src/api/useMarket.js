@@ -14,7 +14,7 @@ import { createEventRecordingRequests } from '../utils/eventRecordingRequests';
  * op:marketPriceSet      定价：{ itemId, type, priceJpy }（0 = 免费）→ { itemId, priceJpy }；官方商品只有运营账号能改，
  *                        用户作品只有作者能改（要收费得先开通收款，否则回 seller_not_ready），其他人回 no_permission
  * op:marketOrderList     购买记录：{ items: [{ itemId, type, amountJpy, paidAt, status: paid / refunded }] }，新的在前
- * op:marketSellerStatus  我的收款账户：{ seller: null | { chargesEnabled, payoutsEnabled, detailsSubmitted } }
+ * op:marketSellerStatus  我的收款账户：{ seller: null | { chargesEnabled, payoutsEnabled, detailsSubmitted, requirementsDue } }
  * op:marketSellerOnboard 开通 / 补办收款：{ returnUrl } → { url }（Stripe 托管的页面，办完回到 returnUrl）
  * op:marketSalesList     我卖出的：{ items: [{ saleId, workId, amountJpy, feeJpy, paidAt, status }] }，新的在前
  * op:marketRefund        退掉自己卖出的一笔：{ saleId } → { saleId, status: refunded }
