@@ -25,6 +25,8 @@ export default function ActionMenu({ open, title, onClose, children }) {
       onClose={onClose}
       /* 菜单画在页面最上层，但点击仍沿组件树冒泡：开在表格一行里的菜单，点它不该触发那一行的点击 */
       onClick={(event) => event.stopPropagation()}
+      /* Drawer 默认比弹窗低一层：从 Sheet 里打开时会被弹窗盖住、点不到 */
+      sx={{ zIndex: (theme) => theme.zIndex.modal }}
       PaperProps={{
         sx: {
           width: '100%',
