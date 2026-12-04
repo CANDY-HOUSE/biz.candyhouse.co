@@ -25,7 +25,8 @@ const browserTimeZone = () => {
 
 const requestError = (code) => Object.assign(new Error(code), { code });
 
-/* 对话记录的一次请求：按 requestId 等对应的回推（op 为 channels / history / error），超时或发不出去就 reject */
+/* 对话记录的一次请求：按 requestId 等对应的回推（op 为 channels / history / error），超时或发不出去就 reject。
+   参数原样发给服务端（history 的 key / all / cursor） */
 const request = ({ op, ...params }) =>
   new Promise((resolve, reject) => {
     const requestId = biz3utils.generateUUID();
@@ -114,7 +115,20 @@ export default function useBizAiAssistant() {
       image: t('aiAssistant.history.media.image'),
       video: t('aiAssistant.history.media.video'),
     },
+    all: t('aiAssistant.history.all'),
+    earlier: t('aiAssistant.history.earlier'),
     messageCount: (count) => t('aiAssistant.history.messageCount', { count }),
+    /* 对话记录里的日期分隔：今年的不写年份 */
+    formatDate: (iso) => {
+      const date = new Date(iso);
+      if (Number.isNaN(date.getTime())) return '';
+      return date.toLocaleDateString(langRef.current, {
+        ...(date.getFullYear() !== new Date().getFullYear() && { year: 'numeric' }),
+        month: 'short',
+        day: 'numeric',
+        weekday: 'short',
+      });
+    },
     formatTime: (iso) => {
       const date = new Date(iso);
       if (Number.isNaN(date.getTime())) return '';

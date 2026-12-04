@@ -25,6 +25,8 @@
         "image": "照片",
         "video": "影片"
       },
+      "all": "全部",
+      "earlier": "更早的訊息",
       "messageCount": "{{count}} 則"
     },
     "errors": {

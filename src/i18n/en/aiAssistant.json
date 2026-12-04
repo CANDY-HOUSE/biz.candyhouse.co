@@ -25,6 +25,8 @@
         "image": "Photo",
         "video": "Video"
       },
+      "all": "All",
+      "earlier": "Earlier messages",
       "messageCount": "Messages: {{count}}"
     },
     "errors": {

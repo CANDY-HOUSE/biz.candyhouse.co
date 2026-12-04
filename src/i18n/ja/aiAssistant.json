@@ -25,6 +25,8 @@
         "image": "写真",
         "video": "動画"
       },
+      "all": "すべて",
+      "earlier": "以前のメッセージ",
       "messageCount": "{{count}}件"
     },
     "errors": {

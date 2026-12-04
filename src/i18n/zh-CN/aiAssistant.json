@@ -25,6 +25,8 @@
         "image": "图片",
         "video": "视频"
       },
+      "all": "全部",
+      "earlier": "更早的消息",
       "messageCount": "{{count}} 条"
     },
     "errors": {

@@ -1,6 +1,6 @@
 # ai-assistant
 
-右下角悬浮按钮 + 多轮对话面板：用户输入一句话，交给服务端的 AI 按语义调用工具，再显示回复。宽屏是浮在右侧的圆角面板，窄屏是底部面板。面板里还有一层只读的「对话记录」（渠道列表 → 单个渠道的消息），宿主提供 `transport.request` 时才显示入口。
+右下角悬浮按钮 + 多轮对话面板：用户输入一句话，交给服务端的 AI 按语义调用工具，再显示回复。宽屏是浮在右侧的圆角面板，窄屏是底部面板。面板里还有一层只读的「对话记录」（渠道列表 → 单个渠道或「全部」的消息），宿主提供 `transport.request` 时才显示入口。
 
 颜色只用 MUI 主题的标准色（`background.paper`、`text.*`、`divider`、`action.*`、`primary`），深浅色跟着宿主主题走。
 
@@ -35,7 +35,7 @@ import AiAssistant from '@/components/ai-assistant';
 
 - 对话：`open`、`title`、`newChat`、`close`、`placeholder`、`send`、`thinking`、`intro`、`examples: string[]`（还没有对话时列出的示例句，点一句填进输入框，不自动发送）、`alsoOn`（接在 `intro` 后面的半句，如「{LINE}・{X} の DM でも…」：花括号里的渠道换成 `links` 里对应的带标志链接，名称取自 `platforms`）。
 - 错误：`errors: { TIMEOUT, SEND_FAILED, TEXT_TOO_LONG, UNAUTHORIZED, INVALID_REQUEST, INTERNAL_ERROR }`，未知错误码按 `INTERNAL_ERROR` 显示。
-- 对话记录（提供 `request` 时用到）：`history`（入口与列表标题）、`back`、`loading`、`loadFailed`、`retry`、`channelsEmpty`、`historyEmpty`、`readOnly`（详情底部的说明）、`platforms: { [platform]: 名称 }`、`media: { image, video }`、`messageCount(count) => string`、`formatTime(isoString) => string`。
+- 对话记录（提供 `request` 时用到）：`history`（入口与列表标题）、`back`、`loading`、`loadFailed`、`retry`、`channelsEmpty`、`historyEmpty`、`readOnly`（详情底部的说明）、`all`（列表底部「全部」的名称与标题）、`earlier`（没有时间的旧消息上方的分隔）、`platforms: { [platform]: 名称 }`、`media: { image, video }`、`messageCount(count) => string`、`formatTime(isoString) => string`（列表里的更新时间）、`formatDate(isoString) => string`（消息之间的日期分隔）。
 
 只要状态和收发逻辑、自己画界面时，用 `useAiAssistant({ transport, timeoutMs, maxLength, onReply })`，返回 `{ messages, pending, send, reset, maxLength }`。
 
@@ -47,7 +47,9 @@ import AiAssistant from '@/components/ai-assistant';
   - `{ sessionId, requestId, op: 'error', data: { code } }`
 - `request({ op, ...params })`（可选）：一次性的读请求，返回 Promise，由宿主按 `requestId` 配对回复并负责超时；失败时 reject。组件用到两种：
   - `request({ op: 'channels' })` → `{ channels: [{ key, platform, updatedAt, count }] }`（服务端已按最近更新排好）
-  - `request({ op: 'history', key })` → `{ key, platform, updatedAt, messages: [{ role: 'user' | 'assistant', text?, media?: 'image' | 'video' }] }`
+  - `request({ op: 'history', key, cursor? })` → `{ key, platform, updatedAt, messages: [{ role: 'user' | 'assistant', text?, media?: 'image' | 'video', ts? }], nextCursor }`
+  - `request({ op: 'history', all: true, cursor? })` → `{ all: true, messages: [{ key, role, text?, media?, ts? }], nextCursor }`（所有渠道按时间交错，`key` 是消息所属渠道）
+  - `history` 每次返回一页，页内按时间正序（旧的在前）；`nextCursor` 原样带回去取更早的一页，为 `null` 表示到头了。`ts` 是 ISO 时间，没有 `ts` 的是旧消息，总在最前，同一渠道的连在一起。
 
 ## 行为
 
@@ -57,6 +59,8 @@ import AiAssistant from '@/components/ai-assistant';
 - 「新对话」换一个 `sessionId`，服务端据此从空历史开始；旧会话迟到的回复直接丢弃。
 - 回复里的 http(s) 网址可以点（新标签页打开），不解析 Markdown。
 - 对话记录只读；每次进入都重新取，加载中、空、出错各有提示，出错可重试。
+- 渠道列表下面另起一组「全部」（列表非空时显示）：所有渠道的消息按时间排在一起，每段气泡上方小字标出渠道（同一渠道连续多条只标第一条，同平台多个账号带序号）；单个渠道里不标。
+- 消息视图进入时滚到最新一条；往上滚到顶自动取更早一页，取到后位置不跳，内容不满一屏时接着取。跨天插日期分隔；没有时间的旧消息上方是「更早的消息」，不写时间。
 - 关闭抽屉、`hidden` 都不清空对话；组件卸载后对话消失。
 
 ## 在 Biz3 中

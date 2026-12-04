@@ -155,7 +155,7 @@ function Welcome({ labels, links, onPick }) {
 /**
  * 右下角悬浮按钮 + 多轮对话面板。宽屏是浮在右侧、四周留边的圆角面板，窄屏是底部弹出的面板（上方带一条抓手）。
  * 标题居中，左边「对话记录」与「新对话」、右边圆底的关闭；输入框是一颗胶囊，发送按钮在胶囊里。
- * 对话记录是面板里的下一层（渠道列表 → 单个渠道的只读消息），左上角换成返回；transport 没有 request 时不显示入口。
+ * 对话记录是面板里的下一层（渠道列表 → 单个渠道或「全部」的只读消息），左上角换成返回；transport 没有 request 时不显示入口。
  *
  * 回车发送，Shift+Enter 换行，输入法组字中的回车不发送；等待回复时不能再发；「新对话」清空并换会话。
  *
@@ -183,7 +183,7 @@ export default function AiAssistant({
   const compact = useMediaQuery(theme.breakpoints.down('sm'));
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
-  /* 'chat' | 'channels' | { key, platform, label }（某个渠道的记录） */
+  /* 'chat' | 'channels' | { key, platform, label }（某个渠道的记录）| { all: true, label, channels }（所有渠道合在一起） */
   const [view, setView] = useState('chat');
   const { messages, pending, send, reset } = useAiAssistant({ transport, timeoutMs, maxLength, onReply });
   const browsable = typeof transport.request === 'function';
