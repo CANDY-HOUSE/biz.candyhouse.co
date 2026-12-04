@@ -1,5 +1,5 @@
 import { useContext } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { SettingsSubPageContext, useSettingsBack } from '@/components/settingsSubPage';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { isAppHome } from '@/services/deviceService';
 
@@ -9,17 +9,19 @@ import { isAppHome } from '@/services/deviceService';
  * @param {function} [beforeBack] 点返回键时、离开页面前先执行（如清掉搜索缓存）
  */
 export const useRemotePageFrame = (beforeBack) => {
-  const navigate = useNavigate();
+  const back = useSettingsBack();
+  // opened inside the PC detail panel's column: fill the column, not the window
+  const embedded = !!useContext(SettingsSubPageContext)?.page;
   const { gMediaType } = useContext(GlobalStateContext);
   const showBack = isAppHome || !gMediaType.isMobile;
   const goBack = () => {
     beforeBack?.();
     if (isAppHome) window.dispatchEvent(new CustomEvent('app-back'));
-    else navigate(-1);
+    else back();
   };
   const frameSx = isAppHome
     ? { position: 'fixed', inset: 0, height: 'auto', overflow: 'hidden', overscrollBehavior: 'none', p: 0 }
-    : { overflowX: 'hidden', p: 0 };
+    : { overflowX: 'hidden', p: 0, ...(embedded && { height: '100%', boxShadow: 'none' }) };
   /* 列表页左右留白：与设置页的分组卡片一致 */
   const contentSx = { px: '16px' };
   const scrollSx = { overflowX: 'hidden', overscrollBehaviorX: 'none', touchAction: 'pan-y' };

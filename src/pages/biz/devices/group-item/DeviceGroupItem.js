@@ -17,6 +17,7 @@ const DeviceGroupItem = () => {
   const [items, setItems] = useState([]);
   const [ssmItems, setSsmItems] = useState([]);
   const [members, setMembers] = useState([]);
+  const [membersLoaded, setMembersLoaded] = useState(false);
   const [searchParams] = useSearchParams();
   const gid = searchParams.get('gid') || '';
   const { t } = useTranslation();
@@ -38,6 +39,7 @@ const DeviceGroupItem = () => {
         };
       });
       setMembers(members);
+      setMembersLoaded(true);
     });
   };
 
@@ -70,7 +72,6 @@ const DeviceGroupItem = () => {
         title={t('contacts.selectDevices')}
         data={ssmItems}
         selectableRows={'multiple'}
-        enableFilter={true}
         useCustomSelection={true}
         setOpenModal={setCustomModalOpen}
         handleCheck={(items) => {
@@ -115,6 +116,7 @@ const DeviceGroupItem = () => {
         callAdd={btnAddDevice}
         isAdd={true}
         data={items}
+        loading={!gManageGroup.deviceGroupsLoaded}
         isBind={false}
         isBack={false}
         text={t('manage.group.devicesCount', { num: items.length })}
@@ -134,6 +136,7 @@ const DeviceGroupItem = () => {
         isDel={false}
         isCsv={false}
         data={members}
+        loading={!membersLoaded}
         isBind={false}
         isBack={false}
         text={t('manage.group.groupKey')}

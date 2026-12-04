@@ -285,6 +285,7 @@ export default function VCards() {
           isAdd={false}
           credentialExport={{ type: 'cards', onExportAll: handleExportAllCards, isExporting }}
           data={tableData}
+          loading={!gManageAuthData.cardsLoaded}
           isBind={false}
           isBack={true}
           onBack={back}

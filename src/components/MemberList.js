@@ -69,6 +69,7 @@ const UserTable = ({ rows, onSearch }) => {
         isMobile={gMediaType.isMobile}
         isAdd={false}
         data={rows}
+        loading={!gManageEmployee.employeesLoaded}
         rowHeight={'large'}
         isBind={false}
         isBack={false}

@@ -418,6 +418,7 @@ export default function Cards({ location }) {
       <DataTable
         isMobile={gMediaType.isMobile}
         data={tbData}
+        loading={!gManageAuthData.cardsLoaded}
         callBind={bindOpenModalChoose}
         refreshTb={refreshTb}
         columns={DataTableColumns.cardColumns({

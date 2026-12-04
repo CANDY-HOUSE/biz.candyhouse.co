@@ -130,7 +130,6 @@ const EmployeeGroups = () => {
                     customColumns={DataTableColumns.groupMember()}
                     data={memberItems}
                     selectableRows={'multiple'}
-                    enableFilter={true}
                     useCustomSelection={true}
                     setOpenModal={setCustomModalOpen}
                     handleCheck={(value) => {
@@ -183,6 +182,7 @@ const EmployeeGroups = () => {
         isMobile={gMediaType.isMobile}
         isAdd={false}
         data={tbData}
+        loading={!gManageEmployee.employeeGroupsLoaded}
         path={''}
         isBind={false}
         isBack={false}

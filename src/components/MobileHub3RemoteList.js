@@ -1,7 +1,8 @@
 // Hub3RemoteList.js
 import ActionMenu, { ActionMenuItem } from './ActionMenu';
 import React, { useState, useContext, useEffect } from 'react';
-import { useNavigate, createSearchParams } from 'react-router-dom';
+import { createSearchParams } from 'react-router-dom';
+import { useSettingsNavigate } from '@/components/settingsSubPage';
 import { Box, Typography, Divider, List, ListItem, ListItemText, ListItemIcon } from '@mui/material';
 import { Add, MoreHoriz } from '@mui/icons-material';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
@@ -24,7 +25,7 @@ export default function MobileHub3RemoteList({ deviceUUID, editable = true, devi
   const [selectedRemote, setSelectedRemote] = useState(null);
   const [selectedIndex, setSelectedIndex] = useState(-1);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const navigate = useNavigate();
+  const navigate = useSettingsNavigate();
   const { gAuth, gStripe, setSnackbarValue } = useContext(GlobalStateContext);
   const { deleteIRRemote, duplicateIRRemote, addRemoteToMatter, updateLocalRemoteList } = useRemoteCtrl(
     gAuth,

@@ -3,7 +3,8 @@ import { useRemotePageFrame } from '../hooks/useRemotePageFrame.js';
 import React, { useContext, useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import { Box, Card, CardContent, Typography, List, CircularProgress } from '@mui/material';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useSearchParams, createSearchParams } from 'react-router-dom';
+import { createSearchParams } from 'react-router-dom';
+import { useSettingsNavigate, useSettingsSearchParams } from '@/components/settingsSubPage';
 import { DataSearch } from '@/components/biz/device/DataSearch.js';
 import { useRemoteCtrl } from '@/api/useRemoteCtrl.js';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
@@ -30,9 +31,9 @@ const slimRemote = ({ code, model, alias, direction }) => ({ code, model, alias,
 const INITIAL_PAGINATION = { currentPage: 1, pageSize: 200, totalCount: 0, hasMore: true };
 
 export default function RemoteList() {
-  const navigate = useNavigate();
+  const navigate = useSettingsNavigate();
   const { t } = useTranslation();
-  const [searchParams] = useSearchParams();
+  const [searchParams] = useSettingsSearchParams();
   const { gAuth, gStripe, setSnackbarValue } = useContext(GlobalStateContext);
 
   const hub3DeviceId = searchParams.get('hub3DeviceId') || '';

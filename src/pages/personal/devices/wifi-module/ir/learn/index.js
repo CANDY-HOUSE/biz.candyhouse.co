@@ -2,7 +2,7 @@ import PageHeader, { pageHeaderTitleStyle } from '@/components/PageHeader';
 import React, { useState, useEffect, useContext, useCallback, useMemo } from 'react';
 import { Card, CardContent, Box, Typography, IconButton, CircularProgress } from '@mui/material';
 import { SignalWifiConnectedNoInternet4Rounded } from '@mui/icons-material';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useSettingsBack, useSettingsSearchParams } from '@/components/settingsSubPage';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { useRemoteCtrl } from '@/api/useRemoteCtrl.js';
 import irMatchImage from '@/assets/svg/ir/png_ir_match.png';
@@ -24,8 +24,8 @@ import { illustrationSx } from '@/theme/appHomeStyle';
 import StatusBar from '@/components/StatusBar';
 
 const RemoteLearn = () => {
-  const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const back = useSettingsBack();
+  const [searchParams] = useSettingsSearchParams();
   const { gAuth, gStripe, setSnackbarValue } = useContext(GlobalStateContext);
 
   // 使用 useRemoteCtrl Hook
@@ -110,7 +110,7 @@ const RemoteLearn = () => {
         msg: t('manage.devices.missingHub3DeviceId'),
         severity: 'error',
       });
-      navigate(-1);
+      back();
       return;
     }
 

@@ -15,6 +15,7 @@ const EmployeeGroupItem = () => {
   const [items, setItems] = useState([]);
   const [listMember, setListMember] = useState([]);
   const [members, setMembers] = useState([]);
+  const [membersLoaded, setMembersLoaded] = useState(false);
   const { setCustomModalOpen, setModalContent, gManageEmployee, gManageGroup, gStripe, gMediaType } =
     useContext(GlobalStateContext);
   const [searchParams] = useSearchParams();
@@ -53,6 +54,7 @@ const EmployeeGroupItem = () => {
         };
       });
       setMembers(members);
+      setMembersLoaded(true);
     });
   };
 
@@ -94,7 +96,6 @@ const EmployeeGroupItem = () => {
               customColumns={DataTableColumns.groupMember()}
               data={listMember}
               selectableRows={'multiple'}
-              enableFilter={true}
               useCustomSelection={true}
               setOpenModal={setCustomModalOpen}
               handleCheck={(items) => {
@@ -109,6 +110,7 @@ const EmployeeGroupItem = () => {
         }}
         isAdd={true}
         data={items}
+        loading={!gManageEmployee.employeeGroupsLoaded}
         isBind={false}
         isBack={false}
         text={t('manage.group.usersCount', { num: items.length })}
@@ -127,6 +129,7 @@ const EmployeeGroupItem = () => {
         isDel={false}
         isCsv={false}
         data={members}
+        loading={!membersLoaded}
         isBind={false}
         isBack={false}
         text={t('manage.group.groupKey')}

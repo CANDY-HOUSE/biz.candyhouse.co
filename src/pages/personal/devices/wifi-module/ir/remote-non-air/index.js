@@ -1,6 +1,7 @@
 import React, { useContext, useState, useMemo, useEffect, useCallback } from 'react';
 import { Card, CardContent, Box } from '@mui/material';
-import { useNavigate, useSearchParams, createSearchParams } from 'react-router-dom';
+import { createSearchParams } from 'react-router-dom';
+import { useSettingsNavigate, useSettingsSearchParams } from '@/components/settingsSubPage';
 import { useRemoteCtrl } from '@/api/useRemoteCtrl.js';
 import { HXDCommandProcessor } from '../utils/HXDCommandProcessor';
 import EditableText from '@/components/EditableText.js';
@@ -26,9 +27,9 @@ import { getNonAirKeyId, isNonAirKeyAvailable, getNonAirPowerOnKeyId, getNonAirP
 import { PATHS } from '@/routes/manifest';
 
 const RemoteNonAir = () => {
-  const navigate = useNavigate();
+  const navigate = useSettingsNavigate();
   const [clickedItem, setClickedItem] = useState(null);
-  const [searchParams] = useSearchParams();
+  const [searchParams] = useSettingsSearchParams();
 
   const hub3DeviceId = searchParams.get('hub3DeviceId');
   const [remote, setRemote] = useState({});

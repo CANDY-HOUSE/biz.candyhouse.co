@@ -136,7 +136,6 @@ const DeviceGroup = () => {
                     title={t('contacts.selectDevices')}
                     data={deviceItems}
                     selectableRows={'multiple'}
-                    enableFilter={true}
                     useCustomSelection={true}
                     setOpenModal={setCustomModalOpen}
                     handleCheck={(value) => {
@@ -193,6 +192,7 @@ const DeviceGroup = () => {
         isMobile={gMediaType.isMobile}
         isAdd={false}
         data={data}
+        loading={!gManageGroup.deviceGroupsLoaded}
         isBind={false}
         isBack={false}
         rowHeight={'large'}

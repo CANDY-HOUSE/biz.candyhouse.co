@@ -6,6 +6,7 @@ import { useCallbacks } from '../hooks/useCallbacks.js';
 const useManageGroup = (gStripe) => {
   const init = { count: 0, Items: [] };
   const [deviceGroups, setDeviceGroups] = useState(init);
+  const [deviceGroupsLoaded, setDeviceGroupsLoaded] = useState(false);
   const { registerCallback, invokeCallbacks } = useCallbacks();
 
   const getDeviceGroups = useCallback(() => {
@@ -30,6 +31,7 @@ const useManageGroup = (gStripe) => {
                 Items: message.data,
               };
               setDeviceGroups(data);
+              setDeviceGroupsLoaded(true);
               break;
             case 'deleteGroups':
               getDeviceGroups();
@@ -387,6 +389,7 @@ const useManageGroup = (gStripe) => {
 
   return {
     deviceGroups,
+    deviceGroupsLoaded,
     getDeviceGroups,
     removeDeviceGroups,
     addDeviceGroup,

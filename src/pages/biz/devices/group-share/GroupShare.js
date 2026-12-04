@@ -119,6 +119,7 @@ const GroupShare = () => {
             isMobile={gMediaType.isMobile}
             isAdd={false}
             data={itemsGroupDevice}
+            loading={!gManageGroup.deviceGroupsLoaded}
             isBind={false}
             isBack={false}
             isPagination={false}

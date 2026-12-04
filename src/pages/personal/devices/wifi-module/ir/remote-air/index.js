@@ -1,7 +1,8 @@
 // src/components/AirConditionerRemote.js
 import React, { useContext, useState, useMemo, useEffect, useCallback } from 'react';
 import { Card, CardContent, Box, Typography } from '@mui/material';
-import { useNavigate, useSearchParams, createSearchParams } from 'react-router-dom';
+import { createSearchParams } from 'react-router-dom';
+import { useSettingsNavigate, useSettingsSearchParams } from '@/components/settingsSubPage';
 import { useRemoteCtrl } from '@/api/useRemoteCtrl.js';
 import { HXDParametersSwapper } from '../utils/HXDParametersSwapper';
 import { HXDCommandProcessor } from '../utils/HXDCommandProcessor';
@@ -44,8 +45,8 @@ const initialStateFromParam = (param) => {
 };
 
 const RemoteAir = () => {
-  const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const navigate = useSettingsNavigate();
+  const [searchParams] = useSettingsSearchParams();
   // 第一帧就用遥控器记录的状态（之后 effect 里还会照原逻辑恢复一次），避免先画默认状态再跳变
   const [currentState, setCurrentState] = useState(
     () =>

@@ -809,7 +809,14 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
     [sendOtpRequest]
   );
 
+  // Read: the request was answered, or the account has no readers to ask.
+  const noReaders = gManageDevice.devicesLoaded && gManageDevice.filteredAccessControlDevices.length === 0;
+  const cardsLoaded = nfcCardFetchState.done || noReaders;
+  const passcodesLoaded = passcodeFetchState.done || noReaders;
+
   return {
+    cardsLoaded,
+    passcodesLoaded,
     nfcCards,
     findCardsByCardID,
     getCardsByStpDevice,

@@ -17,6 +17,7 @@ export const settingsSubPagePaths = [
   PATHS.deviceSetting.angle,
   PATHS.deviceSetting.botScript,
   PATHS.deviceSetting.credentials,
+  ...Object.values(PATHS.ir),
 ];
 
 export const SettingsSubPageContext = createContext(null);

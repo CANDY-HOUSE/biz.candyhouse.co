@@ -97,7 +97,6 @@ export default function Developer() {
       <CheckTable
         title={t('admin.developer.selectDevice')}
         setOpenModal={setCustomModalOpen}
-        enableFilter={false}
         selectableRows={'single'}
         handleClose={setCustomModalOpen(false)}
         data={userDevices}

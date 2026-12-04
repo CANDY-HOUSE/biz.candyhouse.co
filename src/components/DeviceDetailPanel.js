@@ -10,6 +10,7 @@ import { gUtils } from '@/utils/gUtils';
 import { deviceDetailFor } from '@/services/deviceDetail';
 import { deviceDetailPath } from '@/hooks/useNavigateUtils';
 import Hub3Connected from './Hub3Connected';
+import { settingsPageSx } from './SettingsGroup';
 import SettingsSubPageHost from './SettingsSubPageHost';
 import BackButton from './BackButton';
 import DeviceHistory from './DeviceHistory';
@@ -166,11 +167,14 @@ const PanelBody = ({ did, device, model, keyLevel, tab }) => {
       {pane(
         'connected',
         <SettingsSubPageHost>
-          <Hub3Connected
-            device={deviceDetailFor(did, gManageDevice.deviceStatus, gManageDevice.companyDevices)}
-            did={did}
-          />
-        </SettingsSubPageHost>
+          <Box sx={{ ...settingsPageSx, overflow: 'auto', boxSizing: 'border-box' }}>
+            <Hub3Connected
+              device={deviceDetailFor(did, gManageDevice.deviceStatus, gManageDevice.companyDevices)}
+              did={did}
+            />
+          </Box>
+        </SettingsSubPageHost>,
+        fillSx
       )}
       {pane(
         'face3',

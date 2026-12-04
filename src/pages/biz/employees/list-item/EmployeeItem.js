@@ -174,7 +174,6 @@ const EmployeeItem = () => {
         titleKey="contacts.selectDevices"
         data={canSelectedDevices}
         selectableRows={'single'}
-        enableFilter={!gStripe.isFromApp}
         useCustomSelection={true}
         setOpenModal={setCustomModalOpen}
         handleCheck={chooseKeyLevel}
@@ -310,6 +309,7 @@ const EmployeeItem = () => {
             isShowFooter={false}
             isAdd={false}
             data={employeeCards}
+            loading={!gManageAuthData.cardsLoaded}
             selectableRows={'none'}
             isCsv={false}
             isBind={false}

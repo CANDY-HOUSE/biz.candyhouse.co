@@ -355,6 +355,7 @@ export default function Passwords() {
         isAdd={false}
         credentialExport={{ type: 'passcodes' }}
         data={tableData}
+        loading={!gManageAuthData.passcodesLoaded}
         isBind={false}
         isBack={true}
         onBack={back}

@@ -11,7 +11,7 @@ import KeyIcon from '@mui/icons-material/VpnKeyOutlined';
 import RefreshIcon from '@mui/icons-material/RefreshRounded';
 import { DataSearch } from './DataSearch';
 import TablePagination from '@mui/material/TablePagination';
-import { Box, Button, Stack, IconButton, Tooltip, Typography } from '@mui/material';
+import { Box, Button, CircularProgress, Stack, IconButton, Tooltip, Typography } from '@mui/material';
 import ActionMenu, { ActionMenuItem } from '@/components/ActionMenu';
 import CredentialExportMenu from './CredentialExportMenu';
 import ExportMenu from '@/components/ExportMenu';
@@ -94,6 +94,7 @@ export default function DataTable({
   callRefresh,
   caption = null,
   below = null,
+  loading = false,
   rowHeight = 'default',
   onPageConfChange = null,
   hasNext = false,
@@ -493,7 +494,12 @@ export default function DataTable({
               },
               textLabels: {
                 body: {
-                  noMatch: t(searching ? 'bizui.table.noMatch' : 'bizui.table.empty'),
+                  // not read yet is not "nothing here": say so only once the list has been read
+                  noMatch: loading ? (
+                    <CircularProgress size={20} />
+                  ) : (
+                    t(searching ? 'bizui.table.noMatch' : 'bizui.table.empty')
+                  ),
                 },
                 pagination: {
                   next: t('bizui.table.nextPage'),

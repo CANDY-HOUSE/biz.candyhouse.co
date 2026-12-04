@@ -14,6 +14,8 @@ export const useManageEmployee = (gAuth, gStripe, setSnackbarValue) => {
   const { t } = useTranslation();
   const init = { count: 0, Items: [] };
   const [employees, setEmployees] = useState(init);
+  // The list request has been answered (its pages are pushed; an empty company pushes none).
+  const [employeesLoaded, setEmployeesLoaded] = useState(false);
   // Contacts deleted moments ago; a refresh may be empty (no page pushed) or read before the delete settles.
   const recentlyDeleted = useRef(new Map());
   const withoutDeleted = (list) => {
@@ -23,6 +25,7 @@ export const useManageEmployee = (gAuth, gStripe, setSnackbarValue) => {
   };
   const [employeeGroups, setEmployeeGroups] = useState(null);
   const [tags, setTags] = useState([]);
+  const [tagsLoaded, setTagsLoaded] = useState(false);
   const { registerCallback, invokeCallbacks } = useCallbacks();
   // A completed save may arrive after sign-out, an account switch, or unmount.
   const orderScope = useRef({ key: null, revision: 0 });
@@ -105,6 +108,7 @@ export const useManageEmployee = (gAuth, gStripe, setSnackbarValue) => {
     (message) => {
       switch (message.op) {
         case 'get':
+          setEmployeesLoaded(true);
           break;
         case 'reportEnv':
           if (message.success && message.data?.environmentId) {
@@ -116,6 +120,7 @@ export const useManageEmployee = (gAuth, gStripe, setSnackbarValue) => {
             totalCount,
             data: { list, page },
           } = message.data;
+          setEmployeesLoaded(true);
           setEmployees((prevState) => {
             const fresh = withoutDeleted(list);
             const count = totalCount - (list.length - fresh.length);
@@ -189,6 +194,7 @@ export const useManageEmployee = (gAuth, gStripe, setSnackbarValue) => {
       switch (message.op) {
         case 'get':
           setTags(message.data);
+          setTagsLoaded(true);
           break;
         case 'delete':
           getTags();
@@ -585,6 +591,7 @@ export const useManageEmployee = (gAuth, gStripe, setSnackbarValue) => {
   useEffect(() => {
     if (gAuth.loginState === gConfig.loginState.loginOut) {
       setEmployees(init);
+      setEmployeesLoaded(false);
     }
   }, [gAuth.loginState]);
 
@@ -606,14 +613,17 @@ export const useManageEmployee = (gAuth, gStripe, setSnackbarValue) => {
 
   return {
     employees,
+    employeesLoaded,
     getEmployees,
     getEmployeeGroups,
     employeeGroups,
+    employeeGroupsLoaded: employeeGroups !== null,
     addEmployeeGroup,
     removeEmployeeGroups,
     addEmployee,
     removeEmployees,
     tags,
+    tagsLoaded,
     getTags,
     removeTag,
     postTag,

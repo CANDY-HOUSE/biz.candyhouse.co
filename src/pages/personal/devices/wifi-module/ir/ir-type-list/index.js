@@ -3,7 +3,8 @@ import { useRemotePageFrame } from '../hooks/useRemotePageFrame.js';
 // /biz/ir/ir-type-list/index.js
 import React, { useContext } from 'react';
 import { Card, CardContent, List } from '@mui/material';
-import { useNavigate, useSearchParams, createSearchParams } from 'react-router-dom';
+import { createSearchParams } from 'react-router-dom';
+import { useSettingsNavigate, useSettingsSearchParams } from '@/components/settingsSubPage';
 import { useTranslation } from 'react-i18next';
 import { SvgAir, SvgFan, SvgLearn, SvgLight, SvgTV } from '@assets/svg/ir/svgIR';
 // 新增品类暂用 MUI 自带图标（已是项目依赖，Apache-2.0）；待设计出图后替换为 png_*.png
@@ -25,9 +26,9 @@ import { settingsHeaderSx } from '@/components/SettingsGroup';
 import RemoteListRow, { remoteListCardSx } from '../components/RemoteListRow.js';
 
 export default function IrTypeList() {
-  const navigate = useNavigate();
+  const navigate = useSettingsNavigate();
   const { t } = useTranslation();
-  const [searchParams] = useSearchParams();
+  const [searchParams] = useSettingsSearchParams();
   const hub3DeviceId = searchParams.get('hub3DeviceId') || '';
   const { gStripe } = useContext(GlobalStateContext);
   const { showBack, goBack, frameSx, scrollSx, contentSx } = useRemotePageFrame();

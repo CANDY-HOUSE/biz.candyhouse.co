@@ -73,7 +73,6 @@ const MobileBindDevice = ({ device: currentDevice, editable = true }) => {
         loadingAble
         title={t('contacts.selectDevices')}
         setOpenModal={setCustomModalOpen}
-        enableFilter={!gStripe.isFromApp}
         selectableRows={'single'}
         useCustomSelection={true}
         handleClose={() => setCustomModalOpen(false)}

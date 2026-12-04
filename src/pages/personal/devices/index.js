@@ -57,7 +57,6 @@ const Devices = ({ category = 'all' }) => {
         loadingAble
         title={t('manage.devices.selectToImport')}
         setOpenModal={setCustomModalOpen}
-        enableFilter={true}
         selectableRows={'multiple'}
         handleClose={setCustomModalOpen(false)}
         data={config.importable(gManageDevice)}
@@ -86,7 +85,6 @@ const Devices = ({ category = 'all' }) => {
       <CheckTable
         title={t('contacts.selectDevices')}
         setOpenModal={setCustomModalOpen}
-        enableFilter={!gStripe.isFromApp}
         selectableRows={'multiple'}
         useCustomSelection={true}
         handleClose={setCustomModalOpen(false)}

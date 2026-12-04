@@ -7,7 +7,7 @@ import { deviceDetailFor } from '@/services/deviceDetail';
 import { deviceService, isAppHome } from '@/services/deviceService';
 import BleStatusBar from './BleStatusBar';
 import MobileDeviceSetting from '@/components/MobileDeviceSetting';
-import SettingsGroup, { nestedListSx, settingsHeaderSx, settingsPageSx } from './SettingsGroup';
+import SettingsGroup, { settingsHeaderSx, settingsPageSx } from './SettingsGroup';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
 import {
   Box,
@@ -35,8 +35,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Error, QrCode } from '@mui/icons-material';
 import ClearOutlinedIcon from '@mui/icons-material/ClearOutlined';
 import { SvgArrow } from '@/assets/svg/svgLock';
-import MobileHub3RemoteList from '@/components/MobileHub3RemoteList';
-import MobileBindDevice from '@/components/MobileBindDevice';
+import Hub3Connected from './Hub3Connected';
 import { gConfig } from '@/constants/gConfig';
 import { registerIotCallback } from '@/hooks/useIotCallbackRegistry';
 import { biz3utils } from '@/utils/biz3utils';
@@ -597,15 +596,7 @@ const ExistingWifiModule = () => {
             </>
           )}
         </SettingsGroup>
-        <SettingsGroup
-          header={t('pages.sesameAccessControlDevice.index.BindDeviceToHub3Hint', { deviceName: 'Hub3' })}
-          cardSx={nestedListSx}
-        >
-          <MobileBindDevice device={currentDevice} />
-        </SettingsGroup>
-        <SettingsGroup header={t('pages.sesameAccessControlDevice.index.BindIRToHub3Hint')} cardSx={nestedListSx}>
-          <MobileHub3RemoteList deviceUUID={did} />
-        </SettingsGroup>
+        <Hub3Connected device={currentDevice} did={did} />
         <MobileRemoveDevice
           deviceUUID={did}
           subUUID={gStripe.customerInfo.subUUID}

@@ -2,7 +2,7 @@ import PageHeader from '@/components/PageHeader';
 import { useRemotePageFrame } from '../hooks/useRemotePageFrame.js';
 import React, { useState, useEffect, useContext } from 'react';
 import { Card, CardContent, Box, Typography, List, ListItem, CircularProgress } from '@mui/material';
-import { useNavigate, useSearchParams, useLocation } from 'react-router-dom';
+import { useSettingsBack, useSettingsLocationState, useSettingsSearchParams } from '@/components/settingsSubPage';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { useRemoteCtrl } from '@/api/useRemoteCtrl.js';
 import irMatchImage from '@/assets/svg/ir/png_ir_match.png';
@@ -12,9 +12,9 @@ import { illustrationSx } from '@/theme/appHomeStyle';
 import RemoteFooter from '../components/RemoteFooter.js';
 import StatusBar from '@/components/StatusBar';
 const RemoteMatch = () => {
-  const navigate = useNavigate();
-  const location = useLocation();
-  const [searchParams] = useSearchParams();
+  const back = useSettingsBack();
+  const locationState = useSettingsLocationState();
+  const [searchParams] = useSettingsSearchParams();
   const { gAuth, gStripe, setSnackbarValue } = useContext(GlobalStateContext);
   const { getIRMode, setIRMode, subscribeIRMode, subscribeIRData, unsubscribeIRMode, unsubscribeIRData, matchRemote } =
     useRemoteCtrl(gAuth, gStripe, setSnackbarValue);
@@ -29,7 +29,7 @@ const RemoteMatch = () => {
   const hub3DeviceId = searchParams.get('hub3DeviceId');
   const remote = JSON.parse(searchParams.get('remote') || '{}');
 
-  const existingResults = location.state?.searchResults || [];
+  const existingResults = locationState.searchResults || [];
   const { t } = useTranslation();
   const { showBack, goBack, frameSx, scrollSx, contentSx } = useRemotePageFrame();
 
@@ -241,7 +241,7 @@ const RemoteMatch = () => {
       timestamp: Date.now(),
     };
     sessionStorage.setItem('autoMatchResult', JSON.stringify(matchData));
-    navigate(-1);
+    back();
   };
 
   // 组件挂载时开始自动匹配

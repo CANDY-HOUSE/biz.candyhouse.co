@@ -5,6 +5,7 @@ import { ThemeProvider, useTheme } from '@mui/material/styles';
 import { capsuleButtonSx, tableTheme, tableTitleSx } from '@/components/biz/device/tableSkin';
 import { Button, Box, Typography } from '@mui/material';
 import { Wifi } from '@mui/icons-material';
+import { DataSearch } from '@/components/biz/device/DataSearch';
 import { LoadingButton } from '@mui/lab';
 
 const CheckTable = ({
@@ -16,8 +17,6 @@ const CheckTable = ({
   handleCheck,
   isWifi = false,
   selectableRows = 'multiple', // 改为更明确的值
-  enableFilter = false,
-  enableFilterType = 'textField',
   useCustomSelection = false,
   customColumns = [],
   isMobile = false,
@@ -25,6 +24,7 @@ const CheckTable = ({
   const { t } = useTranslation();
   const [selected, setSelected] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [query, setQuery] = useState('');
 
   const ndata = useMemo(() => {
     return isWifi ? data.map((obj) => ({ ...obj, wifiState: obj.stateInfo.wm2State })) : data;
@@ -58,9 +58,8 @@ const CheckTable = ({
       MUIDataTableSelectCell: {
         styleOverrides: { root: { ...(isMobile && { paddingLeft: 0, paddingRight: 0 }) } },
       },
-      MUIDataTableToolbar: {
-        styleOverrides: { root: { paddingLeft: 0, paddingRight: 0 } },
-      },
+      // the title and the search box are drawn above the table, like every list
+      MUIDataTableToolbar: { styleOverrides: { root: { display: 'none' } } },
     });
 
   const deviceColumns = [
@@ -92,8 +91,11 @@ const CheckTable = ({
   return (
     <Box>
       <ThemeProvider theme={getMuiTheme()}>
+        <Typography sx={{ ...tableTitleSx, mb: '12px' }}>{titleKey ? t(titleKey) : title}</Typography>
+        <Box sx={{ mb: '12px' }}>
+          <DataSearch callSearch={setQuery} />
+        </Box>
         <MUIDataTable
-          title={<Typography sx={tableTitleSx}>{titleKey ? t(titleKey) : title}</Typography>}
           columns={customColumns.length > 0 ? customColumns : deviceColumns}
           data={ndata}
           options={{
@@ -111,15 +113,14 @@ const CheckTable = ({
                 return true;
               }
             },
-            count: ndata.length,
             onTableChange: (action, tableState) => {
               console.log('数据变化了', action, tableState);
             },
             selectToolbarPlacement: 'none',
             responsive: 'standard',
-            filter: enableFilter,
-            filterType: enableFilterType,
+            filter: false,
             search: false,
+            searchText: query,
             print: false,
             download: false,
             viewColumns: false,
@@ -145,9 +146,7 @@ const CheckTable = ({
             },
             tableBodyHeight: '50vh',
             textLabels: {
-              body: { noMatch: t('contacts.noResults'), toolTip: t('contacts.sort') },
-              toolbar: { filterTable: t('contacts.filter') },
-              filter: { all: t('contacts.all'), title: t('contacts.filter'), reset: t('contacts.reset') },
+              body: { noMatch: t(query ? 'contacts.noResults' : 'bizui.table.empty'), toolTip: t('contacts.sort') },
               pagination: {
                 next: t('contacts.nextPage'),
                 previous: t('contacts.previousPage'),

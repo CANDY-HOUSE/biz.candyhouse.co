@@ -12,6 +12,12 @@ import { SettingsSubPageContext, useSettingsBack, useSettingsSearchParams } from
 import { LockAngle } from './AppLockAngle';
 import { BotScript } from './AppBotScript';
 import { Credentials } from './AppCredentials';
+import IrTypeList from '@/pages/personal/devices/wifi-module/ir/ir-type-list';
+import Learn from '@/pages/personal/devices/wifi-module/ir/learn';
+import RemoteAir from '@/pages/personal/devices/wifi-module/ir/remote-air';
+import RemoteList from '@/pages/personal/devices/wifi-module/ir/remote-list';
+import RemoteMatch from '@/pages/personal/devices/wifi-module/ir/remote-match';
+import RemoteNonAir from '@/pages/personal/devices/wifi-module/ir/remote-non-air';
 
 const Cards = deferredComponent(() => import('@biz/access-control/cards/cards'));
 const Passwords = deferredComponent(() => import('@biz/access-control/password/passwords'));
@@ -55,6 +61,12 @@ const pages = {
   [PATHS.deviceSetting.angle]: EmbeddedAngle,
   [PATHS.deviceSetting.botScript]: EmbeddedScript,
   [PATHS.deviceSetting.credentials]: EmbeddedCredentials,
+  [PATHS.ir.type]: IrTypeList,
+  [PATHS.ir.remotes]: RemoteList,
+  [PATHS.ir.air]: RemoteAir,
+  [PATHS.ir.nonAir]: RemoteNonAir,
+  [PATHS.ir.match]: RemoteMatch,
+  [PATHS.ir.learn]: Learn,
 };
 
 // Wraps a device's settings in the PC detail panel; pages open here one level at a time and back returns a level.

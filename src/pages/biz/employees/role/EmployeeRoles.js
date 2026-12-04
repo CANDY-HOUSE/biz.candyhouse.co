@@ -190,6 +190,7 @@ const EmployeeRoles = () => {
         isMobile={gMediaType.isMobile}
         isAdd={false}
         data={companyRoles}
+        loading={!gManageEmployee.tagsLoaded}
         selectableRows={'none'}
         isCsv={false}
         isBind={false}

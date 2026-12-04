@@ -111,7 +111,6 @@ export default function DeviceUserList({ deviceUUID: propDeviceUUID, defaultMana
         title={t('bizui.deviceUser.selectUsers')}
         customColumns={DataTableColumns.groupMember()}
         selectableRows={'multiple'}
-        enableFilter={!gStripe.isFromApp}
         useCustomSelection={true}
         setOpenModal={setCustomModalOpen}
         handleCheck={chooseKeyLevel}
