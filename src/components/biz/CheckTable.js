@@ -1,211 +1,135 @@
-import { useTranslation } from 'react-i18next';
 import React, { useMemo, useState } from 'react';
-import MUIDataTable from 'mui-datatables';
-import { ThemeProvider, useTheme } from '@mui/material/styles';
-import { capsuleButtonSx, tableTheme, tableTitleSx } from '@/components/biz/device/tableSkin';
-import { Button, Box, Typography } from '@mui/material';
-import { Wifi } from '@mui/icons-material';
+import { Box, ButtonBase, Typography } from '@mui/material';
+import CheckCircleRounded from '@mui/icons-material/CheckCircleRounded';
+import RadioButtonUncheckedRounded from '@mui/icons-material/RadioButtonUncheckedRounded';
+import WifiRounded from '@mui/icons-material/WifiRounded';
+import { useTranslation } from 'react-i18next';
 import { DataSearch } from '@/components/biz/device/DataSearch';
-import { LoadingButton } from '@mui/lab';
+import { emptyNoteSx, groupLabelSx } from '@/components/SettingsGroup';
+import { sheetCardSx } from '@/components/Sheet';
+import useSearch from '@/hooks/useSearch';
+import { hoverSx, ios } from '@/theme/appHomeStyle';
+import { useModalBar } from './CustomModal';
 
+const online = (item) => String(item.stateInfo?.wm2State) === 'true';
+
+/**
+ * The one picker of the global modal: devices or members as a grouped list with a search box; the modal's top bar
+ * carries 「キャンセル」 and 「決定」.
+ *
+ * data            the rows (devices by default)
+ * member          the rows are members: name with the mail address under it
+ * selectableRows  'multiple' (default) or 'single'
+ * isWifi          only readers that are online can be picked; the Wi-Fi mark shows which
+ * handleCheck     (picked[, done]) — with loadingAble the bar shows progress until done() is called
+ */
 const CheckTable = ({
   title,
   titleKey,
-  data,
+  data = [],
+  member,
+  selectableRows = 'multiple',
+  isWifi,
   loadingAble,
-  setOpenModal,
   handleCheck,
-  isWifi = false,
-  selectableRows = 'multiple', // 改为更明确的值
-  useCustomSelection = false,
-  customColumns = [],
-  isMobile = false,
 }) => {
   const { t } = useTranslation();
-  const [selected, setSelected] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [query, setQuery] = useState('');
+  const [picked, setPicked] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const single = selectableRows === 'single';
+  const idOf = (item) => (member ? item.subUUID : item.deviceUUID);
+  const nameOf = (item) => (member ? item.employeeName : item.deviceName);
+  const noteOf = (item) => (member ? item.employeeEmail : null);
+  const pickable = (item) => !isWifi || online(item);
+  const { rows, query, setQuery } = useSearch(data, (item) => [nameOf(item), noteOf(item)]);
+  const chosen = useMemo(() => data.filter((item) => picked.includes(idOf(item))), [data, picked]);
 
-  const ndata = useMemo(() => {
-    return isWifi ? data.map((obj) => ({ ...obj, wifiState: obj.stateInfo.wm2State })) : data;
-  }, [data, isWifi]);
-
-  const outerTheme = useTheme();
-
-  // 外观在 tableSkin.js；这里只加这张表自己的：选中的行不变色（看勾选），手机上收紧间距
-  const getMuiTheme = () =>
-    tableTheme(outerTheme, {
-      MUIDataTableBodyRow: {
-        styleOverrides: {
-          root: { '&.Mui-selected, &.Mui-selected:hover': { backgroundColor: 'transparent !important' } },
-        },
-      },
-      MuiTableCell: {
-        styleOverrides: {
-          root: {
-            height: 48,
-            ...(isMobile && {
-              padding: '0px',
-              fontSize: '0.8rem',
-              maxWidth: '280px',
-              wordWrap: 'break-word',
-              wordBreak: 'break-all',
-              whiteSpace: 'normal',
-            }),
-          },
-        },
-      },
-      MUIDataTableSelectCell: {
-        styleOverrides: { root: { ...(isMobile && { paddingLeft: 0, paddingRight: 0 }) } },
-      },
-      // the title and the search box are drawn above the table, like every list
-      MUIDataTableToolbar: { styleOverrides: { root: { display: 'none' } } },
-    });
-
-  const deviceColumns = [
-    {
-      name: 'deviceName',
-      label: t('contacts.deviceName'),
-      options: {
-        customBodyRenderLite: (dataIndex) => {
-          const rowData = ndata[dataIndex];
-          if (isWifi) {
-            return (
-              <Box sx={{ display: 'flex' }}>
-                <Typography sx={{ mr: '10px' }}>{rowData.deviceName}</Typography>
-                <Wifi
-                  style={{
-                    color: rowData.wifiState ? '#28aeb1' : '#999',
-                  }}
-                />
-              </Box>
-            );
-          } else {
-            return <Typography>{rowData.deviceName}</Typography>;
-          }
-        },
-      },
+  useModalBar({
+    title: titleKey ? t(titleKey) : title,
+    confirmLabel: t('deviceMember.opt.ok'),
+    canConfirm: chosen.length > 0,
+    busy,
+    onConfirm: () => {
+      if (!loadingAble) return handleCheck(chosen);
+      setBusy(true);
+      handleCheck(chosen, () => setBusy(false));
     },
-  ];
+  });
+
+  const toggle = (id) =>
+    setPicked((current) =>
+      single ? [id] : current.includes(id) ? current.filter((it) => it !== id) : [...current, id]
+    );
+  const shown = rows.filter(pickable).map(idOf);
+  const allShown = shown.length > 0 && shown.every((id) => picked.includes(id));
 
   return (
-    <Box>
-      <ThemeProvider theme={getMuiTheme()}>
-        <Typography sx={{ ...tableTitleSx, mb: '12px' }}>{titleKey ? t(titleKey) : title}</Typography>
-        <Box sx={{ mb: '12px' }}>
-          <DataSearch callSearch={setQuery} />
-        </Box>
-        <MUIDataTable
-          columns={customColumns.length > 0 ? customColumns : deviceColumns}
-          data={ndata}
-          options={{
-            setRowProps: (row, dataIndex, _rowIndex) => {
-              return {
-                key: row.deviceUUID || dataIndex, // 假设 deviceUUID 是唯一的
-              };
-            },
-            isRowSelectable: (dataIndex, _selectedRows) => {
-              // 在全體卡片才要有認證機器的WiFi顯示
-              if (isWifi) {
-                const row = ndata[dataIndex];
-                return typeof row.wifiState === 'string' ? row.wifiState === 'true' : row.wifiState;
-              } else {
-                return true;
-              }
-            },
-            onTableChange: (action, tableState) => {
-              console.log('数据变化了', action, tableState);
-            },
-            selectToolbarPlacement: 'none',
-            responsive: 'standard',
-            filter: false,
-            search: false,
-            searchText: query,
-            print: false,
-            download: false,
-            viewColumns: false,
-            customToolbar: null,
-            pagination: true,
-            rowsPerPage: 10,
-            rowsPerPageOptions: [5, 8, 10],
-            elevation: 0,
-            selectableRows: selectableRows,
-            onRowSelectionChange: (currentRowsSelected, allSelected, rowsSelected) => {
-              if (useCustomSelection) {
-                // 客製化
-                setSelected(rowsSelected.map((index) => ndata[index]));
-              } else {
-                // 預設
-                setSelected(allSelected?.map(({ index }) => ndata[index]));
-              }
-            },
-            setTableProps: () => {
-              return {
-                size: 'small',
-              };
-            },
-            tableBodyHeight: '50vh',
-            textLabels: {
-              body: { noMatch: t(query ? 'contacts.noResults' : 'bizui.table.empty'), toolTip: t('contacts.sort') },
-              pagination: {
-                next: t('contacts.nextPage'),
-                previous: t('contacts.previousPage'),
-                rowsPerPage: t('contacts.rowsPerPage'),
-                displayRows: '/',
-              },
-            },
-          }}
-        />
-        <Box
-          sx={{
-            display: 'flex',
-            justifyContent: 'flex-end',
-            mt: '10px',
-          }}
-        >
-          <Button
-            size="small"
-            sx={{ mr: '10px' }}
-            onClick={() => {
-              setOpenModal(false);
-            }}
+    <>
+      {/* the sheet's body is a scrolling column: its parts keep their own height */}
+      <Box sx={{ flexShrink: 0 }}>
+        <DataSearch callSearch={setQuery} />
+      </Box>
+      {!single && rows.length > 1 && (
+        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0, mb: '-6px' }}>
+          <Typography sx={groupLabelSx}>{t('bizui.table.selected', { count: chosen.length })}</Typography>
+          <ButtonBase
+            disabled={shown.length === 0}
+            onClick={() =>
+              setPicked((current) =>
+                allShown ? current.filter((id) => !shown.includes(id)) : [...new Set([...current, ...shown])]
+              )
+            }
+            sx={{ px: '16px', minHeight: 32, fontSize: 15, color: ios.tint }}
           >
-            {t('deviceMember.opt.cancel')}
-          </Button>
-          {loadingAble ? (
-            <LoadingButton
-              loading={loading}
-              disabled={selected.length === 0}
-              disableElevation
-              size="small"
-              variant="outlined"
-              sx={capsuleButtonSx}
-              onClick={() => {
-                setLoading(true);
-                handleCheck(selected, (_res) => {
-                  setLoading(false);
-                });
-              }}
-            >
-              {t('deviceMember.opt.ok')}
-            </LoadingButton>
-          ) : (
-            <Button
-              disabled={selected.length === 0}
-              disableElevation
-              size="small"
-              variant="outlined"
-              sx={capsuleButtonSx}
-              onClick={() => {
-                handleCheck(selected);
-              }}
-            >
-              {t('deviceMember.opt.ok')}
-            </Button>
-          )}
+            {t(allShown ? 'bizui.table.selectNone' : 'bizui.table.selectAll')}
+          </ButtonBase>
         </Box>
-      </ThemeProvider>
-    </Box>
+      )}
+      <Box sx={{ ...sheetCardSx, flexShrink: 0 }}>
+        {rows.length === 0 && <Box sx={emptyNoteSx}>{t(query ? 'bizui.table.noMatch' : 'bizui.table.empty')}</Box>}
+        {rows.map((item) => {
+          const id = idOf(item);
+          const on = picked.includes(id);
+          const Mark = on ? CheckCircleRounded : RadioButtonUncheckedRounded;
+          return (
+            <ButtonBase
+              key={id}
+              role={single ? 'radio' : 'checkbox'}
+              aria-checked={on}
+              disabled={busy || !pickable(item)}
+              onClick={() => toggle(id)}
+              sx={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '12px',
+                width: '100%',
+                minHeight: 52,
+                px: '16px',
+                py: '8px',
+                textAlign: 'left',
+                '&.Mui-disabled': { opacity: (theme) => theme.palette.action.disabledOpacity },
+                ...hoverSx({ bgcolor: ios.pressed }),
+              }}
+            >
+              <Mark sx={{ flexShrink: 0, fontSize: 22, color: on ? ios.tint : ios.tertiaryLabel }} />
+              <Box sx={{ flex: 1, minWidth: 0 }}>
+                <Typography noWrap sx={{ fontSize: { xs: 17, md: 16 }, color: ios.label }}>
+                  {nameOf(item)}
+                </Typography>
+                {noteOf(item) && (
+                  <Typography noWrap sx={{ fontSize: 13, color: ios.secondaryLabel }}>
+                    {noteOf(item)}
+                  </Typography>
+                )}
+              </Box>
+              {isWifi && (
+                <WifiRounded sx={{ flexShrink: 0, fontSize: 20, color: online(item) ? ios.tint : ios.tertiaryLabel }} />
+              )}
+            </ButtonBase>
+          );
+        })}
+      </Box>
+    </>
   );
 };
 

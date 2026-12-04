@@ -174,10 +174,7 @@ const EmployeeItem = () => {
         titleKey="contacts.selectDevices"
         data={canSelectedDevices}
         selectableRows={'single'}
-        useCustomSelection={true}
-        setOpenModal={setCustomModalOpen}
         handleCheck={chooseKeyLevel}
-        isMobile={gStripe.isFromApp}
       />
     );
   };

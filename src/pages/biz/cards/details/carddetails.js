@@ -90,11 +90,7 @@ export default function CardDetails() {
       <CheckTable
         loadingAble
         title={t('pages.sesameAccessControlDevice.index.SelectAuthenticationDevice')}
-        setOpenModal={setCustomModalOpen}
         selectableRows={'multiple'}
-        handleClose={() => {
-          setCustomModalOpen(false);
-        }}
         data={value}
         handleCheck={handleCheck}
         isWifi={true}

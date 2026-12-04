@@ -7,7 +7,7 @@ import baseTheme from '@/theme/theme';
 import { hairline, hoverSx, ios, pullDownMenuSx } from '@/theme/appHomeStyle';
 import { emptyNoteSx, groupCardSx, groupLabelSx } from '@/components/SettingsGroup';
 
-// The one look of every data table (DataTable, CheckTable): an iOS grouped list drawn with a table.
+// The one look of every data table (DataTable): an iOS grouped list drawn with a table.
 // The table is one rounded card on the grouped background, like every settings group and the one-time passcode
 // panel: column titles are small grey captions in its first row, rows are separated by hairlines, selection is
 // the round check mark. Only the skin lives here: what a table shows and does stays with it.

@@ -1,5 +1,6 @@
-import BackButton from '@/components/BackButton';
-import { Box, Typography } from '@mui/material';
+import PageHeader from '@/components/PageHeader';
+import SettingsGroup, { settingsHeaderSx, settingsPageSx } from '@/components/SettingsGroup';
+import { Box } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import UpgradeFirmware from './UpgradeFirmware';
 import { useContext, useMemo } from 'react';
@@ -22,21 +23,16 @@ const UpgradeSSMFirmware = () => {
   }, [ssmUUID, gManageDevice.companyDevices, gManageDevice.deviceStatus]);
 
   return (
-    <>
-      {!gStripe.isFromApp && (
-        <Box sx={{ display: 'flex', alignItems: 'center', pt: 1, pl: 2 }}>
-          <BackButton onClick={() => back()}></BackButton>
-        </Box>
-      )}
-      <Box sx={{ width: '100%', bgcolor: 'background.paper', pl: 0 }}>
-        <Box sx={{ bgcolor: 'secondary.light', p: 2 }}>
-          <Typography>
-            {t('pages.sesameAccessControlDevice.index.UpgradeHint', { hub: 'Hub3', sesame: device?.deviceName })}
-          </Typography>
-        </Box>
+    <Box sx={{ minHeight: '100%', bgcolor: settingsPageSx.bgcolor }}>
+      {!gStripe.isFromApp && <PageHeader sx={settingsHeaderSx} onBack={back} title={device?.deviceName} />}
+      <Box sx={settingsPageSx}>
+        <SettingsGroup
+          header={t('pages.sesameAccessControlDevice.index.UpgradeHint', { hub: 'Hub3', sesame: device?.deviceName })}
+        >
+          <UpgradeFirmware device={device} Hub3DeviceUUID={hub3UUID} />
+        </SettingsGroup>
       </Box>
-      <UpgradeFirmware device={device} Hub3DeviceUUID={hub3UUID} />
-    </>
+    </Box>
   );
 };
 

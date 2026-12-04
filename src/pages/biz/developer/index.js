@@ -96,9 +96,7 @@ export default function Developer() {
     setModalContent(
       <CheckTable
         title={t('admin.developer.selectDevice')}
-        setOpenModal={setCustomModalOpen}
         selectableRows={'single'}
-        handleClose={setCustomModalOpen(false)}
         data={userDevices}
         handleCheck={(selected) => {
           const is = selected[0];

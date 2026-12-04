@@ -30,7 +30,9 @@
       "total": "共 {{count}} 筆",
       "selected": "已選取 {{count}} 筆",
       "select": "選取",
-      "done": "完成"
+      "done": "完成",
+      "selectAll": "全選",
+      "selectNone": "取消全選"
     },
     "columns": {
       "cardName": "卡片名稱",

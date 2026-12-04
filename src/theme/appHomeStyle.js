@@ -109,8 +109,10 @@ export const pcCardPaths = ROUTES.filter((route) => route.pcCard).map((route) =>
 
 export const darkSx = (sx) => ({ 'html[data-theme="dark"] &': sx });
 
-// Line art drawn for a white page keeps a white card under it in the dark appearance.
-export const illustrationSx = darkSx({ bgcolor: '#FFFFFF', borderRadius: ios.cardRadius, p: '12px' });
+// Line art drawn for a white page (dark lines on a transparent ground): in the dark appearance the lines turn light
+// and the colours keep their hue, so the picture sits on the page like in the light one.
+// (screen: a picture with a white ground of its own becomes black, which then lets the page show through)
+export const illustrationSx = darkSx({ filter: 'invert(1) hue-rotate(180deg)', mixBlendMode: 'screen' });
 
 // Pointer-only feedback; touch screens keep the pressed state alone.
 export const hoverSx = (sx) => ({ '@media (hover: hover)': { '&:hover': sx } });

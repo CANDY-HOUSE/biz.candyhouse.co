@@ -136,8 +136,6 @@ const DeviceGroup = () => {
                     title={t('contacts.selectDevices')}
                     data={deviceItems}
                     selectableRows={'multiple'}
-                    useCustomSelection={true}
-                    setOpenModal={setCustomModalOpen}
                     handleCheck={(value) => {
                       setCustomModalOpen(false);
                       setChoosedItems((prevState) => [...prevState, ...value]);

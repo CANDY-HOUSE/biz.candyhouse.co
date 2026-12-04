@@ -93,11 +93,9 @@ const EmployeeGroupItem = () => {
           setModalContent(
             <CheckTable
               title={t('manage.group.selectUsers')}
-              customColumns={DataTableColumns.groupMember()}
+              member
               data={listMember}
               selectableRows={'multiple'}
-              useCustomSelection={true}
-              setOpenModal={setCustomModalOpen}
               handleCheck={(items) => {
                 setCustomModalOpen(false);
                 const userItem = gManageEmployee.employeeGroups?.find((item) => item.gid === gid);

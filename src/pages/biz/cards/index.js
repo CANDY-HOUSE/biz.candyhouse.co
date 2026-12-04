@@ -163,16 +163,11 @@ export default function Cards({ location }) {
       <CheckTable
         title={t('pages.sesameAccessControlDevice.index.SelectAuthenticationDevice')}
         selectableRows={'multiple'}
-        setOpenModal={setCustomModalOpen}
-        handleClose={() => {
-          setCustomModalOpen(false);
-        }}
         data={canChoosedAcDevices}
         handleCheck={(devices) => {
           setCustomModalOpen(false);
           if (call) call(devices);
         }}
-        location={location}
         isWifi={true}
       />
     );
@@ -185,15 +180,10 @@ export default function Cards({ location }) {
         loadingAble
         title={t('pages.sesameAccessControlDevice.index.SelectAuthenticationDevice')}
         selectableRows={'multiple'}
-        setOpenModal={setCustomModalOpen}
-        handleClose={() => {
-          setCustomModalOpen(false);
-        }}
         data={canChoosedAcDevices}
         handleCheck={(devices, cb) => {
           call && call(devices, cb);
         }}
-        location={location}
         isWifi={true}
       />
     );
@@ -210,13 +200,8 @@ export default function Cards({ location }) {
         loadingAble
         title={t('pages.sesameAccessControlDevice.index.SelectAuthenticationDevice')}
         selectableRows={'multiple'}
-        setOpenModal={setCustomModalOpen}
-        handleClose={() => {
-          setCustomModalOpen(false);
-        }}
         data={canChoosedAcDevices}
         handleCheck={handleCheck}
-        location={location}
         isWifi={true}
       />
     );

@@ -2,7 +2,6 @@ import React, { useContext, useState, useMemo, useCallback } from 'react';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { gUtils } from '@/utils/gUtils';
 import CheckTable from './biz/CheckTable';
-import { DataTableColumns } from './biz/device/DataTableColumns';
 import { Cmac } from '@/utils/Cmac';
 import KeyLevelSelector from './biz/KeyLevelSelector';
 import MobileDeviceUsers from './MobileDeviceUsers';
@@ -109,12 +108,9 @@ export default function DeviceUserList({ deviceUUID: propDeviceUUID, defaultMana
       <DeviceUserSelection
         users={users}
         title={t('bizui.deviceUser.selectUsers')}
-        customColumns={DataTableColumns.groupMember()}
+        member
         selectableRows={'multiple'}
-        useCustomSelection={true}
-        setOpenModal={setCustomModalOpen}
         handleCheck={chooseKeyLevel}
-        isMobile={gStripe.isFromApp}
       />
     );
   };

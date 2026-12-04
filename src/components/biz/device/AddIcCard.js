@@ -73,8 +73,7 @@ const AddIcCard = forwardRef(
         <CheckTable
           title={t('pages.sesameAccessControlDevice.index.SelectAuthenticationDevice')}
           selectableRows={'multiple'}
-          data={listDevices} //資料
-          setOpenModal={setCustomModalOpen} //開關Modal的屬性
+          data={listDevices} //資料 //開關Modal的屬性
           handleCheck={handleCheck} //勾選項目後要做的處理function
           isWifi={true}
         />

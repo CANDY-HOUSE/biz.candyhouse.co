@@ -18,7 +18,8 @@ import Face3DevicePanel from './vision/Face3DevicePanel';
 import { settingsHeaderSx } from './SettingsGroup';
 import { ios } from '@/theme/appHomeStyle';
 
-// The phone layout keeps the page to the viewport and scrolls inside its one section.
+// The phone layout keeps the page to the viewport and scrolls inside its one section, so its PageHeader keeps the
+// default top 0 (the browser bar offset is only for pages that scroll with the document, like the Hub page below).
 const phonePageSx = {
   bgcolor: 'background.paper',
   overscrollBehavior: 'none',
@@ -70,7 +71,7 @@ const PhoneLockPage = () => {
   return (
     <Box sx={{ ...phonePageSx, ...settingsHeaderSx }}>
       <PageHeader
-        sx={{ ...settingsHeaderSx, position: 'sticky', zIndex: 1100, top: 'var(--page-header-offset, 0px)' }}
+        sx={settingsHeaderSx}
         onBack={() => navigate(-1)}
         // The list carries renames made in device settings; the query keeps the name from entry.
         title={device.deviceName || deviceName}
@@ -109,9 +110,8 @@ const PhoneRegionPage = () => {
     });
   return (
     <Box sx={phonePageSx}>
-      {/* The root is a fixed-height overflow container, so sticky must use top 0, not the browser bar offset. */}
       <PageHeader
-        sx={{ ...(!isFace3 && settingsHeaderSx), position: 'sticky', zIndex: 1100, top: 0 }}
+        sx={!isFace3 && settingsHeaderSx}
         onBack={() => navigate(-1)}
         title={deviceName}
         action={

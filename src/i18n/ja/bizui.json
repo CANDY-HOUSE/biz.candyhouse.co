@@ -30,7 +30,9 @@
       "total": "{{count}} 件",
       "selected": "{{count}} 件選択中",
       "select": "選択",
-      "done": "完了"
+      "done": "完了",
+      "selectAll": "すべて選択",
+      "selectNone": "選択を解除"
     },
     "columns": {
       "cardName": "カード名",

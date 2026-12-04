@@ -30,7 +30,9 @@
       "total": "{{count}} items",
       "selected": "{{count}} selected",
       "select": "Select",
-      "done": "Done"
+      "done": "Done",
+      "selectAll": "Select all",
+      "selectNone": "Deselect all"
     },
     "columns": {
       "cardName": "Card name",

@@ -92,7 +92,7 @@
         "LockWithOpenSensor": "Lock with Open Sensor",
         "AutoLockCountdown": "Auto Lock Countdown",
         "SiriCustomPhrase": "Siri Custom Phrase",
-        "connectedIRDevices": "Connected to Sesame IR Device",
+        "connectedIRDevices": "Connected devices",
         "LoadEarlier": "<< Earlier",
         "history": "History",
         "DFU_ABORTED_DOWNLOAD": "DFU Aborted (download failed)",

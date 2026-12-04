@@ -11,8 +11,7 @@ import { gUtils } from '@/utils/gUtils';
 import { useSettingsNavigate } from '@/components/settingsSubPage';
 
 const MobileBindDevice = ({ device: currentDevice, editable = true }) => {
-  const { gIot, gManageDevice, setCustomModalOpen, setModalContent, gStripe, customModalOpen } =
-    useContext(GlobalStateContext);
+  const { gIot, gManageDevice, setCustomModalOpen, setModalContent, customModalOpen } = useContext(GlobalStateContext);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [selectedDevice, setSelectedDevice] = useState(null);
   const [addOpen, setAddOpen] = useState(false);
@@ -72,13 +71,9 @@ const MobileBindDevice = ({ device: currentDevice, editable = true }) => {
       <CheckTable
         loadingAble
         title={t('contacts.selectDevices')}
-        setOpenModal={setCustomModalOpen}
         selectableRows={'single'}
-        useCustomSelection={true}
-        handleClose={() => setCustomModalOpen(false)}
         data={canAddSesameDevice}
         handleCheck={handleCheck}
-        isMobile={gStripe.isFromApp}
       />
     );
   }, [addOpen, canAddSesameDevice]);

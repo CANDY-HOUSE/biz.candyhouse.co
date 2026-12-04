@@ -72,8 +72,6 @@ const DeviceGroupItem = () => {
         title={t('contacts.selectDevices')}
         data={ssmItems}
         selectableRows={'multiple'}
-        useCustomSelection={true}
-        setOpenModal={setCustomModalOpen}
         handleCheck={(items) => {
           setCustomModalOpen(false);
           console.log('设备', items);

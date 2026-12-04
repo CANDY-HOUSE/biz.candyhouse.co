@@ -176,7 +176,7 @@ export const ROUTES = [
   { path: P.deviceSetting.hub3ProOps, access: 'always', nativeTheme: true, appHeader: true, grouped: true },
   { path: P.hub.legacyRoot, access: 'always', nativeTheme: true, appHeader: true, pullRefresh: true, legacy: true },
   { path: P.hub.index, access: 'always', nativeTheme: true, appHeader: true, pullRefresh: true, pcCard: true },
-  { path: P.hub.ssmUpgrade, access: 'always', settingsSubPage: true },
+  { path: P.hub.ssmUpgrade, access: 'always', grouped: true, settingsSubPage: true },
   { path: P.ir.type, access: 'always', appHeader: true, noAiAssistant: true, settingsSubPage: true },
   { path: P.ir.remotes, access: 'always', appHeader: true, noAiAssistant: true, settingsSubPage: true },
   { path: P.ir.air, access: 'always', appHeader: true, noAiAssistant: true, settingsSubPage: true },

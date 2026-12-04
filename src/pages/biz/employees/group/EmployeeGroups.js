@@ -127,11 +127,9 @@ const EmployeeGroups = () => {
                 setModalContent(
                   <CheckTable
                     title={t('manage.group.selectUsers')}
-                    customColumns={DataTableColumns.groupMember()}
+                    member
                     data={memberItems}
                     selectableRows={'multiple'}
-                    useCustomSelection={true}
-                    setOpenModal={setCustomModalOpen}
                     handleCheck={(value) => {
                       setCustomModalOpen(false);
                       setChoosedItems((prevState) => [...prevState, ...value]);
