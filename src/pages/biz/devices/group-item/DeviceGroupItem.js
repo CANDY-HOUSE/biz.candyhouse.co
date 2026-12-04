@@ -1,5 +1,5 @@
 import BackButton from '@/components/BackButton';
-import React, { useContext, useEffect, useState } from 'react';
+import React, { useContext, useEffect, useMemo, useState } from 'react';
 import { Card, Box } from '@mui/material';
 import DataTable from '@/components/biz/device/DataTable';
 import CheckTable from '@/components/biz/CheckTable';
@@ -9,24 +9,40 @@ import { useSearchParams } from 'react-router-dom';
 import { gUtils } from '@/utils/gUtils';
 import EditableText from '@/components/EditableText';
 import { useTranslation } from 'react-i18next';
+import { useOperationFailed } from '@/hooks/useFailureToast';
 
 const DeviceGroupItem = () => {
-  const { gManageGroup, gManageEmployee, setCustomModalOpen, setModalContent, gIot, gManageDevice, gMediaType } =
-    useContext(GlobalStateContext);
+  const {
+    gStripe,
+    gManageGroup,
+    gManageEmployee,
+    setCustomModalOpen,
+    setModalContent,
+    gIot,
+    gManageDevice,
+    gMediaType,
+  } = useContext(GlobalStateContext);
   const [title, setTitle] = useState('');
   const [items, setItems] = useState([]);
   const [ssmItems, setSsmItems] = useState([]);
-  const [members, setMembers] = useState([]);
-  const [membersLoaded, setMembersLoaded] = useState(false);
+  const [bindGroups, setBindGroups] = useState([]);
+  const [bindGroupsLoaded, setBindGroupsLoaded] = useState(false);
   const [searchParams] = useSearchParams();
   const gid = searchParams.get('gid') || '';
   const { t } = useTranslation();
+  const operationFailed = useOperationFailed();
 
   const fetchEmployeeGroups = () => {
     gManageGroup.getEmployeeGroup(gid, (res) => {
-      const userGroups = res.data || [];
-      const members = userGroups.map((uitem) => {
-        const findItem = gManageEmployee.employeeGroups.find((item) => item.gid === uitem.mid);
+      setBindGroups(res.data || []);
+      setBindGroupsLoaded(true);
+    });
+  };
+
+  const members = useMemo(
+    () =>
+      bindGroups.map((uitem) => {
+        const findItem = gManageEmployee.employeeGroups?.find((item) => item.gid === uitem.mid);
         let time = t('contacts.alwaysAvailable');
         if (uitem.startTime && uitem.endTime) {
           time = gUtils.getStartTimeEndTime(uitem);
@@ -37,15 +53,19 @@ const DeviceGroupItem = () => {
           msgdata: time,
           mid: uitem.mid,
         };
-      });
-      setMembers(members);
-      setMembersLoaded(true);
-    });
-  };
+      }),
+    [bindGroups, gManageEmployee.employeeGroups, t]
+  );
 
   useEffect(() => {
     fetchEmployeeGroups();
   }, []);
+
+  useEffect(() => {
+    if (!gStripe.customerInfo.companyID) return;
+    if (!gManageEmployee.employeeGroupsLoaded) gManageEmployee.getEmployeeGroups();
+    if (!gManageGroup.deviceGroupsLoaded) gManageGroup.getDeviceGroups();
+  }, [gStripe.customerInfo.companyID]);
 
   useEffect(() => {
     const deviceItem = gManageGroup.deviceGroups.Items.find((item) => item.gid === gid);
@@ -53,7 +73,7 @@ const DeviceGroupItem = () => {
       setSsmItems(
         gManageDevice.filteredSsmDevices.filter((item) => !deviceItem.uuids.some((i) => i === item.deviceUUID))
       );
-  }, [gManageDevice.filteredSsmDevices]);
+  }, [gManageGroup.deviceGroups, gManageDevice.filteredSsmDevices]);
 
   useEffect(() => {
     // 默认标题
@@ -76,8 +96,9 @@ const DeviceGroupItem = () => {
           setCustomModalOpen(false);
           console.log('设备', items);
           const deviceItem = gManageGroup.deviceGroups.Items.find((item) => item.gid === gid);
-          gManageGroup.addDeviceInGroup(gid, deviceItem.uuids, items, (_res) => {
+          gManageGroup.addDeviceInGroup(gid, deviceItem.uuids, items, (res) => {
             gManageGroup.getDeviceGroups();
+            if (!res.success) operationFailed('pages/DeviceGroupItem.addDevice', res.message);
           });
         }}
         isWifi={false}
@@ -124,6 +145,7 @@ const DeviceGroupItem = () => {
           gManageGroup.removeDeviceInGroup(gid, deviceItem.uuids, items, (res) => {
             gManageGroup.getDeviceGroups();
             console.log('删除设备', res);
+            if (!res.success) operationFailed('pages/DeviceGroupItem.removeDevice', res.message);
           });
         }}
       />
@@ -134,7 +156,7 @@ const DeviceGroupItem = () => {
         isDel={false}
         isCsv={false}
         data={members}
-        loading={!membersLoaded}
+        loading={!bindGroupsLoaded || !gManageEmployee.employeeGroupsLoaded}
         isBind={false}
         isBack={false}
         text={t('manage.group.groupKey')}
@@ -146,8 +168,9 @@ const DeviceGroupItem = () => {
               const data = { ...result, did: searchParams.get('gid') };
               delete data.memberGName;
               delete data.msgdata;
-              gManageGroup.removeEmployeeGroup(data, (_result) => {
+              gManageGroup.removeEmployeeGroup(data, (res) => {
                 fetchEmployeeGroups();
+                if (!res.success) operationFailed('pages/DeviceGroupItem.removeGroupKey', res.message);
               });
             }
           },

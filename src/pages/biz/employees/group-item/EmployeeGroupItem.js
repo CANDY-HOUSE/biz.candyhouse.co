@@ -1,5 +1,5 @@
 import BackButton from '@/components/BackButton';
-import React, { useState, useContext, useEffect } from 'react';
+import React, { useState, useContext, useEffect, useMemo } from 'react';
 import { Box, Card } from '@mui/material';
 import DataTable from '@/components/biz/device/DataTable';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
@@ -9,18 +9,26 @@ import { gUtils } from '@/utils/gUtils';
 import CheckTable from '@/components/biz/CheckTable';
 import EditableText from '@/components/EditableText';
 import { useTranslation } from 'react-i18next';
+import { useOperationFailed } from '@/hooks/useFailureToast';
 
 const EmployeeGroupItem = () => {
   const [title, setTitle] = useState('');
   const [items, setItems] = useState([]);
   const [listMember, setListMember] = useState([]);
-  const [members, setMembers] = useState([]);
-  const [membersLoaded, setMembersLoaded] = useState(false);
+  const [bindGroups, setBindGroups] = useState([]);
+  const [bindGroupsLoaded, setBindGroupsLoaded] = useState(false);
   const { setCustomModalOpen, setModalContent, gManageEmployee, gManageGroup, gStripe, gMediaType } =
     useContext(GlobalStateContext);
   const [searchParams] = useSearchParams();
   const gid = searchParams.get('gid') || '';
   const { t } = useTranslation();
+  const operationFailed = useOperationFailed();
+
+  useEffect(() => {
+    if (!gStripe.customerInfo.companyID) return;
+    if (!gManageEmployee.employeeGroupsLoaded) gManageEmployee.getEmployeeGroups();
+    if (!gManageGroup.deviceGroupsLoaded) gManageGroup.getDeviceGroups();
+  }, [gStripe.customerInfo.companyID]);
 
   useEffect(() => {
     // 默认标题
@@ -38,25 +46,29 @@ const EmployeeGroupItem = () => {
 
   const getDeviceGroup = () => {
     gManageEmployee.getDeviceGroup(gid, (res) => {
-      const deviceGroups = res.data || [];
-      const members = deviceGroups.map((uitem) => {
+      setBindGroups(res.data || []);
+      setBindGroupsLoaded(true);
+    });
+  };
+
+  const members = useMemo(
+    () =>
+      bindGroups.map((uitem) => {
         const findItem = gManageGroup.deviceGroups.Items.find((item) => item.gid === uitem.did);
         let time = t('contacts.alwaysAvailable');
         if (uitem.startTime && uitem.endTime) {
           time = gUtils.getStartTimeEndTime(uitem);
         }
         return {
-          memberGName: findItem?.name ?? uitem.mid,
+          memberGName: findItem?.name ?? uitem.did,
           keyLevel: uitem.keyLevel,
           msgdata: time,
           mid: uitem.mid,
           did: uitem.did,
         };
-      });
-      setMembers(members);
-      setMembersLoaded(true);
-    });
-  };
+      }),
+    [bindGroups, gManageGroup.deviceGroups, t]
+  );
 
   useEffect(() => {
     getDeviceGroup();
@@ -100,7 +112,8 @@ const EmployeeGroupItem = () => {
                 setCustomModalOpen(false);
                 const userItem = gManageEmployee.employeeGroups?.find((item) => item.gid === gid);
                 gManageEmployee.addEmployeeInGroup(gid, userItem.uuids, items, (res) => {
-                  res.success && gManageEmployee.getEmployeeGroups();
+                  if (res.success) gManageEmployee.getEmployeeGroups();
+                  else operationFailed('pages/EmployeeGroupItem.addUser', res.message);
                 });
               }}
             />
@@ -116,7 +129,8 @@ const EmployeeGroupItem = () => {
         callDelData={(items) => {
           const userItem = gManageEmployee.employeeGroups?.find((item) => item.gid === gid);
           gManageEmployee.removeEmployeeInGroup(gid, userItem.uuids, items, (res) => {
-            res.success && gManageEmployee.getEmployeeGroups();
+            if (res.success) gManageEmployee.getEmployeeGroups();
+            else operationFailed('pages/EmployeeGroupItem.removeUser', res.message);
           });
         }}
       />
@@ -127,7 +141,7 @@ const EmployeeGroupItem = () => {
         isDel={false}
         isCsv={false}
         data={members}
-        loading={!membersLoaded}
+        loading={!bindGroupsLoaded || !gManageGroup.deviceGroupsLoaded}
         isBind={false}
         isBack={false}
         text={t('manage.group.groupKey')}
@@ -142,7 +156,8 @@ const EmployeeGroupItem = () => {
                 keyLevel: result.keyLevel,
               };
               gManageEmployee.removeDeviceGroup(param, (res) => {
-                res.success && getDeviceGroup();
+                if (res.success) getDeviceGroup();
+                else operationFailed('pages/EmployeeGroupItem.removeGroupKey', res.message);
               });
             }
           },

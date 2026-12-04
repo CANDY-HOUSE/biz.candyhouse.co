@@ -10,7 +10,7 @@ import { LoadingButton } from '@mui/lab';
 import { useTranslation } from 'react-i18next';
 
 const GroupShare = () => {
-  const { gManageGroup, gManageEmployee, gMediaType } = useContext(GlobalStateContext);
+  const { gStripe, gManageGroup, gManageEmployee, gMediaType } = useContext(GlobalStateContext);
   const [isOpenGuestTime, setIsOpenGuestTime] = useState(false);
   const keyProp = 'id';
   const labelProp = 'name';
@@ -59,6 +59,12 @@ const GroupShare = () => {
     setIsShowTime(buttonState.isShowTime);
     setBtnState({ ready: buttonState.btnEnabled, loading: false });
   }, [buttonState]);
+
+  useEffect(() => {
+    if (!gStripe.customerInfo.companyID) return;
+    if (!gManageEmployee.employeeGroupsLoaded) gManageEmployee.getEmployeeGroups();
+    if (!gManageGroup.deviceGroupsLoaded) gManageGroup.getDeviceGroups();
+  }, [gStripe.customerInfo.companyID]);
 
   useEffect(() => {
     const gidsString = searchParams.get('gids') || '';
