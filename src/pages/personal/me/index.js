@@ -13,7 +13,6 @@ import DisclosureChevron from '@/components/DisclosureChevron';
 import StorefrontRoundedIcon from '@mui/icons-material/StorefrontRounded';
 import ExtensionRoundedIcon from '@mui/icons-material/ExtensionRounded';
 import { isAppHome } from '@/services/deviceService';
-import { marketEntryVisible } from '@/services/marketEntry';
 import { webPromotion } from '@/services/appPromotion';
 import { URLs } from '@/constants/URLs';
 import { ios, homeCards, hoverSx, hairline } from '@/theme/appHomeStyle';
@@ -239,7 +238,7 @@ const Me = () => {
                 </Box>
                 <KeyboardArrowRightIcon sx={{ fontSize: 22, color: ios.tertiaryLabel, flexShrink: 0 }} />
               </Box>
-              {gStripe.customerInfo.isAnonymous === false && marketEntryVisible(currentUserInfo.email) && (
+              {gStripe.customerInfo.isAnonymous === false && (
                 <Box
                   onClick={() => navigate(PATHS.market)}
                   sx={{

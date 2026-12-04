@@ -1,7 +1,6 @@
 import { appPromotion } from '@/services/appPromotion';
 import { appDistributesApk, onNativeEvent } from '@/services/appBridge';
 import { isAppHome } from '@/services/deviceService';
-import { marketEntryVisible } from '@/services/marketEntry';
 import { appTabBarHeight, appTabTopBarHeight, appTopBarHeight } from '@/services/appNavigation';
 import React, { useCallback, useContext, useEffect, useState, useSyncExternalStore } from 'react';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
@@ -34,6 +33,9 @@ import { biz3utils } from '@/utils/biz3utils';
 import { URLs } from '@/constants/URLs';
 import { PATHS } from '@/routes/manifest';
 import ActionMenu, { ActionMenuItem } from './ActionMenu';
+
+/* The APP shows the market entry to our own staff only; the browser version shows it to everyone. */
+const MARKET_ENTRY_EMAIL_DOMAINS = ['@candyhouse.co', '@cn.candyhouse.co'];
 
 const appCardSx = { bgcolor: ios.card, borderRadius: ios.cardRadius, overflow: 'hidden' };
 
@@ -464,6 +466,8 @@ const MobileMyHomepage = () => {
   if (isAppHome) {
     const anonymous = gStripe.customerInfo.isAnonymous;
     const displayName = currentUserInfo.name || currentUserInfo.email;
+    const email = (currentUserInfo.email || '').toLowerCase();
+    const marketEntryVisible = MARKET_ENTRY_EMAIL_DOMAINS.some((domain) => email.endsWith(domain));
     return (
       <Box sx={{ px: '16px', pt: '8px', pb: '16px' }}>
         {/* Fills the first screen so, as before, logout and account deletion only show after scrolling. */}
@@ -560,7 +564,7 @@ const MobileMyHomepage = () => {
                 title={t('access.scheduleList')}
                 onClick={() => handleOpenPage({ targetPath: PATHS.scheduleList })}
               />
-              {marketEntryVisible(currentUserInfo.email) && (
+              {marketEntryVisible && (
                 <AppRow
                   icon={<ExtensionRoundedIcon />}
                   iconBg="#34C759"
