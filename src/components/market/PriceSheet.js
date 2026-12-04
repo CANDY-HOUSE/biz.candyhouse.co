@@ -7,7 +7,7 @@ import { notifyOperationFailure, withFailureReason } from '@/services/operationF
 import { ios } from '@/theme/appHomeStyle';
 import { PRICE_MAX, PRICE_MIN, formatYen } from './price';
 
-/* 给一件商品定价（0 = 免费）。只有运营账号看得到入口，云端也只认运营账号 */
+/* 给一件商品定价（0 = 免费）。官方商品只有运营账号看得到入口，用户作品由作者自己定；谁能改由云端把关 */
 export default function PriceSheet({ item, type, setPrice, onClose, onSaved }) {
   const { t } = useTranslation();
   const { setSnackbarValue } = useContext(GlobalStateContext);

@@ -1,6 +1,6 @@
 {
   "market": {
-    "title": "擴充市集",
+    "title": "芝麻市集",
     "entryDesc": "為裝置加入歡迎動畫等擴充內容",
     "types": {
       "face3Anim": "歡迎動畫",
@@ -14,11 +14,14 @@
     "comingSoon": "即將推出",
     "filter": {
       "all": "全部",
-      "owned": "可使用"
+      "owned": "可使用",
+      "community": "社群"
     },
     "free": "免費",
     "purchased": "已購買",
     "empty": "目前沒有內容",
+    "retry": "重試",
+    "refunded": "已退款",
     "buy": "購買 {{price}}",
     "anim": {
       "hint": "辨識成功後在 Face 3 門鈴螢幕上播放。",
@@ -33,6 +36,7 @@
       "title": "購買",
       "item": "商品",
       "seller": "賣家",
+      "creator": "作品作者",
       "amount": "金額（含稅）",
       "pay": "支付 {{price}}",
       "note": "付款由 Stripe 處理。數位內容售出後恕不退款。",
@@ -48,6 +52,87 @@
       "note": "填 0 為免費；收費為 {{min}}–{{max}} 的整數（含稅）。儲存後立即對所有使用者生效。",
       "saved": "定價已儲存",
       "failed": "定價儲存失敗"
+    },
+    "mine": {
+      "menu": "我的",
+      "works": "我的作品",
+      "orders": "購買紀錄",
+      "earnings": "收益"
+    },
+    "orders": {
+      "empty": "還沒有購買紀錄",
+      "loadFailed": "購買紀錄載入失敗"
+    },
+    "upload": {
+      "title": "上傳作品",
+      "confirm": "上傳",
+      "pick": "選擇影片或圖片",
+      "note": "不超過 {{size}}。只取前 5 秒，畫面會裁成 4:3 橫向。上傳後自動轉換並審核，通常不到 1 分鐘。",
+      "tooLarge": "檔案不能超過 {{size}}",
+      "tooManyUploads": "今天的上傳次數已用完，請明天再試",
+      "failed": "上傳失敗",
+      "started": "已上傳，正在處理",
+      "name": "名稱",
+      "desc": "簡介（可不填）"
+    },
+    "works": {
+      "mine": "我的作品",
+      "loadFailed": "作品載入失敗",
+      "empty": "還沒有作品。點右上角的 + 上傳一段影片或一張圖片。",
+      "listedAt": "已上架 · {{price}}",
+      "unlisted": "未上架",
+      "status": {
+        "uploading": "未上傳完",
+        "processing": "處理中",
+        "rejected": "未通過審核",
+        "failed": "處理失敗"
+      },
+      "limits": "{{count}} / {{max}} 件。每個檔案不超過 {{size}}。",
+      "shelf": "上架到市集",
+      "shelfNote": "上架後，其他使用者可以在芝麻市集的「社群」裡看到。要收費需先在「收益」裡開通收款，平台收取 20% 手續費。",
+      "shelfFailed": "上架狀態儲存失敗",
+      "processingNote": "正在轉換和審核，通常不到 1 分鐘。",
+      "uploadingNote": "這件作品沒有上傳完，請刪除後重新上傳。",
+      "rejectedReason": "未通過審核：{{reason}}",
+      "rejectedNote": "這件作品未通過審核。",
+      "fail": {
+        "badSource": "讀不出這個檔案的畫面，請換一個影片或圖片。",
+        "tooLarge": "畫面太複雜，轉換後超出了門鈴的容量。請換一段更短或更簡潔的影片。",
+        "reviewUnavailable": "審核服務暫時無法使用，請刪除後重新上傳。",
+        "timeout": "處理逾時，請刪除後重新上傳。",
+        "other": "處理失敗，請刪除後重新上傳。"
+      },
+      "delete": "刪除作品",
+      "deleteNote": "刪除後無法復原。正在使用它的門鈴會換回預設動畫。",
+      "deleteBusy": "作品正在處理，請稍後再刪",
+      "deleteSold": "已有人購買，不能刪除。可以改為下架。",
+      "deleteFailed": "刪除失敗",
+      "needSeller": "要收費，需要先開通收款帳戶。",
+      "openEarnings": "去開通"
+    },
+    "earnings": {
+      "loadFailed": "收益載入失敗",
+      "account": "收款帳戶",
+      "state": {
+        "none": "未開通",
+        "incomplete": "資料未填完",
+        "reviewing": "審核中",
+        "ready": "已開通"
+      },
+      "start": "開通收款",
+      "resume": "繼續填寫",
+      "onboardFailed": "無法開啟開通頁面",
+      "accountNote": "收款由 Stripe 辦理：買家付的款直接進入你的收款帳戶，平台收取 20% 手續費。",
+      "gross": "銷售額",
+      "fee": "手續費",
+      "net": "淨收入",
+      "sales": "賣出紀錄",
+      "empty": "還沒有賣出紀錄",
+      "feeOf": "手續費 {{fee}}",
+      "refund": "退款",
+      "refundNote": "把這筆款全額退給買家，對方將不能再使用這件作品。",
+      "refundDone": "已退款",
+      "refundFailed": "退款失敗"
     }
   }
 }

@@ -10,7 +10,14 @@ import { createEventRecordingRequests } from '../utils/eventRecordingRequests';
  * op:marketOrderCreate   下单：{ itemId } → { status, itemId, clientSecret?, amountJpy? }；
  *                        status 为 pending 时用 clientSecret 在页面里付款，paid 表示之前已经付过、这次直接算买到
  * op:marketOrderConfirm  付款后确认：{ itemId } → { status, itemId }；云端向 Stripe 查到已付才算买到
- * op:marketPriceSet      定价：{ itemId, type, priceJpy }（0 = 免费）→ { itemId, priceJpy }；只有运营账号能改，其他人回 no_permission
+ *                        用户作品的付款建在作者的收款账户上，回包多带 stripeAccount，付款时要用它
+ * op:marketPriceSet      定价：{ itemId, type, priceJpy }（0 = 免费）→ { itemId, priceJpy }；官方商品只有运营账号能改，
+ *                        用户作品只有作者能改（要收费得先开通收款，否则回 seller_not_ready），其他人回 no_permission
+ * op:marketOrderList     购买记录：{ items: [{ itemId, type, amountJpy, paidAt, status: paid / refunded }] }，新的在前
+ * op:marketSellerStatus  我的收款账户：{ seller: null | { chargesEnabled, payoutsEnabled, detailsSubmitted } }
+ * op:marketSellerOnboard 开通 / 补办收款：{ returnUrl } → { url }（Stripe 托管的页面，办完回到 returnUrl）
+ * op:marketSalesList     我卖出的：{ items: [{ saleId, workId, amountJpy, feeJpy, paidAt, status }] }，新的在前
+ * op:marketRefund        退掉自己卖出的一笔：{ saleId } → { saleId, status: refunded }
  */
 const useMarket = () => {
   const requests = useRef(null);
@@ -34,7 +41,13 @@ const useMarket = () => {
     []
   );
 
-  return { createOrder, confirmOrder, setPrice };
+  const listOrders = useCallback((signal) => requests.current.request('marketOrderList', {}, signal), []);
+  const getSeller = useCallback((signal) => requests.current.request('marketSellerStatus', {}, signal), []);
+  const onboardSeller = useCallback((returnUrl) => requests.current.request('marketSellerOnboard', { returnUrl }), []);
+  const listSales = useCallback((signal) => requests.current.request('marketSalesList', {}, signal), []);
+  const refundSale = useCallback((saleId) => requests.current.request('marketRefund', { saleId }), []);
+
+  return { createOrder, confirmOrder, setPrice, listOrders, getSeller, onboardSeller, listSales, refundSale };
 };
 
 export default useMarket;

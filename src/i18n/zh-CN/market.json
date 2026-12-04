@@ -1,6 +1,6 @@
 {
   "market": {
-    "title": "扩展市场",
+    "title": "芝麻市集",
     "entryDesc": "为设备添加欢迎动画等扩展内容",
     "types": {
       "face3Anim": "欢迎动画",
@@ -14,11 +14,14 @@
     "comingSoon": "即将推出",
     "filter": {
       "all": "全部",
-      "owned": "可使用"
+      "owned": "可使用",
+      "community": "社区"
     },
     "free": "免费",
     "purchased": "已购买",
     "empty": "暂无内容",
+    "retry": "重试",
+    "refunded": "已退款",
     "buy": "购买 {{price}}",
     "anim": {
       "hint": "识别成功后在 Face 3 门铃屏幕上播放。",
@@ -33,6 +36,7 @@
       "title": "购买",
       "item": "商品",
       "seller": "卖家",
+      "creator": "作品作者",
       "amount": "金额（含税）",
       "pay": "支付 {{price}}",
       "note": "支付由 Stripe 处理。数字内容售出后不支持退款。",
@@ -48,6 +52,87 @@
       "note": "填 0 为免费；收费为 {{min}}–{{max}} 的整数（含税）。保存后立即对所有用户生效。",
       "saved": "定价已保存",
       "failed": "定价保存失败"
+    },
+    "mine": {
+      "menu": "我的",
+      "works": "我的作品",
+      "orders": "购买记录",
+      "earnings": "收益"
+    },
+    "orders": {
+      "empty": "还没有购买记录",
+      "loadFailed": "购买记录加载失败"
+    },
+    "upload": {
+      "title": "上传作品",
+      "confirm": "上传",
+      "pick": "选择视频或图片",
+      "note": "不超过 {{size}}。只取前 5 秒，画面会裁成 4:3 横屏。上传后自动转换并审核，通常不到 1 分钟。",
+      "tooLarge": "文件不能超过 {{size}}",
+      "tooManyUploads": "今天的上传次数已用完，请明天再试",
+      "failed": "上传失败",
+      "started": "已上传，正在处理",
+      "name": "名称",
+      "desc": "简介（可不填）"
+    },
+    "works": {
+      "mine": "我的作品",
+      "loadFailed": "作品加载失败",
+      "empty": "还没有作品。点右上角的 + 上传一段视频或一张图片。",
+      "listedAt": "已上架 · {{price}}",
+      "unlisted": "未上架",
+      "status": {
+        "uploading": "未上传完",
+        "processing": "处理中",
+        "rejected": "未通过审核",
+        "failed": "处理失败"
+      },
+      "limits": "{{count}} / {{max}} 件。每个文件不超过 {{size}}。",
+      "shelf": "上架到市场",
+      "shelfNote": "上架后，其他用户可以在芝麻市集的「社区」里看到。要收费需先在「收益」里开通收款，平台收取 20% 手续费。",
+      "shelfFailed": "上架状态保存失败",
+      "processingNote": "正在转换和审核，通常不到 1 分钟。",
+      "uploadingNote": "这件作品没有上传完，请删除后重新上传。",
+      "rejectedReason": "未通过审核：{{reason}}",
+      "rejectedNote": "这件作品未通过审核。",
+      "fail": {
+        "badSource": "读不出这个文件的画面，请换一个视频或图片。",
+        "tooLarge": "画面太复杂，转换后超出了门铃的容量。请换一段更短或更简洁的视频。",
+        "reviewUnavailable": "审核服务暂时不可用，请删除后重新上传。",
+        "timeout": "处理超时，请删除后重新上传。",
+        "other": "处理失败，请删除后重新上传。"
+      },
+      "delete": "删除作品",
+      "deleteNote": "删除后无法恢复。正在使用它的门铃会换回默认动画。",
+      "deleteBusy": "作品正在处理，请稍后再删",
+      "deleteSold": "已有人购买，不能删除。可以改为下架。",
+      "deleteFailed": "删除失败",
+      "needSeller": "要收费，需要先开通收款账户。",
+      "openEarnings": "去开通"
+    },
+    "earnings": {
+      "loadFailed": "收益加载失败",
+      "account": "收款账户",
+      "state": {
+        "none": "未开通",
+        "incomplete": "资料未填完",
+        "reviewing": "审核中",
+        "ready": "已开通"
+      },
+      "start": "开通收款",
+      "resume": "继续填写",
+      "onboardFailed": "无法打开开通页面",
+      "accountNote": "收款由 Stripe 办理：买家付的款直接进入你的收款账户，平台收取 20% 手续费。",
+      "gross": "销售额",
+      "fee": "手续费",
+      "net": "净收入",
+      "sales": "卖出记录",
+      "empty": "还没有卖出记录",
+      "feeOf": "手续费 {{fee}}",
+      "refund": "退款",
+      "refundNote": "把这笔款全额退给买家，对方将不能再使用这件作品。",
+      "refundDone": "已退款",
+      "refundFailed": "退款失败"
     }
   }
 }

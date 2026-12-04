@@ -99,7 +99,7 @@ export default function PurchaseDialog({ item, name, createOrder, confirmOrder, 
 
   const rows = [
     [t('market.purchase.item'), name],
-    [t('market.purchase.seller'), SELLER],
+    [t('market.purchase.seller'), order?.stripeAccount ? t('market.purchase.creator') : SELLER],
     [t('market.purchase.amount'), formatYen(order?.amountJpy ?? item.priceJpy)],
   ];
 
@@ -131,7 +131,7 @@ export default function PurchaseDialog({ item, name, createOrder, confirmOrder, 
       {order && !charged && (
         <Box sx={{ ...sheetCardSx, p: '16px' }}>
           <Elements
-            stripe={getStripe()}
+            stripe={getStripe(order.stripeAccount)}
             options={{
               clientSecret: order.clientSecret,
               appearance: {

@@ -13,7 +13,8 @@ import ApplyToDoorbellDialog from './ApplyToDoorbellDialog';
 import { formatYen } from './price';
 
 const TYPE = 'face3Anim';
-const FILTERS = ['all', 'owned'];
+/* all / owned 看官方片库，community 看用户上架的作品 */
+const FILTERS = ['all', 'owned', 'community'];
 const PAGE_SIZE = 20;
 
 /* Face3 欢迎动画：识别成功后门铃屏幕播放的那段。免费的和买了的可以直接设到自己的门铃上 */
@@ -34,6 +35,7 @@ export default function Face3AnimShelf({ market }) {
   const [applying, setApplying] = useState(false);
   const [pricing, setPricing] = useState(false);
   const abortRef = useRef(null);
+  const source = filter === 'community' ? 'community' : undefined;
 
   const load = useCallback(
     (cursor) => {
@@ -41,7 +43,7 @@ export default function Face3AnimShelf({ market }) {
       abortRef.current = controller;
       setLoading(true);
       setFailed(false);
-      listFace3Shop({ cursor, limit: PAGE_SIZE, signal: controller.signal }).then((res) => {
+      listFace3Shop({ source, cursor, limit: PAGE_SIZE, signal: controller.signal }).then((res) => {
         if (controller.signal.aborted) return;
         setLoading(false);
         if (!res?.success || !Array.isArray(res.data?.items)) {
@@ -56,18 +58,25 @@ export default function Face3AnimShelf({ market }) {
         setNextCursor(res.data.nextCursor || null);
       });
     },
-    [listFace3Shop]
+    [listFace3Shop, source]
   );
 
   useEffect(() => {
+    setItems([]);
+    setNextCursor(undefined);
     load();
     return () => abortRef.current?.abort();
   }, [load]);
 
   const nameOf = (item) => pickText(item.name, i18n.language);
+  /* 自己的作品在社区货架里算「我有」，但不是买来的：照样标价 */
   const priceText = (item) =>
-    item.priceJpy ? (item.owned ? t('market.purchased') : formatYen(item.priceJpy)) : t('market.free');
-  const shown = items.filter((item) => filter === 'all' || item.owned);
+    item.priceJpy ? (item.owned && !item.mine ? t('market.purchased') : formatYen(item.priceJpy)) : t('market.free');
+  const tagOf = (item) => {
+    if (item.welcomeVid === defaultVid) return t('face3.unlockClip.defaultTag');
+    return item.mine ? t('market.works.mine') : null;
+  };
+  const shown = items.filter((item) => filter !== 'owned' || item.owned);
   const detail = items.find((item) => item.welcomeVid === detailId) || null;
 
   const purchased = () => {
@@ -107,7 +116,7 @@ export default function Face3AnimShelf({ market }) {
             key={item.welcomeVid}
             poster={item.poster}
             name={nameOf(item)}
-            tag={item.welcomeVid === defaultVid ? t('face3.unlockClip.defaultTag') : null}
+            tag={tagOf(item)}
             subtitle={priceText(item)}
             highlight={!item.owned}
             onClick={() => setDetailId(item.welcomeVid)}
@@ -163,8 +172,8 @@ export default function Face3AnimShelf({ market }) {
             )}
           </Box>
           <SheetNote>{t(detail.priceJpy > 0 ? 'market.anim.hintPaid' : 'market.anim.hint')}</SheetNote>
-          {/* 默认那段是固件内置的，不能收费 */}
-          {gStripe.customerInfo?.isCS && detail.welcomeVid !== defaultVid && (
+          {/* 默认那段是固件内置的，不能收费；用户作品由作者自己定价 */}
+          {gStripe.customerInfo?.isCS && !source && detail.welcomeVid !== defaultVid && (
             <Box sx={sheetCardSx}>
               <ButtonBase
                 onClick={() => setPricing(true)}

@@ -76,7 +76,13 @@ const useFace3 = () => {
    * 每项 { welcomeVid, name, desc, preview, poster }，name / desc 按语言（ja / en / zh-CN / zh-TW），
    * preview / poster 是 1 小时有效的地址；保存后，门铃下次开机联网时自己同步（选默认就回到内置，选别的就下载替换）。
    * 收费的视频（在扩展市场里买，见 useMarket）没买的账号在 List 里没有。op:welcomeVidShop 是扩展市场的货架：
-   * 不分设备，整个片库都给，每项多带 priceJpy（0 = 免费）和 owned（免费或已买）。
+   * 不分设备，整个片库都给，每项多带 priceJpy（0 = 免费）和 owned（免费或已买）；带 source:'community' 时列用户上架的作品
+   * （新上架的在前，每项另带 mine）。op:welcomeVidItems 按 id 取几项（购买记录页）。
+   *
+   * 用户自己做的动画（作品）：op:welcomeVidWorkCreate 登记并拿上传地址（S3 表单上传，≤10MB）→ 传完 op:welcomeVidWorkSubmit
+   * 开始转码和 AI 审核 → op:welcomeVidWorkList 看结果。每件 { workId, status, failCode, review, name, desc, seconds,
+   * listed, priceJpy, sold, preview, poster }，status：uploading / processing / approved / rejected / failed。
+   * 审核通过的可以用到门铃（workId 就是 welcomeVid）、上架到市场（op:welcomeVidWorkShelf；定价见 useMarket）。
    */
   const getFace3Settings = useCallback(
     (deviceUUID, signal) =>
@@ -104,8 +110,33 @@ const useFace3 = () => {
   );
 
   const listFace3Shop = useCallback(
-    ({ cursor, limit = 12, signal } = {}) =>
-      recordingRequests.current.request('welcomeVidShop', { ...(cursor ? { cursor } : {}), limit }, signal),
+    ({ source, cursor, limit = 12, signal } = {}) =>
+      recordingRequests.current.request(
+        'welcomeVidShop',
+        { ...(source ? { source } : {}), ...(cursor ? { cursor } : {}), limit },
+        signal
+      ),
+    []
+  );
+  const getFace3Items = useCallback(
+    (ids, signal) => recordingRequests.current.request('welcomeVidItems', { ids }, signal),
+    []
+  );
+  const createFace3Work = useCallback((draft) => recordingRequests.current.request('welcomeVidWorkCreate', draft), []);
+  const submitFace3Work = useCallback(
+    (workId) => recordingRequests.current.request('welcomeVidWorkSubmit', { workId }),
+    []
+  );
+  const listFace3Works = useCallback(
+    (signal) => recordingRequests.current.request('welcomeVidWorkList', {}, signal),
+    []
+  );
+  const deleteFace3Work = useCallback(
+    (workId) => recordingRequests.current.request('welcomeVidWorkDelete', { workId }),
+    []
+  );
+  const shelfFace3Work = useCallback(
+    (workId, listed) => recordingRequests.current.request('welcomeVidWorkShelf', { workId, listed }),
     []
   );
 
@@ -273,6 +304,12 @@ const useFace3 = () => {
     setFace3Premium,
     listFace3WelcomeVids,
     listFace3Shop,
+    getFace3Items,
+    createFace3Work,
+    submitFace3Work,
+    listFace3Works,
+    deleteFace3Work,
+    shelfFace3Work,
     setFace3WelcomeVid,
     wakeFace3Device,
     wakeFace3ForAi,

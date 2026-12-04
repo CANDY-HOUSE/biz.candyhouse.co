@@ -1,8 +1,11 @@
 import { useContext, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Box, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
+import { Box, IconButton, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
+import MoreHorizRoundedIcon from '@mui/icons-material/MoreHorizRounded';
 import { useTranslation } from 'react-i18next';
+import ActionMenu, { ActionMenuItem } from '@/components/ActionMenu';
 import PageHeader from '@/components/PageHeader';
+import { PATHS } from '@/routes/manifest';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import useMarket from '@/api/useMarket';
 import { ios } from '@/theme/appHomeStyle';
@@ -13,6 +16,13 @@ const TYPES = [
   { key: 'face3Anim', Shelf: Face3AnimShelf },
   { key: 'irLibrary', Shelf: null },
   { key: 'faceAlgo', Shelf: null },
+];
+
+/* 右上角菜单里「我的」几页 */
+const MINE_PAGES = [
+  { key: 'works', path: PATHS.marketWorks },
+  { key: 'orders', path: PATHS.marketOrders },
+  { key: 'earnings', path: PATHS.marketEarnings },
 ];
 
 const segmentedSx = {
@@ -38,18 +48,35 @@ const segmentedSx = {
   },
 };
 
-/** 扩展市场：给设备添加内容的地方。现在卖 Face3 欢迎动画，红外码库、识别算法等类型预留。只对已登录的账号开放。 */
+/** 扩展市场：给设备添加内容的地方。现在卖 Face3 欢迎动画（官方的和用户自己做了上架的），红外码库、识别算法等类型预留。只对已登录的账号开放。 */
 export default function Market() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { gMediaType } = useContext(GlobalStateContext);
   const market = useMarket();
   const [type, setType] = useState(TYPES[0].key);
+  const [menuOpen, setMenuOpen] = useState(false);
   const { Shelf } = TYPES.find((entry) => entry.key === type);
 
   return (
     <Box sx={{ minHeight: '100%', bgcolor: ios.background, pb: 4 }}>
-      <PageHeader onBack={() => navigate(-1)} title={t('market.title')} sx={{ bgcolor: ios.background }} />
+      <PageHeader
+        onBack={() => navigate(-1)}
+        title={t('market.title')}
+        sx={{ bgcolor: ios.background }}
+        action={
+          <IconButton aria-label={t('market.mine.menu')} onClick={() => setMenuOpen(true)} disableRipple>
+            <MoreHorizRoundedIcon sx={{ color: ios.tint }} />
+          </IconButton>
+        }
+      />
+      <ActionMenu open={menuOpen} onClose={() => setMenuOpen(false)}>
+        {MINE_PAGES.map(({ key, path }) => (
+          <ActionMenuItem key={key} onClick={() => navigate(path)}>
+            {t(`market.mine.${key}`)}
+          </ActionMenuItem>
+        ))}
+      </ActionMenu>
       <Box sx={{ px: gMediaType.isMobile ? 2 : 4, pt: 1 }}>
         <Box sx={{ mb: 2, overflowX: 'auto' }}>
           <ToggleButtonGroup exclusive value={type} onChange={(_, next) => next && setType(next)} sx={segmentedSx}>

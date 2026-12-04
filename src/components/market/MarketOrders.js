@@ -1,0 +1,127 @@
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Box, Button, CircularProgress, Typography } from '@mui/material';
+import { useTranslation } from 'react-i18next';
+import PageHeader from '@/components/PageHeader';
+import { emptyNoteSx, groupCardSx } from '@/components/SettingsGroup';
+import { pickText } from '@/components/vision/Face3UnlockClipSetting';
+import { GlobalStateContext } from '@context/GlobalContextProvider';
+import useMarket from '@/api/useMarket';
+import { useFailureToast } from '@/hooks/useFailureToast';
+import { hairline, ios } from '@/theme/appHomeStyle';
+import { formatYen } from './price';
+
+/* 一次最多按 id 取这么多项（云端上限） */
+const ITEMS_PER_REQUEST = 20;
+
+/** 购买记录：在扩展市场里付过钱的商品，新的在前。名称和封面按商品 id 另取（欢迎动画问 Face3_qr）。 */
+export default function MarketOrders() {
+  const { t, i18n } = useTranslation();
+  const navigate = useNavigate();
+  const { gFace3, gMediaType } = useContext(GlobalStateContext);
+  const { getFace3Items } = gFace3;
+  const { listOrders } = useMarket();
+  /* null：还没读到 */
+  const [orders, setOrders] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const [goods, setGoods] = useState({});
+  const abortRef = useRef(null);
+  useFailureToast(failed, 'components/market/MarketOrders', t('market.orders.loadFailed'));
+
+  const load = useCallback(async () => {
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setFailed(false);
+    const res = await listOrders(controller.signal);
+    if (controller.signal.aborted) return;
+    if (!res?.success || !Array.isArray(res.data?.items)) {
+      setFailed(res?.message || true);
+      return;
+    }
+    setOrders(res.data.items);
+    const ids = res.data.items.filter((order) => order.type === 'face3Anim').map((order) => order.itemId);
+    for (let at = 0; at < ids.length; at += ITEMS_PER_REQUEST) {
+      const found = await getFace3Items(ids.slice(at, at + ITEMS_PER_REQUEST), controller.signal);
+      if (controller.signal.aborted) return;
+      const items = found?.data?.items || [];
+      setGoods((prev) => ({ ...prev, ...Object.fromEntries(items.map((item) => [item.welcomeVid, item])) }));
+    }
+  }, [listOrders, getFace3Items]);
+
+  useEffect(() => {
+    load();
+    return () => abortRef.current?.abort();
+  }, [load]);
+
+  const dateOf = (ms) =>
+    new Date(ms).toLocaleDateString(i18n.language, { year: 'numeric', month: 'numeric', day: 'numeric' });
+
+  return (
+    <Box sx={{ minHeight: '100%', bgcolor: ios.background, pb: 4 }}>
+      <PageHeader onBack={() => navigate(-1)} title={t('market.mine.orders')} sx={{ bgcolor: ios.background }} />
+      <Box sx={{ px: gMediaType.isMobile ? 2 : 4, pt: 1 }}>
+        {!orders && (
+          <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
+            {failed ? <Button onClick={load}>{t('market.retry')}</Button> : <CircularProgress size={24} />}
+          </Box>
+        )}
+        {orders && (
+          <Box sx={groupCardSx}>
+            {orders.length === 0 && <Box sx={emptyNoteSx}>{t('market.orders.empty')}</Box>}
+            {orders.map((order, index) => {
+              const item = goods[order.itemId];
+              return (
+                <Box
+                  key={order.itemId}
+                  sx={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '12px',
+                    px: '16px',
+                    py: '10px',
+                    borderTop: index ? hairline : 0,
+                  }}
+                >
+                  <Box
+                    sx={{
+                      width: 64,
+                      flexShrink: 0,
+                      aspectRatio: '4 / 3',
+                      borderRadius: '8px',
+                      overflow: 'hidden',
+                      bgcolor: '#2A2A2E',
+                    }}
+                  >
+                    {item?.poster && (
+                      <Box
+                        component="img"
+                        src={item.poster}
+                        alt=""
+                        loading="lazy"
+                        sx={{ display: 'block', width: '100%', height: '100%', objectFit: 'cover' }}
+                      />
+                    )}
+                  </Box>
+                  <Box sx={{ flex: 1, minWidth: 0 }}>
+                    <Typography noWrap sx={{ fontSize: 16, color: ios.label }}>
+                      {pickText(item?.name, i18n.language) || t(`market.types.${order.type}`)}
+                    </Typography>
+                    <Typography noWrap sx={{ fontSize: 13, color: ios.secondaryLabel }}>
+                      {dateOf(order.paidAt)}
+                    </Typography>
+                  </Box>
+                  <Box sx={{ flexShrink: 0, textAlign: 'right' }}>
+                    <Typography sx={{ fontSize: 16, color: ios.label }}>{formatYen(order.amountJpy)}</Typography>
+                    {order.status === 'refunded' && (
+                      <Typography sx={{ fontSize: 13, color: ios.secondaryLabel }}>{t('market.refunded')}</Typography>
+                    )}
+                  </Box>
+                </Box>
+              );
+            })}
+          </Box>
+        )}
+      </Box>
+    </Box>
+  );
+}

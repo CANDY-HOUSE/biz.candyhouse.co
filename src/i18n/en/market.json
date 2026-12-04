@@ -1,6 +1,6 @@
 {
   "market": {
-    "title": "Add-on Market",
+    "title": "Sesame Market",
     "entryDesc": "Welcome animations and more for your devices",
     "types": {
       "face3Anim": "Animations",
@@ -14,11 +14,14 @@
     "comingSoon": "Coming soon",
     "filter": {
       "all": "All",
-      "owned": "Available"
+      "owned": "Available",
+      "community": "Community"
     },
     "free": "Free",
     "purchased": "Purchased",
     "empty": "Nothing here yet",
+    "retry": "Retry",
+    "refunded": "Refunded",
     "buy": "Buy for {{price}}",
     "anim": {
       "hint": "Plays on the Face 3 doorbell screen after a successful recognition.",
@@ -33,6 +36,7 @@
       "title": "Purchase",
       "item": "Item",
       "seller": "Seller",
+      "creator": "Creator",
       "amount": "Amount (tax included)",
       "pay": "Pay {{price}}",
       "note": "Payment is processed by Stripe. Digital content is non-refundable once purchased.",
@@ -48,6 +52,87 @@
       "note": "Enter 0 for free, or a whole number from {{min}} to {{max}} (tax included). Applies to all users as soon as you save.",
       "saved": "Price saved",
       "failed": "Couldn't save the price"
+    },
+    "mine": {
+      "menu": "My items",
+      "works": "My creations",
+      "orders": "Purchases",
+      "earnings": "Earnings"
+    },
+    "orders": {
+      "empty": "No purchases yet",
+      "loadFailed": "Couldn't load purchases"
+    },
+    "upload": {
+      "title": "Upload",
+      "confirm": "Upload",
+      "pick": "Choose a video or image",
+      "note": "Up to {{size}}. Only the first 5 seconds are used, cropped to 4:3 landscape. It is converted and reviewed automatically, usually within a minute.",
+      "tooLarge": "The file must be {{size}} or smaller",
+      "tooManyUploads": "You've reached today's upload limit. Try again tomorrow.",
+      "failed": "Upload failed",
+      "started": "Uploaded. Processing…",
+      "name": "Name",
+      "desc": "Description (optional)"
+    },
+    "works": {
+      "mine": "Mine",
+      "loadFailed": "Couldn't load your creations",
+      "empty": "No creations yet. Tap + at the top right to upload a video or an image.",
+      "listedAt": "Listed · {{price}}",
+      "unlisted": "Not listed",
+      "status": {
+        "uploading": "Upload incomplete",
+        "processing": "Processing",
+        "rejected": "Rejected",
+        "failed": "Failed"
+      },
+      "limits": "{{count}} of {{max}}. Up to {{size}} per file.",
+      "shelf": "List on the market",
+      "shelfNote": "Once listed, other users can find it under Community in the Sesame Market. To charge for it, set up payouts in Earnings first. The platform fee is 20%.",
+      "shelfFailed": "Couldn't update the listing",
+      "processingNote": "Converting and reviewing. This usually takes less than a minute.",
+      "uploadingNote": "The upload didn't finish. Delete it and upload again.",
+      "rejectedReason": "Rejected: {{reason}}",
+      "rejectedNote": "This creation didn't pass review.",
+      "fail": {
+        "badSource": "Couldn't read this file. Try another video or image.",
+        "tooLarge": "The picture is too complex to fit on the doorbell after conversion. Try a shorter or simpler video.",
+        "reviewUnavailable": "Review is temporarily unavailable. Delete it and upload again.",
+        "timeout": "Processing timed out. Delete it and upload again.",
+        "other": "Processing failed. Delete it and upload again."
+      },
+      "delete": "Delete creation",
+      "deleteNote": "This can't be undone. Doorbells using it will go back to the default animation.",
+      "deleteBusy": "Still processing. Try deleting it later.",
+      "deleteSold": "Someone has bought this, so it can't be deleted. You can unlist it instead.",
+      "deleteFailed": "Couldn't delete",
+      "needSeller": "Set up a payout account before charging for a creation.",
+      "openEarnings": "Set up"
+    },
+    "earnings": {
+      "loadFailed": "Couldn't load earnings",
+      "account": "Payout account",
+      "state": {
+        "none": "Not set up",
+        "incomplete": "Details incomplete",
+        "reviewing": "Under review",
+        "ready": "Active"
+      },
+      "start": "Set up payouts",
+      "resume": "Continue setup",
+      "onboardFailed": "Couldn't open the setup page",
+      "accountNote": "Payouts are handled by Stripe: buyers pay into your payout account directly, and the platform keeps a 20% fee.",
+      "gross": "Sales",
+      "fee": "Fees",
+      "net": "Net",
+      "sales": "Sales history",
+      "empty": "No sales yet",
+      "feeOf": "Fee {{fee}}",
+      "refund": "Refund",
+      "refundNote": "Refund this payment in full. The buyer will no longer be able to use the creation.",
+      "refundDone": "Refunded",
+      "refundFailed": "Refund failed"
     }
   }
 }
