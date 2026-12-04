@@ -106,7 +106,9 @@ export const PATHS = {
  * Flags: nativeTheme (NativePageTheme), appHeader (page draws its own APP header), pullRefresh (APP pull to refresh),
  * pcCard (PC grouped card background), guestGate (APP guests see a sign-in prompt), legacy (only the old native APP),
  * grouped (page sits on the grouped background, so the APP back bar matches it),
- * noAiAssistant (page fills the screen with its own bottom controls, so the AI assistant button is hidden).
+ * noAiAssistant (page fills the screen with its own bottom controls, so the AI assistant button is hidden),
+ * settingsSubPage (opened from a device's settings: inside the PC detail panel's column, as its own route elsewhere;
+ * the device decides who may open it, so its access is always 'always').
  */
 const P = PATHS;
 export const ROUTES = [
@@ -137,12 +139,12 @@ export const ROUTES = [
 
   { path: P.accessControl.index, access: 'touchDevices', pcCard: true },
   { path: P.accessControl.region, access: 'touchDevices', nativeTheme: true, appHeader: true, pcCard: true },
-  { path: P.accessControl.cards, access: 'touchDevices' },
-  { path: P.accessControl.passwords, access: 'touchDevices' },
-  { path: P.accessControl.passwordDetails, access: 'touchDevices' },
+  { path: P.accessControl.cards, access: 'always', settingsSubPage: true },
+  { path: P.accessControl.passwords, access: 'always', settingsSubPage: true },
+  { path: P.accessControl.passwordDetails, access: 'always', settingsSubPage: true },
 
   { path: P.cards.index, access: 'cards' },
-  { path: P.cards.details, access: 'cards' },
+  { path: P.cards.details, access: 'always', settingsSubPage: true },
   { path: P.history.index, access: 'historys', pcCard: true },
   { path: P.history.envSnapshot, access: 'historys' },
   // In the APP it is opened from the Me tab, so it is always registered there; guests see the sign-in prompt.
@@ -152,28 +154,35 @@ export const ROUTES = [
   { path: P.deviceHistory, access: 'always', nativeTheme: true, appHeader: true, legacy: true },
   { path: P.deviceNotify, access: 'always', nativeTheme: true, grouped: true },
   { path: P.deviceSetting.index, access: 'always', nativeTheme: true, appHeader: true },
-  { path: P.deviceSetting.angle, access: 'always', nativeTheme: true, appHeader: true },
-  { path: P.deviceSetting.credentials, access: 'always', nativeTheme: true, appHeader: true },
-  { path: P.deviceSetting.botScript, access: 'always', nativeTheme: true, appHeader: true },
+  { path: P.deviceSetting.angle, access: 'always', nativeTheme: true, appHeader: true, settingsSubPage: true },
+  { path: P.deviceSetting.credentials, access: 'always', nativeTheme: true, appHeader: true, settingsSubPage: true },
+  { path: P.deviceSetting.botScript, access: 'always', nativeTheme: true, appHeader: true, settingsSubPage: true },
   { path: P.deviceSetting.autoUnlock, access: 'always', nativeTheme: true, appHeader: true },
   { path: P.deviceSetting.legacyIndex, access: 'always', nativeTheme: true, legacy: true },
-  { path: P.deviceSetting.user, access: 'always', nativeTheme: true },
-  { path: P.deviceSetting.rename, access: 'always', nativeTheme: true, appHeader: true },
-  { path: P.deviceSetting.share, access: 'always', nativeTheme: true, grouped: true, noAiAssistant: true },
-  { path: P.deviceSetting.batteryTrend, access: 'always', nativeTheme: true },
-  { path: P.deviceSetting.factoryInfo, access: 'always', nativeTheme: true, grouped: true },
+  { path: P.deviceSetting.user, access: 'always', nativeTheme: true, settingsSubPage: true },
+  { path: P.deviceSetting.rename, access: 'always', nativeTheme: true, appHeader: true, settingsSubPage: true },
+  {
+    path: P.deviceSetting.share,
+    access: 'always',
+    nativeTheme: true,
+    grouped: true,
+    noAiAssistant: true,
+    settingsSubPage: true,
+  },
+  { path: P.deviceSetting.batteryTrend, access: 'always', nativeTheme: true, settingsSubPage: true },
+  { path: P.deviceSetting.factoryInfo, access: 'always', nativeTheme: true, grouped: true, settingsSubPage: true },
   { path: P.deviceSetting.hub3ProDiag, access: 'always', nativeTheme: true, appHeader: true },
   { path: P.deviceSetting.hub3ProMaint, access: 'always', nativeTheme: true, appHeader: true },
   { path: P.deviceSetting.hub3ProOps, access: 'always', nativeTheme: true, appHeader: true, grouped: true },
   { path: P.hub.legacyRoot, access: 'always', nativeTheme: true, appHeader: true, pullRefresh: true, legacy: true },
   { path: P.hub.index, access: 'always', nativeTheme: true, appHeader: true, pullRefresh: true, pcCard: true },
-  { path: P.hub.ssmUpgrade, access: 'always' },
-  { path: P.ir.type, access: 'always', appHeader: true, noAiAssistant: true },
-  { path: P.ir.remotes, access: 'always', appHeader: true, noAiAssistant: true },
-  { path: P.ir.air, access: 'always', appHeader: true, noAiAssistant: true },
-  { path: P.ir.nonAir, access: 'always', appHeader: true, noAiAssistant: true },
-  { path: P.ir.match, access: 'always', appHeader: true, noAiAssistant: true },
-  { path: P.ir.learn, access: 'always', appHeader: true, noAiAssistant: true },
+  { path: P.hub.ssmUpgrade, access: 'always', settingsSubPage: true },
+  { path: P.ir.type, access: 'always', appHeader: true, noAiAssistant: true, settingsSubPage: true },
+  { path: P.ir.remotes, access: 'always', appHeader: true, noAiAssistant: true, settingsSubPage: true },
+  { path: P.ir.air, access: 'always', appHeader: true, noAiAssistant: true, settingsSubPage: true },
+  { path: P.ir.nonAir, access: 'always', appHeader: true, noAiAssistant: true, settingsSubPage: true },
+  { path: P.ir.match, access: 'always', appHeader: true, noAiAssistant: true, settingsSubPage: true },
+  { path: P.ir.learn, access: 'always', appHeader: true, noAiAssistant: true, settingsSubPage: true },
 ];
 
 // Old paths that must keep resolving after a route moves; the target receives the original query string.

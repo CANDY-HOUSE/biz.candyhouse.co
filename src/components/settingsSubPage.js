@@ -1,24 +1,9 @@
 import { createContext, useContext } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { PATHS } from '@/routes/manifest';
+import { ROUTES } from '@/routes/manifest';
 
-// Settings pages that open inside the PC detail panel's column instead of their own route.
-export const settingsSubPagePaths = [
-  PATHS.deviceSetting.user,
-  PATHS.deviceSetting.rename,
-  PATHS.deviceSetting.share,
-  PATHS.deviceSetting.batteryTrend,
-  PATHS.deviceSetting.factoryInfo,
-  PATHS.hub.ssmUpgrade,
-  PATHS.accessControl.cards,
-  PATHS.accessControl.passwords,
-  PATHS.accessControl.passwordDetails,
-  PATHS.cards.details,
-  PATHS.deviceSetting.angle,
-  PATHS.deviceSetting.botScript,
-  PATHS.deviceSetting.credentials,
-  ...Object.values(PATHS.ir),
-];
+// Settings pages that open inside the PC detail panel's column instead of their own route (flagged in the manifest).
+export const settingsSubPagePaths = ROUTES.filter((route) => route.settingsSubPage).map((route) => route.path);
 
 export const SettingsSubPageContext = createContext(null);
 

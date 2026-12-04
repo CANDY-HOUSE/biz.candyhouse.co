@@ -36,6 +36,19 @@ MENU.flatMap((entry) => (entry.items ? entry.items : [entry])).forEach(({ router
   if (!paths.includes(router)) errors.push(`menu entry ${router} is not a route`);
 });
 
+// A settings sub-page opens in the PC panel without a route check, so its own route must not ask for more.
+ROUTES.filter((route) => route.settingsSubPage && route.access !== 'always').forEach((route) =>
+  errors.push(`settings sub-page ${route.path} must have access 'always'`)
+);
+const hostPages = [...read('src/components/SettingsSubPageHost.js').matchAll(/\[PATHS\.([\w.]+)\]:/g)].map((m) =>
+  resolveExpr(m[1])
+);
+const subPages = ROUTES.filter((route) => route.settingsSubPage).map((route) => route.path);
+subPages.filter((p) => !hostPages.includes(p)).forEach((p) => errors.push(`settings sub-page without panel page ${p}`));
+hostPages
+  .filter((p) => !subPages.includes(p))
+  .forEach((p) => errors.push(`panel page not flagged settingsSubPage ${p}`));
+
 if (errors.length) {
   console.error(errors.join('\n'));
   process.exit(1);
