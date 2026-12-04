@@ -256,8 +256,12 @@ export function ChannelDetail({ request, channel, labels }) {
       Promise.resolve()
         .then(() => request({ op: 'history', ...(all ? { all: true } : { key }), ...(cursor && { cursor }) }))
         .then((data) => ({
-          /* 组件内的 id：更早的页插在前面，不能用下标作 key */
-          messages: (data?.messages ?? []).map((message) => ({ ...message, id: `m${(seqRef.current += 1)}` })),
+          /* 组件内的 id：更早的页插在前面，不能用下标作 key；pageCursor 记这条所在页的游标，原件链接过期时按它重取 */
+          messages: (data?.messages ?? []).map((message) => ({
+            ...message,
+            id: `m${(seqRef.current += 1)}`,
+            pageCursor: cursor ?? null,
+          })),
           nextCursor: data?.nextCursor ?? null,
         })),
     [request, all, key]
@@ -303,6 +307,28 @@ export function ChannelDetail({ request, channel, labels }) {
       }
     );
   }, [fetchPage, state.status, state.nextCursor]);
+
+  /* 原件加载出错（多半是签名链接过期）：重取这条所在的页，换上新链接。带原件的消息都有 ts，按「渠道 key + ts」对应 */
+  const refreshMedia = useCallback(
+    (target) => {
+      const generation = generationRef.current;
+      const idOf = (m) => `${m.key ?? ''}|${m.ts}`;
+      return fetchPage(target.pageCursor).then((page) => {
+        if (generationRef.current !== generation) return false;
+        const fresh = new Map(page.messages.filter((m) => m.mediaUrl && m.ts).map((m) => [idOf(m), m.mediaUrl]));
+        const url = fresh.get(idOf(target));
+        if (!url || url === target.mediaUrl) return false;
+        setState((s) => ({
+          ...s,
+          messages: s.messages.map((m) =>
+            m.mediaUrl && fresh.has(idOf(m)) ? { ...m, mediaUrl: fresh.get(idOf(m)) } : m
+          ),
+        }));
+        return true;
+      });
+    },
+    [fetchPage]
+  );
 
   const nearTop = () => {
     const list = listRef.current;
@@ -368,7 +394,13 @@ export function ChannelDetail({ request, channel, labels }) {
             )}
             {rows.map((row) =>
               row.message ? (
-                <Bubble key={row.id} message={row.message} labels={labels} channel={row.channel} />
+                <Bubble
+                  key={row.id}
+                  message={row.message}
+                  labels={labels}
+                  channel={row.channel}
+                  onMediaExpired={refreshMedia}
+                />
               ) : (
                 <CenterNote key={row.id}>{row.note}</CenterNote>
               )

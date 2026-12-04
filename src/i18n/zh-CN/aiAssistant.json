@@ -23,7 +23,9 @@
       },
       "media": {
         "image": "图片",
-        "video": "视频"
+        "video": "视频",
+        "play": "播放视频",
+        "download": "下载"
       },
       "all": "全部",
       "earlier": "更早的消息",

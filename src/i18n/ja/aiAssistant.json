@@ -23,7 +23,9 @@
       },
       "media": {
         "image": "写真",
-        "video": "動画"
+        "video": "動画",
+        "play": "動画を再生",
+        "download": "ダウンロード"
       },
       "all": "すべて",
       "earlier": "以前のメッセージ",

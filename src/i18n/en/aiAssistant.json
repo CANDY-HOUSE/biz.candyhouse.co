@@ -23,7 +23,9 @@
       },
       "media": {
         "image": "Photo",
-        "video": "Video"
+        "video": "Video",
+        "play": "Play video",
+        "download": "Download"
       },
       "all": "All",
       "earlier": "Earlier messages",

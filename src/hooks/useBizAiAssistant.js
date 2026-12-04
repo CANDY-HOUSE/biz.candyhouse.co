@@ -114,6 +114,8 @@ export default function useBizAiAssistant() {
     media: {
       image: t('aiAssistant.history.media.image'),
       video: t('aiAssistant.history.media.video'),
+      play: t('aiAssistant.history.media.play'),
+      download: t('aiAssistant.history.media.download'),
     },
     all: t('aiAssistant.history.all'),
     earlier: t('aiAssistant.history.earlier'),

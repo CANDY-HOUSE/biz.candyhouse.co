@@ -23,7 +23,9 @@
       },
       "media": {
         "image": "照片",
-        "video": "影片"
+        "video": "影片",
+        "play": "播放影片",
+        "download": "下載"
       },
       "all": "全部",
       "earlier": "更早的訊息",

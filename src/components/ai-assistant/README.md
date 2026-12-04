@@ -35,7 +35,7 @@ import AiAssistant from '@/components/ai-assistant';
 
 - 对话：`open`、`title`、`newChat`、`close`、`placeholder`、`send`、`thinking`、`intro`、`examples: string[]`（还没有对话时列出的示例句，点一句填进输入框，不自动发送）、`alsoOn`（接在 `intro` 后面的半句，如「{LINE}・{X} の DM でも…」：花括号里的渠道换成 `links` 里对应的带标志链接，名称取自 `platforms`）。
 - 错误：`errors: { TIMEOUT, SEND_FAILED, TEXT_TOO_LONG, UNAUTHORIZED, INVALID_REQUEST, INTERNAL_ERROR }`，未知错误码按 `INTERNAL_ERROR` 显示。
-- 对话记录（提供 `request` 时用到）：`history`（入口与列表标题）、`back`、`loading`、`loadFailed`、`retry`、`channelsEmpty`、`historyEmpty`、`readOnly`（详情底部的说明）、`all`（列表底部「全部」的名称与标题）、`earlier`（没有时间的旧消息上方的分隔）、`platforms: { [platform]: 名称 }`、`media: { image, video }`、`messageCount(count) => string`、`formatTime(isoString) => string`（列表里的更新时间）、`formatDate(isoString) => string`（消息之间的日期分隔）。
+- 对话记录（提供 `request` 时用到）：`history`（入口与列表标题）、`back`、`loading`、`loadFailed`、`retry`、`channelsEmpty`、`historyEmpty`、`readOnly`（详情底部的说明）、`all`（列表底部「全部」的名称与标题）、`earlier`（没有时间的旧消息上方的分隔）、`platforms: { [platform]: 名称 }`、`media: { image, video, play, download }`（`play` 是视频块的无障碍名称，`download` 是视频放不了时的下载链接文字）、`messageCount(count) => string`、`formatTime(isoString) => string`（列表里的更新时间）、`formatDate(isoString) => string`（消息之间的日期分隔）。
 
 只要状态和收发逻辑、自己画界面时，用 `useAiAssistant({ transport, timeoutMs, maxLength, onReply })`，返回 `{ messages, pending, send, reset, maxLength }`。
 
@@ -47,8 +47,8 @@ import AiAssistant from '@/components/ai-assistant';
   - `{ sessionId, requestId, op: 'error', data: { code } }`
 - `request({ op, ...params })`（可选）：一次性的读请求，返回 Promise，由宿主按 `requestId` 配对回复并负责超时；失败时 reject。组件用到两种：
   - `request({ op: 'channels' })` → `{ channels: [{ key, platform, updatedAt, count }] }`（服务端已按最近更新排好）
-  - `request({ op: 'history', key, cursor? })` → `{ key, platform, updatedAt, messages: [{ role: 'user' | 'assistant', text?, media?: 'image' | 'video', ts? }], nextCursor }`
-  - `request({ op: 'history', all: true, cursor? })` → `{ all: true, messages: [{ key, role, text?, media?, ts? }], nextCursor }`（所有渠道按时间交错，`key` 是消息所属渠道）
+  - `request({ op: 'history', key, cursor? })` → `{ key, platform, updatedAt, messages: [{ role: 'user' | 'assistant', text?, media?: 'image' | 'video', mediaUrl?, ts? }], nextCursor }`
+  - `request({ op: 'history', all: true, cursor? })` → `{ all: true, messages: [{ key, role, text?, media?, mediaUrl?, ts? }], nextCursor }`（所有渠道按时间交错，`key` 是消息所属渠道）。`mediaUrl` 是图片 / 视频原件的短时链接：图片在气泡上方按比例显示（固定高度、懒加载、点开看大图），视频显示为可点的块、点了才加载；加载出错时按这条消息所在页的 `cursor` 重新请求一次、换上新链接，仍出错就显示 `media` 标记（视频另给下载链接）。没有 `mediaUrl` 时只显示标记
   - `history` 每次返回一页，页内按时间正序（旧的在前）；`nextCursor` 原样带回去取更早的一页，为 `null` 表示到头了。`ts` 是 ISO 时间，没有 `ts` 的是旧消息，总在最前，同一渠道的连在一起。
 
 ## 行为
