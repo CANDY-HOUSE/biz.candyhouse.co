@@ -1,0 +1,53 @@
+{
+  "market": {
+    "title": "擴充市集",
+    "entryDesc": "為裝置加入歡迎動畫等擴充內容",
+    "types": {
+      "face3Anim": "歡迎動畫",
+      "irLibrary": "紅外線碼庫",
+      "faceAlgo": "辨識演算法"
+    },
+    "typeDesc": {
+      "irLibrary": "為 Hub 3 加入更多品牌與機型的紅外線遙控碼。",
+      "faceAlgo": "為 Face 系列加入更多辨識演算法。"
+    },
+    "comingSoon": "即將推出",
+    "filter": {
+      "all": "全部",
+      "owned": "可使用"
+    },
+    "free": "免費",
+    "purchased": "已購買",
+    "empty": "目前沒有內容",
+    "buy": "購買 {{price}}",
+    "anim": {
+      "hint": "辨識成功後在 Face 3 門鈴螢幕上播放。",
+      "hintPaid": "辨識成功後在 Face 3 門鈴螢幕上播放。購買一次，可用於自己管理的所有門鈴。"
+    },
+    "apply": {
+      "action": "套用到門鈴",
+      "title": "套用到哪台門鈴",
+      "empty": "還沒有可設定的 Face 3 門鈴。"
+    },
+    "purchase": {
+      "title": "購買",
+      "item": "商品",
+      "seller": "賣家",
+      "amount": "金額（含稅）",
+      "pay": "支付 {{price}}",
+      "note": "付款由 Stripe 處理。數位內容售出後恕不退款。",
+      "done": "購買成功",
+      "failed": "無法完成購買，請稍後再試",
+      "processing": "付款處理中，請稍後回來查看",
+      "unconfirmed": "已付款，但尚未確認入帳，請重試",
+      "retry": "重試"
+    },
+    "price": {
+      "label": "定價",
+      "title": "定價",
+      "note": "填 0 為免費；收費為 {{min}}–{{max}} 的整數（含稅）。儲存後立即對所有使用者生效。",
+      "saved": "定價已儲存",
+      "failed": "定價儲存失敗"
+    }
+  }
+}

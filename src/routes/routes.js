@@ -59,6 +59,7 @@ const HistoryList = deferredComponent(() => import('@biz/history'));
 const BizHomePage = deferredComponent(() => import('@biz/home'));
 const ScheduleList = deferredComponent(() => import('@biz/schedule-list'));
 const Settings = deferredComponent(() => import('@biz/settings'));
+const Market = deferredComponent(() => import('@/components/market/Market'));
 
 const DoorList = () => <Devices category="doors" />;
 // A company space opens on its own home page; a bare / with a device query still shows that device.
@@ -82,6 +83,7 @@ const components = {
   [P.me]: Me,
   [P.meIndex]: SesameMobileMeIndex,
   [P.meHomepage]: SesameMobileMyHomepage,
+  [P.market]: Market,
   [P.vision]: Vision,
   [P.members.list]: MemberList,
   [P.members.item]: EmployeeItem,

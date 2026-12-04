@@ -121,8 +121,10 @@
     "speaker": "播放聲音",
     "volume": "音量",
     "unlockClip": {
-      "group": "歡迎回家",
-      "title": "辨識成功動畫",
+      "group": "歡迎動畫",
+      "play": "辨識成功後播放",
+      "title": "動畫",
+      "hint": "辨識通過後，門鈴螢幕會播放歡迎動畫。變更會在門鈴下次開機連網時生效。",
       "unavailable": "未取得",
       "save": "儲存",
       "defaultTag": "預設",

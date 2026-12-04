@@ -121,8 +121,10 @@
     "speaker": "Play sound",
     "volume": "Volume",
     "unlockClip": {
-      "group": "Welcome home",
-      "title": "Recognition animation",
+      "group": "Welcome animation",
+      "play": "Play after recognition",
+      "title": "Animation",
+      "hint": "Plays on the doorbell screen after a successful recognition. Changes apply the next time the doorbell starts up and goes online.",
       "unavailable": "Unavailable",
       "save": "Save",
       "defaultTag": "Default",

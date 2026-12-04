@@ -18,6 +18,7 @@ import {
 } from '@mui/material';
 import KeyboardArrowRightIcon from '@mui/icons-material/KeyboardArrowRight';
 import EventNoteRoundedIcon from '@mui/icons-material/EventNoteRounded';
+import ExtensionRoundedIcon from '@mui/icons-material/ExtensionRounded';
 import NotificationsRoundedIcon from '@mui/icons-material/NotificationsRounded';
 import PersonOutlineIcon from '@mui/icons-material/PersonOutline';
 import StorefrontRoundedIcon from '@mui/icons-material/StorefrontRounded';
@@ -557,6 +558,13 @@ const MobileMyHomepage = () => {
                 iconBg="#FF9500"
                 title={t('access.scheduleList')}
                 onClick={() => handleOpenPage({ targetPath: PATHS.scheduleList })}
+              />
+              <AppRow
+                icon={<ExtensionRoundedIcon />}
+                iconBg="#34C759"
+                title={t('market.title')}
+                subtitle={t('market.entryDesc')}
+                onClick={() => handleOpenPage({ targetPath: PATHS.market })}
               />
             </Box>
           )}

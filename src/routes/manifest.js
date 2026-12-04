@@ -28,6 +28,7 @@ export const PATHS = {
   me: '/me',
   meIndex: '/me/index',
   meHomepage: '/me/homepage',
+  market: '/me/market',
   vision: '/vision',
   bizHome: '/biz',
   settings: '/biz/settings',
@@ -122,6 +123,7 @@ export const ROUTES = [
   { path: P.me, access: 'appMe', appForced: true, nativeTheme: true, pcCard: true, grouped: true },
   { path: P.meIndex, access: 'appMe', appForced: true, nativeTheme: true, legacy: true },
   { path: P.meHomepage, access: 'appMe', appForced: true, nativeTheme: true },
+  { path: P.market, access: 'always', nativeTheme: true, appHeader: true, guestGate: true, grouped: true },
   { path: P.vision, access: 'always', nativeTheme: true, pcCard: true },
 
   { path: P.members.list, access: 'members' },

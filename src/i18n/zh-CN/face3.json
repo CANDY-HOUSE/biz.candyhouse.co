@@ -121,8 +121,10 @@
     "speaker": "播放声音",
     "volume": "音量",
     "unlockClip": {
-      "group": "欢迎回家",
-      "title": "识别成功动画",
+      "group": "欢迎动画",
+      "play": "识别成功后播放",
+      "title": "动画",
+      "hint": "识别通过后，门铃屏幕会播放欢迎动画。更改在门铃下次开机联网时生效。",
       "unavailable": "未获取",
       "save": "保存",
       "defaultTag": "默认",

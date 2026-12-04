@@ -1,0 +1,53 @@
+{
+  "market": {
+    "title": "Add-on Market",
+    "entryDesc": "Welcome animations and more for your devices",
+    "types": {
+      "face3Anim": "Animations",
+      "irLibrary": "IR codes",
+      "faceAlgo": "Algorithms"
+    },
+    "typeDesc": {
+      "irLibrary": "Add IR remote codes for more brands and models to Hub 3.",
+      "faceAlgo": "Add more recognition algorithms to the Face series."
+    },
+    "comingSoon": "Coming soon",
+    "filter": {
+      "all": "All",
+      "owned": "Available"
+    },
+    "free": "Free",
+    "purchased": "Purchased",
+    "empty": "Nothing here yet",
+    "buy": "Buy for {{price}}",
+    "anim": {
+      "hint": "Plays on the Face 3 doorbell screen after a successful recognition.",
+      "hintPaid": "Plays on the Face 3 doorbell screen after a successful recognition. Buy once and use it on every doorbell you manage."
+    },
+    "apply": {
+      "action": "Use on doorbell",
+      "title": "Choose a doorbell",
+      "empty": "You don't have a Face 3 doorbell to set up yet."
+    },
+    "purchase": {
+      "title": "Purchase",
+      "item": "Item",
+      "seller": "Seller",
+      "amount": "Amount (tax included)",
+      "pay": "Pay {{price}}",
+      "note": "Payment is processed by Stripe. Digital content is non-refundable once purchased.",
+      "done": "Purchase complete",
+      "failed": "Couldn't complete the purchase. Please try again later",
+      "processing": "Your payment is being processed. Please check back later",
+      "unconfirmed": "Payment was made but isn't confirmed yet. Please try again",
+      "retry": "Retry"
+    },
+    "price": {
+      "label": "Price",
+      "title": "Set price",
+      "note": "Enter 0 for free, or a whole number from {{min}} to {{max}} (tax included). Applies to all users as soon as you save.",
+      "saved": "Price saved",
+      "failed": "Couldn't save the price"
+    }
+  }
+}

@@ -1,0 +1,216 @@
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { Box, Button, ButtonBase, Chip, CircularProgress, Stack, Typography } from '@mui/material';
+import KeyboardArrowRightIcon from '@mui/icons-material/KeyboardArrowRight';
+import { useTranslation } from 'react-i18next';
+import { GlobalStateContext } from '@context/GlobalContextProvider';
+import { Sheet, SheetAction, SheetNote, sheetCardSx } from '@/components/Sheet';
+import { pickText } from '@/components/vision/Face3UnlockClipSetting';
+import { ios } from '@/theme/appHomeStyle';
+import MarketItemCard, { gridSx } from './MarketItemCard';
+import PurchaseDialog from './PurchaseDialog';
+import PriceSheet from './PriceSheet';
+import ApplyToDoorbellDialog from './ApplyToDoorbellDialog';
+import { formatYen } from './price';
+
+const TYPE = 'face3Anim';
+const FILTERS = ['all', 'owned'];
+const PAGE_SIZE = 20;
+
+/* Face3 欢迎动画：识别成功后门铃屏幕播放的那段。免费的和买了的可以直接设到自己的门铃上 */
+export default function Face3AnimShelf({ market }) {
+  const { t, i18n } = useTranslation();
+  const { gFace3, gStripe, setSnackbarValue } = useContext(GlobalStateContext);
+  const { listFace3Shop } = gFace3;
+  const { createOrder, confirmOrder, setPrice } = market;
+  const [items, setItems] = useState([]);
+  /* undefined：还没加载第一页；null：没有下一页了；字符串：下一页的 cursor */
+  const [nextCursor, setNextCursor] = useState(undefined);
+  const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [filter, setFilter] = useState(FILTERS[0]);
+  const [defaultVid, setDefaultVid] = useState(null);
+  const [detailId, setDetailId] = useState(null);
+  const [buying, setBuying] = useState(false);
+  const [applying, setApplying] = useState(false);
+  const [pricing, setPricing] = useState(false);
+  const abortRef = useRef(null);
+
+  const load = useCallback(
+    (cursor) => {
+      const controller = new AbortController();
+      abortRef.current = controller;
+      setLoading(true);
+      setFailed(false);
+      listFace3Shop({ cursor, limit: PAGE_SIZE, signal: controller.signal }).then((res) => {
+        if (controller.signal.aborted) return;
+        setLoading(false);
+        if (!res?.success || !Array.isArray(res.data?.items)) {
+          setFailed(true);
+          return;
+        }
+        setItems((prev) => {
+          const seen = new Set(prev.map((item) => item.welcomeVid));
+          return [...prev, ...res.data.items.filter((item) => !seen.has(item.welcomeVid))];
+        });
+        setDefaultVid(res.data.defaultVid);
+        setNextCursor(res.data.nextCursor || null);
+      });
+    },
+    [listFace3Shop]
+  );
+
+  useEffect(() => {
+    load();
+    return () => abortRef.current?.abort();
+  }, [load]);
+
+  const nameOf = (item) => pickText(item.name, i18n.language);
+  const priceText = (item) =>
+    item.priceJpy ? (item.owned ? t('market.purchased') : formatYen(item.priceJpy)) : t('market.free');
+  const shown = items.filter((item) => filter === 'all' || item.owned);
+  const detail = items.find((item) => item.welcomeVid === detailId) || null;
+
+  const purchased = () => {
+    setItems((prev) => prev.map((item) => (item.welcomeVid === detailId ? { ...item, owned: true } : item)));
+    setBuying(false);
+    setSnackbarValue({ open: true, msg: t('market.purchase.done') });
+  };
+
+  /* 改价后「我有没有」按新价重算：免费的都有；原来免费、现在收费的先当没有，买过的话再点购买时云端会认 */
+  const priced = (priceJpy) => {
+    setItems((prev) =>
+      prev.map((item) =>
+        item.welcomeVid === detailId
+          ? { ...item, priceJpy, owned: priceJpy === 0 || (item.priceJpy > 0 && item.owned) }
+          : item
+      )
+    );
+    setPricing(false);
+  };
+
+  return (
+    <>
+      <Stack direction="row" spacing={1} sx={{ mb: 2 }}>
+        {FILTERS.map((key) => (
+          <Chip
+            key={key}
+            label={t(`market.filter.${key}`)}
+            color={filter === key ? 'primary' : 'default'}
+            variant={filter === key ? 'filled' : 'outlined'}
+            onClick={() => setFilter(key)}
+          />
+        ))}
+      </Stack>
+      <Box sx={gridSx}>
+        {shown.map((item) => (
+          <MarketItemCard
+            key={item.welcomeVid}
+            poster={item.poster}
+            name={nameOf(item)}
+            tag={item.welcomeVid === defaultVid ? t('face3.unlockClip.defaultTag') : null}
+            subtitle={priceText(item)}
+            highlight={!item.owned}
+            onClick={() => setDetailId(item.welcomeVid)}
+          />
+        ))}
+      </Box>
+      <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 56 }}>
+        {loading && <CircularProgress size={24} />}
+        {!loading && failed && (
+          <Button onClick={() => load(typeof nextCursor === 'string' ? nextCursor : undefined)}>
+            {t('face3.unlockClip.loadFailed')}
+          </Button>
+        )}
+        {!loading && !failed && typeof nextCursor === 'string' && (
+          <Button onClick={() => load(nextCursor)}>{t('face3.unlockClip.loadMore')}</Button>
+        )}
+        {!loading && !failed && nextCursor === null && shown.length === 0 && (
+          <Typography sx={{ color: ios.secondaryLabel }}>{t('market.empty')}</Typography>
+        )}
+      </Box>
+
+      {detail && (
+        <Sheet open title={nameOf(detail)} maxWidth="sm" onClose={() => setDetailId(null)}>
+          <Box
+            component="video"
+            key={detail.welcomeVid}
+            src={detail.preview}
+            poster={detail.poster || undefined}
+            controls
+            playsInline
+            preload="metadata"
+            sx={{
+              display: 'block',
+              width: '100%',
+              aspectRatio: '4 / 3',
+              borderRadius: ios.cardRadius,
+              bgcolor: '#000',
+            }}
+          />
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: '4px' }}>
+            <Typography sx={{ flex: 1, minWidth: 0, fontSize: 15, color: ios.label, wordBreak: 'break-word' }}>
+              {pickText(detail.desc, i18n.language)}
+            </Typography>
+            <Chip size="small" color={detail.owned ? 'default' : 'primary'} label={priceText(detail)} />
+          </Box>
+          <Box sx={sheetCardSx}>
+            {detail.owned ? (
+              <SheetAction onClick={() => setApplying(true)}>{t('market.apply.action')}</SheetAction>
+            ) : (
+              <SheetAction onClick={() => setBuying(true)}>
+                {t('market.buy', { price: formatYen(detail.priceJpy) })}
+              </SheetAction>
+            )}
+          </Box>
+          <SheetNote>{t(detail.priceJpy > 0 ? 'market.anim.hintPaid' : 'market.anim.hint')}</SheetNote>
+          {/* 默认那段是固件内置的，不能收费 */}
+          {gStripe.customerInfo?.isCS && detail.welcomeVid !== defaultVid && (
+            <Box sx={sheetCardSx}>
+              <ButtonBase
+                onClick={() => setPricing(true)}
+                sx={{
+                  width: '100%',
+                  minHeight: 52,
+                  px: '16px',
+                  justifyContent: 'space-between',
+                  gap: 1,
+                  '&:active': { bgcolor: ios.pressed },
+                }}
+              >
+                <Typography sx={{ fontSize: 17, color: ios.label }}>{t('market.price.label')}</Typography>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: '4px', color: ios.secondaryLabel }}>
+                  <Typography sx={{ fontSize: 17 }}>
+                    {detail.priceJpy ? formatYen(detail.priceJpy) : t('market.free')}
+                  </Typography>
+                  <KeyboardArrowRightIcon sx={{ fontSize: 22, color: ios.tertiaryLabel }} />
+                </Box>
+              </ButtonBase>
+            </Box>
+          )}
+        </Sheet>
+      )}
+      {detail && buying && (
+        <PurchaseDialog
+          item={{ itemId: detail.welcomeVid, priceJpy: detail.priceJpy }}
+          name={nameOf(detail)}
+          createOrder={createOrder}
+          confirmOrder={confirmOrder}
+          onClose={() => setBuying(false)}
+          onPaid={purchased}
+        />
+      )}
+      {detail && pricing && (
+        <PriceSheet
+          item={{ itemId: detail.welcomeVid, priceJpy: detail.priceJpy }}
+          type={TYPE}
+          setPrice={setPrice}
+          onClose={() => setPricing(false)}
+          onSaved={priced}
+        />
+      )}
+      {detail && applying && (
+        <ApplyToDoorbellDialog welcomeVid={detail.welcomeVid} onClose={() => setApplying(false)} />
+      )}
+    </>
+  );
+}

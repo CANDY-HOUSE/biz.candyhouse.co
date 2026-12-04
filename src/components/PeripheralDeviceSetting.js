@@ -384,7 +384,7 @@ export default function PeripheralDeviceSetting({ showBack = true }) {
           </Typography>
         )}
         {/* 识别成功动画：Face3 一律显示；能否修改由云端按钥匙级别判定 */}
-        {face3Group && <Face3UnlockClipSetting deviceUUID={id} />}
+        {face3Group && <Face3UnlockClipSetting key={id} deviceUUID={id} />}
         {face3Group ? (
           <Face3DeviceSettings radar={radarSetting} radarNote={t('peripheral.radarDescription')} />
         ) : (

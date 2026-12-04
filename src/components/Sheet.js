@@ -17,7 +17,12 @@ const actionSx = {
 };
 
 /* 弹窗里的卡片：一行或多行，行与行之间一条细线 */
-export const sheetCardSx = { ...groupCardSx, '& > :not(:last-child)': { borderBottom: hairline } };
+export const sheetCardSx = {
+  ...groupCardSx,
+  /* 内容比弹窗高时由弹窗滚动；不加这句卡片会被压扁，下半截被裁掉 */
+  flexShrink: 0,
+  '& > :not(:last-child)': { borderBottom: hairline },
+};
 
 /* 全项目唯一的弹窗外壳：最上面一行左边取消、正中标题、右边主要操作（加粗），下面放内容。
  * 各页面直接用它；全局弹窗（setModalContent，见 biz/CustomModal）的外壳也是它。

@@ -6,7 +6,7 @@ import { LoadingButton } from '@mui/lab';
 import { useTranslation } from 'react-i18next';
 
 // Stripe would otherwise follow the browser language; it names Simplified Chinese 'zh'.
-const stripeLocales = { ja: 'ja', en: 'en', 'zh-CN': 'zh', 'zh-TW': 'zh-TW' };
+export const stripeLocales = { ja: 'ja', en: 'en', 'zh-CN': 'zh', 'zh-TW': 'zh-TW' };
 
 export const CmPay = ({ gStripe, submit }) => {
   const { i18n } = useTranslation();

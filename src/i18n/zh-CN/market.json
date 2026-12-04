@@ -1,0 +1,53 @@
+{
+  "market": {
+    "title": "扩展市场",
+    "entryDesc": "为设备添加欢迎动画等扩展内容",
+    "types": {
+      "face3Anim": "欢迎动画",
+      "irLibrary": "红外码库",
+      "faceAlgo": "识别算法"
+    },
+    "typeDesc": {
+      "irLibrary": "为 Hub 3 添加更多品牌和机型的红外遥控码。",
+      "faceAlgo": "为 Face 系列添加更多识别算法。"
+    },
+    "comingSoon": "即将推出",
+    "filter": {
+      "all": "全部",
+      "owned": "可使用"
+    },
+    "free": "免费",
+    "purchased": "已购买",
+    "empty": "暂无内容",
+    "buy": "购买 {{price}}",
+    "anim": {
+      "hint": "识别成功后在 Face 3 门铃屏幕上播放。",
+      "hintPaid": "识别成功后在 Face 3 门铃屏幕上播放。购买一次，可用于自己管理的所有门铃。"
+    },
+    "apply": {
+      "action": "应用到门铃",
+      "title": "应用到哪台门铃",
+      "empty": "还没有可设置的 Face 3 门铃。"
+    },
+    "purchase": {
+      "title": "购买",
+      "item": "商品",
+      "seller": "卖家",
+      "amount": "金额（含税）",
+      "pay": "支付 {{price}}",
+      "note": "支付由 Stripe 处理。数字内容售出后不支持退款。",
+      "done": "购买成功",
+      "failed": "无法完成购买，请稍后再试",
+      "processing": "付款正在处理，请稍后回来查看",
+      "unconfirmed": "已付款，但还没确认到账，请重试",
+      "retry": "重试"
+    },
+    "price": {
+      "label": "定价",
+      "title": "定价",
+      "note": "填 0 为免费；收费为 {{min}}–{{max}} 的整数（含税）。保存后立即对所有用户生效。",
+      "saved": "定价已保存",
+      "failed": "定价保存失败"
+    }
+  }
+}

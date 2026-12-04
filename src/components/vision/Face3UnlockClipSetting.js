@@ -8,6 +8,7 @@ import {
   ListItem,
   ListItemText,
   SvgIcon,
+  Switch,
   Typography,
   useMediaQuery,
   useTheme,
@@ -16,12 +17,12 @@ import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import PlayArrowIcon from '@mui/icons-material/PlayArrow';
 import { useTranslation } from 'react-i18next';
 import { SvgArrow } from '@/assets/svg/svgLock';
-import SettingsGroup from '../SettingsGroup';
+import SettingsGroup, { rowSeparatorSx } from '../SettingsGroup';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
 import { notifyOperationFailure } from '@/services/operationFailure';
 
 /**
- * Face3 设置页「欢迎回家」分组里的「识别成功动画」：识别成功时门铃屏幕播放的视频，从服务端的片库里选。
+ * Face3 设置页的「欢迎动画」分组：识别成功后门铃屏幕播放的动画，可以关掉，也可以从服务端的片库里换一个。
  *
  * 数据都从 Face3_qr 取（useFace3 的 getFace3Settings / listFace3WelcomeVids / setFace3WelcomeVid；当前选择与设备的其他设置一起读）。
  * Face3 一律显示这一组：打开设置页先查当前选择，查不到（网络或云端尚未支持）时行上显示「未获取」，
@@ -41,7 +42,7 @@ const COLUMN_GAP = 24;
 const PAGE_SIZE = 12;
 
 /* 服务端的名称 / 简介按 ja / en / zh-CN / zh-TW 给，按界面语言取，没有就退到英文、日文 */
-const pickText = (texts, language) => {
+export const pickText = (texts, language) => {
   const lang = String(language || '');
   const key = /^zh/i.test(lang) ? (/TW|Hant|HK|MO/i.test(lang) ? 'zh-TW' : 'zh-CN') : lang.slice(0, 2).toLowerCase();
   return texts?.[key] || texts?.en || texts?.ja || Object.values(texts || {})[0] || '';
@@ -70,7 +71,7 @@ export default function Face3UnlockClipSetting({ deviceUUID }) {
   const { gFace3, setSnackbarValue } = useContext(GlobalStateContext);
   const { getFace3Settings, listFace3WelcomeVids, setFace3WelcomeVid } = gFace3;
 
-  /* 当前选择：status 为 loading / ok / error；ok 时带 welcomeVid、canEdit、item（当前那项） */
+  /* 当前选择：status 为 loading / ok / error；ok 时带 welcomeVid、canEdit、item（当前那项）、off（关着；云端还不支持时没有） */
   const [current, setCurrent] = useState({ status: 'loading' });
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState([]);
@@ -84,6 +85,7 @@ export default function Face3UnlockClipSetting({ deviceUUID }) {
   const [picked, setPicked] = useState(null);
   const [playing, setPlaying] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [toggling, setToggling] = useState(false);
   const videoRef = useRef(null);
   const contentRef = useRef(null);
   const listRef = useRef(null);
@@ -105,8 +107,8 @@ export default function Face3UnlockClipSetting({ deviceUUID }) {
     getFace3Settings(deviceUUID, controller.signal).then((res) => {
       if (controller.signal.aborted) return;
       if (res?.success && res.data?.welcomeVid) {
-        const { welcomeVid, canEdit, item } = res.data;
-        setCurrent({ status: 'ok', welcomeVid, canEdit: !!canEdit, item: item || null });
+        const { welcomeVid, canEdit, item, welcomeVidOff } = res.data;
+        setCurrent({ status: 'ok', welcomeVid, canEdit: !!canEdit, item: item || null, off: welcomeVidOff });
         if (res.data.defaultVid) setDefaultVid(res.data.defaultVid);
         if (!pickTouchedRef.current) setPicked(welcomeVid);
       } else {
@@ -225,19 +227,31 @@ export default function Face3UnlockClipSetting({ deviceUUID }) {
     setOpen(true);
   };
 
+  const failureText = (res) =>
+    t(res?.message === 'no_permission' ? 'face3.unlockClip.noPermission' : 'face3.unlockClip.saveFailed');
+
+  const toggle = async (on) => {
+    setToggling(true);
+    const res = await setFace3WelcomeVid(deviceUUID, { welcomeVidOff: !on });
+    setToggling(false);
+    if (!res?.success) {
+      notifyOperationFailure(setSnackbarValue, 'components/Face3UnlockClipSetting.toggle', failureText(res));
+      return;
+    }
+    setCurrent((prev) => ({ ...prev, off: !on }));
+    setSnackbarValue({ open: true, msg: t('face3.unlockClip.saved') });
+  };
+
   const save = async () => {
     setSaving(true);
-    const res = await setFace3WelcomeVid(deviceUUID, picked);
+    const res = await setFace3WelcomeVid(deviceUUID, { welcomeVid: picked });
     setSaving(false);
     if (!res?.success) {
-      notifyOperationFailure(
-        setSnackbarValue,
-        'components/Face3UnlockClipSetting.save',
-        t(res?.message === 'no_permission' ? 'face3.unlockClip.noPermission' : 'face3.unlockClip.saveFailed')
-      );
+      notifyOperationFailure(setSnackbarValue, 'components/Face3UnlockClipSetting.save', failureText(res));
       return;
     }
     setCurrent((prev) => ({
+      ...prev,
       status: 'ok',
       /* 没查到过当前选择却保存成功了，说明有修改权限 */
       canEdit: prev.status === 'ok' ? prev.canEdit : true,
@@ -261,22 +275,36 @@ export default function Face3UnlockClipSetting({ deviceUUID }) {
   return (
     <>
       {/* 单独一个分组，标题样式同「感应与声音」 */}
-      <SettingsGroup header={t('face3.unlockClip.group')}>
-        <ListItem
-          onClick={editable ? openDialog : undefined}
-          sx={{ cursor: editable ? 'pointer' : 'default', minHeight: 53 }}
-        >
-          <ListItemText primary={t('face3.unlockClip.title')} sx={{ flex: 1, mr: 1 }} />
-          <Typography component="div" sx={{ color: 'text.secondary', textAlign: 'right' }}>
-            {rowValue}
-          </Typography>
-          {editable && <SvgIcon component={SvgArrow} />}
-        </ListItem>
+      <SettingsGroup header={t('face3.unlockClip.group')} footer={t('face3.unlockClip.hint')} cardSx={rowSeparatorSx}>
+        {typeof current.off === 'boolean' && (
+          <ListItem sx={{ minHeight: 53 }}>
+            <ListItemText primary={t('face3.unlockClip.play')} sx={{ flex: 1, mr: 1 }} />
+            <Switch
+              disableRipple
+              checked={!current.off}
+              disabled={!current.canEdit || toggling}
+              inputProps={{ 'aria-label': t('face3.unlockClip.play') }}
+              onChange={(_, on) => toggle(on)}
+            />
+          </ListItem>
+        )}
+        {!current.off && (
+          <ListItem
+            onClick={editable ? openDialog : undefined}
+            sx={{ cursor: editable ? 'pointer' : 'default', minHeight: 53 }}
+          >
+            <ListItemText primary={t('face3.unlockClip.title')} sx={{ flex: 1, mr: 1 }} />
+            <Typography component="div" sx={{ color: 'text.secondary', textAlign: 'right' }}>
+              {rowValue}
+            </Typography>
+            {editable && <SvgIcon component={SvgArrow} />}
+          </ListItem>
+        )}
       </SettingsGroup>
 
       <Sheet
         open={open}
-        title={t('face3.unlockClip.title')}
+        title={t('face3.unlockClip.group')}
         busy={saving}
         canConfirm={!!picked && picked !== current.welcomeVid}
         /* 预览区 600px（电脑上按门铃屏幕 1:1 显示）+ 左右各 16px 内边距；横向时再加右栏片库 */

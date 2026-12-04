@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next';
 import KeyboardArrowRightIcon from '@mui/icons-material/KeyboardArrowRight';
 import DisclosureChevron from '@/components/DisclosureChevron';
 import StorefrontRoundedIcon from '@mui/icons-material/StorefrontRounded';
+import ExtensionRoundedIcon from '@mui/icons-material/ExtensionRounded';
 import { isAppHome } from '@/services/deviceService';
 import { webPromotion } from '@/services/appPromotion';
 import { URLs } from '@/constants/URLs';
@@ -237,6 +238,39 @@ const Me = () => {
                 </Box>
                 <KeyboardArrowRightIcon sx={{ fontSize: 22, color: ios.tertiaryLabel, flexShrink: 0 }} />
               </Box>
+              {gStripe.customerInfo.isAnonymous === false && (
+                <Box
+                  onClick={() => navigate(PATHS.market)}
+                  sx={{
+                    ...rowSx,
+                    minHeight: 60,
+                    borderTop: hairline,
+                    '&:active': { bgcolor: ios.pressed },
+                    ...hoverSx({ bgcolor: ios.pressed }),
+                  }}
+                >
+                  <Box
+                    sx={{
+                      width: 30,
+                      height: 30,
+                      borderRadius: '8px',
+                      bgcolor: '#34C759',
+                      color: '#fff',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <ExtensionRoundedIcon sx={{ fontSize: 20 }} />
+                  </Box>
+                  <Box sx={{ flex: 1, minWidth: 0 }}>
+                    <Typography sx={{ fontSize: 16, color: ios.label }}>{t('market.title')}</Typography>
+                    <Typography sx={{ fontSize: 13, color: ios.secondaryLabel }}>{t('market.entryDesc')}</Typography>
+                  </Box>
+                  <KeyboardArrowRightIcon sx={{ fontSize: 22, color: ios.tertiaryLabel, flexShrink: 0 }} />
+                </Box>
+              )}
             </Box>
           )}
           {latestLogin && (

@@ -67,13 +67,16 @@ const useFace3 = () => {
   /**
    * 这台设备的设置（Face3_qr，一台一份）：高级功能的开关和识别成功视频的选择。
    * 只有绑过这台设备的人能查；保存另要拥有者 / 管理员，访客回 no_permission。
-   * op:settingsGet 一次读全：{ canEdit, pro, aiReception, textChat, welcomeVid, defaultVid, item }（item 为当前那个视频）。
-   * op:premiumSet 存高级功能的开关，传要改的那几项 { pro?, aiReception?, textChat? }；op:welcomeVidSet 存视频的选择。
+   * op:settingsGet 一次读全：{ canEdit, pro, aiReception, textChat, welcomeVid, welcomeVidOff, defaultVid, item }（item 为当前那个视频）。
+   * op:premiumSet 存高级功能的开关，传要改的那几项 { pro?, aiReception?, textChat? }；
+   * op:welcomeVidSet 存视频的选择和关闭，传要改的那几项 { welcomeVid?, welcomeVidOff? }。
    *
    * 识别成功视频：welcomeVid 是视频 id（S3 上的 UUID），defaultVid 是默认那个（= 固件出厂内置的那段），
    * 没选过时当前选择就是它。List 分页（默认那个排第一，其余按上传顺序），cursor 传上一页的 nextCursor，
    * 每项 { welcomeVid, name, desc, preview, poster }，name / desc 按语言（ja / en / zh-CN / zh-TW），
    * preview / poster 是 1 小时有效的地址；保存后，门铃下次开机联网时自己同步（选默认就回到内置，选别的就下载替换）。
+   * 收费的视频（在扩展市场里买，见 useMarket）没买的账号在 List 里没有。op:welcomeVidShop 是扩展市场的货架：
+   * 不分设备，整个片库都给，每项多带 priceJpy（0 = 免费）和 owned（免费或已买）。
    */
   const getFace3Settings = useCallback(
     (deviceUUID, signal) =>
@@ -86,8 +89,8 @@ const useFace3 = () => {
     []
   );
   const setFace3WelcomeVid = useCallback(
-    (deviceUUID, welcomeVid, signal) =>
-      recordingRequests.current.request('welcomeVidSet', { deviceId: deviceUUID.toUpperCase(), welcomeVid }, signal),
+    (deviceUUID, patch, signal) =>
+      recordingRequests.current.request('welcomeVidSet', { deviceId: deviceUUID.toUpperCase(), ...patch }, signal),
     []
   );
   const listFace3WelcomeVids = useCallback(
@@ -97,6 +100,12 @@ const useFace3 = () => {
         { deviceId: deviceUUID.toUpperCase(), ...(cursor ? { cursor } : {}), limit },
         signal
       ),
+    []
+  );
+
+  const listFace3Shop = useCallback(
+    ({ cursor, limit = 12, signal } = {}) =>
+      recordingRequests.current.request('welcomeVidShop', { ...(cursor ? { cursor } : {}), limit }, signal),
     []
   );
 
@@ -263,6 +272,7 @@ const useFace3 = () => {
     getFace3Settings,
     setFace3Premium,
     listFace3WelcomeVids,
+    listFace3Shop,
     setFace3WelcomeVid,
     wakeFace3Device,
     wakeFace3ForAi,
