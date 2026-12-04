@@ -1,14 +1,15 @@
 import { useContext, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Box, IconButton, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
-import MoreHorizRoundedIcon from '@mui/icons-material/MoreHorizRounded';
+import { Box, ButtonBase, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
+import PaymentsRoundedIcon from '@mui/icons-material/PaymentsRounded';
+import ReceiptLongRoundedIcon from '@mui/icons-material/ReceiptLongRounded';
+import VideoLibraryRoundedIcon from '@mui/icons-material/VideoLibraryRounded';
 import { useTranslation } from 'react-i18next';
-import ActionMenu, { ActionMenuItem } from '@/components/ActionMenu';
 import PageHeader from '@/components/PageHeader';
 import { PATHS } from '@/routes/manifest';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import useMarket from '@/api/useMarket';
-import { ios } from '@/theme/appHomeStyle';
+import { hairline, ios } from '@/theme/appHomeStyle';
 import Face3AnimShelf from './Face3AnimShelf';
 
 /* 商品类型。Shelf 为空的还没开卖，先占位。每类商品的货架自己取目录，购买都走 useMarket */
@@ -18,12 +19,32 @@ const TYPES = [
   { key: 'faceAlgo', Shelf: null },
 ];
 
-/* 右上角菜单里「我的」几页 */
+/* 标题下面一排「我的」几页 */
 const MINE_PAGES = [
-  { key: 'works', path: PATHS.marketWorks },
-  { key: 'orders', path: PATHS.marketOrders },
-  { key: 'earnings', path: PATHS.marketEarnings },
+  { key: 'works', path: PATHS.marketWorks, Icon: VideoLibraryRoundedIcon },
+  { key: 'orders', path: PATHS.marketOrders, Icon: ReceiptLongRoundedIcon },
+  { key: 'earnings', path: PATHS.marketEarnings, Icon: PaymentsRoundedIcon },
 ];
+
+const mineCardSx = {
+  display: 'flex',
+  maxWidth: 480,
+  mb: 2,
+  bgcolor: ios.card,
+  borderRadius: ios.cardRadius,
+  overflow: 'hidden',
+};
+
+const mineTileSx = {
+  flex: 1,
+  minWidth: 0,
+  flexDirection: 'column',
+  gap: '4px',
+  py: '12px',
+  transition: 'background-color 0.2s ease',
+  '&:active': { bgcolor: ios.pressedCard },
+  '&:not(:last-of-type)': { borderRight: hairline },
+};
 
 const segmentedSx = {
   p: '2px',
@@ -55,29 +76,22 @@ export default function Market() {
   const { gMediaType } = useContext(GlobalStateContext);
   const market = useMarket();
   const [type, setType] = useState(TYPES[0].key);
-  const [menuOpen, setMenuOpen] = useState(false);
   const { Shelf } = TYPES.find((entry) => entry.key === type);
 
   return (
     <Box sx={{ minHeight: '100%', bgcolor: ios.background, pb: 4 }}>
-      <PageHeader
-        onBack={() => navigate(-1)}
-        title={t('market.title')}
-        sx={{ bgcolor: ios.background }}
-        action={
-          <IconButton aria-label={t('market.mine.menu')} onClick={() => setMenuOpen(true)} disableRipple>
-            <MoreHorizRoundedIcon sx={{ color: ios.tint }} />
-          </IconButton>
-        }
-      />
-      <ActionMenu open={menuOpen} onClose={() => setMenuOpen(false)}>
-        {MINE_PAGES.map(({ key, path }) => (
-          <ActionMenuItem key={key} onClick={() => navigate(path)}>
-            {t(`market.mine.${key}`)}
-          </ActionMenuItem>
-        ))}
-      </ActionMenu>
+      <PageHeader onBack={() => navigate(-1)} title={t('market.title')} sx={{ bgcolor: ios.background }} />
       <Box sx={{ px: gMediaType.isMobile ? 2 : 4, pt: 1 }}>
+        <Box sx={mineCardSx}>
+          {MINE_PAGES.map(({ key, path, Icon }) => (
+            <ButtonBase key={key} onClick={() => navigate(path)} sx={mineTileSx}>
+              <Icon sx={{ fontSize: 24, color: ios.tint }} />
+              <Typography noWrap sx={{ maxWidth: '100%', px: '4px', fontSize: 13, color: ios.label }}>
+                {t(`market.mine.${key}`)}
+              </Typography>
+            </ButtonBase>
+          ))}
+        </Box>
         <Box sx={{ mb: 2, overflowX: 'auto' }}>
           <ToggleButtonGroup exclusive value={type} onChange={(_, next) => next && setType(next)} sx={segmentedSx}>
             {TYPES.map(({ key }) => (

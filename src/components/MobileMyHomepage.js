@@ -34,6 +34,9 @@ import { URLs } from '@/constants/URLs';
 import { PATHS } from '@/routes/manifest';
 import ActionMenu, { ActionMenuItem } from './ActionMenu';
 
+/* The APP shows the market entry to our own staff only; the browser version shows it to everyone. */
+const MARKET_ENTRY_EMAIL_DOMAINS = ['@candyhouse.co', '@cn.candyhouse.co'];
+
 const appCardSx = { bgcolor: ios.card, borderRadius: ios.cardRadius, overflow: 'hidden' };
 
 const appRowSx = {
@@ -463,6 +466,8 @@ const MobileMyHomepage = () => {
   if (isAppHome) {
     const anonymous = gStripe.customerInfo.isAnonymous;
     const displayName = currentUserInfo.name || currentUserInfo.email;
+    const email = (currentUserInfo.email || '').toLowerCase();
+    const marketEntryVisible = MARKET_ENTRY_EMAIL_DOMAINS.some((domain) => email.endsWith(domain));
     return (
       <Box sx={{ px: '16px', pt: '8px', pb: '16px' }}>
         {/* Fills the first screen so, as before, logout and account deletion only show after scrolling. */}
@@ -559,13 +564,15 @@ const MobileMyHomepage = () => {
                 title={t('access.scheduleList')}
                 onClick={() => handleOpenPage({ targetPath: PATHS.scheduleList })}
               />
-              <AppRow
-                icon={<ExtensionRoundedIcon />}
-                iconBg="#34C759"
-                title={t('market.title')}
-                subtitle={t('market.entryDesc')}
-                onClick={() => handleOpenPage({ targetPath: PATHS.market })}
-              />
+              {marketEntryVisible && (
+                <AppRow
+                  icon={<ExtensionRoundedIcon />}
+                  iconBg="#34C759"
+                  title={t('market.title')}
+                  subtitle={t('market.entryDesc')}
+                  onClick={() => handleOpenPage({ targetPath: PATHS.market })}
+                />
+              )}
             </Box>
           )}
           <Box sx={{ ...appCardSx, mt: '24px' }}>

@@ -54,7 +54,6 @@
       "failed": "Couldn't save the price"
     },
     "mine": {
-      "menu": "My items",
       "works": "My creations",
       "orders": "Purchases",
       "earnings": "Earnings"
