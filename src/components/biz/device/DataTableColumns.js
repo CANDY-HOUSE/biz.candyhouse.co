@@ -10,6 +10,17 @@ import TagAccessAdd from '@/components/biz/TagAccessAdd';
 import { BatteryLevel } from './BatteryLevel';
 import { RoleLabel } from '@/utils/accessLabels';
 import i18n from '@/i18n';
+import { codeCellSx, emptyCellSx } from './tableSkin';
+
+/* 名称那一格：没起名时写「未設定」（淡色），不留空白 */
+const NameCell = ({ value }) =>
+  value ? (
+    <>{`${value}`}</>
+  ) : (
+    <Box component="span" sx={emptyCellSx}>
+      {i18n.t('bizui.common.notSet')}
+    </Box>
+  );
 
 const cardColumns = ({ isMobile, gManageEmployee, _click, ref, listDevices }) => [
   {
@@ -28,7 +39,7 @@ const cardColumns = ({ isMobile, gManageEmployee, _click, ref, listDevices }) =>
             </Typography>
           );
         }
-        return <Typography variant="h5">{`${value}`}</Typography>;
+        return <NameCell value={value} />;
       },
     },
   },
@@ -37,7 +48,7 @@ const cardColumns = ({ isMobile, gManageEmployee, _click, ref, listDevices }) =>
     label: 'ID',
     options: {
       customBodyRender: (value, _tableMeta, _updateValue) => {
-        return <Typography variant="h5">{biz3utils.formatCardID(value)}</Typography>;
+        return <Typography sx={codeCellSx}>{biz3utils.formatCardID(value)}</Typography>;
       },
     },
   },
@@ -75,7 +86,7 @@ const cardColumns = ({ isMobile, gManageEmployee, _click, ref, listDevices }) =>
                   },
                 }}
               >
-                <Typography variant="h5">
+                <Typography variant="h5" sx={{ whiteSpace: 'nowrap' }}>
                   {i18n.t('bizui.common.authDeviceCount', { count: deviceNames?.length ?? 0 })}
                 </Typography>
               </Tooltip>
@@ -539,7 +550,7 @@ const deviceItemCards = ({ gManageDevice, ref }) => [
                   },
                 }}
               >
-                <Typography sx={{ fontSize: '14px !important' }}>
+                <Typography sx={{ fontSize: '14px !important', whiteSpace: 'nowrap' }}>
                   {i18n.t('bizui.common.authDeviceCount', { count: deviceNames?.length ?? 0 })}
                 </Typography>
               </Tooltip>
@@ -634,6 +645,7 @@ const passwordColumns = ({ ref, listDevices }) => [
   {
     name: 'name',
     label: i18n.t('bizui.columns.passcodeName'),
+    options: { customBodyRender: (value) => <NameCell value={value} /> },
   },
 
   {
@@ -641,7 +653,7 @@ const passwordColumns = ({ ref, listDevices }) => [
     label: i18n.t('bizui.columns.passcode'),
     options: {
       customBodyRender: (value, _dataIndex, _rowIndex) => {
-        return <Typography variant="h5">{gUtils.binaryToDecimal(value)}</Typography>;
+        return <Typography sx={codeCellSx}>{gUtils.binaryToDecimal(value)}</Typography>;
       },
     },
   },
@@ -670,7 +682,7 @@ const passwordColumns = ({ ref, listDevices }) => [
                   },
                 }}
               >
-                <Typography sx={{ fontSize: '14px !important' }}>
+                <Typography sx={{ fontSize: '14px !important', whiteSpace: 'nowrap' }}>
                   {i18n.t('bizui.common.authDeviceCount', { count: deviceNames?.length ?? 0 })}
                 </Typography>
               </Tooltip>

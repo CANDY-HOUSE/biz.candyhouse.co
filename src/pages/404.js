@@ -1,46 +1,45 @@
 import * as React from 'react';
-import { Grid2, Card, CardContent, Typography, Button } from '@mui/material';
+import { Box, Button, Typography } from '@mui/material';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { ios } from '@/theme/appHomeStyle';
+import { groupCardSx } from '@/components/SettingsGroup';
+import { capsuleButtonSx } from '@/components/biz/device/tableSkin';
 
+// A page that does not exist, or one the account may not open: one grouped card in the middle of the grouped background.
 const NotFoundPage = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   return (
-    <Grid2
-      container
-      spacing={1}
+    <Box
       sx={{
         display: 'flex',
         justifyContent: 'center',
         alignItems: 'center',
-        height: '100vh',
-        padding: 1,
+        minHeight: '100dvh',
+        p: '16px',
+        bgcolor: ios.background,
       }}
     >
-      <Card sx={{ minWidth: 275 }}>
-        {' '}
-        {/* 控制卡片的最小宽度以更好地控制布局 */}
-        <CardContent
-          sx={{
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center',
-            height: '100%',
-          }}
-        >
-          <Typography>{t('admin.notFound.noPermission')}</Typography>
-          <Button
-            onClick={() => {
-              navigate(`/`);
-            }}
-          >
-            {t('admin.notFound.backHome')}
-          </Button>
-        </CardContent>
-      </Card>
-    </Grid2>
+      <Box
+        sx={{
+          ...groupCardSx,
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          gap: '16px',
+          maxWidth: 360,
+          p: '28px 24px',
+        }}
+      >
+        <Typography sx={{ fontSize: 17, fontWeight: 600, color: ios.label, textAlign: 'center' }}>
+          {t('admin.notFound.noPermission')}
+        </Typography>
+        <Button sx={capsuleButtonSx} onClick={() => navigate('/')}>
+          {t('admin.notFound.backHome')}
+        </Button>
+      </Box>
+    </Box>
   );
 };
 

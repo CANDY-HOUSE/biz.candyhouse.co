@@ -4,7 +4,7 @@ import CheckIcon from '@mui/icons-material/Check';
 import LanguageRoundedIcon from '@mui/icons-material/LanguageRounded';
 import { useTranslation } from 'react-i18next';
 import { chooseLanguage, languages } from '@/i18n';
-import { ios } from '@/theme/appHomeStyle';
+import { ios, pullDownMenuSx } from '@/theme/appHomeStyle';
 
 export default function LanguageMenu() {
   const { t, i18n } = useTranslation();
@@ -33,7 +33,7 @@ export default function LanguageMenu() {
         onClose={() => setAnchor(null)}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
         transformOrigin={{ vertical: 'top', horizontal: 'right' }}
-        slotProps={{ paper: { sx: { minWidth: 180, borderRadius: '12px' } } }}
+        slotProps={{ paper: { sx: { ...pullDownMenuSx, minWidth: 180 } } }}
       >
         {languages.map((language) => (
           <MenuItem

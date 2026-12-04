@@ -1,54 +1,40 @@
 import { useTranslation } from 'react-i18next';
 import React, { useState } from 'react';
-import { Menu, MenuItem, IconButton } from '@mui/material';
-import DeleteIcon from '@mui/icons-material/Delete';
+import { IconButton } from '@mui/material';
+import DeleteIcon from '@mui/icons-material/DeleteOutlineRounded';
+import ActionMenu, { ActionMenuItem } from '@/components/ActionMenu';
+import { ios } from '@/theme/appHomeStyle';
 
+/* 表格一行里的删除：点垃圾桶（不触发这一行的点击），从底部弹出菜单确认 */
 const DeleteMenuButton = ({ onDelete }) => {
   const { t } = useTranslation();
-  const [anchorEl, setAnchorEl] = useState(null);
-  const handleMenuOpen = (event) => {
-    event.stopPropagation();
-    setAnchorEl(event.currentTarget);
-  };
-
-  const handleMenuClose = () => {
-    setAnchorEl(null);
-  };
-
-  const handleDeleteClick = (event) => {
-    event.stopPropagation();
-    onDelete(event);
-    handleMenuClose();
-  };
+  const [open, setOpen] = useState(false);
+  const stop = (event) => event.stopPropagation();
 
   return (
     <>
       <IconButton
-        onClick={handleMenuOpen}
-        onMouseDown={(event) => event.stopPropagation()}
-        onMouseUp={(event) => event.stopPropagation()}
+        aria-label={t('pages.ir.remote.delete')}
+        onClick={(event) => {
+          stop(event);
+          setOpen(true);
+        }}
+        onMouseDown={stop}
+        onMouseUp={stop}
       >
-        <DeleteIcon fontSize="small" sx={{ color: 'error.main' }} />
+        <DeleteIcon fontSize="small" sx={{ color: ios.red }} />
       </IconButton>
-      <Menu
-        elevation={1}
-        anchorOrigin={{
-          vertical: 'bottom',
-          horizontal: 'center',
-        }}
-        transformOrigin={{
-          vertical: 'top',
-          horizontal: 'center',
-        }}
-        MenuListProps={{ disablePadding: true }}
-        id="customized-menu"
-        anchorEl={anchorEl}
-        keepMounted
-        open={Boolean(anchorEl)}
-        onClose={handleMenuClose}
-      >
-        <MenuItem onClick={handleDeleteClick}>{t('pages.ir.remote.delete')}</MenuItem>
-      </Menu>
+      <ActionMenu open={open} onClose={() => setOpen(false)}>
+        <ActionMenuItem
+          danger
+          onClick={(event) => {
+            setOpen(false);
+            onDelete(event);
+          }}
+        >
+          {t('pages.ir.remote.delete')}
+        </ActionMenuItem>
+      </ActionMenu>
     </>
   );
 };

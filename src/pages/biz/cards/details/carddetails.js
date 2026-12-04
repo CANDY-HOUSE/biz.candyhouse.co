@@ -1,7 +1,5 @@
-import BackButton from '@/components/BackButton';
 import { useState, useContext, useEffect, useMemo, useRef } from 'react';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
-import { Box, Card, CardHeader, Typography } from '@mui/material';
 import { CfpDgBindMember } from '@/components/biz/device/CfpDialogBindMember';
 import CheckTable from '@/components/biz/CheckTable';
 import { gConfig } from '@constants/gConfig';
@@ -10,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { biz3utils } from '@/utils/biz3utils';
 import useOperateIoT from '@hooks/useOperateIoT';
 import { Buffer } from 'buffer';
-import CardInfoDisplay from '@/components/biz/device/CardDeviceInfo';
+import CardInfoDisplay, { DetailPage } from '@/components/biz/device/CardDeviceInfo';
 import { registerIotCallback, unregisterIotCallback } from '@hooks/useIotCallbackRegistry';
 import { useSettingsBack, useSettingsSearchParams } from '@/components/settingsSubPage';
 
@@ -18,15 +16,8 @@ export default function CardDetails() {
   const [searchParams] = useSettingsSearchParams();
   const did = searchParams.get('did') || '';
   const { t } = useTranslation(); // i18n
-  const {
-    gManageAuthData,
-    gManageDevice,
-    setCustomModalOpen,
-    gManageEmployee,
-    setModalContent,
-    setSnackbarValue,
-    gMediaType,
-  } = useContext(GlobalStateContext);
+  const { gManageAuthData, gManageDevice, setCustomModalOpen, gManageEmployee, setModalContent, setSnackbarValue } =
+    useContext(GlobalStateContext);
   const back = useSettingsBack();
   const [isBindMember, setIsBindMember] = useState(false);
   const pendingDevicesRef = useRef({ deviceIDs: [], cb: null });
@@ -151,17 +142,8 @@ export default function CardDetails() {
 
   return (
     <>
-      <Card>
-        <CardHeader
-          title={
-            <Box sx={{ display: 'flex', alignItems: 'center' }}>
-              <BackButton onClick={back}></BackButton>
-              <Typography variant="h3">{biz3utils.formatCardID(cards[0]?.cardID)}</Typography>
-            </Box>
-          }
-        />
+      <DetailPage title={biz3utils.formatCardID(cards[0]?.cardID)} onBack={back}>
         <CardInfoDisplay
-          isMobile={gMediaType.isMobile}
           data={cardDetail}
           onEdit={(label, newValue, index, callback) => {
             if (label === wordConfig.touchDeviceName) {
@@ -200,7 +182,7 @@ export default function CardDetails() {
           }}
           onAdd={handleOpenModal}
         />
-      </Card>
+      </DetailPage>
       <CfpDgBindMember
         defaultVal={defaultCardInfo}
         mOpen={isBindMember}

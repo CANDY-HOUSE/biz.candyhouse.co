@@ -63,8 +63,6 @@
       "fetchCardsFailed": "Unable to get card data. Please try again later."
     },
     "history": {
-      "csvDownload": "Download CSV",
-      "excelDownload": "Download Excel",
       "downloading": "Downloading history..."
     },
     "cards": {

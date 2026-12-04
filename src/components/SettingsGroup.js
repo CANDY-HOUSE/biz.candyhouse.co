@@ -66,6 +66,10 @@ export const groupLabelSx = { px: '16px', fontSize: 13, color: ios.secondaryLabe
 
 export const disabledRowSx = { opacity: (theme) => theme.palette.action.disabledOpacity, pointerEvents: 'none' };
 
+// The line a card shows when it has nothing to list ("まだありません"): centred, with room around it.
+// Plain CSS values: a table's theme uses it as well as sx.
+export const emptyNoteSx = { padding: '28px 16px', fontSize: 15, color: ios.secondaryLabel, textAlign: 'center' };
+
 export const groupCardSx = { bgcolor: ios.card, borderRadius: ios.cardRadius, overflow: 'hidden' };
 
 // One card of rows with an optional caption above and note below.

@@ -24,10 +24,13 @@
       "previousPage": "上一页",
       "linkOtherDevices": "与其他认证设备关联",
       "issueKey": "发放钥匙",
-      "csvDownload": "下载 CSV",
-      "excelDownload": "下载 Excel",
       "refresh": "刷新",
-      "noMatch": "没有匹配的结果"
+      "noMatch": "没有匹配的结果",
+      "empty": "暂无数据",
+      "total": "共 {{count}} 条",
+      "selected": "已选择 {{count}} 条",
+      "select": "选择",
+      "done": "完成"
     },
     "columns": {
       "cardName": "卡片名称",

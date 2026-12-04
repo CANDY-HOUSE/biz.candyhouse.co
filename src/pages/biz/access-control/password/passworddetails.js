@@ -1,13 +1,11 @@
-import BackButton from '@/components/BackButton';
 import React, { useCallback, useContext, useMemo, useRef } from 'react';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
-import { Box, Card, CardHeader, Typography } from '@mui/material';
 import CheckTable from '@/components/biz/CheckTable';
 import { wordConfig, wordLabel } from '@constants/wordConfig';
 import { useTranslation } from 'react-i18next';
 import { biz3utils } from '@/utils/biz3utils';
 import useOperateIoT from '@hooks/useOperateIoT';
-import CardInfoDisplay from '@/components/biz/device/CardDeviceInfo';
+import CardInfoDisplay, { DetailGroup, DetailPage, DetailRow } from '@/components/biz/device/CardDeviceInfo';
 import EditableText from '@/components/EditableText';
 import { gConfig } from '@constants/gConfig';
 import { Buffer } from 'buffer';
@@ -21,7 +19,7 @@ export default function PasswordDetails() {
   const [searchParams, setSearchParams] = useSettingsSearchParams();
   const did = searchParams.get('did') || '';
   const uuid = searchParams.get('uuid') || '';
-  const { gManageDevice, setCustomModalOpen, setModalContent, gManageAuthData, setSnackbarValue, gMediaType } =
+  const { gManageDevice, setCustomModalOpen, setModalContent, gManageAuthData, setSnackbarValue } =
     useContext(GlobalStateContext);
   const pendingDevicesRef = useRef({ deviceIDs: [], cb: null });
   const { sendCmd } = useOperateIoT();
@@ -192,31 +190,19 @@ export default function PasswordDetails() {
   };
 
   return (
-    <>
-      <Card>
-        <CardHeader
-          title={
-            <Box sx={{ display: 'flex', alignItems: 'center' }}>
-              <BackButton onClick={back}></BackButton>
-            </Box>
-          }
-        />
-      </Card>
-      <Box sx={{ display: 'flex', flexDirection: 'row', alignItems: 'center', pl: '25px', mt: '0px' }}>
-        <Typography sx={{ fontWeight: 'bold', color: 'title.main', mr: 6 }}>
-          {wordLabel(t, wordConfig.touchPinNumber)}
-        </Typography>
-        <EditableText
-          initialValue={biz3utils.convertHexPairsToDecimal(did)}
-          onSave={(newValue, callback) => {
-            const val = newValue.trim().replace(/\D/g, '');
-            sendChangeCodeToSesameTouchPros(val, callback);
-          }}
-        />
-      </Box>
+    <DetailPage title={wordLabel(t, wordConfig.touchPinNumber)} onBack={back}>
+      <DetailGroup>
+        <DetailRow label={wordLabel(t, wordConfig.touchPinNumber)}>
+          <EditableText
+            initialValue={biz3utils.convertHexPairsToDecimal(did)}
+            onSave={(newValue, callback) => {
+              const val = newValue.trim().replace(/\D/g, '');
+              sendChangeCodeToSesameTouchPros(val, callback);
+            }}
+          />
+        </DetailRow>
+      </DetailGroup>
       <CardInfoDisplay
-        isMobile={gMediaType.isMobile}
-        style={{ mt: 0, pl: '25px' }}
         data={passcodeDetail}
         onEdit={(label, newValue, index, callback) => {
           if (label === wordConfig.touchPinNumber) {
@@ -250,6 +236,6 @@ export default function PasswordDetails() {
         }}
         onAdd={handleOpenModal}
       />
-    </>
+    </DetailPage>
   );
 }

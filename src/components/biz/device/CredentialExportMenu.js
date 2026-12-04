@@ -1,18 +1,16 @@
 import { logOperationFailure } from '@/services/operationFailure';
-import React, { useState } from 'react';
-import { Divider, IconButton, ListSubheader, Menu, MenuItem, Tooltip } from '@mui/material';
-import CloudDownloadIcon from '@mui/icons-material/CloudDownload';
+import React from 'react';
+import ExportMenu from '@/components/ExportMenu';
 import { downloadCredentials } from '@/utils/credentialExport';
 import { useTranslation } from 'react-i18next';
 
 const formats = ['csv', 'excel', 'json'];
+const formatName = (format) => (format === 'excel' ? 'Excel' : format.toUpperCase());
 
 export default function CredentialExportMenu({ data, type, onExportAll, isExporting = false }) {
-  const [anchorEl, setAnchorEl] = useState(null);
   const { t } = useTranslation();
 
-  const handleExport = async (format, all = false) => {
-    setAnchorEl(null);
+  const exportAs = (format, all) => async () => {
     try {
       if (all) {
         await onExportAll(format);
@@ -23,48 +21,13 @@ export default function CredentialExportMenu({ data, type, onExportAll, isExport
       logOperationFailure('CredentialExportMenu.export');
     }
   };
-
-  return (
-    <>
-      <Tooltip title={t('csv.export.tooltip')}>
-        <span>
-          <IconButton
-            aria-label={t('csv.export.tooltip')}
-            aria-haspopup="menu"
-            aria-expanded={Boolean(anchorEl)}
-            disabled={isExporting}
-            onClick={(event) => {
-              event.stopPropagation();
-              setAnchorEl(event.currentTarget);
-            }}
-            onMouseDown={(event) => event.stopPropagation()}
-            onMouseUp={(event) => event.stopPropagation()}
-          >
-            <CloudDownloadIcon fontSize="small" sx={{ color: 'action.active' }} />
-          </IconButton>
-        </span>
-      </Tooltip>
-      <Menu
-        anchorEl={anchorEl}
-        open={Boolean(anchorEl)}
-        onClose={() => setAnchorEl(null)}
-        onClick={(event) => event.stopPropagation()}
-      >
-        {onExportAll && <ListSubheader>{t('csv.export.currentData')}</ListSubheader>}
-        {formats.map((format) => (
-          <MenuItem key={format} disabled={isExporting} onClick={() => handleExport(format)}>
-            {format === 'excel' ? 'Excel' : format.toUpperCase()}
-          </MenuItem>
-        ))}
-        {onExportAll && <Divider />}
-        {onExportAll && <ListSubheader>{t('csv.export.allUsedCards')}</ListSubheader>}
-        {onExportAll &&
-          formats.map((format) => (
-            <MenuItem key={`all-${format}`} disabled={isExporting} onClick={() => handleExport(format, true)}>
-              {format === 'excel' ? 'Excel' : format.toUpperCase()}
-            </MenuItem>
-          ))}
-      </Menu>
-    </>
+  const scopes = onExportAll ? [t('csv.export.currentData'), t('csv.export.allUsedCards')] : [null];
+  const options = scopes.flatMap((scope, all) =>
+    formats.map((format) => ({
+      label: scope ? `${scope} · ${formatName(format)}` : formatName(format),
+      onSelect: exportAs(format, all === 1),
+    }))
   );
+
+  return <ExportMenu options={options} disabled={isExporting} />;
 }

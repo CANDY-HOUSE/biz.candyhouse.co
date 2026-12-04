@@ -19,6 +19,7 @@ import { PATHS } from '@/routes/manifest';
 import { useTranslation } from 'react-i18next';
 import { useSettingsBack, useSettingsLocationState, useSettingsNavigate } from '@/components/settingsSubPage';
 import useSearch from '@/hooks/useSearch';
+import { credentialLabels } from '@/services/peripheralSettings';
 
 export default function VCards() {
   const cfpheaderCardsRef = useRef(null); // 根据刷卡机报告的 录入/验证 状态， 在子组件里 更新UI，
@@ -38,7 +39,6 @@ export default function VCards() {
   } = useContext(GlobalStateContext);
 
   const ref = useRef(null);
-  const { title } = state || '';
   const [recentAddedCards, setRecentAddedCards] = useState([]);
   const { sendCmd } = useOperateIoT();
 
@@ -288,7 +288,7 @@ export default function VCards() {
           isBind={false}
           isBack={true}
           onBack={back}
-          text={title}
+          text={t(`accessCtl.auth.${credentialLabels.card}`)}
           columns={DataTableColumns.cardColumns({
             gManageEmployee: gManageEmployee,
             click: () => {},

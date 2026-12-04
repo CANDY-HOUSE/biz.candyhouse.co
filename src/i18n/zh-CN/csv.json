@@ -63,8 +63,6 @@
       "fetchCardsFailed": "获取卡片数据失败，请稍后重试。"
     },
     "history": {
-      "csvDownload": "下载 CSV",
-      "excelDownload": "下载 Excel",
       "downloading": "正在下载历史记录..."
     },
     "cards": {

@@ -1,8 +1,10 @@
 import React, { forwardRef, useImperativeHandle, useState } from 'react';
 import { Box, IconButton, Typography, Card, CardHeader, CardContent } from '@mui/material';
 import Hider from '@/components/biz/Hider';
-import AddCircleIcon from '@mui/icons-material/AddCircle';
-import CancelRounded from '@mui/icons-material/CancelRounded';
+import AddIcon from '@mui/icons-material/AddRounded';
+import CloseIcon from '@mui/icons-material/CloseRounded';
+import { panelCardSx, panelHeadingSx, panelNoteSx, tableTitleSx } from './device/tableSkin';
+import { toolButtonSx } from '@/theme/appHomeStyle';
 import CSVHandler from './device/CSVHandler';
 import { Cfpupload } from './device/CfpUpload';
 import { gUtils } from '@/utils/gUtils';
@@ -42,7 +44,7 @@ const CfpheaderCards = forwardRef(
     };
 
     return (
-      <Card>
+      <Card elevation={0} sx={panelCardSx}>
         <CardHeader
           title={
             <Box
@@ -52,9 +54,7 @@ const CfpheaderCards = forwardRef(
                 justifyContent: 'space-between',
               }}
             >
-              <Typography variant="h2" sx={{ ml: '9px' }}>
-                {data.title}
-              </Typography>
+              <Typography sx={{ ...tableTitleSx, ml: '9px' }}>{data.title}</Typography>
               <Box sx={{ display: 'flex' }}>
                 {isShowCsv && (
                   <CSVHandler
@@ -70,32 +70,17 @@ const CfpheaderCards = forwardRef(
         />
         <CardContent>
           <Box sx={{ mt: '1px' }}>
-            <Box sx={{ display: 'flex', alignItems: 'center' }}>
-              <Typography variant="h3" sx={{ ml: '9px' }}>
-                {data.h2}
-              </Typography>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <Typography sx={{ ...panelHeadingSx, ml: '9px' }}>{data.h2}</Typography>
 
-              <IconButton
-                onClick={readCardClick}
-                size="small"
-                variant="outlined"
-                sx={{
-                  color: '#28AEB1',
-                }}
-              >
-                {!readCardContent ? (
-                  <AddCircleIcon style={{ color: '#28AEB1' }} />
-                ) : (
-                  <CancelRounded style={{ color: '#28AEB1' }} />
-                )}
+              <IconButton onClick={readCardClick} sx={toolButtonSx}>
+                {!readCardContent ? <AddIcon /> : <CloseIcon />}
               </IconButton>
             </Box>
             <Hider show={!readCardContent} sx={{ marginTop: '20px' }}>
               {/* 按取得按鈕前的顯示 */}
               <Box>
-                <Typography variant="h4" sx={{ ml: '9px', mt: '10px', color: '#9B9B9B' }}>
-                  {data.b2t}
-                </Typography>
+                <Typography sx={{ ...panelNoteSx, ml: '9px', mt: '10px' }}>{data.b2t}</Typography>
               </Box>
 
               <Box

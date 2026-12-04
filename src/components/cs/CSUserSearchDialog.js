@@ -1,19 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import ClearIcon from '@mui/icons-material/Clear';
 import LoadingButton from '@mui/lab/LoadingButton';
-import {
-  Box,
-  Divider,
-  IconButton,
-  InputAdornment,
-  Link,
-  List,
-  ListItem,
-  Menu,
-  MenuItem,
-  TextField,
-  Typography,
-} from '@mui/material';
+import { Box, Divider, IconButton, InputAdornment, Link, List, ListItem, TextField, Typography } from '@mui/material';
+import ActionMenu, { ActionMenuItem } from '@/components/ActionMenu';
 import { useTranslation } from 'react-i18next';
 import { gUtils } from '@/utils/gUtils';
 
@@ -342,30 +331,11 @@ const CSUserSearchDialog = ({ open, gManageEmployee, setSnackbarValue }) => {
         </Typography>
       </Box>
 
-      <Menu
-        anchorEl={emailMenuAnchor}
-        open={Boolean(emailMenuAnchor)}
-        onClose={handleCloseEmailMenu}
-        MenuListProps={{ sx: { py: 0 } }}
-        PaperProps={{ sx: { py: 0 } }}
-      >
-        <MenuItem
-          onClick={handleCopyAndConfirm}
-          disabled={confirming}
-          sx={{
-            bgcolor: 'primary.main',
-            color: 'white',
-            '&:hover': {
-              bgcolor: 'primary.dark',
-            },
-            '&.Mui-disabled': {
-              color: 'rgba(255, 255, 255, 0.7)',
-            },
-          }}
-        >
+      <ActionMenu open={Boolean(emailMenuAnchor)} onClose={handleCloseEmailMenu}>
+        <ActionMenuItem busy={confirming} onClick={handleCopyAndConfirm}>
           {t('cs.userSearch.autoLogin')}
-        </MenuItem>
-      </Menu>
+        </ActionMenuItem>
+      </ActionMenu>
     </Box>
   );
 };

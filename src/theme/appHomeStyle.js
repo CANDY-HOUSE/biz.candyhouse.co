@@ -70,6 +70,28 @@ export const circleButtonSx = {
   '&.Mui-disabled': { bgcolor: ios.elevated, color: ios.tertiaryLabel },
 };
 
+// A toolbar action (a table's "+", export, delete): the same raised circle, one size down so a row of them fits.
+export const toolButtonSx = {
+  ...circleButtonSx,
+  width: 32,
+  height: 32,
+  '& .MuiSvgIcon-root': { fontSize: 19 },
+};
+
+// The one pull-down menu: a small menu that drops from the control it belongs to (account switcher, language,
+// a table's rows-per-page). Plain CSS values so it works both as sx and inside a theme's styleOverrides.
+// Choosing what to do with an item, or confirming a delete, is not this: that is the bottom ActionMenu.
+export const pullDownMenuSx = {
+  marginTop: '6px',
+  borderRadius: '14px',
+  backgroundImage: 'none',
+  boxShadow: '0 12px 40px rgba(0,0,0,0.14), 0 0 0 0.5px rgba(0,0,0,0.06)',
+  '& .MuiList-root': { paddingTop: '6px', paddingBottom: '6px' },
+  '& .MuiMenuItem-root': { margin: '0 6px', minHeight: 40, borderRadius: '8px', fontSize: 15, color: ios.label },
+  '& .MuiMenuItem-root:hover': { backgroundColor: ios.pressed },
+  '& .MuiDivider-root': { margin: '6px 16px', borderColor: ios.separator },
+};
+
 export const appSectionLabelSx = {
   pl: '32px',
   pr: '16px',

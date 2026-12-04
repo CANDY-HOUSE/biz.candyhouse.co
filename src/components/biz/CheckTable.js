@@ -1,8 +1,8 @@
 import { useTranslation } from 'react-i18next';
-import theme from '@/theme/theme';
 import React, { useMemo, useState } from 'react';
 import MUIDataTable from 'mui-datatables';
-import { createTheme, ThemeProvider, useTheme } from '@mui/material/styles';
+import { ThemeProvider, useTheme } from '@mui/material/styles';
+import { capsuleButtonSx, tableTheme, tableTitleSx } from '@/components/biz/device/tableSkin';
 import { Button, Box, Typography } from '@mui/material';
 import { Wifi } from '@mui/icons-material';
 import { LoadingButton } from '@mui/lab';
@@ -32,116 +32,34 @@ const CheckTable = ({
 
   const outerTheme = useTheme();
 
+  // 外观在 tableSkin.js；这里只加这张表自己的：选中的行不变色（看勾选），手机上收紧间距
   const getMuiTheme = () =>
-    createTheme({
-      palette: {
-        mode: outerTheme.palette.mode,
-        background: outerTheme.palette.background,
-        text: outerTheme.palette.text,
-        divider: outerTheme.palette.divider,
-        primary: {
-          main: '#28aeb1',
-        },
-        info: outerTheme.palette.info,
-        error: {
-          light: '#db807c',
-          main: '#CC4A44',
+    tableTheme(outerTheme, {
+      MUIDataTableBodyRow: {
+        styleOverrides: {
+          root: { '&.Mui-selected, &.Mui-selected:hover': { backgroundColor: 'transparent !important' } },
         },
       },
-      typography: {
-        fontFamily: "'Noto Sans JP', sans-serif",
-        h2: {
-          fontSize: '22px',
-          fontWeight: 'bold',
-        },
-        h4: {
-          fontSize: '16px',
-        },
-        h5: {
-          fontSize: '14px',
-        },
-        button: {
-          textTransform: 'none',
-        },
-      },
-      components: {
-        MuiCircularProgress: theme.components.MuiCircularProgress,
-        MuiTypography: {
-          styleOverrides: {
-            root: {
-              letterSpacing: '0.02rem',
-            },
-          },
-        },
-        MUIDataTableBodyRow: {
-          styleOverrides: {
-            root: {
-              '&.Mui-selected': {
-                backgroundColor: 'transparent !important',
-                '&:hover': {
-                  backgroundColor: 'transparent !important',
-                },
-              },
-            },
-          },
-        },
-        MuiTableCell: {
-          styleOverrides: {
-            root: {
-              borderBottom: 'none',
-              ...(isMobile && {
-                padding: '0px',
-                fontSize: '0.8rem',
-                maxWidth: '280px',
-                wordWrap: 'break-word',
-                wordBreak: 'break-all',
-                whiteSpace: 'normal',
-              }),
-            },
-          },
-        },
-        MUIDataTableSelectCell: {
-          styleOverrides: {
-            root: {
-              ...(isMobile && {
-                paddingLeft: 0,
-                paddingRight: 0,
-              }),
-            },
-          },
-        },
-        MUIDataTablePagination: {
-          styleOverrides: {
-            root: {
-              '& .MuiTablePagination-toolbar': {
-                padding: '0px',
-              },
-              '& .css-1k4xkk7-MuiTableCell-root': {
-                padding: '0px',
-              },
-            },
-            tableCellContainer: {
-              padding: '0px',
-            },
-          },
-        },
-        MUIDataTableToolbar: {
-          styleOverrides: {
-            root: {
-              ...(isMobile && {
-                paddingLeft: 0,
-                paddingRight: 0,
-              }),
-            },
-          },
-        },
-      },
-      MUIDataTableBodyCell: {
+      MuiTableCell: {
         styleOverrides: {
           root: {
-            // backgroundColor: 'yellow',
+            height: 48,
+            ...(isMobile && {
+              padding: '0px',
+              fontSize: '0.8rem',
+              maxWidth: '280px',
+              wordWrap: 'break-word',
+              wordBreak: 'break-all',
+              whiteSpace: 'normal',
+            }),
           },
         },
+      },
+      MUIDataTableSelectCell: {
+        styleOverrides: { root: { ...(isMobile && { paddingLeft: 0, paddingRight: 0 }) } },
+      },
+      MUIDataTableToolbar: {
+        styleOverrides: { root: { paddingLeft: 0, paddingRight: 0 } },
       },
     });
 
@@ -175,7 +93,7 @@ const CheckTable = ({
     <Box>
       <ThemeProvider theme={getMuiTheme()}>
         <MUIDataTable
-          title={<Typography variant="h2">{titleKey ? t(titleKey) : title}</Typography>}
+          title={<Typography sx={tableTitleSx}>{titleKey ? t(titleKey) : title}</Typography>}
           columns={customColumns.length > 0 ? customColumns : deviceColumns}
           data={ndata}
           options={{
@@ -262,6 +180,7 @@ const CheckTable = ({
               disableElevation
               size="small"
               variant="outlined"
+              sx={capsuleButtonSx}
               onClick={() => {
                 setLoading(true);
                 handleCheck(selected, (_res) => {
@@ -277,6 +196,7 @@ const CheckTable = ({
               disableElevation
               size="small"
               variant="outlined"
+              sx={capsuleButtonSx}
               onClick={() => {
                 handleCheck(selected);
               }}

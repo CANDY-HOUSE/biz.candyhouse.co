@@ -24,10 +24,13 @@
       "previousPage": "上一頁",
       "linkOtherDevices": "與其他認證裝置連結",
       "issueKey": "發放鑰匙",
-      "csvDownload": "下載 CSV",
-      "excelDownload": "下載 Excel",
       "refresh": "重新整理",
-      "noMatch": "沒有符合的結果"
+      "noMatch": "沒有符合的結果",
+      "empty": "尚無資料",
+      "total": "共 {{count}} 筆",
+      "selected": "已選取 {{count}} 筆",
+      "select": "選取",
+      "done": "完成"
     },
     "columns": {
       "cardName": "卡片名稱",

@@ -3,6 +3,7 @@ import React from 'react';
 import { gUtils } from '@/utils/gUtils';
 import { gConfig } from '@constants/gConfig';
 import { useTranslation } from 'react-i18next';
+import { hoverSx, ios } from '@/theme/appHomeStyle';
 
 const CfpContentCount = ({ count, onClick, name, isShow = true }) => {
   return (
@@ -11,38 +12,30 @@ const CfpContentCount = ({ count, onClick, name, isShow = true }) => {
         <Box
           sx={{
             width: '100%',
-            borderRadius: '6px',
-            backgroundColor: 'secondary.light',
-            padding: '10px',
+            minWidth: 0,
+            borderRadius: ios.cardRadius,
+            bgcolor: ios.background,
+            p: '14px 16px',
             flexDirection: 'column',
             display: 'flex',
             alignItems: 'baseline',
             cursor: 'pointer',
-            '&:hover': {
-              opacity: '0.6',
-            },
+            transition: `transform 0.2s ${ios.spring}`,
+            ...hoverSx({ bgcolor: ios.pressedCard }),
+            '&:active': { transform: 'scale(0.97)' },
           }}
           onClick={onClick}
         >
-          <Typography
-            sx={{
-              fontFamily: "'Noto Sans JP', sans-serif",
-              fontSize: '16px',
-              fontWeight: 400,
-              lineHeight: '27.24px',
-              letterSpacing: '0.06em',
-            }}
-          >
-            {name}
-          </Typography>
+          <Typography sx={{ fontSize: 15, lineHeight: '22px', color: ios.secondaryLabel }}>{name}</Typography>
 
           <Box sx={{ display: 'flex' }}>
             <Typography
               sx={{
-                fontFamily: "'Noto Sans JP', sans-serif",
-                fontSize: typeof count === 'string' ? '20px' : '60px',
-                fontWeight: 700,
-                letterSpacing: '0.06em',
+                fontSize: typeof count === 'string' ? 20 : 44,
+                lineHeight: '52px',
+                fontWeight: 600,
+                color: ios.label,
+                fontVariantNumeric: 'tabular-nums',
               }}
             >
               {count}
@@ -58,19 +51,11 @@ export default function CfpContent({ cc, pc, fc, faceCount, palmCount, call, mod
   return (
     <>
       <Box sx={{ p: 2 }}>
-        <Typography
-          sx={{
-            fontFamily: "'Noto Sans JP', sans-serif",
-            fontSize: '16px',
-            fontWeight: 600,
-            lineHeight: '31px',
-            letterSpacing: '0.06em',
-          }}
-        >
+        <Typography sx={{ fontSize: 17, fontWeight: 600, lineHeight: '31px', color: ios.label }}>
           {t('deviceDetail.credentials')}
         </Typography>
 
-        <Stack direction={isMobile ? 'column' : 'row'} spacing={2} sx={{ p: '18px 18px 18px 0' }}>
+        <Stack direction={isMobile ? 'column' : 'row'} spacing={1.5} sx={{ pt: '10px' }}>
           <CfpContentCount
             count={cc}
             name={t('accessCtl.auth.card')}

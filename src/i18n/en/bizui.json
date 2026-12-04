@@ -24,10 +24,13 @@
       "previousPage": "Previous page",
       "linkOtherDevices": "Link with other access readers",
       "issueKey": "Share keys",
-      "csvDownload": "Download CSV",
-      "excelDownload": "Download Excel",
       "refresh": "Refresh",
-      "noMatch": "No matching results"
+      "noMatch": "No matching results",
+      "empty": "Nothing here yet",
+      "total": "{{count}} items",
+      "selected": "{{count}} selected",
+      "select": "Select",
+      "done": "Done"
     },
     "columns": {
       "cardName": "Card name",

@@ -63,8 +63,6 @@
       "fetchCardsFailed": "カードデータの取得に失敗しました。時間をおいて再度お試しください。"
     },
     "history": {
-      "csvDownload": "CSVダウンロード",
-      "excelDownload": "Excelダウンロード",
       "downloading": "履歴データをダウンロード中..."
     },
     "cards": {

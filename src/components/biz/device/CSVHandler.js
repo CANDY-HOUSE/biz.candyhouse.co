@@ -10,6 +10,7 @@ import { gUtils } from '@/utils/gUtils';
 import * as XLSX from 'xlsx';
 import DescriptionIcon from '@mui/icons-material/Description';
 import { LoadingButton } from '@mui/lab';
+import { capsuleButtonSx } from './tableSkin';
 import { useTranslation } from 'react-i18next';
 
 // 卡片管理頁的CSV登錄功能
@@ -175,6 +176,7 @@ export const CSVbutton = ({ hint, setData, isShowFileClick, loading }) => {
       loading={loading}
       size="small"
       variant="outlined"
+      sx={capsuleButtonSx}
       startIcon={<FileUploadIcon />}
       onClick={(e) => {
         e.preventDefault();

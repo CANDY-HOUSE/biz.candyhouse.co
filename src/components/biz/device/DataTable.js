@@ -1,22 +1,36 @@
-import theme from '@/theme/theme';
 import BackButton from '@/components/BackButton';
-import { createTheme, ThemeProvider, useTheme } from '@mui/material/styles';
+import { ThemeProvider, useTheme } from '@mui/material/styles';
+import { deepmerge } from '@mui/utils';
 import MUIDataTable from 'mui-datatables';
-import AddCircleIcon from '@mui/icons-material/AddCircle';
-import LinkIcon from '@mui/icons-material/Link';
-import CloudDownloadIcon from '@mui/icons-material/CloudDownload';
-import DeleteIcon from '@mui/icons-material/Delete';
+import AddIcon from '@mui/icons-material/AddRounded';
+import LinkIcon from '@mui/icons-material/LinkRounded';
+import DeleteIcon from '@mui/icons-material/DeleteOutlineRounded';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { gUtils } from '@/utils/gUtils';
-import KeyIcon from '@mui/icons-material/Key';
-import SimCardDownloadIcon from '@mui/icons-material/SimCardDownload';
-import RefreshOutlinedIcon from '@mui/icons-material/RefreshOutlined';
+import KeyIcon from '@mui/icons-material/VpnKeyOutlined';
+import RefreshIcon from '@mui/icons-material/RefreshRounded';
 import { DataSearch } from './DataSearch';
 import TablePagination from '@mui/material/TablePagination';
-import { Box, Stack, IconButton, Menu, MenuItem, Tooltip, Typography } from '@mui/material';
+import { Box, Button, Stack, IconButton, Tooltip, Typography } from '@mui/material';
+import ActionMenu, { ActionMenuItem } from '@/components/ActionMenu';
 import CredentialExportMenu from './CredentialExportMenu';
+import ExportMenu from '@/components/ExportMenu';
 import { useTranslation } from 'react-i18next';
-import { ios } from '@/theme/appHomeStyle';
+import {
+  dangerToolSx,
+  disclosureRows,
+  narrow,
+  tableCaptionSx,
+  tableGroundSx,
+  tableInsetSx,
+  tableNoteSx,
+  tableTheme,
+  tableTitleSx,
+  textToolSx,
+  toolbarNoteSx,
+  toolbarSx,
+} from './tableSkin';
+import { toolButtonSx } from '@/theme/appHomeStyle';
 
 const CustomPagination = ({
   hasNext,
@@ -27,30 +41,9 @@ const CustomPagination = ({
   onChangeRowsPerPage,
   rowsPerPageOptions,
   showCount = false,
-  inTableFooter = false,
 }) => {
   const { t } = useTranslation();
   const isDisable = showCount ? (page + 1) * rowsPerPage >= count : !hasNext;
-
-  if (inTableFooter) {
-    return (
-      <td colSpan={1000} style={{ padding: 0, border: 'none' }}>
-        <TablePagination
-          component="div"
-          count={count}
-          page={page}
-          rowsPerPage={rowsPerPage}
-          rowsPerPageOptions={rowsPerPageOptions || [50]}
-          onPageChange={(_, newPage) => onChangePage(newPage)}
-          onRowsPerPageChange={(event) => onChangeRowsPerPage(parseInt(event.target.value, 10))}
-          nextIconButtonProps={{ disabled: isDisable }}
-          backIconButtonProps={{ disabled: page === 0 }}
-          labelRowsPerPage={t('bizui.table.rowsPerPage')}
-          labelDisplayedRows={({ from, to, count }) => `${from}-${to}${showCount ? '/' + count : ''}`}
-        />
-      </td>
-    );
-  }
 
   return (
     <TablePagination
@@ -99,13 +92,21 @@ export default function DataTable({
   refreshTb = 0x23,
   callSelects,
   callRefresh,
+  caption = null,
+  below = null,
   rowHeight = 'default',
   onPageConfChange = null,
   hasNext = false,
 }) {
   const { t } = useTranslation();
-  const [anchorEl, setAnchorEl] = useState(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const [selectedRows, setSelectedRows] = useState([]);
+  // 多选：平时不显示勾选圈，行是干净的；点「選択」才出现勾选圈和删除，点「完了」收起并清掉已选的
+  // 能多选、并且选了有事可做（删除、发钥匙、连携，或页面自己要用选中的行）才有「選択」
+  const canSelect = selectableRows !== 'none' && Boolean(isDel || isKey || isBind || callSelects);
+  const [selecting, setSelecting] = useState(false);
+  // 正在搜索吗：没有行时，搜索中说「検索結果は０件です」，没在搜索说「まだありません」
+  const [searching, setSearching] = useState(false);
   const [key, setKey] = useState(undefined);
   const [globalSelectedIndices, setGlobalSelectedIndices] = useState(new Set());
   const defaultPageConf = {
@@ -124,7 +125,7 @@ export default function DataTable({
   const getRowHeight = () => {
     const presetHeights = {
       small: 20,
-      default: 50,
+      default: 52,
       large: 70,
     };
     if (typeof rowHeight === 'string' && rowHeight in presetHeights) {
@@ -135,15 +136,6 @@ export default function DataTable({
       return numericHeight;
     }
     return presetHeights.default;
-  };
-
-  const handleMenuOpen = async (event, type) => {
-    if (type === 'mobile') {
-      await handleDeleteClick(event);
-      setAnchorEl(null);
-      return;
-    }
-    setAnchorEl(event.currentTarget);
   };
 
   useEffect(() => {
@@ -159,83 +151,25 @@ export default function DataTable({
   }, [selectedRows]);
 
   useEffect(() => {
-    setAnchorEl(null);
+    setDeleteOpen(false);
     setGlobalSelectedIndices(new Set());
     setKey(refreshTb);
     setPageConf({ ...defaultPageConf });
   }, [refreshTb]);
 
-  const handleDeleteClick = async (event) => {
-    setAnchorEl(event.currentTarget);
-    if (selectedRows.length > 0) {
-      try {
-        console.log('当前选择selectedRows', selectedRows, callDelData);
-
-        if (callDelData) callDelData(selectedRows);
-      } catch (error) {
-        // エラーハンドリング
-        console.error(error);
-      }
-    }
-  };
-
-  const handleDeleteClose = () => {
-    setAnchorEl(null);
+  // 删除选中的行：先从底部弹出菜单确认
+  const confirmDelete = () => {
+    setDeleteOpen(false);
+    if (selectedRows.length > 0 && callDelData) callDelData(selectedRows);
   };
 
   const outerTheme = useTheme();
 
-  const getMuiTheme = (_len) =>
-    createTheme({
-      palette: {
-        mode: outerTheme.palette.mode,
-        background: outerTheme.palette.background,
-        text: outerTheme.palette.text,
-        divider: outerTheme.palette.divider,
-        primary: {
-          main: '#28aeb1',
-        },
-        info: outerTheme.palette.info,
-        error: {
-          light: '#db807c',
-          main: '#CC4A44',
-        },
-      },
-      typography: {
-        fontFamily: "'Noto Sans JP', sans-serif",
-        h2: {
-          fontSize: '22px',
-          fontWeight: 'bold',
-        },
-        h4: {
-          fontSize: '16px',
-        },
-        h5: {
-          fontSize: '14px',
-        },
-        button: {
-          textTransform: 'none',
-        },
-      },
-      components: {
-        MuiCircularProgress: theme.components.MuiCircularProgress,
-        MuiCheckbox: {
-          styleOverrides: {
-            root: {
-              color: '#BDBDBD',
-              '& .MuiSvgIcon-root': {
-                fontSize: 25, // 使图标更小，线条看起来更细
-              },
-            },
-          },
-        },
-        MuiTypography: {
-          styleOverrides: {
-            root: {
-              letterSpacing: '0.02rem',
-            },
-          },
-        },
+  // 外观在 tableSkin.js；这里只加这张表自己的：工具栏可隐藏、行高可调
+  const getMuiTheme = () =>
+    tableTheme(
+      outerTheme,
+      deepmerge(callRowClick && !selecting ? disclosureRows : {}, {
         MUIDataTableToolbar: {
           styleOverrides: {
             root: {
@@ -243,8 +177,7 @@ export default function DataTable({
               height: isHideToolBar ? '0px' : 'auto',
               display: isHideToolBar ? 'none' : 'block',
               marginBottom: adjustToolBar ? '-30px' : '0px',
-              padding: '0 10px', // 在这里调整 padding
-              paddingRight: '0px',
+              padding: 0,
             },
           },
         },
@@ -253,25 +186,8 @@ export default function DataTable({
             root: {
               height: `${getRowHeight()}px`,
               maxHeight: `${getRowHeight()}px`,
-              border: 'none',
-              '&:first-of-type': {
-                borderTopLeftRadius: '6px',
-                borderBottomLeftRadius: '6px',
-              },
-              '&:last-of-type': {
-                borderTopRightRadius: '6px !important',
-                borderBottomRightRadius: '6px !important',
-              },
-              padding: '0px 16px',
-            },
-          },
-        },
-        MuiTableRow: {
-          styleOverrides: {
-            root: {
-              '&:hover': {
-                cursor: 'pointer',
-              },
+              // 窄屏上一行摊开成几对「列名 / 值」，高度跟着内容走
+              [narrow]: { height: 'auto', maxHeight: 'none' },
             },
           },
         },
@@ -280,22 +196,14 @@ export default function DataTable({
             root: {
               height: `${getRowHeight()}px !important`,
               maxHeight: `${getRowHeight()}px !important`,
-              border: 'none',
               overflow: 'hidden', // 防止内容溢出
+              cursor: callRowClick || selecting ? 'pointer' : 'default',
+              [narrow]: { height: 'auto !important', maxHeight: 'none !important' },
             },
           },
         },
-        MUIDataTableBodyCell: {
-          styleOverrides: {
-            stackedCommon: {
-              '@media (max-width: 899.95px)': {
-                fontSize: '12px !important',
-              },
-            },
-          },
-        },
-      },
-    });
+      })
+    );
 
   const currentPageData = useMemo(() => {
     const startIndex = pageConf.page * pageConf.rowsPerPage;
@@ -326,35 +234,27 @@ export default function DataTable({
 
   const onChangeRowsPerPage = useCallback();
 
+  // 翻页：只有一页时不显示（按不动的箭头是噪音），改在卡片下面写一行「N 件」。
+  // 向服务器一页页取的表（onPageConfChange）不知道总数，翻页一直显示。
+  const singlePage = onPageConfChange === null && sortableData.length <= pageConf.rowsPerPage;
+  const showPager = isShowFooter && !singlePage;
+
   return (
-    <Stack
-      sx={{
-        p: '16px',
-        marginTop: adjustToolBar ? '20px' : '0px',
-      }}
-    >
-      <ThemeProvider theme={getMuiTheme(data.length)}>
-        <MUIDataTable
-          ref={ref}
-          key={key ?? 0x888}
-          data={currentPageData}
-          title={
-            <Box>
-              <Box
-                sx={{
-                  display: 'flex',
-                  alignItems: 'flex-start',
-                  flexDirection: 'column',
-                  mb: 1,
-                }}
-              >
+    <Stack sx={{ ...tableGroundSx, ...(adjustToolBar && { mt: '20px' }), ...(below && { pb: 0 }) }}>
+      <ThemeProvider theme={getMuiTheme()}>
+        <Box sx={tableInsetSx}>
+          <MUIDataTable
+            ref={ref}
+            key={key ?? 0x888}
+            data={currentPageData}
+            title={
+              <Box>
                 <Box
                   sx={{
                     display: 'flex',
-                    alignItems: 'center',
-                    flexDirection: 'row',
-                    justifyContent: text ? 'space-between' : 'flex-start',
-                    width: '100%',
+                    alignItems: 'flex-start',
+                    flexDirection: 'column',
+                    mb: 1,
                   }}
                 >
                   <Box
@@ -362,277 +262,263 @@ export default function DataTable({
                       display: 'flex',
                       alignItems: 'center',
                       flexDirection: 'row',
+                      justifyContent: text ? 'space-between' : 'flex-start',
+                      width: '100%',
                     }}
                   >
-                    {isBack && (
-                      <BackButton
-                        size="small"
-                        onClick={onBack || (() => window.history.back())}
-                        sx={{ color: 'text.primary' }}
-                      ></BackButton>
-                    )}
+                    <Box
+                      sx={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        flexDirection: 'row',
+                      }}
+                    >
+                      {isBack && (
+                        <BackButton
+                          size="small"
+                          onClick={onBack || (() => window.history.back())}
+                          sx={{ color: 'text.primary' }}
+                        ></BackButton>
+                      )}
 
-                    {text && (
-                      <Typography variant="h2" sx={{ fontWeight: 'bold' }}>
-                        {text}
-                      </Typography>
+                      {text && <Typography sx={tableTitleSx}>{text}</Typography>}
+                    </Box>
+                  </Box>
+                  {/* 搜索框是列表的第一行，占满宽度（与卡片式列表同一个位置） */}
+                  {callSearch && (
+                    <Box sx={{ width: '100%', mt: 1 }}>
+                      <DataSearch
+                        callSearch={(text) => {
+                          setSearching(Boolean(text));
+                          callSearch(text);
+                        }}
+                        placeholder={searchPlaceholder}
+                      />
+                    </Box>
+                  )}
+                </Box>
+
+                <Box
+                  sx={{
+                    display:
+                      callAdd || isBind || isKey || isCsv || isDel || callSearch || isShowFooter || toolbarActions
+                        ? 'flex'
+                        : 'none',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    minHeight: 44,
+                  }}
+                >
+                  {isBind || callAdd || isKey || isCsv || isDel || callSearch || toolbarActions ? (
+                    <Box sx={toolbarSx}>
+                      {callAdd && (
+                        <IconButton
+                          sx={toolButtonSx}
+                          onClick={() => {
+                            if (callAdd) callAdd();
+                          }}
+                        >
+                          <AddIcon />
+                        </IconButton>
+                      )}
+                      {/* 对选中的行做的事（连携、发钥匙、删除）只在多选时出现 */}
+                      {isBind && selecting && (
+                        <Tooltip title={t('bizui.table.linkOtherDevices')}>
+                          <IconButton
+                            sx={toolButtonSx}
+                            onClick={() => {
+                              if (callBind) callBind();
+                            }}
+                          >
+                            <LinkIcon />
+                          </IconButton>
+                        </Tooltip>
+                      )}
+                      {isKey && selecting && (
+                        <Tooltip title={t('bizui.table.issueKey')}>
+                          <IconButton
+                            sx={toolButtonSx}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              if (btnCallKey) btnCallKey(selectedRows);
+                            }}
+                            onMouseDown={(event) => event.stopPropagation()}
+                            onMouseUp={(event) => event.stopPropagation()}
+                          >
+                            <KeyIcon />
+                          </IconButton>
+                        </Tooltip>
+                      )}
+                      {isCsv && credentialExport && <CredentialExportMenu data={sortableData} {...credentialExport} />}
+                      {isCsv && !credentialExport && (
+                        <ExportMenu
+                          options={['CSV', 'Excel'].map((label) => ({
+                            label,
+                            onSelect: () =>
+                              onCsvClick
+                                ? onCsvClick(label === 'CSV')
+                                : gUtils.csvUtils.downloadLists(sortableData, label === 'CSV'),
+                          }))}
+                        />
+                      )}
+                      {toolbarActions}
+                      {isDel && selecting && (
+                        <Tooltip title={t('bizui.common.delete')}>
+                          <span>
+                            <IconButton
+                              sx={{ ...toolButtonSx, ...(selectedRows.length > 0 && dangerToolSx) }}
+                              disabled={selectedRows.length === 0}
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                setDeleteOpen(true);
+                              }}
+                              onMouseDown={(event) => event.stopPropagation()}
+                              onMouseUp={(event) => event.stopPropagation()}
+                            >
+                              <DeleteIcon />
+                            </IconButton>
+                          </span>
+                        </Tooltip>
+                      )}
+                      {selecting && selectedRows.length > 0 && (
+                        <Typography sx={toolbarNoteSx}>
+                          {t('bizui.table.selected', { count: selectedRows.length })}
+                        </Typography>
+                      )}
+                      {callRefresh && (
+                        <Tooltip title={t('bizui.table.refresh')}>
+                          <IconButton sx={toolButtonSx} onClick={callRefresh}>
+                            <RefreshIcon />
+                          </IconButton>
+                        </Tooltip>
+                      )}
+                    </Box>
+                  ) : (
+                    <Box />
+                  )}
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    {showPager && (
+                      <CustomPagination
+                        hasNext={hasNext}
+                        count={sortableData.length}
+                        showCount={onPageConfChange === null}
+                        page={pageConf.page}
+                        rowsPerPage={pageConf.rowsPerPage}
+                        rowsPerPageOptions={rowsPerPageOptions || [pageConf.rowsPerPage]}
+                        onChangePage={onChangePage}
+                        onChangeRowsPerPage={onChangeRowsPerPage}
+                      />
+                    )}
+                    {canSelect && (selecting || sortableData.length > 0) && (
+                      <Button
+                        disableRipple
+                        sx={textToolSx}
+                        onClick={() => {
+                          setSelecting(!selecting);
+                          setGlobalSelectedIndices(new Set());
+                          setDeleteOpen(false);
+                        }}
+                      >
+                        {t(selecting ? 'bizui.table.done' : 'bizui.table.select')}
+                      </Button>
                     )}
                   </Box>
                 </Box>
-                {/* 搜索框是列表的第一行，占满宽度（与卡片式列表同一个位置） */}
-                {callSearch && (
-                  <Box sx={{ width: '100%', mt: 1 }}>
-                    <DataSearch callSearch={callSearch} placeholder={searchPlaceholder} />
-                  </Box>
-                )}
+                {caption && <Typography sx={tableCaptionSx}>{caption}</Typography>}
               </Box>
-
-              <Box
-                sx={{
-                  display:
-                    callAdd || isBind || isKey || isCsv || isDel || callSearch || isShowFooter || toolbarActions
-                      ? 'flex'
-                      : 'none',
-                  justifyContent: 'space-between',
-                }}
-              >
-                {isBind || callAdd || isKey || isCsv || isDel || callSearch || toolbarActions ? (
-                  <Box
-                    sx={{
-                      display: 'flex',
-                      marginLeft: '2px',
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                    }}
-                  >
-                    {callAdd && (
-                      <IconButton
-                        onClick={() => {
-                          if (callAdd) callAdd();
-                        }}
-                      >
-                        <AddCircleIcon fontSize="small" style={{ color: ios.secondaryLabel }} />
-                      </IconButton>
-                    )}
-                    {isBind && (
-                      <Tooltip title={t('bizui.table.linkOtherDevices')}>
-                        <IconButton
-                          onClick={() => {
-                            if (callBind) callBind();
-                          }}
-                        >
-                          <LinkIcon fontSize="small" sx={{ color: 'action.active' }} />
-                        </IconButton>
-                      </Tooltip>
-                    )}
-                    {isKey && (
-                      <Tooltip title={t('bizui.table.issueKey')}>
-                        <IconButton
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            if (btnCallKey) btnCallKey(selectedRows);
-                          }}
-                          onMouseDown={(event) => event.stopPropagation()}
-                          onMouseUp={(event) => event.stopPropagation()}
-                        >
-                          <KeyIcon fontSize="small" sx={{ color: 'action.active' }} />
-                        </IconButton>
-                      </Tooltip>
-                    )}
-                    {isCsv && credentialExport && <CredentialExportMenu data={sortableData} {...credentialExport} />}
-                    {isCsv && !credentialExport && (
-                      <>
-                        <Tooltip title={t('bizui.table.csvDownload')}>
-                          <IconButton
-                            onClick={() => {
-                              if (onCsvClick) {
-                                onCsvClick(true);
-                                return;
-                              }
-                              gUtils.csvUtils.downloadLists(sortableData);
-                            }}
-                          >
-                            <CloudDownloadIcon fontSize="small" sx={{ color: 'action.active' }} />
-                          </IconButton>
-                        </Tooltip>
-                        <Tooltip title={t('bizui.table.excelDownload')}>
-                          <IconButton
-                            onClick={() => {
-                              if (onCsvClick) {
-                                onCsvClick(false);
-                                return;
-                              }
-                              gUtils.csvUtils.downloadLists(sortableData, false);
-                            }}
-                          >
-                            <SimCardDownloadIcon fontSize="small" sx={{ color: 'action.active' }} />
-                          </IconButton>
-                        </Tooltip>
-                      </>
-                    )}
-                    {toolbarActions}
-                    {isDel && (
-                      <Tooltip title={t('bizui.common.delete')}>
-                        <IconButton
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            handleMenuOpen(event);
-                          }}
-                          onMouseDown={(event) => event.stopPropagation()}
-                          onMouseUp={(event) => event.stopPropagation()}
-                        >
-                          <DeleteIcon fontSize="small" sx={{ color: 'action.active' }} />
-                        </IconButton>
-                      </Tooltip>
-                    )}
-                    {callRefresh && (
-                      <Tooltip title={t('bizui.table.refresh')}>
-                        <IconButton onClick={callRefresh}>
-                          <RefreshOutlinedIcon sx={{ color: 'action.active' }} />
-                        </IconButton>
-                      </Tooltip>
-                    )}
-                    <Menu
-                      elevation={1}
-                      anchorOrigin={{
-                        vertical: 'bottom',
-                        horizontal: 'center',
-                      }}
-                      transformOrigin={{
-                        vertical: 'top',
-                        horizontal: 'center',
-                      }}
-                      MenuListProps={{ disablePadding: true }}
-                      id="customized-menu"
-                      anchorEl={anchorEl}
-                      keepMounted
-                      open={Boolean(anchorEl)}
-                      onClose={handleDeleteClose}
-                    >
-                      <MenuItem
-                        disabled={selectedRows.length === 0}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleDeleteClick(e);
-                          handleDeleteClose();
-                        }}
-                      >
-                        {t('bizui.common.delete')}
-                      </MenuItem>
-                    </Menu>
-                  </Box>
-                ) : (
-                  <Box />
-                )}
-                {!isShowFooter ? (
-                  <Box />
-                ) : (
-                  <CustomPagination
-                    hasNext={hasNext}
-                    count={sortableData.length}
-                    showCount={onPageConfChange === null}
-                    page={pageConf.page}
-                    rowsPerPage={pageConf.rowsPerPage}
-                    rowsPerPageOptions={rowsPerPageOptions || [pageConf.rowsPerPage]}
-                    onChangePage={onChangePage}
-                    onChangeRowsPerPage={onChangeRowsPerPage}
-                  />
-                )}
-              </Box>
-            </Box>
-          }
-          columns={columns}
-          options={{
-            customFooter: () => {
-              if (!isShowFooter) return null;
-              return (
-                <tfoot>
-                  <tr>
-                    <CustomPagination
-                      hasNext={hasNext}
-                      page={pageConf.page}
-                      count={sortableData.length}
-                      showCount={onPageConfChange === null}
-                      rowsPerPage={pageConf.rowsPerPage}
-                      rowsPerPageOptions={rowsPerPageOptions || [pageConf.rowsPerPage]}
-                      onChangePage={onChangePage}
-                      onChangeRowsPerPage={onChangeRowsPerPage}
-                      inTableFooter={true}
-                    />
-                  </tr>
-                </tfoot>
-              );
-            }, // 根据状态决定是否渲染底部部分
-            elevation: 0,
-            print: false,
-            download: false,
-            rowHover: false,
-            filter: false,
-            selectableRows: selectableRows,
-            pagination: false,
-            // selectableRowsHeader:isRowSelect===undefined?true:false,
-            search: false,
-            viewColumns: false,
-            responsive: 'vertical',
-            filterType: 'checkbox',
-            rowsSelected: (() => {
-              const page = pageConf.page || 0;
-              const rowsPerPage = pageConf.rowsPerPage || 50;
-              const startIndex = page * rowsPerPage;
-              const endIndex = Math.min(startIndex + rowsPerPage, sortableData.length);
-              const currentPageSelected = [];
-              for (let globalIndex of globalSelectedIndices) {
-                if (globalIndex >= startIndex && globalIndex < endIndex) {
-                  currentPageSelected.push(globalIndex - startIndex);
+            }
+            columns={columns}
+            options={{
+              // 翻页只放在工具栏那一排，表格下面不再重复一个
+              customFooter: () => null,
+              elevation: 0,
+              print: false,
+              download: false,
+              rowHover: false,
+              filter: false,
+              selectableRows: selecting ? selectableRows : 'none',
+              // 多选时点整行就是勾选，不进详情
+              selectableRowsOnClick: selecting,
+              pagination: false,
+              // selectableRowsHeader:isRowSelect===undefined?true:false,
+              search: false,
+              viewColumns: false,
+              responsive: 'vertical',
+              filterType: 'checkbox',
+              rowsSelected: (() => {
+                const page = pageConf.page || 0;
+                const rowsPerPage = pageConf.rowsPerPage || 50;
+                const startIndex = page * rowsPerPage;
+                const endIndex = Math.min(startIndex + rowsPerPage, sortableData.length);
+                const currentPageSelected = [];
+                for (let globalIndex of globalSelectedIndices) {
+                  if (globalIndex >= startIndex && globalIndex < endIndex) {
+                    currentPageSelected.push(globalIndex - startIndex);
+                  }
                 }
-              }
-              return currentPageSelected;
-            })(),
-            rowsPerPage: pageConf.rowsPerPage,
-            rowsPerPageOptions: rowsPerPageOptions ?? [pageConf.rowsPerPage], // 提供给用户的每页行数选项
-            selectToolbarPlacement: 'none',
-            customToolbarSelect: () => {},
-            setTableProps: () => ({
-              size: 'small',
-              sx: { width: '100%' },
-            }),
-            onRowSelectionChange: (currentSelectedRows, allSelectedRows, rowsSelected) => {
-              const page = pageConf.page || 0;
-              const rowsPerPage = pageConf.rowsPerPage || 50;
-              const startIndex = page * rowsPerPage;
-              const globalIndices = rowsSelected.map((relativeIndex) => startIndex + relativeIndex);
-              let filteredGlobalIndices = globalIndices;
-              if (rowSelectable) {
-                filteredGlobalIndices = globalIndices.filter((globalIndex) =>
-                  rowSelectable(sortableData[globalIndex], globalIndex)
-                );
-              }
-              setGlobalSelectedIndices((prevGlobal) => {
-                const newGlobal = new Set(prevGlobal);
-                for (let i = startIndex; i < startIndex + rowsPerPage && i < sortableData.length; i++) {
-                  newGlobal.delete(i);
+                return currentPageSelected;
+              })(),
+              rowsPerPage: pageConf.rowsPerPage,
+              rowsPerPageOptions: rowsPerPageOptions ?? [pageConf.rowsPerPage], // 提供给用户的每页行数选项
+              selectToolbarPlacement: 'none',
+              customToolbarSelect: () => {},
+              setTableProps: () => ({
+                size: 'small',
+                sx: { width: '100%' },
+              }),
+              onRowSelectionChange: (currentSelectedRows, allSelectedRows, rowsSelected) => {
+                const page = pageConf.page || 0;
+                const rowsPerPage = pageConf.rowsPerPage || 50;
+                const startIndex = page * rowsPerPage;
+                const globalIndices = rowsSelected.map((relativeIndex) => startIndex + relativeIndex);
+                let filteredGlobalIndices = globalIndices;
+                if (rowSelectable) {
+                  filteredGlobalIndices = globalIndices.filter((globalIndex) =>
+                    rowSelectable(sortableData[globalIndex], globalIndex)
+                  );
                 }
-                filteredGlobalIndices.forEach((index) => newGlobal.add(index));
-                return newGlobal;
-              });
-            },
-            onRowClick: (rowData, rowMeta) => {
-              const idx = pageConf.page * pageConf.rowsPerPage + rowMeta.dataIndex;
-              callRowClick && callRowClick(idx);
-            },
-            textLabels: {
-              body: {
-                noMatch: t('bizui.table.noMatch'),
+                setGlobalSelectedIndices((prevGlobal) => {
+                  const newGlobal = new Set(prevGlobal);
+                  for (let i = startIndex; i < startIndex + rowsPerPage && i < sortableData.length; i++) {
+                    newGlobal.delete(i);
+                  }
+                  filteredGlobalIndices.forEach((index) => newGlobal.add(index));
+                  return newGlobal;
+                });
               },
-              pagination: {
-                next: t('bizui.table.nextPage'),
-                previous: t('bizui.table.previousPage'),
-                rowsPerPage: t('bizui.table.rowsPerPage'),
-                displayRows: '/',
+              onRowClick: (rowData, rowMeta) => {
+                if (selecting) return;
+                const idx = pageConf.page * pageConf.rowsPerPage + rowMeta.dataIndex;
+                callRowClick && callRowClick(idx);
               },
-            },
-          }}
-        />
+              textLabels: {
+                body: {
+                  noMatch: t(searching ? 'bizui.table.noMatch' : 'bizui.table.empty'),
+                },
+                pagination: {
+                  next: t('bizui.table.nextPage'),
+                  previous: t('bizui.table.previousPage'),
+                  rowsPerPage: t('bizui.table.rowsPerPage'),
+                  displayRows: '/',
+                },
+              },
+            }}
+          />
+          {isShowFooter && singlePage && sortableData.length > 0 && (
+            <Typography sx={tableNoteSx}>{t('bizui.table.total', { count: sortableData.length })}</Typography>
+          )}
+        </Box>
+        {below}
+        {/* 删除确认。放在表格外面：表格库会把工具栏那一块画两遍（一遍给读屏用），放在里面菜单就会弹出两个 */}
+        <ActionMenu
+          open={deleteOpen}
+          title={t('bizui.table.selected', { count: selectedRows.length })}
+          onClose={() => setDeleteOpen(false)}
+        >
+          <ActionMenuItem danger disabled={selectedRows.length === 0} onClick={confirmDelete}>
+            {t('bizui.common.delete')}
+          </ActionMenuItem>
+        </ActionMenu>
       </ThemeProvider>
     </Stack>
   );

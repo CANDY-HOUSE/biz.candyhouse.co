@@ -24,10 +24,13 @@
       "previousPage": "前のページ",
       "linkOtherDevices": "他の認証機器と連携",
       "issueKey": "合鍵発行",
-      "csvDownload": "CSVダウンロード",
-      "excelDownload": "Excelダウンロード",
       "refresh": "リフレッシュ",
-      "noMatch": "検索結果は０件です"
+      "noMatch": "検索結果は０件です",
+      "empty": "まだありません",
+      "total": "{{count}} 件",
+      "selected": "{{count}} 件選択中",
+      "select": "選択",
+      "done": "完了"
     },
     "columns": {
       "cardName": "カード名",

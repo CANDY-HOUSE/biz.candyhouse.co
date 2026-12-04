@@ -1,6 +1,6 @@
 import React, { useState, useContext, useEffect, useRef, useMemo } from 'react';
 import { Buffer } from 'buffer';
-import { Box, Card, TextField, Typography } from '@mui/material';
+import { Card, TextField, Typography } from '@mui/material';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import CfpheaderCards from '@/components/biz/CfpHeaderCards';
 import DataTable from '@/components/biz/device/DataTable';
@@ -22,7 +22,8 @@ import { useTranslation } from 'react-i18next';
 import { useSettingsBack, useSettingsLocationState, useSettingsNavigate } from '@/components/settingsSubPage';
 import useSearch from '@/hooks/useSearch';
 import OtpPanel, { supportsOtp } from '@/components/biz/device/OtpPanel';
-import { ios } from '@/theme/appHomeStyle';
+import { credentialLabels } from '@/services/peripheralSettings';
+import { capsuleButtonSx, panelCardSx, panelHeadingSx } from '@/components/biz/device/tableSkin';
 
 export default function Passwords() {
   const cfpheaderCardsRef = useRef(null);
@@ -35,7 +36,6 @@ export default function Passwords() {
     useContext(GlobalStateContext);
 
   const ref = useRef(null);
-  const { title } = state || '';
   const [recentAddedPasswords, setRecentAddedPasswords] = useState([]);
   const { sendCmd } = useOperateIoT();
   const { uploadPasswordBatch, uploadState } = usePasscodeUploader(sendCmd);
@@ -270,8 +270,8 @@ export default function Passwords() {
             });
           }}
         />
-        <Card sx={{ px: 3.5, pb: 0 }}>
-          <Typography variant="h3">{t('csv.passcodes.manualTitle')}</Typography>
+        <Card elevation={0} sx={{ ...panelCardSx, px: 3.5, py: 2 }}>
+          <Typography sx={panelHeadingSx}>{t('csv.passcodes.manualTitle')}</Typography>
           <Grid container spacing={1} sx={{ pt: 0, mt: 1, lineHeight: 3 }}>
             <Grid item xs={4}>
               <TextField
@@ -311,7 +311,7 @@ export default function Passwords() {
             </Grid>
             <Grid item xs={3}>
               <LoadingButton
-                sx={{ minWidth: '64px', height: '40px' }}
+                sx={{ ...capsuleButtonSx, minWidth: '64px', height: '40px' }}
                 loading={manualAdd.loading}
                 variant="outlined"
                 size="small"
@@ -358,7 +358,14 @@ export default function Passwords() {
         isBind={false}
         isBack={true}
         onBack={back}
-        text={title}
+        text={t(`accessCtl.auth.${credentialLabels.passcode}`)}
+        /* 与下面「只能用一次」的一次性密码对着看：这里的一直能用，直到删除。一次性密码只走云端，与 Hub 是否在线无关 */
+        caption={showOtp ? t('peripheral.permanentPasscode') : null}
+        below={
+          showOtp ? (
+            <OtpPanel deviceUUID={state.uuid} sx={{ mt: '20px', ...(gMediaType.isMobile && { pb: '64px' }) }} />
+          ) : null
+        }
         columns={DataTableColumns.passwordColumns({
           ref: ref,
           listDevices: gManageDevice.filteredAccessControlDevices,
@@ -386,20 +393,6 @@ export default function Passwords() {
             : null
         }
       />
-      {showOtp && (
-        <Box
-          sx={{
-            mx: '16px',
-            mb: gMediaType.isMobile ? '88px' : '16px',
-            pt: '16px',
-            bgcolor: ios.background,
-            borderRadius: ios.cardRadius,
-            overflow: 'hidden',
-          }}
-        >
-          <OtpPanel deviceUUID={state.uuid} />
-        </Box>
-      )}
     </SesameFloatingAdd>
   );
 }

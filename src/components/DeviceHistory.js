@@ -1,14 +1,13 @@
 import ActionMenu, { ActionMenuItem } from './ActionMenu';
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
-import { CircularProgress, Backdrop, Box, Tooltip, IconButton } from '@mui/material';
+import { CircularProgress, Backdrop, Box } from '@mui/material';
 import { gUtils } from '@/utils/gUtils';
 import { biz3utils } from '@/utils/biz3utils';
 import { Buffer } from 'buffer';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import MobileDeviceHistory from './MobileDeviceHistory';
-import SimCardDownloadIcon from '@mui/icons-material/SimCardDownload';
-import CloudDownloadIcon from '@mui/icons-material/CloudDownload';
+import ExportMenu from './ExportMenu';
 import BlurOverlay from './BlurOverlay';
 import { isAppHome } from '@/services/deviceService';
 import { useTranslation } from 'react-i18next';
@@ -158,16 +157,13 @@ export default function DeviceHistory({
     <>
       <Box sx={fill ? { height: '100%', display: 'flex', flexDirection: 'column' } : undefined}>
         <Box sx={fill ? { flexShrink: 0 } : { display: 'contents' }}>
-          <Tooltip title={t('csv.history.csvDownload')}>
-            <IconButton onClick={() => downloadDeviceHistory(true)}>
-              <CloudDownloadIcon fontSize="small" sx={{ color: 'action.active' }} />
-            </IconButton>
-          </Tooltip>
-          <Tooltip title={t('csv.history.excelDownload')}>
-            <IconButton onClick={() => downloadDeviceHistory(false)}>
-              <SimCardDownloadIcon fontSize="small" sx={{ color: 'action.active' }} />
-            </IconButton>
-          </Tooltip>
+          <ExportMenu
+            disabled={isDownloading}
+            options={['CSV', 'Excel'].map((label) => ({
+              label,
+              onSelect: () => downloadDeviceHistory(label === 'CSV'),
+            }))}
+          />
         </Box>
         <Box
           sx={{

@@ -2,7 +2,7 @@ import deferredComponent from '@/components/deferredComponent';
 import { NameSheet, Sheet } from '@/components/Sheet';
 import { appTabBarHeight, appTabPaths } from '@/services/appNavigation';
 import { isAppHome } from '@/services/deviceService';
-import { ios, pcCardPaths, hairline } from '@/theme/appHomeStyle';
+import { ios, pcCardPaths, hairline, pullDownMenuSx } from '@/theme/appHomeStyle';
 import siteIcon from '@assets/site-icon.png';
 import { URLs } from '@constants/URLs';
 import { GlobalStateContext } from '@context/GlobalContextProvider.js';
@@ -230,16 +230,7 @@ const Layout = () => {
                 transformOrigin={{ vertical: 'top', horizontal: 'right' }}
                 slotProps={{
                   paper: {
-                    sx: {
-                      mt: '6px',
-                      minWidth: 260,
-                      borderRadius: '14px',
-                      boxShadow: '0 12px 40px rgba(0,0,0,0.14), 0 0 0 0.5px rgba(0,0,0,0.06)',
-                      '& .MuiList-root': { py: '6px' },
-                      '& .MuiMenuItem-root': { mx: '6px', minHeight: 40, borderRadius: '8px', fontSize: 15 },
-                      '& .MuiMenuItem-root:hover': { bgcolor: ios.pressed },
-                      '& .MuiDivider-root': { my: '6px', mx: '16px', borderColor: ios.separator },
-                    },
+                    sx: { ...pullDownMenuSx, minWidth: 260 },
                   },
                 }}
               >

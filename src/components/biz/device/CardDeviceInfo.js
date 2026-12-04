@@ -1,257 +1,143 @@
 import React, { useState } from 'react';
-import { Box, Typography, IconButton, Menu, MenuItem } from '@mui/material';
-import AddCircleIcon from '@mui/icons-material/AddCircle';
-import DeleteIcon from '@mui/icons-material/Delete';
+import { Box, ButtonBase, IconButton, Typography } from '@mui/material';
+import ActionMenu, { ActionMenuItem } from '@/components/ActionMenu';
+import AddIcon from '@mui/icons-material/AddRounded';
+import DeleteIcon from '@mui/icons-material/DeleteOutlineRounded';
+import BackButton from '@/components/BackButton';
 import EditableText from '../../EditableText';
 import EditMark from '@/components/EditMark';
 import { useTranslation } from 'react-i18next';
 import { wordLabel } from '@/constants/wordConfig';
+import { groupLabelSx } from '@/components/SettingsGroup';
+import { sheetCardSx } from '@/components/Sheet';
+import { ios } from '@/theme/appHomeStyle';
+import { tableGroundSx, tableInsetSx, tableTitleSx } from './tableSkin';
 
-const InfoItem = ({ label, value, onEdit, onDelete, onAdd, isMobile }) => {
+/* 卡片 / 暗证番号的详情页（一张卡在哪几台认证机器上、叫什么名字）。
+ * 样子和列表页是一套：灰底上一组组圆角卡片，每组上面一行小字标题，行与行之间细线。 */
+
+const rowSx = { display: 'flex', alignItems: 'center', gap: '12px', minHeight: 52, px: '16px', py: '6px' };
+const rowLabelSx = { flexShrink: 0, fontSize: 16, color: ios.label };
+const rowValueSx = {
+  flex: 1,
+  minWidth: 0,
+  display: 'flex',
+  justifyContent: 'flex-end',
+  fontSize: 16,
+  color: ios.secondaryLabel,
+};
+
+/* 一组：上面的小字标题 + 一张卡片 */
+export function DetailGroup({ header, children }) {
+  return (
+    <Box sx={{ ...tableInsetSx, mt: '16px' }}>
+      {header && <Typography sx={{ ...groupLabelSx, pb: '6px' }}>{header}</Typography>}
+      <Box sx={sheetCardSx}>{children}</Box>
+    </Box>
+  );
+}
+
+/* 一行：左边是什么，右边是值（可以放可编辑的文字） */
+export function DetailRow({ label, children, onClick }) {
+  return (
+    <Box sx={{ ...rowSx, ...(onClick && { cursor: 'pointer' }) }} onClick={onClick}>
+      <Typography sx={rowLabelSx}>{label}</Typography>
+      <Box sx={rowValueSx}>{children}</Box>
+    </Box>
+  );
+}
+
+/* 详情页的外壳：灰底，最上面返回 + 标题 */
+export function DetailPage({ title, onBack, children }) {
+  return (
+    <Box sx={tableGroundSx}>
+      <Box sx={{ ...tableInsetSx, display: 'flex', alignItems: 'center', minHeight: 48 }}>
+        <BackButton size="small" onClick={onBack} />
+        {title && <Typography sx={{ ...tableTitleSx, minWidth: 0, overflowWrap: 'anywhere' }}>{title}</Typography>}
+      </Box>
+      {children}
+    </Box>
+  );
+}
+
+const InfoItem = ({ label, value, onEdit, onDelete, onAdd }) => {
   const { t } = useTranslation();
   const labelText = wordLabel(t, label);
-  const [anchorEl, setAnchorEl] = useState(null);
   const [deleteIndex, setDeleteIndex] = useState(null);
 
-  const handleDeleteClick = (event, index) => {
-    event.stopPropagation();
-    setAnchorEl(event.currentTarget);
-    setDeleteIndex(index);
-  };
-
-  const handleDeleteClose = () => {
-    setAnchorEl(null);
-  };
-
   const handleConfirmDelete = () => {
-    onDelete(label, deleteIndex);
-    handleDeleteClose();
+    const index = deleteIndex;
+    setDeleteIndex(null);
+    onDelete(label, index);
   };
 
+  /* 一个值：点整行去改 */
   if (typeof value === 'string') {
-    if (isMobile) {
-      return (
-        <Box sx={{ display: 'flex', flexDirection: 'column', mb: 2 }}>
-          <Typography sx={{ fontWeight: 'bold', color: 'title.main', mb: 1 }}>{labelText}</Typography>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-            <Typography sx={{ color: 'title.main' }}>{value}</Typography>
-            {onEdit && (
-              <IconButton size="small" color="primary" onClick={() => onEdit(label, value)}>
-                <EditMark sx={{ ml: 0, fontSize: 20 }} />
-              </IconButton>
-            )}
-          </Box>
-        </Box>
-      );
-    }
     return (
-      <Box sx={{ display: 'flex', alignItems: 'center' }}>
-        <Typography sx={{ width: 120, fontWeight: 'bold', color: 'title.main' }}>{labelText}</Typography>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-          <Typography sx={{ color: 'title.main' }}>{value}</Typography>
-          {onEdit && (
-            <IconButton size="small" color="primary" onClick={() => onEdit(label, value)}>
-              <EditMark sx={{ ml: 0, fontSize: 20 }} />
-            </IconButton>
-          )}
-        </Box>
-      </Box>
+      <DetailGroup>
+        <DetailRow label={labelText} onClick={onEdit ? () => onEdit(label, value) : undefined}>
+          <Box component="span" sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+            {value}
+          </Box>
+          {onEdit && <EditMark />}
+        </DetailRow>
+      </DetailGroup>
     );
   }
 
+  /* 一组认证机器：每台一行（这台上的名字可以改，多于一台时可以从某台删掉），最后一行是再加一台 */
   if (Array.isArray(value)) {
-    if (isMobile) {
-      return (
-        <Box sx={{ display: 'flex', flexDirection: 'column', width: '100%', mb: 2 }}>
-          <Typography sx={{ fontWeight: 'bold', color: 'title.main', mb: 1 }}>{labelText}</Typography>
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, width: '100%' }}>
-            {value.map((item, index) => (
-              <Box key={index} sx={{ mb: 2 }}>
-                <Box
-                  sx={{
-                    display: 'flex',
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    width: '100%',
-                    mb: 1,
-                  }}
-                >
-                  <Typography
-                    sx={{
-                      color: '#888',
-                      flexBasis: '30%',
-                      flexShrink: 0,
-                    }}
-                  >
-                    {item.title}
-                  </Typography>
-
-                  <Box
-                    sx={{
-                      flexGrow: 1,
-                      flexBasis: '50%',
-                      display: 'flex',
-                      alignItems: 'center',
-                    }}
-                  >
-                    <EditableText
-                      initialValue={item.value}
-                      onSave={(newValue, callback) => onEdit(label, newValue, index, callback)}
-                    />
-                  </Box>
-
-                  {value.length > 1 && onDelete && (
-                    <Box
-                      sx={{
-                        flexBasis: '20%',
-                        display: 'flex',
-                        justifyContent: 'flex-end',
-                      }}
-                    >
-                      <IconButton size="small" color="error" onClick={(e) => handleDeleteClick(e, index)}>
-                        <DeleteIcon fontSize="small" />
-                      </IconButton>
-                    </Box>
-                  )}
-                </Box>
-              </Box>
-            ))}
-            <Box sx={{ padding: 0 }}>
-              <IconButton disabled={!onAdd} size="small" onClick={() => onAdd(label)}>
-                <AddCircleIcon style={{ color: '#28AEB1' }} />
-              </IconButton>
-            </Box>
-          </Box>
-
-          {/* 删除确认菜单 */}
-          <Menu
-            elevation={1}
-            anchorOrigin={{
-              vertical: 'bottom',
-              horizontal: 'right',
-            }}
-            transformOrigin={{
-              vertical: 'top',
-              horizontal: 'center',
-            }}
-            MenuListProps={{ disablePadding: true }}
-            anchorEl={anchorEl}
-            keepMounted
-            open={Boolean(anchorEl)}
-            onClose={handleDeleteClose}
-          >
-            <MenuItem
-              onClick={(e) => {
-                e.stopPropagation();
-                handleConfirmDelete();
-              }}
-            >
-              {t('bizui.common.delete')}
-            </MenuItem>
-          </Menu>
-        </Box>
-      );
-    }
-
     return (
-      <Box sx={{ display: 'flex', width: '100%' }}>
-        <Typography sx={{ width: 120, fontWeight: 'bold', color: 'title.main', pt: 1 }}>{labelText}</Typography>
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-          {value.map((item, index) => (
-            <Box
-              key={index}
-              sx={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-              }}
-            >
-              <Box sx={{ display: 'grid', gridTemplateColumns: '200px 1fr', width: '100%' }}>
-                <Typography sx={{ color: '#888', pt: 1 }}>{item.title}</Typography>
-                <EditableText
-                  initialValue={item.value}
-                  onSave={(newValue, callback) => onEdit(label, newValue, index, callback)}
-                />
-              </Box>
-              {value.length > 1 && (
-                <Box sx={{ position: 'absolute', left: 'calc(60%)' }}>
-                  {onDelete && (
-                    <IconButton size="small" color="error" onClick={(e) => handleDeleteClick(e, index)}>
-                      <DeleteIcon fontSize="small" />
-                    </IconButton>
-                  )}
-                </Box>
-              )}
+      <DetailGroup header={labelText}>
+        {value.map((item, index) => (
+          <Box key={index} sx={rowSx}>
+            <Typography sx={{ ...rowLabelSx, flex: '0 1 45%', minWidth: 0, overflowWrap: 'anywhere' }}>
+              {item.title}
+            </Typography>
+            <Box sx={rowValueSx}>
+              <EditableText
+                initialValue={item.value}
+                placeHolder={t('bizui.common.notSet')}
+                onSave={(newValue, callback) => onEdit(label, newValue, index, callback)}
+              />
             </Box>
-          ))}
-          <Box sx={{ padding: 0 }}>
-            <IconButton disabled={!onAdd} size="small" onClick={() => onAdd(label)}>
-              <AddCircleIcon style={{ color: '#28AEB1' }} />
-            </IconButton>
+            {value.length > 1 && onDelete && (
+              <IconButton
+                size="small"
+                aria-label={t('bizui.common.delete')}
+                onClick={() => setDeleteIndex(index)}
+                sx={{ flexShrink: 0, mr: '-6px', color: ios.red }}
+              >
+                <DeleteIcon sx={{ fontSize: 22 }} />
+              </IconButton>
+            )}
           </Box>
+        ))}
+        <ButtonBase
+          disabled={!onAdd}
+          onClick={() => onAdd(label)}
+          sx={{ ...rowSx, width: '100%', justifyContent: 'flex-start', gap: '6px', fontSize: 16, color: ios.tint }}
+        >
+          <AddIcon sx={{ fontSize: 22 }} />
+          {t('bizui.table.linkOtherDevices')}
+        </ButtonBase>
 
-          {/* 删除确认菜单 */}
-          <Menu
-            elevation={1}
-            anchorOrigin={{
-              vertical: 'bottom',
-              horizontal: 'right',
-            }}
-            transformOrigin={{
-              vertical: 'top',
-              horizontal: 'center',
-            }}
-            MenuListProps={{ disablePadding: true }}
-            anchorEl={anchorEl}
-            keepMounted
-            open={Boolean(anchorEl)}
-            onClose={handleDeleteClose}
-          >
-            <MenuItem
-              onClick={(e) => {
-                e.stopPropagation();
-                handleConfirmDelete();
-              }}
-            >
-              {t('bizui.common.delete')}
-            </MenuItem>
-          </Menu>
-        </Box>
-      </Box>
+        {/* 删除确认 */}
+        <ActionMenu open={deleteIndex !== null} title={value[deleteIndex]?.title} onClose={() => setDeleteIndex(null)}>
+          <ActionMenuItem danger onClick={handleConfirmDelete}>
+            {t('bizui.common.delete')}
+          </ActionMenuItem>
+        </ActionMenu>
+      </DetailGroup>
     );
   }
 
   return null;
 };
 
-const CardInfoDisplay = ({ style, data, onEdit, onDelete, onAdd, isMobile }) => {
-  return (
-    <Box
-      sx={{
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 1,
-        width: '100%',
-        mt: '20px',
-        pl: isMobile ? '15px' : '25px',
-        pr: isMobile ? '15px' : 0,
-        ...style,
-      }}
-    >
-      {Object.entries(data).map(([key, value], index) => (
-        <InfoItem
-          key={index}
-          label={key}
-          value={value}
-          onEdit={onEdit}
-          onDelete={onDelete}
-          onAdd={onAdd}
-          isMobile={isMobile}
-        />
-      ))}
-    </Box>
-  );
-};
+const CardInfoDisplay = ({ data, onEdit, onDelete, onAdd }) =>
+  Object.entries(data).map(([key, value], index) => (
+    <InfoItem key={index} label={key} value={value} onEdit={onEdit} onDelete={onDelete} onAdd={onAdd} />
+  ));
 
 export default CardInfoDisplay;

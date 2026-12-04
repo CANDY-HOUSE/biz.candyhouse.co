@@ -38,7 +38,7 @@ import { useAppOnlyNotice, useCloudReadable } from '@/hooks/useBleSnapshot';
 import { loadCredentials } from '@/services/bleSnapshot';
 import BleStatusBar from './BleStatusBar';
 import { circleButtonSx, ios, illustrationSx } from '@/theme/appHomeStyle';
-import SettingsGroup, { groupedRowsSx, settingsHeaderSx } from './SettingsGroup';
+import SettingsGroup, { emptyNoteSx, groupedRowsSx, settingsHeaderSx } from './SettingsGroup';
 import EditMark from './EditMark';
 import OtpPanel, { supportsOtp } from './biz/device/OtpPanel';
 import fingerImage from '@/assets/peripheral/gif_finger.gif';
@@ -84,6 +84,12 @@ export function Credentials({ deviceUUID: id, kind, deviceModel, onBack, embedde
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
+  // The list has been read (from the device over BLE in the APP, from the cloud otherwise) without a failure.
+  const loaded =
+    !error &&
+    (isAppHome && !offline
+      ? !!data && data.loading === false && !data.loadFailed
+      : cloudItems !== null || !!data?.items);
   useFailureToast(error, 'components/AppCredentials');
   const [syncing, setSyncing] = useState(false);
   const alive = useRef(false);
@@ -493,6 +499,15 @@ export function Credentials({ deviceUUID: id, kind, deviceModel, onBack, embedde
               </Box>
             ))}
           </List>
+        </SettingsGroup>
+      )}
+      {/* 读完了、一个都没有：留一张空卡片，和浏览器的表格同一个样子 */}
+      {items.length === 0 && loaded && (
+        <SettingsGroup
+          header={kind === 'passcode' && supportsOtp(model) ? t('peripheral.permanentPasscode') : undefined}
+          sx={{ mt: '12px' }}
+        >
+          <Box sx={emptyNoteSx}>{t('bizui.table.empty')}</Box>
         </SettingsGroup>
       )}
       {/* 一次性密码只走云端，不随蓝牙连接状态置灰 */}
