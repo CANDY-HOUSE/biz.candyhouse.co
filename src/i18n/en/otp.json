@@ -22,6 +22,8 @@
     "copy": "Copy",
     "copied": "Copied",
     "copyFailed": "Could not copy",
-    "defaultLabel": "Visitor"
+    "defaultLabel": "Visitor",
+    "orderHint": "Use passcodes in the order they were issued: once a newer passcode is used, older unused ones stop working.",
+    "currentSpent": "This passcode can no longer be used. Use the button on the right to get a new one."
   }
 }

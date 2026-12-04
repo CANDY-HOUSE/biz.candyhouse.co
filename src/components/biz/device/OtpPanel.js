@@ -109,7 +109,7 @@ const writeClipboard = async (text) => {
 };
 
 /* 复制这个号码（按显示的样子，带分隔符） */
-function CopyButton({ passcode, size }) {
+function CopyButton({ passcode, size, disabled }) {
   const { t } = useTranslation();
   const { setSnackbarValue } = useContext(GlobalStateContext);
   const notify = (ok) =>
@@ -119,6 +119,7 @@ function CopyButton({ passcode, size }) {
   return (
     <IconButton
       size={size}
+      disabled={disabled}
       aria-label={t('otp.copy')}
       onClick={() =>
         writeClipboard(formatOtp(passcode))
@@ -202,9 +203,11 @@ function OtpName({ item, deviceUUID, onRenamed }) {
 export default function OtpPanel({ deviceUUID, sx }) {
   const { t } = useTranslation();
   const { gManageAuthData, setSnackbarValue } = useContext(GlobalStateContext);
+  /* 一条线同一时间只认最后发出的那个请求，前一个的回包会被丢掉。所以取列表、推送触发的重新取列表、签发各用一条：
+     不然签发还在等回包时点「加载更多」（或切换语言引起重新取列表），签发的回包被丢掉，刷新按钮就一直转圈。 */
   const request = useOtpRequest();
-  /* 推送触发的重新取列表单独一条线：不然它会顶掉正在等回包的签发 / 改名 */
   const quietRequest = useOtpRequest();
+  const issueRequest = useOtpRequest();
   const [items, setItems] = useState([]);
   const [lastKey, setLastKey] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -232,7 +235,7 @@ export default function OtpPanel({ deviceUUID, sx }) {
     setError(false);
     /* 新号码先叫这个默认名（按签发时的界面语言），之后可以改 */
     const label = t('otp.defaultLabel');
-    return request(
+    return issueRequest(
       (cb) => issueOtp({ deviceUUID, label }, cb),
       (response) => {
         setIssuing(false);
@@ -244,7 +247,7 @@ export default function OtpPanel({ deviceUUID, sx }) {
         fail('issue', response.code, response.data);
       }
     );
-  }, [deviceUUID, fail, issueOtp, request, t]);
+  }, [deviceUUID, fail, issueOtp, issueRequest, t]);
 
   /* 进页面时一个都没有：自动签发第一个。每台设备只自动一次，失败了由用户点重试 */
   const autoIssued = useRef(null);
@@ -298,9 +301,12 @@ export default function OtpPanel({ deviceUUID, sx }) {
 
   const [current, ...past] = items;
   const busy = loading || issuing;
+  /* 现在这一个号码已经用掉或失效：号码不会自己换，所以把它画成不能用的样子、不让复制，并提示换一个 */
+  const currentSpent = !!current && statusLabel(current) !== null;
   return (
     <Box sx={sx}>
-      <SettingsGroup header={t('otp.title')}>
+      {/* 卡片下面的说明：平时讲使用顺序（键盘只认比已用过的更新的号码）；现在这个号码不能用了就改成提示换号 */}
+      <SettingsGroup header={t('otp.title')} footer={t(currentSpent ? 'otp.currentSpent' : 'otp.orderHint')}>
         {/* 现在这一个号码 */}
         <Box
           sx={{ display: 'flex', alignItems: 'center', gap: '4px', minHeight: 76, pl: '16px', pr: '8px', py: '10px' }}
@@ -310,13 +316,21 @@ export default function OtpPanel({ deviceUUID, sx }) {
               <Box sx={{ flex: 1, minWidth: 0 }}>
                 <OtpName item={current} deviceUUID={deviceUUID} onRenamed={renamed} />
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: '8px', mt: '2px' }}>
-                  <Typography sx={{ ...codeSx, fontSize: 'min(22px, 5.6vw)', fontWeight: 600, color: ios.label }}>
+                  <Typography
+                    sx={{
+                      ...codeSx,
+                      fontSize: 'min(22px, 5.6vw)',
+                      fontWeight: 600,
+                      color: currentSpent ? ios.secondaryLabel : ios.label,
+                      textDecoration: currentSpent ? 'line-through' : 'none',
+                    }}
+                  >
                     {formatOtp(current.passcode)}
                   </Typography>
                   <OtpStatus item={current} />
                 </Box>
               </Box>
-              <CopyButton passcode={current.passcode} />
+              <CopyButton passcode={current.passcode} disabled={currentSpent} />
               <IconButton aria-label={t('otp.refresh')} disabled={busy} onClick={issue} sx={iconButtonSx}>
                 {issuing ? <CircularProgress size={22} color="inherit" /> : <RefreshLineIcon />}
               </IconButton>

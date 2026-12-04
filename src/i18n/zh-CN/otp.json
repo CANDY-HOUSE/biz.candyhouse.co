@@ -22,6 +22,8 @@
     "copy": "复制",
     "copied": "已复制",
     "copyFailed": "复制失败",
-    "defaultLabel": "客"
+    "defaultLabel": "客",
+    "orderHint": "请按拿到号码的先后顺序使用：后发出的号码被用掉之后，之前发出、还没用的号码就失效了。",
+    "currentSpent": "这个号码已经不能用了，请点右侧的按钮换一个新号码。"
   }
 }

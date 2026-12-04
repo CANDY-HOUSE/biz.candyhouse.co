@@ -22,6 +22,8 @@
     "copy": "複製",
     "copied": "已複製",
     "copyFailed": "複製失敗",
-    "defaultLabel": "客"
+    "defaultLabel": "客",
+    "orderHint": "請依拿到號碼的先後順序使用：後發出的號碼被用掉之後，之前發出、還沒用的號碼就失效了。",
+    "currentSpent": "這組號碼已經不能用了，請點右側的按鈕換一組新號碼。"
   }
 }
