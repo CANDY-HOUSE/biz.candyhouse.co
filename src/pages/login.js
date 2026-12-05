@@ -47,34 +47,35 @@ const LoginIndex = () => {
 
   const notifyLoginFailure = (logScope, msgKey) => notifyOperationFailure(setSnackbarValue, logScope, t(msgKey));
 
-  const handleAutoLogin = async () => {
-    setMail(searchParams.get('email').trim());
+  // Send the verification code, then show the code step. code: the one a login link carries, entered for the user.
+  const requestCode = (mail, code = '') => {
     setSending(true);
-    if (localStorage.getItem('curLogin')) await gAuth.handleSignout();
     gAuth.handleSign({
-      loginMail: searchParams.get('email').trim(),
+      loginMail: mail,
       cb: (resp) => {
+        setSending(false);
         if (resp instanceof Error) {
-          setSending(false);
-          notifyLoginFailure('pages/login.handleAutoLogin', 'pages.login.LoginFailed');
+          notifyLoginFailure('pages/login.requestCode', 'pages.login.LoginFailed');
           return;
         }
+        setPagePwd(code);
         setVerifying(true);
-        setSending(false);
-        setTimeout(() => {
-          setPagePwd(searchParams.get('code').trim());
-        }, 200);
       },
     });
   };
 
   useEffect(() => {
-    if (searchParams.get('email') && searchParams.get('code')) {
-      handleAutoLogin();
+    const mail = searchParams.get('email')?.trim();
+    const code = searchParams.get('code')?.trim();
+    // A login link (?email=&code=): log in as that account, whoever is logged in now.
+    if (mail && code) {
+      setMail(mail);
+      setSending(true);
+      const signedOut = localStorage.getItem('curLogin') ? gAuth.handleSignout() : Promise.resolve();
+      signedOut.then(() => requestCode(mail, code));
       return;
     }
-    let loginStripe = localStorage.getItem('curLogin');
-    if (loginStripe && !isAppHome) {
+    if (localStorage.getItem('curLogin') && !isAppHome) {
       navigate('/'); // 如果已经登录，直接跳转到首页
     }
   }, []);
@@ -82,10 +83,6 @@ const LoginIndex = () => {
   useEffect(() => {
     if (pagePwd.length === 4) {
       setIsSigning(true);
-      // 通过 webSocket 路由 signIn , 调用 lambda Hub3WebSocketAPI_signIn
-      // 在 AWS Lambda: Hub3WebSocketAPI_signIn 里：
-      // 先调用 cognito signUp 注册，
-      // 然后通过 cognito 的 用户池->DevTeamJP->身份验证->扩展->创建身份验证质询 Lambda 触发器-> lambda函数account_create_auth  来发送验证码 到客户邮箱
       gAuth.handleChallenge({
         pagePwd,
         cb: (resp) => {
@@ -106,27 +103,10 @@ const LoginIndex = () => {
     }
   }, [pagePwd]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const handleLoginBtnClick = async () => {
-    setSending(true);
-    gAuth.handleSign({
-      loginMail,
-      cb: (resp) => {
-        setPagePwd('');
-        if (resp instanceof Error) {
-          setSending(false);
-          notifyLoginFailure('pages/login.handleLoginBtnClick', 'pages.login.LoginFailed');
-          return;
-        }
-        setVerifying(true);
-        setSending(false);
-      },
-    });
-  };
-
   // The login button and Enter in the mail field: log in, or say why not.
   const submitMail = () => {
     if (sending || !loginMail) return;
-    if (gUtils.isValidEmail(loginMail)) handleLoginBtnClick();
+    if (gUtils.isValidEmail(loginMail)) requestCode(loginMail);
     else setSnackbarValue({ open: true, severity: 'info', msg: t('pages.login.EmailAddressFormatIsIncorrect') });
   };
 
