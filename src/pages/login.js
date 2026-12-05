@@ -186,13 +186,7 @@ const LoginIndex = () => {
               {isSigning ? (
                 <CircularProgress size={22} />
               ) : (
-                <ButtonBase
-                  onClick={() => {
-                    setVerifying(false);
-                    setMail('');
-                  }}
-                  sx={{ fontSize: 15, color: ios.tint }}
-                >
+                <ButtonBase onClick={() => setVerifying(false)} sx={{ fontSize: 15, color: ios.tint }}>
                   {t('pages.login.ReturnToMailInput')}
                 </ButtonBase>
               )}
@@ -207,6 +201,7 @@ const LoginIndex = () => {
                 placeholder={t('pages.login.Email')}
                 inputProps={{
                   inputMode: 'email',
+                  autoComplete: 'email',
                   autoCapitalize: 'none',
                   autoCorrect: 'off',
                   spellCheck: false,
