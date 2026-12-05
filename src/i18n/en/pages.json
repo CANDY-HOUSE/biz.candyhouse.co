@@ -3,10 +3,7 @@
     "login": {
       "Email": "E-mail Address",
       "EmailAddressFormatIsIncorrect": "Email address format is incorrect",
-      "TermsOfService": "Terms of Service",
-      "PrivacyPolicy": "Privacy Policy",
-      "IfYouAgreePleaseLogIn": "If you agree, please log in.",
-      "And": "and",
+      "Agreement": "By logging in, you agree to the <0>Terms of Service</0> and <1>Privacy Policy</1>.",
       "Login": "Login",
       "EnterVerificationCode": "Enter the verification code sent to your email",
       "ReturnToMailInput": "Back to previous page",

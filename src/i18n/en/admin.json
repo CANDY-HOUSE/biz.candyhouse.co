@@ -88,9 +88,6 @@
       "noPermission": "You do not have permission to view this page",
       "backHome": "Back to home"
     },
-    "login": {
-      "codeReissued": "The verification code you entered is incorrect. A new code has been issued; please enter the code you just received."
-    },
     "snackbar": {
       "unknown": "Unknown message"
     },

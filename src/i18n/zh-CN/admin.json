@@ -88,9 +88,6 @@
       "noPermission": "您没有权限查看此页面",
       "backHome": "返回首页"
     },
-    "login": {
-      "codeReissued": "输入的验证码不正确。验证码已重新发送，请输入新收到的验证码。"
-    },
     "snackbar": {
       "unknown": "未知信息"
     },

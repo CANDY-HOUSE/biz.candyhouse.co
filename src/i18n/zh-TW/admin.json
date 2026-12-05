@@ -88,9 +88,6 @@
       "noPermission": "您沒有權限檢視此頁面",
       "backHome": "返回首頁"
     },
-    "login": {
-      "codeReissued": "輸入的驗證碼不正確。驗證碼已重新發送，請輸入新收到的驗證碼。"
-    },
     "snackbar": {
       "unknown": "未知訊息"
     },

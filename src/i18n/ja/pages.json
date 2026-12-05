@@ -3,10 +3,7 @@
     "login": {
       "Email": "メールアドレス",
       "EmailAddressFormatIsIncorrect": "メールアドレスの形式が正しくありません",
-      "TermsOfService": "利用規約",
-      "PrivacyPolicy": "プライバシーポリシー",
-      "IfYouAgreePleaseLogIn": "に同意いただける場合はログインして下さい",
-      "And": "と",
+      "Agreement": "<0>利用規約</0>と<1>プライバシーポリシー</1>に同意いただける場合はログインして下さい",
       "Login": "ログイン",
       "EnterVerificationCode": "メールに送信された確認コードを入力して下さい",
       "ReturnToMailInput": "前ページに戻る",

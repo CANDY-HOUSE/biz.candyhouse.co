@@ -3,10 +3,7 @@
     "login": {
       "Email": "電子郵寄地址",
       "EmailAddressFormatIsIncorrect": "電子郵件地址格式不正確",
-      "TermsOfService": "服務條款",
-      "PrivacyPolicy": "隱私權政策",
-      "IfYouAgreePleaseLogIn": "登入即表示同意",
-      "And": "和",
+      "Agreement": "登入即表示同意<0>服務條款</0>和<1>隱私權政策</1>",
       "Login": "登錄",
       "EnterVerificationCode": "輸入電子郵件發送的驗證碼",
       "ReturnToMailInput": "返回上一頁",

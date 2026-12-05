@@ -2,11 +2,8 @@
   "pages": {
     "login": {
       "Email": "电子邮件地址",
-      "EmailAddressFormatIsIncorrect": "电子邮件地址格式不正确XXX",
-      "TermsOfService": "服务条款",
-      "PrivacyPolicy": "隐私政策",
-      "IfYouAgreePleaseLogIn": "登录视为同意",
-      "And": "和",
+      "EmailAddressFormatIsIncorrect": "电子邮件地址格式不正确",
+      "Agreement": "登录即表示同意<0>服务条款</0>和<1>隐私政策</1>",
       "Login": "登录",
       "EnterVerificationCode": "输入电子邮件中发送的验证码",
       "ReturnToMailInput": "返回上一页",
