@@ -1,7 +1,7 @@
 {
   "market": {
-    "title": "Sesame Market",
-    "entryDesc": "Welcome animations and more for your devices",
+    "title": "Extensions",
+    "entryDesc": "Add features and content to your devices",
     "types": {
       "face3Anim": "Animations",
       "irLibrary": "IR codes",
@@ -87,8 +87,8 @@
         "failed": "Failed"
       },
       "limits": "{{count}} of {{max}}. Up to {{size}} per file.",
-      "shelf": "List on the market",
-      "shelfNote": "Once listed, other users can find it under Community in the Sesame Market. To charge for it, set up payouts in Earnings first. The platform fee is 20%.",
+      "shelf": "List in Extensions",
+      "shelfNote": "Once listed, other users can find it under Community in Extensions. To charge for it, set up payouts in Earnings first. The platform fee is 20%.",
       "shelfFailed": "Couldn't update the listing",
       "processingNote": "Converting and reviewing. This usually takes less than a minute.",
       "uploadingNote": "The upload didn't finish. Delete it and upload again.",
