@@ -28,7 +28,7 @@ import AiAssistant from '@/components/ai-assistant';
 | `onReply`   | 收到回复后调用，参数是回复的 `data`。用来刷新页面数据                                                                               |
 | `maxLength` | 单条输入上限，缺省 500，与服务端一致                                                                                                |
 | `timeoutMs` | 等待回复的超时，缺省 60000                                                                                                          |
-| `fabSx`     | 调整悬浮按钮位置，避开页面上已有的浮动元素                                                                                          |
+| `fabInset`  | 悬浮按钮离底部、离顶部至少多远；初始停在离底部这么远处，可拖动，松手后贴边并记住位置                                                |
 | `hidden`    | 暂时不显示（按钮与面板都收起），对话保留；要清空对话就卸载组件                                                                      |
 
 ### labels
@@ -65,4 +65,4 @@ import AiAssistant from '@/components/ai-assistant';
 
 ## 在 Biz3 中
 
-Biz3 的适配层是 `src/hooks/useBizAiAssistant.js`：经 WebSocket 路由 `biz3AiChat` 收发（对话记录按 `op` 区分），附带浏览器时区与界面语言，文案取自 i18n 命名空间 `aiAssistant`。挂载在 `src/components/BizAiAssistant.js`（由 `App.js` 挂在路由之外，切换页面和空间都不卸载），只对已登录、非访客的会话显示；登录页、切换空间的加载过程、路由清单里标了 `noAiAssistant` 的页面只隐藏不卸载。服务端实现与消息契约见 candyhouse-aws `lambda/ai_webhook-stack/docs/architecture/webhook.md`「Biz3 网页对话」。
+Biz3 的适配层是 `src/hooks/useBizAiAssistant.js`：经 WebSocket 路由 `biz3AiChat` 收发（对话记录按 `op` 区分），附带浏览器时区与界面语言，文案取自 i18n 命名空间 `aiAssistant`。挂载在 `src/components/BizAiAssistant.js`（由 `App.js` 挂在路由之外，切换页面和空间都不卸载），只对已登录、非访客的会话显示；登录页、切换空间的加载过程只隐藏不卸载；悬浮按钮挡到页面上的东西时由用户拖开，不按页面隐藏。服务端实现与消息契约见 candyhouse-aws `lambda/ai_webhook-stack/docs/architecture/webhook.md`「Biz3 网页对话」。

@@ -32,6 +32,77 @@ import useAiAssistant from './useAiAssistant';
    部分 Safari 在确认候选的那次 keydown 上 isComposing 已经是 false，但 keyCode 仍是 229 */
 const isComposing = (event) => event.nativeEvent?.isComposing || event.keyCode === 229;
 
+/* 悬浮按钮：贴在左边或右边，可以拖，松手后贴到较近的一侧并记住位置（只记在这台设备上）；移动不到几像素算点击。
+   能停的高度由 inset 定：离底部、离顶部都至少这么远，所以不会被宿主的顶栏、底栏盖住；初始停在最低处。
+   拖动的状态都在这个组件里：面板打开、宿主隐藏时它被卸下，状态跟着没了，不会留下拖到一半的位置。 */
+const FAB_SIZE = 56;
+const FAB_KEY = 'aiAssistantFab';
+/* 浏览器不给用 localStorage（无痕模式等）或存的内容坏了时，当作没存过 */
+const stored = (run) => {
+  try {
+    return run(localStorage);
+  } catch {
+    return null;
+  }
+};
+const AssistantFab = ({ label, inset, onOpen }) => {
+  const theme = useTheme();
+  const [pos, setPos] = useState(() => stored((store) => JSON.parse(store.getItem(FAB_KEY))));
+  const [at, setAt] = useState(null);
+  const drag = useRef(null);
+  const end = () => {
+    setAt(null);
+    setTimeout(() => (drag.current = null)); // 松手后紧跟的那次 click 还要看 moved
+  };
+  return (
+    <Tooltip title={label} placement="left" disableTouchListener>
+      <Fab
+        color="primary"
+        aria-label={label}
+        onClick={onOpen}
+        onClickCapture={(e) => drag.current?.moved && e.stopPropagation()}
+        onPointerDown={(e) => {
+          drag.current = { x: e.clientX, y: e.clientY };
+          e.currentTarget.setPointerCapture(e.pointerId);
+        }}
+        onPointerMove={(e) => {
+          const from = drag.current;
+          if (from && (from.moved ||= Math.hypot(e.clientX - from.x, e.clientY - from.y) > 6))
+            setAt({ x: e.clientX, y: e.clientY });
+        }}
+        onPointerUp={(e) => {
+          if (drag.current?.moved) {
+            const next = {
+              left: e.clientX < window.innerWidth / 2,
+              bottom: window.innerHeight - e.clientY - FAB_SIZE / 2,
+            };
+            setPos(next);
+            stored((store) => store.setItem(FAB_KEY, JSON.stringify(next)));
+          }
+          end();
+        }}
+        onPointerCancel={end}
+        sx={{
+          position: 'fixed',
+          zIndex: theme.zIndex.speedDial,
+          boxShadow: '0 6px 20px rgba(0,0,0,0.2)',
+          touchAction: 'none',
+          ...(at
+            ? { left: at.x - FAB_SIZE / 2, top: at.y - FAB_SIZE / 2, transition: 'none' }
+            : {
+                [pos?.left ? 'left' : 'right']: 16,
+                bottom: Number.isFinite(pos?.bottom)
+                  ? `clamp(${inset}, ${pos.bottom}px, calc(100dvh - ${FAB_SIZE}px - ${inset}))`
+                  : inset,
+              }),
+        }}
+      >
+        <AutoAwesomeRoundedIcon />
+      </Fab>
+    </Tooltip>
+  );
+};
+
 /* 面板的圆角 */
 const PANEL_RADIUS = '22px';
 
@@ -166,7 +237,7 @@ function Welcome({ labels, links, onPick }) {
  * @param {(data: object) => void} [props.onReply]
  * @param {number} [props.maxLength=500]
  * @param {number} [props.timeoutMs]
- * @param {object} [props.fabSx]  调整悬浮按钮位置，避开页面上已有的浮动元素
+ * @param {string} [props.fabInset]  悬浮按钮离底部、离顶部至少多远（CSS 长度）；初始停在离底部这么远的地方，之后用户可以拖
  * @param {boolean} [props.hidden=false]  暂时不显示（按钮和面板都收起），对话保留；要清空对话就卸载组件
  */
 export default function AiAssistant({
@@ -176,7 +247,7 @@ export default function AiAssistant({
   onReply,
   maxLength = 500,
   timeoutMs,
-  fabSx,
+  fabInset = 'calc(16px + env(safe-area-inset-bottom))',
   hidden = false,
 }) {
   const theme = useTheme();
@@ -222,25 +293,7 @@ export default function AiAssistant({
 
   return (
     <>
-      {!open && !hidden && (
-        <Tooltip title={labels.open} placement="left">
-          <Fab
-            color="primary"
-            aria-label={labels.open}
-            onClick={() => setOpen(true)}
-            sx={{
-              position: 'fixed',
-              right: 16,
-              bottom: 'calc(16px + env(safe-area-inset-bottom))',
-              zIndex: theme.zIndex.speedDial,
-              boxShadow: '0 6px 20px rgba(0,0,0,0.2)',
-              ...fabSx,
-            }}
-          >
-            <AutoAwesomeRoundedIcon />
-          </Fab>
-        </Tooltip>
-      )}
+      {!open && !hidden && <AssistantFab label={labels.open} inset={fabInset} onOpen={() => setOpen(true)} />}
       <Drawer
         anchor={compact ? 'bottom' : 'right'}
         open={open && !hidden}

@@ -110,7 +110,6 @@ export const PATHS = {
  * Flags: nativeTheme (NativePageTheme), appHeader (page draws its own APP header), pullRefresh (APP pull to refresh),
  * pcCard (PC grouped card background), guestGate (APP guests see a sign-in prompt), legacy (only the old native APP),
  * grouped (page sits on the grouped background, so the APP back bar matches it),
- * noAiAssistant (page fills the screen with its own bottom controls, so the AI assistant button is hidden),
  * settingsSubPage (opened from a device's settings: inside the PC detail panel's column, as its own route elsewhere;
  * the device decides who may open it, so its access is always 'always').
  */
@@ -174,7 +173,6 @@ export const ROUTES = [
     access: 'always',
     nativeTheme: true,
     grouped: true,
-    noAiAssistant: true,
     settingsSubPage: true,
   },
   { path: P.deviceSetting.batteryTrend, access: 'always', nativeTheme: true, settingsSubPage: true },
@@ -185,12 +183,12 @@ export const ROUTES = [
   { path: P.hub.legacyRoot, access: 'always', nativeTheme: true, appHeader: true, pullRefresh: true, legacy: true },
   { path: P.hub.index, access: 'always', nativeTheme: true, appHeader: true, pullRefresh: true, pcCard: true },
   { path: P.hub.ssmUpgrade, access: 'always', grouped: true, settingsSubPage: true },
-  { path: P.ir.type, access: 'always', appHeader: true, noAiAssistant: true, settingsSubPage: true },
-  { path: P.ir.remotes, access: 'always', appHeader: true, noAiAssistant: true, settingsSubPage: true },
-  { path: P.ir.air, access: 'always', appHeader: true, noAiAssistant: true, settingsSubPage: true },
-  { path: P.ir.nonAir, access: 'always', appHeader: true, noAiAssistant: true, settingsSubPage: true },
-  { path: P.ir.match, access: 'always', appHeader: true, noAiAssistant: true, settingsSubPage: true },
-  { path: P.ir.learn, access: 'always', appHeader: true, noAiAssistant: true, settingsSubPage: true },
+  { path: P.ir.type, access: 'always', appHeader: true, settingsSubPage: true },
+  { path: P.ir.remotes, access: 'always', appHeader: true, settingsSubPage: true },
+  { path: P.ir.air, access: 'always', appHeader: true, settingsSubPage: true },
+  { path: P.ir.nonAir, access: 'always', appHeader: true, settingsSubPage: true },
+  { path: P.ir.match, access: 'always', appHeader: true, settingsSubPage: true },
+  { path: P.ir.learn, access: 'always', appHeader: true, settingsSubPage: true },
 ];
 
 // Old paths that must keep resolving after a route moves; the target receives the original query string.
