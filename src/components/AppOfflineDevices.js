@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { normalizeLanguage } from '@/i18n';
-import { Box, ThemeProvider, Typography } from '@mui/material';
+import { Box, ThemeProvider } from '@mui/material';
 import { onNativeEvent, requestNative } from '@/services/appBridge';
 import { themeFor } from '@/theme/theme';
 import { useAppearance } from '@/theme/appearance';
@@ -15,7 +15,7 @@ export const AppOfflineStateContext = createContext(null);
 
 // This screen has no cloud session and sends no cloud commands or pending uploads.
 export default function AppOfflineDevices({ retry, connecting }) {
-  const { t, i18n } = useTranslation();
+  const { i18n } = useTranslation();
   const appearance = useAppearance();
   const retryRef = useRef(retry);
   const connectingRef = useRef(connecting);
@@ -80,26 +80,13 @@ export default function AppOfflineDevices({ retry, connecting }) {
   return (
     <ThemeProvider theme={themeFor(appearance)}>
       <Box sx={{ width: '100%' }}>
-        <SesameDeviceList devices={visibleDevices} callSearch={setQuery} localOnly showCount={!pending} />
-        {devices?.length === 0 && !pending && (
-          <Box
-            sx={{
-              position: 'absolute',
-              inset: 0,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              px: '20px',
-              pointerEvents: 'none',
-            }}
-          >
-            <Typography
-              sx={{ color: 'text.secondary', textAlign: 'center', fontSize: 17, fontWeight: 600, maxWidth: '32rem' }}
-            >
-              {t('appHome.noDevices')}
-            </Typography>
-          </Box>
-        )}
+        <SesameDeviceList
+          devices={visibleDevices}
+          isEmpty={devices?.length === 0 && !pending}
+          callSearch={setQuery}
+          localOnly
+          showCount={!pending}
+        />
       </Box>
     </ThemeProvider>
   );

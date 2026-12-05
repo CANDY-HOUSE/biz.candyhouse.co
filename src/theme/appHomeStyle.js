@@ -92,6 +92,19 @@ export const pullDownMenuSx = {
   '& .MuiDivider-root': { margin: '6px 16px', borderColor: ios.separator },
 };
 
+// A list with nothing in it (devices, vision, contacts): no search box, only its icon or one line, centred and grey.
+export const listEmptySx = {
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  minHeight: '60vh',
+  px: '20px',
+  color: 'text.disabled',
+  fontSize: 17,
+  fontWeight: 600,
+  textAlign: 'center',
+};
+
 export const appSectionLabelSx = {
   pl: '32px',
   pr: '16px',

@@ -43,7 +43,7 @@ import { DataSearch } from '../biz/device/DataSearch';
 import MobileHub3RemoteList from '@/components/MobileHub3RemoteList';
 import { AirStatusSummary } from '@/pages/personal/devices/wifi-module/ir/components/AirRemoteStatus.js';
 import DisclosureChevron from '@/components/DisclosureChevron';
-import { ios, appSectionLabelSx, homeCards, hoverSx } from '@/theme/appHomeStyle';
+import { ios, appSectionLabelSx, homeCards, hoverSx, listEmptySx } from '@/theme/appHomeStyle';
 import { listSearchSx } from '@/services/appNavigation';
 import { useTranslation } from 'react-i18next';
 import { gUtils } from '@/utils/gUtils';
@@ -515,6 +515,7 @@ const loadExpandedDevices = () => {
 
 const SesameDeviceList = ({
   devices,
+  isEmpty,
   gIot,
   callRowClick,
   onDragEnd,
@@ -581,6 +582,11 @@ const SesameDeviceList = ({
       return next;
     });
   };
+
+  // No device at all (not a search without matches): the hint alone, with no search box, as on the other tabs.
+  if (isEmpty) {
+    return <Box sx={listEmptySx}>{t('appHome.noDevices')}</Box>;
+  }
 
   return (
     <DndContext

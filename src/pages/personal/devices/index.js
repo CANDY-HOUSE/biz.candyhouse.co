@@ -308,6 +308,7 @@ const Devices = ({ category = 'all' }) => {
     <GenericDeviceListContainer
       ref={floatingAddRef}
       dataSource={ssmDevices}
+      isEmpty={gManageDevice.devicesLoaded && !gManageDevice.companyDevices.length}
       onDragEnd={dragEndHandler}
       onItemClick={handleItemClick}
       popupComponent={addDeviceComp}
@@ -335,28 +336,6 @@ const Devices = ({ category = 'all' }) => {
         />
       ) : (
         list
-      )}
-      {isAppHome && category === 'all' && gManageDevice.devicesLoaded && !gManageDevice.companyDevices.length && (
-        <Box
-          sx={{
-            position: 'absolute',
-            top: 0,
-            bottom: 0,
-            left: 0,
-            right: 0,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            px: '20px',
-            pointerEvents: 'none',
-          }}
-        >
-          <Typography
-            sx={{ color: 'text.secondary', textAlign: 'center', fontSize: 17, fontWeight: 600, maxWidth: '32rem' }}
-          >
-            {t('appHome.noDevices')}
-          </Typography>
-        </Box>
       )}
     </>
   );

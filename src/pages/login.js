@@ -13,7 +13,6 @@ import { followsSystemLanguage } from '@/i18n';
 import { notifyOperationFailure } from '@/services/operationFailure';
 import { SheetField } from '@/components/Sheet';
 import { ios } from '@/theme/appHomeStyle';
-import useAppLayer from '@/hooks/useAppLayer';
 
 // The page keeps the plain page background (so the APP's top bar matches it); the field is a grey rounded box on it.
 const fieldBoxSx = { bgcolor: ios.fill, borderRadius: ios.cardRadius };
@@ -43,8 +42,8 @@ const LoginIndex = () => {
   const [searchParams] = useSearchParams();
   const redirectPath = searchParams.get('redirect') || '/';
 
-  // In the APP, back on the code step returns to the mail step instead of leaving the page.
-  useAppLayer(isVerifyCode, () => setVerifying(false));
+  // The APP's back leaves the page from the code step too, on purpose: returning to the mail step invites a second
+  // login, which sends a second code and leaves the user with two mails. Only the page's own button goes back.
 
   const notifyLoginFailure = (logScope, msgKey) => notifyOperationFailure(setSnackbarValue, logScope, t(msgKey));
 

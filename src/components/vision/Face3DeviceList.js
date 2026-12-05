@@ -5,7 +5,7 @@ import KeyboardArrowRightIcon from '@mui/icons-material/KeyboardArrowRight';
 import SquareRoundedIcon from '@mui/icons-material/SquareRounded';
 import GridViewRoundedIcon from '@mui/icons-material/GridViewRounded';
 import AppsRoundedIcon from '@mui/icons-material/AppsRounded';
-import { ios, homeCards, hoverSx } from '@/theme/appHomeStyle';
+import { ios, homeCards, hoverSx, listEmptySx } from '@/theme/appHomeStyle';
 import QrCodeIcon from '@mui/icons-material/QrCode';
 import WifiIcon from '@mui/icons-material/Wifi';
 import { useTranslation } from 'react-i18next';
@@ -332,15 +332,7 @@ export default function Face3DeviceList() {
   if (face3Devices.length === 0) {
     return (
       <SesameFloatingAdd ref={floatingAddRef} isMobile={!gStripe.isFromApp} popupComponent={addDeviceMenu}>
-        <Box
-          sx={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            minHeight: '60vh',
-            color: 'text.disabled',
-          }}
-        >
+        <Box sx={listEmptySx}>
           <VisionIcon width={96} height={96} />
         </Box>
       </SesameFloatingAdd>
