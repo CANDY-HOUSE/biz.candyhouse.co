@@ -13,6 +13,7 @@ import { followsSystemLanguage } from '@/i18n';
 import { notifyOperationFailure } from '@/services/operationFailure';
 import { SheetField } from '@/components/Sheet';
 import { ios } from '@/theme/appHomeStyle';
+import useAppLayer from '@/hooks/useAppLayer';
 
 // The page keeps the plain page background (so the APP's top bar matches it); the field is a grey rounded box on it.
 const fieldBoxSx = { bgcolor: ios.fill, borderRadius: ios.cardRadius };
@@ -41,6 +42,9 @@ const LoginIndex = () => {
   const [isSigning, setIsSigning] = useState(false); //circle progress
   const [searchParams] = useSearchParams();
   const redirectPath = searchParams.get('redirect') || '/';
+
+  // In the APP, back on the code step returns to the mail step instead of leaving the page.
+  useAppLayer(isVerifyCode, () => setVerifying(false));
 
   const notifyLoginFailure = (logScope, msgKey) => notifyOperationFailure(setSnackbarValue, logScope, t(msgKey));
 
