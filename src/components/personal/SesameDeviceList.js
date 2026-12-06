@@ -1,5 +1,6 @@
 import { bleStateLabel } from '@/services/blePresentation';
 import { logOperationFailure } from '@/services/operationFailure';
+import { useOperationFailed } from '@/hooks/useFailureToast';
 import { reportDeviceLocation } from '@/services/deviceLocation';
 import { cancelAppPullRefresh } from '@/services/appPullRefresh';
 import { useBotScripts } from '@/hooks/useBotScripts';
@@ -150,19 +151,15 @@ const SortableItemComponent = ({
 
   const nativeDevices = useSyncExternalStore(deviceService.subscribe, deviceService.getSnapshot);
   const native = isAppHome ? nativeDevices[device.deviceUUID.toUpperCase()] : null;
-  const { setSnackbarValue, gStripe } = useContext(GlobalStateContext);
+  const { gStripe } = useContext(GlobalStateContext);
+  const operationFailed = useOperationFailed();
   const bot = useBotScripts(device.deviceUUID, device.deviceModel, localOnly);
   const isScriptBot = bot.enabled;
   const webScripts = !isAppHome && isScriptBotModel(device.deviceModel);
   const appOnly = useAppOnlyNotice();
   const reportError = (error) => {
     if (localOnly) return logOperationFailure('SesameDeviceList', 'localCommand');
-    setSnackbarValue({
-      logScope: 'components/personal/SesameDeviceList.reportError',
-      severity: 'error',
-      open: true,
-      msg: error.message,
-    });
+    operationFailed('components/personal/SesameDeviceList.reportError', error);
   };
   const runNative = (scriptIndex) =>
     deviceService

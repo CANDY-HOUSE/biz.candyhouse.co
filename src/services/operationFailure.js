@@ -28,3 +28,11 @@ export const failureReason = (error) => (typeof error === 'string' && error) || 
 
 // "<translated sentence> (<underlying reason>)" when the reason is known.
 export const withFailureReason = (msg, reason) => (typeof reason === 'string' && reason ? `${msg} (${reason})` : msg);
+
+// The toast text for a caught error. Biz writes the sentence, the failing layer's own words follow untouched;
+// a refusal by the platform (NotAllowedError) is a permission problem, anything else a failed operation.
+export const failureMessage = (t, error, msg) =>
+  withFailureReason(
+    msg || t(error?.name === 'NotAllowedError' ? 'appHome.permissionDenied' : 'lockSettings.failed'),
+    failureReason(error)
+  );

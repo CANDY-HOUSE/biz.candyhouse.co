@@ -22,6 +22,7 @@
     "close": "閉じる",
     "qrNotFound": "画像にQRコードが見つかりません",
     "qrRedeemFailed": "QRコードからの鍵の取得に失敗しました",
+    "permissionDenied": "権限が許可されていません",
     "searchDevices": "デバイスを検索",
     "deviceCount": "デバイス（{{count}}台）",
     "searchContacts": "名前・メールアドレスで検索",

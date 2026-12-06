@@ -5,6 +5,7 @@ import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { SheetAction, SheetField, SheetNote, sheetCardSx, useModalBar } from '@/components/Sheet';
 import { isAppHome } from '@/services/deviceService';
 import { appQrScanner } from '@/services/appQrScanner';
+import { useOperationFailed } from '@/hooks/useFailureToast';
 import { biz3utils } from '@/utils/biz3utils';
 import { gUtils } from '@/utils/gUtils';
 
@@ -13,6 +14,7 @@ import { gUtils } from '@/utils/gUtils';
 export default function ContactAdd({ onAdded }) {
   const { t } = useTranslation();
   const { gStripe, gManageEmployee, setSnackbarValue } = useContext(GlobalStateContext);
+  const operationFailed = useOperationFailed();
   const [mail, setMail] = useState('');
   const [busy, setBusy] = useState(false);
   const canAdd = gUtils.isValidEmail(mail);
@@ -37,7 +39,7 @@ export default function ContactAdd({ onAdded }) {
     appQrScanner
       .open()
       .then((value) => value !== null && addByQr(biz3utils.parseUserQrcode(value)))
-      .catch((error) => setSnackbarValue({ open: true, severity: 'error', msg: error.message || String(error) }));
+      .catch((error) => operationFailed('components/ContactAdd.scanQr', error));
   };
   const pickQr = (event) => {
     const input = event.target;

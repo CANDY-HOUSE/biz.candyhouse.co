@@ -29,6 +29,7 @@ import {
   rememberAppTab,
 } from '@/services/appNavigation';
 import { PATHS } from '@/routes/manifest';
+import { failureMessage, notifyOperationFailure } from '@/services/operationFailure';
 
 export default function AppHomeRuntime() {
   const navigate = useNavigate();
@@ -108,13 +109,12 @@ export default function AppHomeRuntime() {
       else if (index > (tabIndex.current ?? 0)) navigate(-1);
       else go(currentAppTab(), true);
     };
-    const showError = (error) =>
-      current.current.context.setSnackbarValue({
-        logScope: 'components/AppHomeRuntime.showError',
-        severity: 'error',
-        open: true,
-        msg: error.message || String(error),
-      });
+    const showError = (error, msg) =>
+      notifyOperationFailure(
+        current.current.context.setSnackbarValue,
+        'components/AppHomeRuntime.showError',
+        failureMessage(t, error, msg)
+      );
     const showNotice = (msg) => current.current.context.setSnackbarValue({ open: true, msg, severity: 'warning' });
     const refresh = async () => {
       const ctx = current.current.context;
@@ -178,7 +178,7 @@ export default function AppHomeRuntime() {
       }
       ctx.gManageGroup.redeemQRToken(value, (response) => {
         if (!response.success) {
-          showError(response.message || t('appHome.qrRedeemFailed'));
+          showError(response.message, t('appHome.qrRedeemFailed'));
           return;
         }
         // Redemption now binds the device on the server; only inspect the model for navigation.
@@ -202,13 +202,16 @@ export default function AppHomeRuntime() {
     };
     const unsubscribe = onNativeEvent(({ type, data }) => {
       if (type === 'cloudRequest') {
+        // The shell hands this reason on to whoever asked, so the cloud's own words reach the screen.
+        const fail = (error) =>
+          notifyNative('cloudResponse', { requestId: data.requestId, success: false, error: error?.message });
         if (data.op === 'widgetCommand') {
           const device = current.current.context.gManageDevice.companyDevices.find(
             (item) => item.deviceUUID.toUpperCase() === data.deviceUUID?.toUpperCase()
           );
           const operation = data.body?.operation;
           if (!device || !['toggle', 'lock', 'unlock'].includes(operation)) {
-            notifyNative('cloudResponse', { requestId: data.requestId, success: false });
+            fail();
             return;
           }
           current.current.context.gIot
@@ -226,17 +229,17 @@ export default function AppHomeRuntime() {
                       : 88,
             })
             .then(() => notifyNative('cloudResponse', { requestId: data.requestId, success: true }))
-            .catch(() => notifyNative('cloudResponse', { requestId: data.requestId, success: false }));
+            .catch(fail);
           return;
         }
         const allowed = ['registerOs2', 'registerOs3', 'signGuestKey', 'history', 'firmware', 'battery'];
         if (!allowed.includes(data.op)) {
-          notifyNative('cloudResponse', { requestId: data.requestId, success: false });
+          fail();
           return;
         }
         appOperation(data.op, data.body, { deviceUUID: data.deviceUUID })
           .then((result) => notifyNative('cloudResponse', { requestId: data.requestId, success: true, data: result }))
-          .catch(() => notifyNative('cloudResponse', { requestId: data.requestId, success: false }));
+          .catch(fail);
       } else if (type === 'snapshot') {
         deviceService.receiveSnapshot(data);
         rememberBleSnapshotRows(data);
@@ -246,6 +249,7 @@ export default function AppHomeRuntime() {
       else if (type === 'back') back();
       else if (type === 'resume' || type === 'push') refresh();
       else if (type === 'error') showError(data);
+      else if (type === 'permissionDenied') showError(data, t('appHome.permissionDenied'));
     });
     const navigateTo = ({ detail }) => go(detail);
     const scanQr = () => startScan();

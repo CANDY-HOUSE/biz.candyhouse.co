@@ -1,8 +1,7 @@
 import { isAppLockModel } from '@/services/appLockSettings';
 import { deviceService, isAppHome } from '@/services/deviceService';
-import { GlobalStateContext } from '@/context/GlobalContextProvider';
 import { Box, IconButton } from '@mui/material';
-import React, { useState, useEffect, useMemo, useContext, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import Hider from '@/components/biz/Hider';
 import { gUtils } from '@/utils/gUtils';
 import { gConfig } from '@/constants/gConfig';
@@ -11,6 +10,7 @@ import LockRoundedIcon from '@mui/icons-material/LockRounded';
 import LockOpenRoundedIcon from '@mui/icons-material/LockOpenRounded';
 import PlayArrowRoundedIcon from '@mui/icons-material/PlayArrowRounded';
 import { ios } from '@/theme/appHomeStyle';
+import { useOperationFailed } from '@/hooks/useFailureToast';
 
 const tintedTones = {
   locked: { bg: ios.redFill, fg: ios.red },
@@ -62,7 +62,7 @@ const VIotSwitch = ({
   botIndex,
   disabled = false,
 }) => {
-  const { setSnackbarValue } = useContext(GlobalStateContext);
+  const operationFailed = useOperationFailed();
   const inFlight = useRef(false);
   const lastCommandAt = useRef(-Infinity);
   const [shaking, setShaking] = useState(false);
@@ -89,12 +89,7 @@ const VIotSwitch = ({
       await command();
     } catch (error) {
       stopShake();
-      setSnackbarValue?.({
-        logScope: 'components/biz/device/VIotSwitch.execute',
-        severity: 'error',
-        open: true,
-        msg: error.message,
-      });
+      operationFailed('components/biz/device/VIotSwitch.execute', error);
     } finally {
       inFlight.current = false;
     }

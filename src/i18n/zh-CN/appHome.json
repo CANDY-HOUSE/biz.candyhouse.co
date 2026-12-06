@@ -22,6 +22,7 @@
     "close": "关闭",
     "qrNotFound": "图片中未发现二维码",
     "qrRedeemFailed": "通过二维码获取钥匙失败",
+    "permissionDenied": "权限未被允许",
     "searchDevices": "搜索设备",
     "deviceCount": "设备（{{count}}台）",
     "searchContacts": "搜索姓名或邮箱",

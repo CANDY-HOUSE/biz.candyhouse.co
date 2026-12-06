@@ -5,6 +5,7 @@ import { Box, Divider, List, ListItem, ListItemText, Switch, Typography } from '
 import { useSearchParams } from 'react-router-dom';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
 import { useTranslation } from 'react-i18next';
+import { useOperationFailed } from '@/hooks/useFailureToast';
 import { biz3utils } from '@/utils/biz3utils';
 import { DeferredLoading } from './deferredComponent';
 import { ios } from '@/theme/appHomeStyle';
@@ -13,6 +14,7 @@ import SettingsGroup, { settingsPageSx } from './SettingsGroup';
 const MobileDeviceNotifyCenter = () => {
   const { gManageDevice, setSnackbarValue } = useContext(GlobalStateContext);
   const { t } = useTranslation();
+  const operationFailed = useOperationFailed();
   const [searchParams] = useSearchParams();
   const [pushToken, setPushToken] = useState(isAppHome ? null : searchParams.get('pushToken'));
   useEffect(() => {
@@ -21,12 +23,7 @@ const MobileDeviceNotifyCenter = () => {
         .then(({ data }) => setPushToken(data.pushToken))
         .catch((error) => {
           setLoading(false);
-          setSnackbarValue({
-            logScope: 'components/MobileDeviceNotifyCenter.MobileDeviceNotifyCenter',
-            severity: 'error',
-            open: true,
-            msg: error.message,
-          });
+          operationFailed('components/MobileDeviceNotifyCenter.pushInfo', error);
         });
   }, []);
   const [devices, setDevices] = useState([]);

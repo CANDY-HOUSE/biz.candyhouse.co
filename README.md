@@ -85,7 +85,7 @@ const { setSnackbarValue } = useContext(GlobalStateContext);
 setSnackbarValue({ open: true, msg: t('...') });
 ```
 
-`severity: 'error'` を指定すると表示されず、ログのみ記録されます（`src/services/operationFailure.js`）。
+失敗の通知は `useOperationFailed`（`src/hooks/useFailureToast.js`）で出します。文言は翻訳した文の後ろに、下層（バックエンド・ネイティブ・例外）の原因を括弧でそのまま付けます（`src/services/operationFailure.js` の `failureMessage`）。ネイティブ側は文を作らず、システムの値だけを渡します。
 
 ## App のタイトルバー
 

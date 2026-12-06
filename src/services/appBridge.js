@@ -49,7 +49,7 @@ function receive(data) {
     if (!request) return;
     clearTimeout(request.timer);
     pending.delete(result.requestId);
-    result.success ? request.resolve(result) : request.reject(new Error(result.error || 'Native operation failed'));
+    result.success ? request.resolve(result) : request.reject(new Error(result.error));
   } else {
     if (message.type === 'navigate' && !navigateReady) earlyNavigate = message.data;
     listeners.forEach((listener) => listener(message));

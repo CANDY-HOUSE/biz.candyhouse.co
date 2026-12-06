@@ -22,6 +22,7 @@
     "close": "Close",
     "qrNotFound": "No QR code found in this image",
     "qrRedeemFailed": "QR redemption failed",
+    "permissionDenied": "Permission not granted",
     "searchDevices": "Search devices",
     "deviceCount": "Devices ({{count}})",
     "searchContacts": "Search by name or email",

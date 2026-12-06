@@ -20,6 +20,7 @@ import AppRefreshIndicator from './AppRefreshIndicator';
 import BleStatusBar from './BleStatusBar';
 import { PATHS } from '@/routes/manifest';
 import { ios } from '@/theme/appHomeStyle';
+import { useOperationFailed } from '@/hooks/useFailureToast';
 
 export default function AppRegistration() {
   const { t } = useTranslation();
@@ -33,13 +34,14 @@ export default function AppRegistration() {
   const [busy, setBusy] = useState('');
   const registering = useRef(false);
   const showNotice = (message) => setSnackbarValue({ open: true, severity: 'info', msg: message });
+  const operationFailed = useOperationFailed();
   const start = async () => {
     setRefreshing(true);
     try {
       const owned = new Set(gManageDevice.companyDevices.map((item) => item.deviceUUID?.toUpperCase()));
       await deviceService.request('scanStart', { removedDevices: removedDevices().filter((id) => !owned.has(id)) });
     } catch (e) {
-      console.warn('scanStart failed', e);
+      operationFailed('components/AppRegistration.scanStart', e);
     } finally {
       if (active.current) setRefreshing(false);
     }
@@ -156,7 +158,7 @@ export default function AppRegistration() {
       if (active.current) {
         if (e.message === 'Registration requires network') showNotice(t('appHome.registrationNetworkRequired'));
         else if (e.message === 'Bluetooth disconnected') showNotice(t('lockSettings.connectBluetooth'));
-        else console.warn('register failed', e);
+        else operationFailed('components/AppRegistration.register', e);
       }
     } finally {
       registering.current = false;

@@ -108,8 +108,7 @@ function Scanner() {
         draw();
         scan();
       } catch (error) {
-        if (active && !paused && current === attempt)
-          finish(null, new Error(error?.name === 'NotAllowedError' ? 'Permission denied' : 'Unable to open camera'));
+        if (active && !paused && current === attempt) finish(null, error);
       }
     };
     // Release the camera while the app is in the background, as the native scanner did.
