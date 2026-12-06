@@ -5,17 +5,9 @@ import { ensureIdentifyId } from '@/utils/envIdentity';
 
 let versionInfo = null;
 
-const BuildInfoBar = () => {
+// Which Biz build is running: "2026-12-06 755d64f8" (build day and commit), read from /version.json.
+export const useBuildInfo = () => {
   const [info, setInfo] = useState(versionInfo || { buildTime: '--', gitHash: '--' });
-  const [identifyId, setIdentifyId] = useState('');
-
-  const toggleIdentifyId = () => {
-    if (identifyId) {
-      setIdentifyId('');
-      return;
-    }
-    ensureIdentifyId().then(setIdentifyId);
-  };
 
   useEffect(() => {
     const live = process.env.NODE_ENV === 'development';
@@ -65,6 +57,21 @@ const BuildInfoBar = () => {
     };
   }, []);
 
+  return `${info.buildTime} ${info.gitHash}`;
+};
+
+const BuildInfoBar = () => {
+  const buildInfo = useBuildInfo();
+  const [identifyId, setIdentifyId] = useState('');
+
+  const toggleIdentifyId = () => {
+    if (identifyId) {
+      setIdentifyId('');
+      return;
+    }
+    ensureIdentifyId().then(setIdentifyId);
+  };
+
   return (
     <Box
       sx={{
@@ -87,7 +94,7 @@ const BuildInfoBar = () => {
               userSelect: 'none',
             }}
           >
-            {info.buildTime} {info.gitHash}
+            {buildInfo}
           </Typography>
           {identifyId && (
             <Typography

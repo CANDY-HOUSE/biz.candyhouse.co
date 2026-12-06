@@ -1,38 +1,21 @@
-import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Card, CardHeader, Box, Typography, CardContent, IconButton, TextField } from '@mui/material';
-import CheckTable from '@/components/biz/CheckTable';
-import AddCircleIcon from '@mui/icons-material/AddCircle';
-import CfpSimpleTable from '@/components/biz/device/CfpSimpleTable';
+import React, { useContext, useEffect, useMemo, useRef } from 'react';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { DataTableColumns } from '@/components/biz/device/DataTableColumns';
 import { createSearchParams, useNavigate } from 'react-router-dom';
 import DataTable from '@/components/biz/device/DataTable';
-import { LoadingButton } from '@mui/lab';
-import SesameFloatingAdd from '@/components/biz/device/SesameFloatingAdd';
+import AddSheet from '@/components/biz/device/AddSheet';
+import GroupAdd from '@/components/biz/device/GroupAdd';
 import { PATHS } from '@/routes/manifest';
 import { useTranslation } from 'react-i18next';
-import { ios } from '@/theme/appHomeStyle';
 import useSearch from '@/hooks/useSearch';
 import { useOperationFailed } from '@/hooks/useFailureToast';
 
 const DeviceGroup = () => {
-  const {
-    gStripe,
-    gManageDevice,
-    setCustomModalOpen,
-    setModalContent,
-    gManageGroup,
-    gManageEmployee,
-    gIot,
-    gMediaType,
-  } = useContext(GlobalStateContext);
+  const { gStripe, gManageDevice, gManageGroup, gManageEmployee, gIot } = useContext(GlobalStateContext);
   const operationFailed = useOperationFailed();
-  const [name, setName] = useState('');
-  const [choosedItems, setChoosedItems] = useState([]);
-  const [submitState, setSubmitState] = useState({ ready: false, loading: false });
   const navigate = useNavigate();
   const { t } = useTranslation();
-  const floatingAddRef = useRef(null);
+  const addSheetRef = useRef(null);
 
   useEffect(() => {
     if (!gStripe.customerInfo.companyID) return;
@@ -61,135 +44,10 @@ const DeviceGroup = () => {
     ...item.members.map((member) => member.memberGName),
   ]);
 
-  const deviceItems = useMemo(() => {
-    return gManageDevice.filteredSsmDevices.filter(
-      (item) => choosedItems.findIndex((choosedItem) => choosedItem.subUUID === item.subUUID) === -1
-    );
-  }, [choosedItems, gManageDevice.filteredSsmDevices]);
-
-  useEffect(() => {
-    if (name && choosedItems.length > 0) {
-      setSubmitState({ ready: true, loading: false });
-    } else {
-      setSubmitState({ ready: false, loading: false });
-    }
-  }, [name, choosedItems]);
-
-  const addDeviceGroupComp = useMemo(
-    () => (
-      <Card>
-        <CardHeader
-          title={
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: '10px' }}>
-              <Typography variant="h2">{t('manage.group.addNew')}</Typography>
-            </Box>
-          }
-        />
-        <CardContent
-          sx={{
-            paddingBottom: 'unset',
-          }}
-        >
-          <TextField
-            required
-            size="small"
-            id="outlined-basic"
-            label={t('manage.group.name')}
-            variant="filled"
-            value={name}
-            sx={{
-              width: '341px',
-              borderRadius: '6px',
-            }}
-            onChange={(e) => {
-              setName(e.target.value);
-            }}
-          />
-          <Box
-            sx={{
-              display: 'flex',
-              justifyContent: 'flex-start',
-              alignItems: 'center',
-              margin: '10px 0px',
-            }}
-          >
-            <Typography
-              variant="body1"
-              component="p"
-              style={{
-                fontFamily: "'Noto Sans JP', sans-serif",
-                fontSize: '18px',
-                fontWeight: 400,
-                lineHeight: '27px',
-                letterSpacing: '0.06em',
-                textAlign: 'left',
-              }}
-            >
-              {t('manage.group.devicesCount', { num: choosedItems.length })}
-            </Typography>
-            <IconButton
-              disabled={deviceItems.length === 0}
-              sx={{ marginTop: '4px' }}
-              onClick={() => {
-                setCustomModalOpen(true);
-                setModalContent(
-                  <CheckTable
-                    title={t('contacts.selectDevices')}
-                    data={deviceItems}
-                    selectableRows={'multiple'}
-                    handleCheck={(value) => {
-                      setCustomModalOpen(false);
-                      setChoosedItems((prevState) => [...prevState, ...value]);
-                    }}
-                    isWifi={false}
-                  />
-                );
-              }}
-            >
-              <AddCircleIcon style={{ color: deviceItems.length === 0 ? ios.tertiaryLabel : '#28AEB1' }} />
-            </IconButton>
-          </Box>
-          <CfpSimpleTable
-            items={choosedItems}
-            btnDel={(item) => {
-              setChoosedItems((prevState) => prevState.filter((obj) => obj.deviceUUID !== item.deviceUUID));
-            }}
-          />
-          <LoadingButton
-            loading={submitState.loading}
-            size="small"
-            variant="outlined"
-            disableElevation
-            sx={{
-              width: '64px',
-              borderRadius: '6px',
-              color: '#28aeb1',
-            }}
-            disabled={!submitState.ready}
-            onClick={() => {
-              let ids = choosedItems.map((item) => item.deviceUUID);
-              setSubmitState({ ready: submitState.ready, loading: true });
-              gManageGroup.addDeviceGroup(name, ids, () => {
-                setSubmitState({ ready: false, loading: false });
-                setName('');
-                setChoosedItems([]);
-                floatingAddRef.current.handleClose();
-              });
-            }}
-          >
-            {t('contacts.register')}
-          </LoadingButton>
-        </CardContent>
-      </Card>
-    ),
-    [name, choosedItems, deviceItems, submitState.loading, submitState.ready, t]
-  );
-
   return (
-    <SesameFloatingAdd ref={floatingAddRef} isMobile={gMediaType.isMobile} popupComponent={addDeviceGroupComp}>
+    <AddSheet ref={addSheetRef} popupComponent={<GroupAdd onAdded={() => addSheetRef.current.handleClose()} />}>
       <DataTable
-        isMobile={gMediaType.isMobile}
-        isAdd={false}
+        wholePage
         data={data}
         loading={!gManageGroup.deviceGroupsLoaded}
         isBind={false}
@@ -203,12 +61,12 @@ const DeviceGroup = () => {
           });
         }}
         callAdd={() => {
-          floatingAddRef.current.handleOpen();
+          addSheetRef.current.handleOpen();
         }}
         columns={DataTableColumns.deviceGroup({
           clickCall: (list, cmd) => {
             list.forEach((it) => {
-              const device = deviceItems.find((item) => item.deviceUUID === it);
+              const device = gManageDevice.filteredSsmDevices.find((item) => item.deviceUUID === it);
               if (device) {
                 gIot
                   .sendCommandToWM2({ device_id: it, cmd, sescretKey: device.secretKey })
@@ -232,7 +90,7 @@ const DeviceGroup = () => {
         callSearch={setQuery}
         searchPlaceholder={t('search.groups')}
       />
-    </SesameFloatingAdd>
+    </AddSheet>
   );
 };
 

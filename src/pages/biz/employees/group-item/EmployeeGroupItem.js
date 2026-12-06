@@ -17,7 +17,7 @@ const EmployeeGroupItem = () => {
   const [listMember, setListMember] = useState([]);
   const [bindGroups, setBindGroups] = useState([]);
   const [bindGroupsLoaded, setBindGroupsLoaded] = useState(false);
-  const { setCustomModalOpen, setModalContent, gManageEmployee, gManageGroup, gStripe, gMediaType } =
+  const { setCustomModalOpen, setModalContent, gManageEmployee, gManageGroup, gStripe } =
     useContext(GlobalStateContext);
   const [searchParams] = useSearchParams();
   const gid = searchParams.get('gid') || '';
@@ -99,7 +99,6 @@ const EmployeeGroupItem = () => {
       </Card>
       <DataTable
         isShowFooter={false}
-        isMobile={gMediaType.isMobile}
         callAdd={() => {
           setCustomModalOpen(true);
           setModalContent(
@@ -119,7 +118,6 @@ const EmployeeGroupItem = () => {
             />
           );
         }}
-        isAdd={true}
         data={items}
         loading={!gManageEmployee.employeeGroupsLoaded}
         isBind={false}
@@ -136,8 +134,6 @@ const EmployeeGroupItem = () => {
       />
       <DataTable
         isShowFooter={false}
-        isMobile={gMediaType.isMobile}
-        isAdd={false}
         isDel={false}
         isCsv={false}
         data={members}

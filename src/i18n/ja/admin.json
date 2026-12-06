@@ -48,7 +48,6 @@
     },
     "payment": {
       "addMethod": "お支払い方法の追加",
-      "addCard": "クレジットカードを追加",
       "default": "デフォルト"
     },
     "developer": {

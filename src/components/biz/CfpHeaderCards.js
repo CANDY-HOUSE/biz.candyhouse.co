@@ -1,14 +1,16 @@
-import React, { forwardRef, useImperativeHandle, useState } from 'react';
-import { Box, IconButton, Typography, Card, CardHeader, CardContent } from '@mui/material';
-import Hider from '@/components/biz/Hider';
-import AddIcon from '@mui/icons-material/AddRounded';
-import CloseIcon from '@mui/icons-material/CloseRounded';
-import { panelCardSx, panelHeadingSx, panelNoteSx, tableTitleSx } from './device/tableSkin';
-import { toolButtonSx } from '@/theme/appHomeStyle';
+import { forwardRef, useEffect, useImperativeHandle, useState } from 'react';
+import { Box, Switch, Typography } from '@mui/material';
+import { iosSwitchSx } from '@/components/SettingsGroup';
+import { SheetNote, sheetCardSx, useModalBar } from '@/components/Sheet';
+import { ios } from '@/theme/appHomeStyle';
+import { gUtils } from '@/utils/gUtils';
 import CSVHandler from './device/CSVHandler';
 import { Cfpupload } from './device/CfpUpload';
-import { gUtils } from '@/utils/gUtils';
 
+/* 「新增卡片 / 新增暗证番号」弹窗的内容：一个开关让读卡机进入录入，关着时下面写怎么录，开着时列出录到的每一条（等着起名）。
+ * data: { title 弹窗的标题, h2 开关的名字, b2t 怎么录 }。
+ * 开关只在读卡机回报之后才变：页面经 ref.setReadCardContent 告诉它；点开关只是请页面去发指令（goSet）。
+ * disabled：还没有可用的读卡机，开关按不了并回到关。children：放在开关上面的东西（选读卡机）。 */
 const CfpheaderCards = forwardRef(
   (
     {
@@ -16,93 +18,48 @@ const CfpheaderCards = forwardRef(
       mdatas,
       addCard,
       goSet,
-      buttonTitle,
-
       isBindMm = true,
       csvData,
-      csvDownData,
       isShowCsv = true,
       tagTitle,
       id = 'cardID',
       csvLoading,
+      disabled = false,
+      children,
     },
     ref
   ) => {
-    const [readCardContent, setReadCardContent] = useState(false);
-    // 暴露方法给父组件
-    useImperativeHandle(ref, () => ({
-      setReadCardContent: (content) => {
-        setReadCardContent(content);
-      },
-    }));
-
-    const readCardClick = () => {
-      let nIschoose = !readCardContent;
-      if (goSet) {
-        goSet(nIschoose);
-      }
-    };
+    const [reading, setReading] = useState(false);
+    useModalBar({ title: data.title });
+    useImperativeHandle(ref, () => ({ setReadCardContent: setReading }));
+    useEffect(() => {
+      if (disabled) setReading(false);
+    }, [disabled]);
 
     return (
-      <Card elevation={0} sx={panelCardSx}>
-        <CardHeader
-          title={
-            <Box
-              sx={{
-                display: 'flex',
-                mb: '1px',
-                justifyContent: 'space-between',
-              }}
-            >
-              <Typography sx={{ ...tableTitleSx, ml: '9px' }}>{data.title}</Typography>
-              <Box sx={{ display: 'flex' }}>
-                {isShowCsv && (
-                  <CSVHandler
-                    hint={gUtils.authText.fontCfpCards.warningMsg}
-                    loading={csvLoading}
-                    setData={csvData}
-                    downData={csvDownData}
-                  />
-                )}
-              </Box>
-            </Box>
-          }
-        />
-        <CardContent>
-          <Box sx={{ mt: '1px' }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <Typography sx={{ ...panelHeadingSx, ml: '9px' }}>{data.h2}</Typography>
-
-              <IconButton onClick={readCardClick} sx={toolButtonSx}>
-                {!readCardContent ? <AddIcon /> : <CloseIcon />}
-              </IconButton>
-            </Box>
-            <Hider show={!readCardContent} sx={{ marginTop: '20px' }}>
-              {/* 按取得按鈕前的顯示 */}
-              <Box>
-                <Typography sx={{ ...panelNoteSx, ml: '9px', mt: '10px' }}>{data.b2t}</Typography>
-              </Box>
-
-              <Box
-                sx={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                }}
-              >
-                <Cfpupload
-                  id={id}
-                  isMobile={!isShowCsv}
-                  mdatas={mdatas}
-                  addCard={addCard}
-                  buttonTitle={buttonTitle}
-                  isBindMm={isBindMm}
-                  tagTitle={tagTitle}
-                />
-              </Box>
-            </Hider>
+      <>
+        {isShowCsv && (
+          <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
+            <CSVHandler hint={gUtils.authText.fontCfpCards.warningMsg} loading={csvLoading} setData={csvData} />
           </Box>
-        </CardContent>
-      </Card>
+        )}
+        {children}
+        <Box>
+          <Box sx={{ ...sheetCardSx, ...iosSwitchSx }}>
+            <Box component="label" sx={{ display: 'flex', alignItems: 'center', minHeight: 52, pl: '16px', pr: '8px' }}>
+              <Typography sx={{ flex: 1, fontSize: 17, color: ios.label }}>{data.h2}</Typography>
+              <Switch checked={Boolean(reading)} disabled={disabled} onChange={() => goSet?.(!reading)} />
+            </Box>
+          </Box>
+          {reading ? (
+            <Box sx={{ pt: '12px' }}>
+              <Cfpupload id={id} mdatas={mdatas} addCard={addCard} isBindMm={isBindMm} tagTitle={tagTitle} />
+            </Box>
+          ) : (
+            <SheetNote>{data.b2t}</SheetNote>
+          )}
+        </Box>
+      </>
     );
   }
 );

@@ -50,7 +50,6 @@ function Status({ state, labels, onRetry }) {
             px: '14px',
             py: '6px',
             borderRadius: '16px',
-            fontFamily: 'inherit',
             fontSize: 15,
             color: 'primary.main',
           }}
@@ -100,7 +99,6 @@ function ListRow({ icon, title, meta, divided, onClick }) {
         gap: '12px',
         px: '16px',
         py: '10px',
-        fontFamily: 'inherit',
         textAlign: 'left',
         borderTop: divided ? `0.5px solid ${theme.palette.divider}` : 0,
       }}
@@ -383,7 +381,6 @@ export function ChannelDetail({ request, channel, labels }) {
                     px: '8px',
                     py: '4px',
                     borderRadius: '12px',
-                    fontFamily: 'inherit',
                     fontSize: 13,
                     color: 'primary.main',
                   }}

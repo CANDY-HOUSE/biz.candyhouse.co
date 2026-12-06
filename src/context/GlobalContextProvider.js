@@ -28,7 +28,6 @@ const GlobalContextProvider = ({ children, location }) => {
   const [customModalOpen, setCustomModalOpen] = useState(false);
   const [customModalKeep, setCustomModalKeep] = useState(false);
   const [modalContent, setModalContent] = useState(null);
-  const [modalTitle, setModalTitle] = useState('');
   const gAuth = useAuthState();
   const gStripe = useStripeInfo(gAuth);
   const gManageDevice = useManageDevice(gAuth, gStripe, setSnackbarValue);
@@ -57,8 +56,6 @@ const GlobalContextProvider = ({ children, location }) => {
         setCustomModalOpen,
         modalContent,
         setModalContent,
-        modalTitle,
-        setModalTitle,
         gDeveloper,
         gManageAuthData,
         gSchedule,

@@ -1,23 +1,18 @@
-import { isAppHome } from '@/services/deviceService';
 import React, { useCallback, useContext, useEffect, useMemo, useRef } from 'react';
 import { createSearchParams, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
-import { Box, Typography, Button } from '@mui/material';
+import { Box } from '@mui/material';
 import DeviceDetailPanel from '@/components/DeviceDetailPanel';
 import { DetailPanelContext } from '@/components/detailPanelContext';
 import { SesameNavIcon } from '@/components/biz/layout/navIcons';
-import MasterDetail, { fabInListSx, useMasterDetail } from '@/components/MasterDetail';
-import QrCodeIcon from '@mui/icons-material/QrCode';
-import KeyIcon from '@mui/icons-material/Key';
-import SmartphoneIcon from '@mui/icons-material/Smartphone';
-import CloudDownloadIcon from '@mui/icons-material/CloudDownload';
-import SimCardDownloadIcon from '@mui/icons-material/SimCardDownload';
+import MasterDetail, { useMasterDetail } from '@/components/MasterDetail';
 import { biz3utils } from '@/utils/biz3utils';
 import { gUtils } from '@/utils/gUtils';
 import GenericDeviceListContainer from '@/components/biz/device/GenericDeviceListContainer';
-import SesameFloatingAdd from '@/components/biz/device/SesameFloatingAdd';
+import AddSheet from '@/components/biz/device/AddSheet';
 import { DevicesEmpty } from '@/components/personal/SesameDeviceList';
 import CheckTable from '@/components/biz/CheckTable';
+import { SheetAction, SheetLabel, sheetCardSx } from '@/components/Sheet';
 import { useNavigateUtils } from '@/hooks/useNavigateUtils';
 import { useTranslation } from 'react-i18next';
 
@@ -43,7 +38,7 @@ const Devices = ({ category = 'all' }) => {
 
   const { gManageDevice, gManageGroup, setSnackbarValue, gIot, gStripe, setModalContent, setCustomModalOpen } =
     useContext(GlobalStateContext);
-  const floatingAddRef = useRef(null);
+  const addSheetRef = useRef(null);
   const { navigateToDeviceDetail, navigateToDeviceShare } = useNavigateUtils();
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -97,13 +92,11 @@ const Devices = ({ category = 'all' }) => {
 
   const addDeviceComp = useMemo(
     () => (
-      <Box>
+      <>
         <Box>
-          <Typography variant="h2" sx={{ px: 1 }}>
-            {t('manage.devices.addNew')}
-          </Typography>
-          <Box sx={{ px: 1, display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
-            <Button variant="text" component="label" startIcon={<QrCodeIcon />} sx={{ justifyContent: 'flex-start' }}>
+          <SheetLabel>{t('manage.devices.addNew')}</SheetLabel>
+          <Box sx={sheetCardSx}>
+            <SheetAction component="label">
               {t('contacts.addByQr')}
               <input
                 type="file"
@@ -111,7 +104,7 @@ const Devices = ({ category = 'all' }) => {
                 onChange={(e) => {
                   const fileInput = e.target;
                   const fail = () => {
-                    floatingAddRef.current.handleClose();
+                    addSheetRef.current.handleClose();
                     setSnackbarValue({
                       open: true,
                       msg: t('contacts.qrReadFailed'),
@@ -126,7 +119,7 @@ const Devices = ({ category = 'all' }) => {
                     }
                     // 2) 先去服务端换取真正的二维码内容（对齐 app 的 redeem 流程）
                     gManageGroup.redeemQRToken(qrUrl, (res) => {
-                      floatingAddRef.current.handleClose();
+                      addSheetRef.current.handleClose();
                       if (!res.success) {
                         setSnackbarValue({
                           logScope: 'pages/personal/devices/index.addDeviceComp',
@@ -154,34 +147,26 @@ const Devices = ({ category = 'all' }) => {
                   });
                 }}
               />
-            </Button>
+            </SheetAction>
             {config.importable && (
-              <Button
-                variant="text"
-                startIcon={<SmartphoneIcon />}
-                sx={{ justifyContent: 'flex-start' }}
+              <SheetAction
                 onClick={() => {
                   handleOpenModal();
-                  floatingAddRef.current.handleClose();
+                  addSheetRef.current.handleClose();
                 }}
               >
                 {t('pages.sesameAccessControlDevice.index.PersonallyRegisteredDevices')}
-              </Button>
+              </SheetAction>
             )}
           </Box>
         </Box>
         {config.share && (
           <Box>
-            <Typography variant="h2" sx={{ px: 1, mt: 1 }}>
-              {t('manage.share.issueKey')}
-            </Typography>
-            <Box sx={{ px: 1, display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
-              <Button
-                variant="text"
-                startIcon={<KeyIcon />}
-                sx={{ justifyContent: 'flex-start' }}
+            <SheetLabel>{t('manage.share.issueKey')}</SheetLabel>
+            <Box sx={sheetCardSx}>
+              <SheetAction
                 onClick={() => {
-                  floatingAddRef.current.handleClose();
+                  addSheetRef.current.handleClose();
                   onChooseSesameClickHandler((selectedItems) => {
                     if (selectedItems.length < 1) return;
                     navigateToDeviceShare(selectedItems.map((item) => item.deviceUUID).join(','));
@@ -189,42 +174,34 @@ const Devices = ({ category = 'all' }) => {
                 }}
               >
                 {t('contacts.selectDevices')}
-              </Button>
+              </SheetAction>
             </Box>
           </Box>
         )}
         {config.download && (
           <Box>
-            <Typography variant="h2" sx={{ px: 1, mt: 1 }}>
-              {t('manage.devices.fileDownload')}
-            </Typography>
-            <Box sx={{ px: 1, display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
-              <Button
-                variant="text"
-                startIcon={<CloudDownloadIcon />}
-                sx={{ justifyContent: 'flex-start' }}
+            <SheetLabel>{t('manage.devices.fileDownload')}</SheetLabel>
+            <Box sx={sheetCardSx}>
+              <SheetAction
                 onClick={() => {
-                  floatingAddRef.current.handleClose();
+                  addSheetRef.current.handleClose();
                   gUtils.csvUtils.downloadLists(ssmDevices);
                 }}
               >
                 {t('manage.devices.csvDownload')}
-              </Button>
-              <Button
-                variant="text"
-                startIcon={<SimCardDownloadIcon />}
-                sx={{ justifyContent: 'flex-start' }}
+              </SheetAction>
+              <SheetAction
                 onClick={() => {
-                  floatingAddRef.current.handleClose();
+                  addSheetRef.current.handleClose();
                   gUtils.csvUtils.downloadLists(ssmDevices, false);
                 }}
               >
                 {t('manage.devices.excelDownload')}
-              </Button>
+              </SheetAction>
             </Box>
           </Box>
         )}
-      </Box>
+      </>
     ),
     [
       config,
@@ -306,27 +283,30 @@ const Devices = ({ category = 'all' }) => {
   const canDrag = config.sortable && ssmDevices.some((device) => device.orderKey);
   const dragEndHandler = canDrag ? handleDragEnd : undefined;
 
+  // The APP adds devices from its own screen, so the list has no add button there.
+  const addSheet = gStripe.isFromApp ? undefined : addDeviceComp;
+
   // No device to show, and no search box: a spinner until the list has been read, then the hint alone.
   if (!gManageDevice.companyDevices.length) {
     return (
-      <SesameFloatingAdd ref={floatingAddRef} isMobile={!gStripe.isFromApp} popupComponent={addDeviceComp}>
-        <DevicesEmpty loading={!gManageDevice.devicesLoaded} />
-      </SesameFloatingAdd>
+      <AddSheet ref={addSheetRef} popupComponent={addSheet}>
+        <DevicesEmpty
+          loading={!gManageDevice.devicesLoaded}
+          onAdd={addSheet && (() => addSheetRef.current.handleOpen())}
+        />
+      </AddSheet>
     );
   }
 
   const list = (
     <GenericDeviceListContainer
-      ref={floatingAddRef}
+      ref={addSheetRef}
       dataSource={ssmDevices}
       onDragEnd={dragEndHandler}
       onItemClick={handleItemClick}
-      popupComponent={addDeviceComp}
+      popupComponent={addSheet}
       gIot={gIot}
-      enableFloatingAdd={!isAppHome}
-      isMobile={!gStripe.isFromApp}
       selectedUUID={selectedUUID}
-      fabSx={masterDetail ? fabInListSx : undefined}
     />
   );
 

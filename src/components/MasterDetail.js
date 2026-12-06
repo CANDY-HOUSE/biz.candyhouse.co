@@ -8,9 +8,6 @@ export const useMasterDetail = () => {
   return wide && homeCards && !isAppHome;
 };
 
-// Keeps the add button at the foot of the list column, clear of the panel.
-export const fabInListSx = { position: 'sticky', bottom: 16, display: 'flex', ml: 'auto', mr: '16px' };
-
 // The panel stays under the top bar while the list scrolls; without a selection it shows the placeholder.
 export default function MasterDetail({ listWidth = 440, list, panel, placeholder }) {
   return (

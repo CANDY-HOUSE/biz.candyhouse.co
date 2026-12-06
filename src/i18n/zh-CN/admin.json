@@ -48,7 +48,6 @@
     },
     "payment": {
       "addMethod": "添加付款方式",
-      "addCard": "添加信用卡",
       "default": "默认"
     },
     "developer": {

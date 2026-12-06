@@ -131,18 +131,18 @@ export const ROUTES = [
   { path: P.marketEarnings, access: 'always', nativeTheme: true, appHeader: true, guestGate: true, grouped: true },
   { path: P.vision, access: 'always', nativeTheme: true, pcCard: true },
 
-  { path: P.members.list, access: 'members' },
+  { path: P.members.list, access: 'members', pcCard: true },
   { path: P.members.item, access: 'members', grouped: true },
-  { path: P.members.group, access: 'members' },
-  { path: P.members.groupItem, access: 'members' },
-  { path: P.members.role, access: 'members' },
+  { path: P.members.group, access: 'members', pcCard: true },
+  { path: P.members.groupItem, access: 'members', pcCard: true },
+  { path: P.members.role, access: 'members', pcCard: true },
 
   { path: P.doors.list, access: 'ssmDevices', pcCard: true },
   { path: P.doors.item, access: 'ssmDevices', nativeTheme: true, appHeader: true, pcCard: true },
   { path: P.doors.share, access: 'ssmDevices', pcCard: true },
-  { path: P.doors.groupShare, access: 'ssmDevices' },
-  { path: P.doors.group, access: 'ssmDevices' },
-  { path: P.doors.groupItem, access: 'ssmDevices' },
+  { path: P.doors.groupShare, access: 'ssmDevices', pcCard: true },
+  { path: P.doors.group, access: 'ssmDevices', pcCard: true },
+  { path: P.doors.groupItem, access: 'ssmDevices', pcCard: true },
 
   { path: P.accessControl.index, access: 'touchDevices', pcCard: true },
   { path: P.accessControl.region, access: 'touchDevices', nativeTheme: true, appHeader: true, pcCard: true },
@@ -150,7 +150,7 @@ export const ROUTES = [
   { path: P.accessControl.passwords, access: 'always', settingsSubPage: true },
   { path: P.accessControl.passwordDetails, access: 'always', settingsSubPage: true },
 
-  { path: P.cards.index, access: 'cards' },
+  { path: P.cards.index, access: 'cards', pcCard: true },
   { path: P.cards.details, access: 'always', settingsSubPage: true },
   { path: P.history.index, access: 'historys', pcCard: true },
   { path: P.history.envSnapshot, access: 'historys' },
@@ -166,7 +166,7 @@ export const ROUTES = [
   { path: P.deviceSetting.botScript, access: 'always', nativeTheme: true, appHeader: true, settingsSubPage: true },
   { path: P.deviceSetting.autoUnlock, access: 'always', nativeTheme: true, appHeader: true },
   { path: P.deviceSetting.legacyIndex, access: 'always', nativeTheme: true, legacy: true },
-  { path: P.deviceSetting.user, access: 'always', nativeTheme: true, settingsSubPage: true },
+  { path: P.deviceSetting.user, access: 'always', nativeTheme: true, grouped: true, settingsSubPage: true },
   { path: P.deviceSetting.rename, access: 'always', nativeTheme: true, appHeader: true, settingsSubPage: true },
   {
     path: P.deviceSetting.share,

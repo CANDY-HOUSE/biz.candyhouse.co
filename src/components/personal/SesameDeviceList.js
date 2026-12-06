@@ -512,12 +512,25 @@ const loadExpandedDevices = () => {
 };
 
 // What a page shows in place of the list when there is no device at all (not a search without matches).
-export const DevicesEmpty = ({ loading }) => {
+export const DevicesEmpty = ({ loading, onAdd }) => {
   const { t } = useTranslation();
-  return <ListEmpty loading={loading}>{t('appHome.noDevices')}</ListEmpty>;
+  return (
+    <ListEmpty loading={loading} onAdd={onAdd}>
+      {t('appHome.noDevices')}
+    </ListEmpty>
+  );
 };
 
-const SesameDeviceList = ({ devices, gIot, callRowClick, onDragEnd, callSearch, localOnly = false, selectedUUID }) => {
+const SesameDeviceList = ({
+  devices,
+  gIot,
+  callRowClick,
+  onDragEnd,
+  callSearch,
+  callAdd,
+  localOnly = false,
+  selectedUUID,
+}) => {
   const { t } = useTranslation();
   const [sortableData, setSortableData] = useState(devices);
   const [expandedDevices, setExpandedDevices] = useState(loadExpandedDevices); // 存储展开的设备 UUID
@@ -589,7 +602,7 @@ const SesameDeviceList = ({ devices, gIot, callRowClick, onDragEnd, callSearch, 
       <SortableContext items={sortableData.map((device) => device.deviceUUID)} strategy={verticalListSortingStrategy}>
         <Box sx={{ width: '100%', bgcolor: homeCards ? undefined : 'background.paper' }}>
           <Box sx={listSearchSx}>
-            <DataSearch callSearch={callSearch} placeholder={t('appHome.searchDevices')} />
+            <DataSearch callSearch={callSearch} placeholder={t('appHome.searchDevices')} onAdd={callAdd} />
           </Box>
           {homeCards && (
             <Typography sx={appSectionLabelSx}>{t('appHome.deviceCount', { count: sortableData.length })}</Typography>

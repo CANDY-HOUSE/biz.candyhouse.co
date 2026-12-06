@@ -4,14 +4,13 @@ import { cloudCallback } from '@/services/cloudCallback';
 import { deviceService, isAppHome } from '@/services/deviceService';
 import { guestDevices, forgetGuestDevice } from '@/services/guestDevices';
 import { rememberRemovedDevice } from '@/services/removedDevices';
-import { ListItem, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { useCallback, useContext, useState } from 'react';
 import { DetailPanelContext } from './detailPanelContext';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
 import { biz3utils } from '@/utils/biz3utils';
 import { useNavigate } from 'react-router-dom';
-import { ios } from '@/theme/appHomeStyle';
+import { SheetAction } from './Sheet';
 import SettingsGroup from './SettingsGroup';
 import { useOperationFailed } from '@/hooks/useFailureToast';
 
@@ -48,14 +47,9 @@ const MobileRemoveDevice = ({ deviceUUID, subUUID, deviceName, showHint = true, 
   return (
     <>
       <SettingsGroup footer={showHint && t('pages.sesameAccessControlDevice.index.DropKeyDesc', { deviceName })}>
-        <ListItem
-          onClick={() => setDrawerOpen(true)}
-          sx={{ justifyContent: 'center', cursor: 'pointer', '&:active': { bgcolor: ios.pressed } }}
-        >
-          <Typography sx={{ fontSize: 17, color: ios.red }}>
-            {named ? t('lockExtras.deleteName', { deviceName }) : t('pages.ir.remote.delete')}
-          </Typography>
-        </ListItem>
+        <SheetAction danger onClick={() => setDrawerOpen(true)}>
+          {named ? t('lockExtras.deleteName', { deviceName }) : t('pages.ir.remote.delete')}
+        </SheetAction>
       </SettingsGroup>
       <ActionMenu open={drawerOpen} onClose={() => setDrawerOpen(false)}>
         <ActionMenuItem

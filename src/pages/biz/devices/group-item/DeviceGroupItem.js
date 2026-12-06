@@ -12,16 +12,8 @@ import { useTranslation } from 'react-i18next';
 import { useOperationFailed } from '@/hooks/useFailureToast';
 
 const DeviceGroupItem = () => {
-  const {
-    gStripe,
-    gManageGroup,
-    gManageEmployee,
-    setCustomModalOpen,
-    setModalContent,
-    gIot,
-    gManageDevice,
-    gMediaType,
-  } = useContext(GlobalStateContext);
+  const { gStripe, gManageGroup, gManageEmployee, setCustomModalOpen, setModalContent, gIot, gManageDevice } =
+    useContext(GlobalStateContext);
   const [title, setTitle] = useState('');
   const [items, setItems] = useState([]);
   const [ssmItems, setSsmItems] = useState([]);
@@ -130,10 +122,8 @@ const DeviceGroupItem = () => {
         </Box>
       </Card>
       <DataTable
-        isMobile={gMediaType.isMobile}
         isShowFooter={false}
         callAdd={btnAddDevice}
-        isAdd={true}
         data={items}
         loading={!gManageGroup.deviceGroupsLoaded}
         isBind={false}
@@ -150,9 +140,7 @@ const DeviceGroupItem = () => {
         }}
       />
       <DataTable
-        isMobile={gMediaType.isMobile}
         isShowFooter={false}
-        isAdd={false}
         isDel={false}
         isCsv={false}
         data={members}

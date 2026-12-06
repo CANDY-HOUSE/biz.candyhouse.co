@@ -1,16 +1,14 @@
-import Button from '@mui/material/Button';
-import React, { useContext, useState, useRef, useEffect } from 'react';
-import { alpha, Box, Typography } from '@mui/material';
+import React, { useContext, useRef } from 'react';
+import { Box } from '@mui/material';
 import { parse } from 'papaparse';
-import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 import FileUploadIcon from '@mui/icons-material/FileUpload';
 
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { gUtils } from '@/utils/gUtils';
 import * as XLSX from 'xlsx';
-import DescriptionIcon from '@mui/icons-material/Description';
 import { LoadingButton } from '@mui/lab';
 import { capsuleButtonSx } from './tableSkin';
+import { SheetAction, SheetLabel, SheetNote, sheetCardSx, useModalBar } from '@/components/Sheet';
 import { useTranslation } from 'react-i18next';
 
 // 卡片管理頁的CSV登錄功能
@@ -35,7 +33,7 @@ const transformExcelData = (excelData) => {
   return csvData;
 };
 
-const uploadCsv = async (e, set, close) => {
+const uploadCsv = async (e, set) => {
   e.preventDefault();
   const file = e.target.files[0];
   if (!file) return;
@@ -47,9 +45,6 @@ const uploadCsv = async (e, set, close) => {
     let data = parse(text, { header: true, skipEmptyLines: true }).data;
     console.log('获取到的CSV数据', data);
     set(data);
-    if (close) {
-      close(false);
-    }
   } else if (fileExtension === 'xlsx' || fileExtension === 'xls') {
     const reader = new FileReader();
     reader.onload = (e) => {
@@ -65,9 +60,6 @@ const uploadCsv = async (e, set, close) => {
       let csvData = transformExcelData(jsonData);
       console.log('获取到的csvData数据', csvData);
       set(csvData);
-      if (close) {
-        close(false);
-      }
     };
     reader.readAsArrayBuffer(file);
   } else {
@@ -77,100 +69,35 @@ const uploadCsv = async (e, set, close) => {
   e.target.value = null;
 };
 
-export const CSVbutton = ({ hint, setData, isShowFileClick, loading }) => {
-  const { setCustomModalOpen, setModalContent } = useContext(GlobalStateContext);
-  const fileRef = useRef(null);
+// The popup behind 「一括登録・更新」: the templates to fill in, then the file to send. hint: what sending replaces.
+function CsvUpload({ hint, setData }) {
   const { t } = useTranslation();
-
-  useEffect(() => {
-    if (isShowFileClick) {
-      setModalContent(modalContent());
-      setCustomModalOpen(true);
-    }
-  }, [isShowFileClick]);
-
-  const handleSure = () => {
-    if (fileRef.current) {
-      fileRef.current.click();
-    }
-  };
-
-  const modalContent = () => (
-    <Box sx={{ width: '100%' }}>
-      <Typography variant="small">{t('csv.upload.template')}</Typography>
-      <Box
-        sx={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          mb: 2,
-        }}
-      >
-        <Box sx={{ display: 'flex', alignItems: 'center' }}>
-          <Button
-            size="small"
-            sx={{ mr: 1, color: 'title.main' }}
-            startIcon={<DescriptionIcon />}
-            onClick={() => gUtils.csvUtils.downloadExcelTemp()}
-          >
-            {t('csv.upload.forWindows')}
-          </Button>
-          <Button
-            size="small"
-            sx={{ mr: 1, color: 'title.main' }}
-            startIcon={<DescriptionIcon />}
-            onClick={() => gUtils.csvUtils.downloadCsv()}
-          >
-            {t('csv.upload.forMac')}
-          </Button>
+  const fileRef = useRef(null);
+  useModalBar({ title: t('csv.upload.bulkRegister') });
+  return (
+    <>
+      <Box>
+        <SheetLabel>{t('csv.upload.template')}</SheetLabel>
+        <Box sx={sheetCardSx}>
+          <SheetAction onClick={() => gUtils.csvUtils.downloadExcelTemp()}>{t('csv.upload.forWindows')}</SheetAction>
+          <SheetAction onClick={() => gUtils.csvUtils.downloadCsv()}>{t('csv.upload.forMac')}</SheetAction>
         </Box>
       </Box>
-
-      {hint?.length && (
-        <Box
-          sx={{
-            backgroundColor: (theme) => alpha(theme.palette.warning.main, 0.12),
-            p: 2,
-            borderRadius: '4px',
-            mb: 3,
-          }}
-        >
-          <Box sx={{ display: 'flex', alignItems: 'flex-start' }}>
-            <WarningAmberIcon sx={{ color: '#F5A623', mr: 1, fontSize: '20px' }} />
-            <Box>
-              <Typography sx={{ fontWeight: 'bold', color: 'title.other' }}>{t('csv.upload.notice')}</Typography>
-              <Typography sx={{ fontSize: '14px', color: 'title.other', mt: 0.5 }}>{hint}</Typography>
-            </Box>
-          </Box>
+      <Box>
+        <Box sx={sheetCardSx}>
+          <SheetAction onClick={() => fileRef.current.click()}>{t('csv.upload.bulkRegister')}</SheetAction>
         </Box>
-      )}
-
-      <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
-        <Button size="small" sx={{ mr: 1, color: '#28aeb1' }} onClick={() => setCustomModalOpen(false)}>
-          {t('csv.upload.cancel')}
-        </Button>
-        <Button
-          disableElevation
-          size="small"
-          variant="outlined"
-          sx={{
-            color: '#28aeb1',
-            border: '1px solid #28aeb1',
-            '&:hover': {
-              border: '1px solid #28aeb1',
-            },
-          }}
-          onClick={(e) => {
-            e.preventDefault();
-            handleSure();
-          }}
-        >
-          {t('csv.upload.bulkRegister')}
-        </Button>
+        <SheetNote>{hint && `${t('csv.upload.notice')}\n${hint}`}</SheetNote>
       </Box>
       <input ref={fileRef} type="file" accept=".csv, .xlsx, .xls" hidden onChange={(e) => uploadCsv(e, setData)} />
-    </Box>
+    </>
   );
+}
 
+// 「一括登録・更新」: opens the popup above. setData: called with the rows read from the chosen file.
+export default function CSVHandler({ hint, setData, loading = false }) {
+  const { setCustomModalOpen, setModalContent } = useContext(GlobalStateContext);
+  const { t } = useTranslation();
   return (
     <LoadingButton
       loading={loading}
@@ -178,42 +105,12 @@ export const CSVbutton = ({ hint, setData, isShowFileClick, loading }) => {
       variant="outlined"
       sx={capsuleButtonSx}
       startIcon={<FileUploadIcon />}
-      onClick={(e) => {
-        e.preventDefault();
-        setModalContent(modalContent());
+      onClick={() => {
+        setModalContent(<CsvUpload hint={hint} setData={setData} />);
         setCustomModalOpen(true);
       }}
     >
       {t('csv.upload.bulkRegister')}
     </LoadingButton>
-  );
-};
-
-export default function CSVHandler({
-  hint,
-  setData,
-  isUserData = true,
-  isUploadCsv = true,
-  isUploadCsvCall = undefined,
-  isShowFileClick = false,
-  loading = false,
-}) {
-  const [setOpenModal] = useState(false);
-  const handleOpen = () => setOpenModal(true);
-
-  return (
-    <>
-      <CSVbutton
-        hint={hint}
-        loading={loading}
-        setData={setData}
-        isUploadCsv={isUploadCsv}
-        isUploadCsvCall={isUploadCsvCall}
-        isShowFileClick={isShowFileClick}
-        isUserData={isUserData}
-        setOpenModal={setOpenModal}
-        handleOpen={handleOpen}
-      />
-    </>
   );
 }

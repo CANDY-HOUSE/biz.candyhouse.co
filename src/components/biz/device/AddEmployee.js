@@ -1,9 +1,8 @@
 import { useContext, useState } from 'react';
-import { Box, Typography } from '@mui/material';
+import { Box } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
-import { SheetField, SheetNote, sheetCardSx, useModalBar } from '@/components/Sheet';
-import { groupLabelSx } from '@/components/SettingsGroup';
+import { SheetField, SheetLabel, SheetNote, sheetCardSx, useModalBar } from '@/components/Sheet';
 import { gUtils } from '@/utils/gUtils';
 import CSVHandler from './CSVHandler';
 import CheckMember from './CheckMember';
@@ -115,7 +114,7 @@ export default function AddEmployee({ tags, completionCallback }) {
         <SheetNote>{isOwner(member.employeeEmail) && t('contacts.ownerEmailError')}</SheetNote>
       </Box>
       <Box>
-        <Typography sx={{ ...groupLabelSx, pb: '6px' }}>{t('contacts.role')}</Typography>
+        <SheetLabel>{t('contacts.role')}</SheetLabel>
         <RolePicker tags={tags} value={roles} onChange={setRoles} disabled={busy} />
       </Box>
       {!gMediaType.isMobile && (

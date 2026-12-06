@@ -50,7 +50,6 @@
       "forWindows": "Windows向け",
       "forMac": "Mac向け",
       "notice": "注意",
-      "cancel": "キャンセル",
       "bulkRegister": "一括登録・更新"
     },
     "export": {

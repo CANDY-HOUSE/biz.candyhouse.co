@@ -5,7 +5,7 @@ import { gUtils } from '@/utils/gUtils';
 import { biz3utils } from '@/utils/biz3utils';
 import { useTranslation } from 'react-i18next';
 
-export const Cfpupload = ({ mdatas = [], isBindMm = true, addCard, buttonTitle, tagTitle, id = 'cardID' }) => {
+export const Cfpupload = ({ mdatas = [], isBindMm = true, addCard, tagTitle, id = 'cardID' }) => {
   const [cards, setCards] = useState([]);
   const { t } = useTranslation();
 
@@ -91,7 +91,7 @@ export const Cfpupload = ({ mdatas = [], isBindMm = true, addCard, buttonTitle, 
                 });
               }}
             >
-              {buttonTitle ?? t('contacts.register')}
+              {t('contacts.register')}
             </Button>
           </Box>
         </React.Fragment>

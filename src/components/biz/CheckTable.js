@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Box, ButtonBase, Typography } from '@mui/material';
+import CheckRounded from '@mui/icons-material/CheckRounded';
 import CheckCircleRounded from '@mui/icons-material/CheckCircleRounded';
 import RadioButtonUncheckedRounded from '@mui/icons-material/RadioButtonUncheckedRounded';
 import WifiRounded from '@mui/icons-material/WifiRounded';
@@ -12,7 +13,8 @@ import { hoverSx, ios } from '@/theme/appHomeStyle';
 
 const online = (item) => String(item.stateInfo?.wm2State) === 'true';
 
-// One row of a pick list: the round check mark, a title, an optional grey line under it and a mark at the end.
+// One row of a pick list: a title, an optional grey line under it and a mark at the end.
+// Pick many: a round check mark in front of every row. single (pick one): only the picked row is ticked, at the end.
 export function CheckRow({ on, single, disabled, onClick, title, note, end }) {
   const Mark = on ? CheckCircleRounded : RadioButtonUncheckedRounded;
   return (
@@ -34,7 +36,7 @@ export function CheckRow({ on, single, disabled, onClick, title, note, end }) {
         ...hoverSx({ bgcolor: ios.pressed }),
       }}
     >
-      <Mark sx={{ flexShrink: 0, fontSize: 22, color: on ? ios.tint : ios.tertiaryLabel }} />
+      {!single && <Mark sx={{ flexShrink: 0, fontSize: 22, color: on ? ios.tint : ios.tertiaryLabel }} />}
       <Box sx={{ flex: 1, minWidth: 0 }}>
         <Typography noWrap sx={{ fontSize: { xs: 17, md: 16 }, color: ios.label }}>
           {title}
@@ -46,6 +48,7 @@ export function CheckRow({ on, single, disabled, onClick, title, note, end }) {
         )}
       </Box>
       {end}
+      {single && on && <CheckRounded sx={{ flexShrink: 0, fontSize: 22, color: ios.tint }} />}
     </ButtonBase>
   );
 }
@@ -60,16 +63,7 @@ export function CheckRow({ on, single, disabled, onClick, title, note, end }) {
  * isWifi          only readers that are online can be picked; the Wi-Fi mark shows which
  * handleCheck     (picked[, done]) — with loadingAble the bar shows progress until done() is called
  */
-const CheckTable = ({
-  title,
-  titleKey,
-  data = [],
-  member,
-  selectableRows = 'multiple',
-  isWifi,
-  loadingAble,
-  handleCheck,
-}) => {
+const CheckTable = ({ title, data = [], member, selectableRows = 'multiple', isWifi, loadingAble, handleCheck }) => {
   const { t } = useTranslation();
   const [picked, setPicked] = useState([]);
   const [busy, setBusy] = useState(false);
@@ -82,10 +76,11 @@ const CheckTable = ({
   const chosen = useMemo(() => data.filter((item) => picked.includes(idOf(item))), [data, picked]);
 
   useModalBar({
-    title: titleKey ? t(titleKey) : title,
+    title,
     confirmLabel: t('deviceMember.opt.ok'),
     canConfirm: chosen.length > 0,
     busy,
+    page: true,
     onConfirm: () => {
       if (!loadingAble) return handleCheck(chosen);
       setBusy(true);
@@ -102,27 +97,40 @@ const CheckTable = ({
 
   return (
     <>
-      {/* the sheet's body is a scrolling column: its parts keep their own height */}
-      <Box sx={{ flexShrink: 0 }}>
+      {/* the search box (and the count of picked rows) stay at the top while the rows scroll under them: the box
+          covers the sheet body's top padding (sticky offsets count from inside that padding) and the gap to the rows */}
+      <Box
+        sx={{
+          position: 'sticky',
+          top: '-16px',
+          zIndex: 1,
+          flexShrink: 0,
+          mt: '-16px',
+          mb: '-12px',
+          pt: '16px',
+          pb: '12px',
+          bgcolor: ios.background,
+        }}
+      >
         <DataSearch callSearch={setQuery} />
+        {!single && rows.length > 1 && (
+          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mt: '12px', mb: '-6px' }}>
+            <Typography sx={groupLabelSx}>{t('bizui.table.selected', { count: chosen.length })}</Typography>
+            <ButtonBase
+              disabled={shown.length === 0}
+              onClick={() =>
+                setPicked((current) =>
+                  allShown ? current.filter((id) => !shown.includes(id)) : [...new Set([...current, ...shown])]
+                )
+              }
+              sx={{ px: '16px', minHeight: 32, fontSize: 15, color: ios.tint }}
+            >
+              {t(allShown ? 'bizui.table.selectNone' : 'bizui.table.selectAll')}
+            </ButtonBase>
+          </Box>
+        )}
       </Box>
-      {!single && rows.length > 1 && (
-        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0, mb: '-6px' }}>
-          <Typography sx={groupLabelSx}>{t('bizui.table.selected', { count: chosen.length })}</Typography>
-          <ButtonBase
-            disabled={shown.length === 0}
-            onClick={() =>
-              setPicked((current) =>
-                allShown ? current.filter((id) => !shown.includes(id)) : [...new Set([...current, ...shown])]
-              )
-            }
-            sx={{ px: '16px', minHeight: 32, fontSize: 15, color: ios.tint }}
-          >
-            {t(allShown ? 'bizui.table.selectNone' : 'bizui.table.selectAll')}
-          </ButtonBase>
-        </Box>
-      )}
-      <Box sx={{ ...sheetCardSx, flexShrink: 0 }}>
+      <Box sx={sheetCardSx}>
         {rows.length === 0 && <Box sx={emptyNoteSx}>{t(query ? 'bizui.table.noMatch' : 'bizui.table.empty')}</Box>}
         {rows.map((item) => {
           const id = idOf(item);

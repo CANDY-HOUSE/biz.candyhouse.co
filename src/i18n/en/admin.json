@@ -48,7 +48,6 @@
     },
     "payment": {
       "addMethod": "Add payment method",
-      "addCard": "Add credit card",
       "default": "Default"
     },
     "developer": {

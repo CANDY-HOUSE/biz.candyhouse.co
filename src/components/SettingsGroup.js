@@ -62,7 +62,14 @@ export const settingsPageSx = { bgcolor: ios.background, pt: '16px', pb: '32px' 
 // Header bar on the grouped background, so the page reads as one surface.
 export const settingsHeaderSx = { bgcolor: ios.background };
 
-export const groupLabelSx = { px: '16px', fontSize: 13, color: ios.secondaryLabel, whiteSpace: 'pre-line' };
+// A whole-pixel line height keeps what the label sits in (a card, a sheet) ending on a whole pixel, so its hairline stays sharp.
+export const groupLabelSx = {
+  px: '16px',
+  fontSize: 13,
+  lineHeight: '18px',
+  color: ios.secondaryLabel,
+  whiteSpace: 'pre-line',
+};
 
 export const disabledRowSx = { opacity: (theme) => theme.palette.action.disabledOpacity, pointerEvents: 'none' };
 

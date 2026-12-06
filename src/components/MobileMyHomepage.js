@@ -33,6 +33,7 @@ import { biz3utils } from '@/utils/biz3utils';
 import { URLs } from '@/constants/URLs';
 import { PATHS } from '@/routes/manifest';
 import ActionMenu, { ActionMenuItem } from './ActionMenu';
+import { useBuildInfo } from './biz/layout/BuildInfoBar';
 
 /* The APP shows the market entry to our own staff only; the browser version shows it to everyone. */
 const MARKET_ENTRY_EMAIL_DOMAINS = ['@candyhouse.co', '@cn.candyhouse.co'];
@@ -127,6 +128,7 @@ const MobileMyHomepage = () => {
   const webPromotion = useSyncExternalStore(appPromotion.subscribe, appPromotion.getSnapshot);
   const activePromotion = isAppHome ? webPromotion : legacyPromotion;
   const [authState, setAuthState] = useState(null); // { signedIn, state }
+  const buildInfo = useBuildInfo();
   const [appVersion, setAppVersion] = useState(null); // { display, downloadURL, ... }
   const [pendingConfirm, setPendingConfirm] = useState(null); // { title, onConfirm }
   const appearance = useAppearance();
@@ -440,6 +442,17 @@ const MobileMyHomepage = () => {
     });
   };
 
+  // The versions at the foot of the page: the APP's (tap: its download page) and, under it, Biz's.
+  const versionSx = { textAlign: 'center', fontSize: 13, color: ios.tertiaryLabel };
+  const versions = (
+    <>
+      <Typography onClick={openAppDownload} sx={versionSx}>
+        {appVersion?.display ?? ''}
+      </Typography>
+      <Typography sx={versionSx}>{buildInfo}</Typography>
+    </>
+  );
+
   const notificationText =
     notificationEnabled == null
       ? null
@@ -601,12 +614,7 @@ const MobileMyHomepage = () => {
             />
           </Box>
           <Box sx={{ flexGrow: 1 }} />
-          <Typography
-            onClick={openAppDownload}
-            sx={{ mt: '28px', textAlign: 'center', fontSize: 13, color: ios.secondaryLabel }}
-          >
-            {appVersion?.display ?? ''}
-          </Typography>
+          <Box sx={{ mt: '28px' }}>{versions}</Box>
         </Box>
         {authState?.signedIn && (
           <>
@@ -714,9 +722,7 @@ const MobileMyHomepage = () => {
           </ListItem>
         </List>
         <Box sx={{ flexGrow: 1 }} />
-        <Typography onClick={openAppDownload} sx={{ textAlign: 'center', pb: 2, color: 'rgba(0,0,25,0.22)' }}>
-          {appVersion?.display ?? ''}
-        </Typography>
+        <Box sx={{ pb: 2 }}>{versions}</Box>
       </Box>
 
       {authState?.signedIn && (

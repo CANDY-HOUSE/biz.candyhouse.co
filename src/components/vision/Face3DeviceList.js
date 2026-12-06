@@ -1,13 +1,12 @@
 import React, { useContext, useEffect, useState, useRef } from 'react';
 import { createSearchParams, useNavigate, useSearchParams } from 'react-router-dom';
-import { Box, Typography, Card, CardActionArea, Button, ButtonBase } from '@mui/material';
+import { Box, Typography, Card, CardActionArea, ButtonBase } from '@mui/material';
 import KeyboardArrowRightIcon from '@mui/icons-material/KeyboardArrowRight';
 import SquareRoundedIcon from '@mui/icons-material/SquareRounded';
 import GridViewRoundedIcon from '@mui/icons-material/GridViewRounded';
 import AppsRoundedIcon from '@mui/icons-material/AppsRounded';
 import { ios, homeCards, hoverSx } from '@/theme/appHomeStyle';
 import ListEmpty from '@/components/ListEmpty';
-import QrCodeIcon from '@mui/icons-material/QrCode';
 import WifiIcon from '@mui/icons-material/Wifi';
 import { useTranslation } from 'react-i18next';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
@@ -20,7 +19,8 @@ import Face3Frame from './Face3Frame';
 import { DataSearch } from '@/components/biz/device/DataSearch';
 import useSearch from '@/hooks/useSearch';
 import { listSearchSx } from '@/services/appNavigation';
-import SesameFloatingAdd from '@/components/biz/device/SesameFloatingAdd';
+import AddSheet from '@/components/biz/device/AddSheet';
+import { SheetAction, SheetLabel, sheetCardSx } from '@/components/Sheet';
 import { useMasterDetail } from '@/components/MasterDetail';
 import { biz3utils } from '@/utils/biz3utils';
 import { isAppHome } from '@/services/deviceService';
@@ -223,7 +223,7 @@ export default function Face3DeviceList() {
   const face3 = useFace3Context();
   const masterDetail = useMasterDetail();
   const [pickedColumns, setPickedColumns] = useState(savedGridColumns);
-  const floatingAddRef = useRef(null);
+  const addSheetRef = useRef(null);
 
   /* Face3 列表 = 公司设备列表（companyDevices）按机型过滤（见 face3Context），本页不单独请求、不轮询：
    * 公司设备列表由 useManageDevice 加载，设备状态变化由服务端推送（pubDeviceStateChange）更新。
@@ -278,11 +278,9 @@ export default function Face3DeviceList() {
 
   const addDeviceMenu = (
     <Box>
-      <Typography variant="h2" sx={{ px: 1 }}>
-        {t('face3.addNewDevice')}
-      </Typography>
-      <Box sx={{ px: 1, display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
-        <Button variant="text" component="label" startIcon={<QrCodeIcon />} sx={{ justifyContent: 'flex-start' }}>
+      <SheetLabel>{t('face3.addNewDevice')}</SheetLabel>
+      <Box sx={sheetCardSx}>
+        <SheetAction component="label">
           {t('contacts.addByQr')}
           <input
             type="file"
@@ -292,13 +290,13 @@ export default function Face3DeviceList() {
               const fileInput = event.target;
               biz3utils.readQrcodeUrl(fileInput.files[0], (error, qrUrl) => {
                 if (error || !qrUrl) {
-                  floatingAddRef.current?.handleClose();
+                  addSheetRef.current?.handleClose();
                   setSnackbarValue({ open: true, msg: t('face3.errInvalidQr') });
                   fileInput.value = '';
                   return;
                 }
                 gManageGroup.redeemQRToken(qrUrl, (response) => {
-                  floatingAddRef.current?.handleClose();
+                  addSheetRef.current?.handleClose();
                   if (!response?.success) {
                     setSnackbarValue({
                       logScope: 'components/Face3DeviceList.addDeviceMenu',
@@ -323,28 +321,31 @@ export default function Face3DeviceList() {
               });
             }}
           />
-        </Button>
+        </SheetAction>
       </Box>
     </Box>
   );
 
   /* 没有 Face3 设备可展示时：设备列表还在读取就转圈，读完（空 / 首次加载失败）只显示猫头鹰，
-     添加设备统一使用设备页同款的悬浮 "+"。 */
+     新增按钮和有设备时在同一个位置（第一行右端）。 */
+  // The APP adds devices from its own screen, so the list has no add sheet (and no add button) there.
+  const addSheet = gStripe.isFromApp ? undefined : addDeviceMenu;
+  const onAdd = addSheet && (() => addSheetRef.current.handleOpen());
   if (face3Devices.length === 0) {
     return (
-      <SesameFloatingAdd ref={floatingAddRef} isMobile={!gStripe.isFromApp} popupComponent={addDeviceMenu}>
-        <ListEmpty loading={!gManageDevice.devicesLoaded}>
+      <AddSheet ref={addSheetRef} popupComponent={addSheet}>
+        <ListEmpty loading={!gManageDevice.devicesLoaded} onAdd={onAdd}>
           <VisionIcon width={96} height={96} />
         </ListEmpty>
-      </SesameFloatingAdd>
+      </AddSheet>
     );
   }
 
   return (
-    <SesameFloatingAdd ref={floatingAddRef} isMobile={!gStripe.isFromApp} popupComponent={addDeviceMenu}>
+    <AddSheet ref={addSheetRef} popupComponent={addSheet}>
       {/* 第一行：搜索框（各列表同一个位置，滚动时停在顶部）；宽屏时右边是列数切换 */}
       <Box sx={{ ...listSearchSx, display: 'flex', alignItems: 'center', gap: '12px' }}>
-        <DataSearch callSearch={setQuery} placeholder={t('appHome.searchDevices')} />
+        <DataSearch callSearch={setQuery} placeholder={t('appHome.searchDevices')} onAdd={onAdd} />
         {wideGrid && (
           <Box sx={{ display: { xs: 'none', md: 'flex' }, flexShrink: 0 }}>
             <GridColumnsToggle value={gridColumns} onChange={pickColumns} />
@@ -375,6 +376,6 @@ export default function Face3DeviceList() {
           />
         ))}
       </Box>
-    </SesameFloatingAdd>
+    </AddSheet>
   );
 }

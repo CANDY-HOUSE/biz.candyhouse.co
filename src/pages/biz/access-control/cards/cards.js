@@ -10,7 +10,7 @@ import useOperateIoT from '@hooks/useOperateIoT';
 import { registerIotCallback, unregisterIotCallback } from '@hooks/useIotCallbackRegistry';
 import { biz3utils } from '@/utils/biz3utils';
 import useNfcCardUploader from '@/hooks/TouchProDataBufferUploader/useNfcCardUploader';
-import SesameFloatingAdd from '@/components/biz/device/SesameFloatingAdd';
+import AddSheet from '@/components/biz/device/AddSheet';
 import { sesameTouchProAuthType } from '@constants/sesameTouchProAuthType';
 import { gUtils } from '@/utils/gUtils';
 import { Backdrop, CircularProgress } from '@mui/material';
@@ -23,20 +23,13 @@ import { credentialLabels } from '@/services/peripheralSettings';
 
 export default function VCards() {
   const cfpheaderCardsRef = useRef(null); // 根据刷卡机报告的 录入/验证 状态， 在子组件里 更新UI，
-  const floatingAddRef = useRef(null);
+  const addSheetRef = useRef(null);
   const navigate = useSettingsNavigate();
   const back = useSettingsBack();
   const { t } = useTranslation();
   const state = useSettingsLocationState();
-  const {
-    gManageAuthData,
-    gManageDevice,
-    setModalTitle,
-    setCustomModalOpen,
-    setModalContent,
-    gManageEmployee,
-    gMediaType,
-  } = useContext(GlobalStateContext);
+  const { gManageAuthData, gManageDevice, setCustomModalOpen, setModalContent, gManageEmployee, gMediaType } =
+    useContext(GlobalStateContext);
 
   const ref = useRef(null);
   const [recentAddedCards, setRecentAddedCards] = useState([]);
@@ -77,7 +70,6 @@ export default function VCards() {
   }, [gManageAuthData.nfcCardFetchState.done]);
 
   const showMessage = async (msg) => {
-    setModalTitle('');
     setModalContent(
       <CfpMsg
         msg={msg}
@@ -200,7 +192,6 @@ export default function VCards() {
       <CfpheaderCards
         ref={cfpheaderCardsRef}
         isShowCsv={!gMediaType.isMobile}
-        style={{ marginTop: '0px' }}
         csvLoading={uploadState !== 'Idle'}
         csvData={async (data) => {
           console.log('csv添加数据', data);
@@ -272,17 +263,15 @@ export default function VCards() {
 
   return (
     <>
-      <SesameFloatingAdd
-        ref={floatingAddRef}
-        isMobile={gMediaType.isMobile}
+      <AddSheet
+        ref={addSheetRef}
+        maxWidth="sm"
         popupComponent={addIcCardComponent}
         onClose={() => {
           handleCarSetInputMode(false);
         }}
       >
         <DataTable
-          isMobile={gMediaType.isMobile}
-          isAdd={false}
           credentialExport={{ type: 'cards', onExportAll: handleExportAllCards, isExporting }}
           data={tableData}
           loading={!gManageAuthData.cardsLoaded}
@@ -297,7 +286,7 @@ export default function VCards() {
             listDevices: gManageDevice.filteredAccessControlDevices,
           })}
           callAdd={() => {
-            floatingAddRef.current.handleOpen();
+            addSheetRef.current.handleOpen();
           }}
           callRowClick={(index) => {
             navigate({
@@ -319,7 +308,7 @@ export default function VCards() {
               : null
           }
         />
-      </SesameFloatingAdd>
+      </AddSheet>
       <Backdrop
         sx={{
           color: '#fff',

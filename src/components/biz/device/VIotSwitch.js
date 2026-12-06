@@ -11,6 +11,7 @@ import LockOpenRoundedIcon from '@mui/icons-material/LockOpenRounded';
 import PlayArrowRoundedIcon from '@mui/icons-material/PlayArrowRounded';
 import { ios } from '@/theme/appHomeStyle';
 import { useOperationFailed } from '@/hooks/useFailureToast';
+import { useTranslation } from 'react-i18next';
 
 const tintedTones = {
   locked: { bg: ios.redFill, fg: ios.red },
@@ -63,6 +64,7 @@ const VIotSwitch = ({
   disabled = false,
 }) => {
   const operationFailed = useOperationFailed();
+  const { t } = useTranslation();
   const inFlight = useRef(false);
   const lastCommandAt = useRef(-Infinity);
   const [shaking, setShaking] = useState(false);
@@ -160,7 +162,8 @@ const VIotSwitch = ({
               whiteSpace: 'nowrap',
             }}
           >
-            {defaultState}
+            {/* The server's value (Open / Closed) is data: translated only here; one it has not sent before shows as is. */}
+            {defaultState && t(`peripheral.openSensorState.${defaultState}`, { defaultValue: defaultState })}
           </Box>
         </IconButton>
       );

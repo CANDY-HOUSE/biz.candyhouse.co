@@ -4,11 +4,11 @@ import { createSearchParams, useNavigate, useSearchParams } from 'react-router-d
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import AddEmployee from '@/components/biz/device/AddEmployee';
 import ContactAdd from '@/components/ContactAdd';
-import SesameFloatingAdd from '@/components/biz/device/SesameFloatingAdd';
+import AddSheet from '@/components/biz/device/AddSheet';
 import DataTable from '@/components/biz/device/DataTable';
 import CmSureCancel from '@components/biz/device/CmSureCancel';
 import { DataTableColumns } from '@/components/biz/device/DataTableColumns';
-import MasterDetail, { fabInListSx, useMasterDetail } from '@/components/MasterDetail';
+import MasterDetail, { useMasterDetail } from '@/components/MasterDetail';
 import { DetailPanelContext } from '@/components/detailPanelContext';
 import { ContactsNavIcon } from '@/components/biz/layout/navIcons';
 import MobileContactList, { ContactsEmpty } from '@/components/MobileContactList';
@@ -29,9 +29,8 @@ export default function MemberList() {
 }
 
 const UserTable = ({ rows, onSearch }) => {
-  const { gManageEmployee, setModalTitle, setModalContent, setCustomModalOpen, gStripe, gMediaType } =
-    useContext(GlobalStateContext);
-  const floatingAddRef = useRef(null);
+  const { gManageEmployee, setModalContent, setCustomModalOpen, gStripe } = useContext(GlobalStateContext);
+  const addSheetRef = useRef(null);
   const navigate = useNavigate();
   const { t } = useTranslation();
 
@@ -41,7 +40,6 @@ const UserTable = ({ rows, onSearch }) => {
   }, [gStripe.customerInfo.companyID]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const confirmRemove = (onConfirm) => {
-    setModalTitle('');
     setModalContent(
       <CmSureCancel
         title={t('manage.member.removeTitle')}
@@ -57,24 +55,21 @@ const UserTable = ({ rows, onSearch }) => {
   };
 
   return (
-    <SesameFloatingAdd
-      ref={floatingAddRef}
-      isMobile={gMediaType.isMobile}
-      maxWidth="xs"
+    <AddSheet
+      ref={addSheetRef}
       popupComponent={
-        <AddEmployee tags={gManageEmployee.tags} completionCallback={() => floatingAddRef.current.handleClose()} />
+        <AddEmployee tags={gManageEmployee.tags} completionCallback={() => addSheetRef.current.handleClose()} />
       }
     >
       <DataTable
-        isMobile={gMediaType.isMobile}
-        isAdd={false}
+        wholePage
         data={rows}
         loading={!gManageEmployee.employeesLoaded}
         rowHeight={'large'}
         isBind={false}
         isBack={false}
         columns={DataTableColumns.employeeList()}
-        callAdd={gMediaType.isMobile ? null : () => floatingAddRef.current.handleOpen()}
+        callAdd={() => addSheetRef.current.handleOpen()}
         rowSelectable={(data) => data?.tag && data.tag[0] !== 'オーナー'}
         callRowClick={(index) =>
           navigate({
@@ -86,13 +81,13 @@ const UserTable = ({ rows, onSearch }) => {
         callSearch={onSearch}
         searchPlaceholder={t('appHome.searchContacts')}
       />
-    </SesameFloatingAdd>
+    </AddSheet>
   );
 };
 
 const ContactCards = ({ items, rows, query, onSearch }) => {
   const { gManageEmployee, gStripe } = useContext(GlobalStateContext);
-  const floatingAddRef = useRef(null);
+  const addSheetRef = useRef(null);
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const masterDetail = useMasterDetail();
@@ -160,26 +155,24 @@ const ContactCards = ({ items, rows, query, onSearch }) => {
     else navigate({ pathname: PATHS.members.item, search: params.toString() });
   };
 
-  // The add button around the page's content: the empty screen, or the list.
-  const withAdd = (content, fabSx) => (
-    <SesameFloatingAdd
-      ref={floatingAddRef}
-      isMobile={!gStripe.isFromApp}
-      fabSx={fabSx}
-      maxWidth="xs"
-      popupComponent={<ContactAdd onAdded={() => floatingAddRef.current.handleClose()} />}
-    >
+  // The APP adds contacts from its own screen, so the list has no add sheet (and no add button) there.
+  const addSheet = gStripe.isFromApp ? undefined : <ContactAdd onAdded={() => addSheetRef.current.handleClose()} />;
+  const onAdd = addSheet && (() => addSheetRef.current.handleOpen());
+  // The add sheet around the page's content: the empty screen, or the list.
+  const withAdd = (content) => (
+    <AddSheet ref={addSheetRef} popupComponent={addSheet}>
       {content}
-    </SesameFloatingAdd>
+    </AddSheet>
   );
 
-  if (items.length === 0) return withAdd(<ContactsEmpty loading={!gManageEmployee.employeesLoaded} />);
+  if (items.length === 0) return withAdd(<ContactsEmpty loading={!gManageEmployee.employeesLoaded} onAdd={onAdd} />);
 
   const list = withAdd(
     <MobileContactList
       contacts={contacts}
       callRowClick={handleRowClick}
       callSearch={onSearch}
+      callAdd={onAdd}
       selectedUUID={selectedUUID}
       onDragEnd={
         query
@@ -194,8 +187,7 @@ const ContactCards = ({ items, rows, query, onSearch }) => {
               );
             }
       }
-    />,
-    masterDetail ? fabInListSx : undefined
+    />
   );
 
   if (!masterDetail) return list;

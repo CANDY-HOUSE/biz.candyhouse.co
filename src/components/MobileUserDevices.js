@@ -1,10 +1,10 @@
 import ActionMenu, { ActionMenuItem } from './ActionMenu';
 import React, { useState } from 'react';
-import { Box, Typography, List, ListItem, ListItemText, IconButton, Divider, Button } from '@mui/material';
-import AddIcon from '@mui/icons-material/Add';
+import { Box, Typography, List, ListItem, ListItemText, Divider } from '@mui/material';
 import DeleteItem from '@/components/biz/DeleteItem';
 import { useTranslation } from 'react-i18next';
-import { circleButtonSx, ios } from '@/theme/appHomeStyle';
+import { ios } from '@/theme/appHomeStyle';
+import { SheetAction } from './Sheet';
 import SettingsGroup from './SettingsGroup';
 
 const MobileUserDevices = ({ deviceKeys, onAddButtonClickHandler, onDelete, onRemoveUser }) => {
@@ -25,21 +25,15 @@ const MobileUserDevices = ({ deviceKeys, onAddButtonClickHandler, onDelete, onRe
   return (
     <>
       <Box>
-        <SettingsGroup
-          header={
-            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              {t('pages.sesameAccessControlDevice.index.UserKeyList')}
-              <IconButton onClick={onAddButtonClickHandler} sx={{ ...circleButtonSx, my: '-8px' }}>
-                <AddIcon />
-              </IconButton>
-            </Box>
-          }
-        >
+        <SettingsGroup header={t('pages.sesameAccessControlDevice.index.UserKeyList')}>
           <List disablePadding>
             {deviceKeys?.length < 1 && (
-              <Typography sx={{ px: '16px', py: '15px', fontSize: 15, color: ios.secondaryLabel }}>
-                {t('pages.sesameAccessControlDevice.index.NoResult')}
-              </Typography>
+              <>
+                <Typography sx={{ px: '16px', py: '15px', fontSize: 15, color: ios.secondaryLabel }}>
+                  {t('pages.sesameAccessControlDevice.index.NoResult')}
+                </Typography>
+                <Divider light />
+              </>
             )}
             {deviceKeys.map((device, index) => (
               <React.Fragment key={index}>
@@ -94,28 +88,13 @@ const MobileUserDevices = ({ deviceKeys, onAddButtonClickHandler, onDelete, onRe
               </React.Fragment>
             ))}
           </List>
+          <SheetAction onClick={onAddButtonClickHandler}>{t('manage.share.issueKey')}</SheetAction>
         </SettingsGroup>
         {onRemoveUser && (
           <SettingsGroup>
-            <Button
-              fullWidth
-              variant="text"
-              onClick={(event) => {
-                event.stopPropagation();
-                setDrawerOpen(true);
-              }}
-              sx={{
-                minHeight: 52,
-                borderRadius: 0,
-                color: ios.red,
-                fontSize: 17,
-                fontWeight: 400,
-                textTransform: 'none',
-                '&:active': { bgcolor: ios.pressed },
-              }}
-            >
+            <SheetAction danger onClick={() => setDrawerOpen(true)}>
               {t('pages.sesameAccessControlDevice.index.DeleteFrienddHint')}
-            </Button>
+            </SheetAction>
           </SettingsGroup>
         )}
         <ActionMenu open={drawerOpen} onClose={() => setDrawerOpen(false)}>

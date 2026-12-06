@@ -97,6 +97,10 @@ const createAppTheme = (palette) =>
           root: ({ theme }) => ({ color: theme.palette.primary.main }),
         },
       },
+      MuiButtonBase: {
+        // A bare ButtonBase is a <button>, which the browser draws in its own font; its text follows the app's.
+        styleOverrides: { root: { fontFamily: 'inherit' } },
+      },
       MuiCssBaseline: {
         styleOverrides: {
           '.ptr--ptr': {

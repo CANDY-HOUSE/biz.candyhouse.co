@@ -1,5 +1,16 @@
-import { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { Box, ButtonBase, CircularProgress, Dialog, InputBase, Typography } from '@mui/material';
+import { createContext, forwardRef, useContext, useEffect, useRef, useState } from 'react';
+import {
+  Box,
+  ButtonBase,
+  CircularProgress,
+  Dialog,
+  IconButton,
+  InputBase,
+  Slide,
+  Typography,
+  useMediaQuery,
+} from '@mui/material';
+import RemoveCircle from '@mui/icons-material/RemoveCircle';
 import { useTranslation } from 'react-i18next';
 import { hairline, ios } from '@/theme/appHomeStyle';
 import { groupCardSx, groupLabelSx } from '@/components/SettingsGroup';
@@ -15,6 +26,18 @@ const actionSx = {
   whiteSpace: 'nowrap',
   '&:active': { opacity: 0.4 },
   '&.Mui-disabled': { opacity: 0.4 },
+};
+
+/* 手机上的整页面板：从底部升起，盖满整屏、没有圆角和边线（上面留一条缝只会露出一截暗色的遮罩） */
+const SlideUp = forwardRef((props, ref) => <Slide ref={ref} direction="up" {...props} />);
+const pagePaperSx = {
+  m: 0,
+  width: '100%',
+  maxWidth: '100%',
+  height: '100dvh',
+  maxHeight: 'none',
+  borderRadius: 0,
+  border: 'none',
 };
 
 /* 弹窗里的卡片：一行或多行，行与行之间一条细线 */
@@ -35,6 +58,7 @@ export const sheetCardSx = {
  * 只是给人看或让人选一项（二维码、几个选项）：不传 onConfirm，只有右边一个「关闭」；选项用 SheetAction。
  * danger：右边的操作是删除、重启这类不能撤回的事，文字用红色。
  * maxWidth：内容需要更宽时用，MUI 的断点名（默认 xs）或像素数。
+ * page：内容比手机一屏长（选设备、选成员的清单，付款表单）。手机上是从底部升起、盖满整屏的面板，宽屏仍是居中的卡片。
  * dismissable 为 false：点旁边的空白处不关；没有 onConfirm 时连「关闭」也没有，由内容自己收尾 */
 export function Sheet({
   open,
@@ -45,17 +69,20 @@ export function Sheet({
   danger = false,
   maxWidth = 'xs',
   dismissable = true,
+  page = false,
   onClose,
   onConfirm,
   children,
 }) {
   const { t } = useTranslation();
+  const asPage = useMediaQuery((theme) => theme.breakpoints.down('sm')) && page;
   return (
     <Dialog
       open={open}
       onClose={() => dismissable && !busy && onClose()}
       fullWidth
       maxWidth={typeof maxWidth === 'number' ? false : maxWidth}
+      {...(asPage && { TransitionComponent: SlideUp })}
       PaperProps={{
         sx: {
           m: '16px',
@@ -67,6 +94,7 @@ export function Sheet({
           backgroundImage: 'none',
           /* 深色外观下底色与遮罩都是黑的，描一圈细线才看得出弹窗的边 */
           border: hairline,
+          ...(asPage && pagePaperSx),
         },
       }}
     >
@@ -125,8 +153,9 @@ export function Sheet({
           gap: '12px',
           px: '16px',
           pt: '16px',
-          pb: '20px',
+          pb: asPage ? 'max(20px, env(safe-area-inset-bottom))' : '20px',
           overflowY: 'auto',
+          ...(asPage && { flex: 1 }),
         }}
       >
         {children}
@@ -137,29 +166,40 @@ export function Sheet({
 
 const ModalBarContext = createContext(null);
 
-/* 弹窗内容把自己的标题和「确定」放到弹窗顶栏（左「取消」、右「确定」，和 Sheet 一样），不在内容里另画按钮。
- * bar: { title, confirmLabel, canConfirm, busy, onConfirm }
+/* 弹窗的标题只有一个出处：弹窗里的内容自己说（它知道自己是什么），外壳和页面都不另给。
+ * 内容用它把标题和「确定」放到弹窗顶栏（左「取消」、右「确定」，和 Sheet 一样），不在内容里另画按钮；
+ * 只是给人看或让人选一项的内容不传 onConfirm，顶栏只有标题和「关闭」。
+ * bar: { title, confirmLabel, canConfirm, busy, page, onConfirm }（page 见 Sheet）
  * 返回内容是否在弹窗里：不在（内容自己就是一页）时没有顶栏，由内容自己画那个操作 */
-export function useModalBar({ title, confirmLabel, canConfirm = true, busy = false, onConfirm }) {
+export function useModalBar({ title, confirmLabel, canConfirm = true, busy = false, page = false, onConfirm }) {
   const setBar = useContext(ModalBarContext);
   const confirm = useRef(onConfirm);
   confirm.current = onConfirm;
+  const confirms = Boolean(onConfirm);
   useEffect(() => {
-    setBar?.({ title, confirmLabel, canConfirm, busy, onConfirm: () => confirm.current() });
-  }, [setBar, title, confirmLabel, canConfirm, busy]);
+    setBar?.({
+      title,
+      confirmLabel,
+      canConfirm,
+      busy,
+      page,
+      onConfirm: confirms ? () => confirm.current() : undefined,
+    });
+  }, [setBar, title, confirmLabel, canConfirm, busy, page, confirms]);
   useEffect(() => () => setBar?.(null), [setBar]);
   return Boolean(setBar);
 }
 
-/* 顶栏可以交给内容的 Sheet：内容用 useModalBar 时按钮在顶栏，否则顶栏只有「关闭」 */
-export function ModalSheet({ title, children, ...sheet }) {
+/* 顶栏交给内容的 Sheet：标题和按钮由内容用 useModalBar 给；内容没给时（一组分了小标题的操作）顶栏只有「关闭」 */
+export function ModalSheet({ children, ...sheet }) {
   const [bar, setBar] = useState(null);
   return (
     <Sheet
-      title={bar?.title || title}
       {...sheet}
       {...(bar && {
+        title: bar.title,
         busy: bar.busy,
+        page: bar.page,
         canConfirm: bar.canConfirm,
         confirmLabel: bar.confirmLabel,
         onConfirm: bar.onConfirm,
@@ -179,8 +219,9 @@ export function SheetText({ children }) {
   );
 }
 
-/* 卡片里的一行可以点的操作（主题色文字，居中），放在 sheetCardSx 的卡片里 */
-export function SheetAction({ children, ...props }) {
+/* 卡片里的一行可以点的操作（主题色文字，居中）：弹窗里 sheetCardSx 的卡片、页面上 SettingsGroup 的卡片都用它。
+ * danger：删除这类不能撤回的事，文字用红色 */
+export function SheetAction({ children, danger, ...props }) {
   return (
     <ButtonBase
       {...props}
@@ -189,7 +230,7 @@ export function SheetAction({ children, ...props }) {
         minHeight: 52,
         px: '16px',
         fontSize: 17,
-        color: 'primary.main',
+        color: danger ? ios.red : 'primary.main',
         '&:active': { bgcolor: ios.pressed },
         '&.Mui-disabled': { opacity: 0.4 },
       }}
@@ -217,11 +258,43 @@ export function SheetField({ label, value, onChange, onEnter, maxLength, inputPr
   );
 }
 
+/* 卡片上面的一行灰色小字：这张卡片是什么 */
+export function SheetLabel({ children }) {
+  return <Typography sx={{ ...groupLabelSx, pb: '6px' }}>{children}</Typography>;
+}
+
 /* 卡片下面的一行灰色小字：填写说明。弹窗里不写红字：没填对时右上角按不了（canConfirm），
  * 请求失败走提示条，见 services/operationFailure.js 的 notifyOperationFailure */
 export function SheetNote({ children }) {
   if (!children) return null;
   return <Typography sx={{ ...groupLabelSx, mt: '6px' }}>{children}</Typography>;
+}
+
+/* 一组「选进来的项」（群组里的设备、成员）：上面一行灰色小字，卡片里每项一行、右边的红色减号把它拿掉，
+ * 最后一行是「选择…」（点了由页面打开选择列表 CheckTable）。
+ * items: [{ id, name }]；canAdd 为 false 时（没有可选的了）最后一行按不了 */
+export function SheetPicks({ header, items, onRemove, addLabel, canAdd = true, onAdd }) {
+  const { t } = useTranslation();
+  return (
+    <Box>
+      {header && <SheetLabel>{header}</SheetLabel>}
+      <Box sx={sheetCardSx}>
+        {items.map((item) => (
+          <Box key={item.id} sx={{ display: 'flex', alignItems: 'center', minHeight: 52, pl: '16px', pr: '6px' }}>
+            <Typography noWrap sx={{ flex: 1, minWidth: 0, fontSize: 17, color: ios.label }}>
+              {item.name}
+            </Typography>
+            <IconButton aria-label={t('bizui.common.delete')} onClick={() => onRemove(item.id)}>
+              <RemoveCircle sx={{ fontSize: 22, color: ios.red }} />
+            </IconButton>
+          </Box>
+        ))}
+        <SheetAction disabled={!canAdd} onClick={onAdd}>
+          {addLabel}
+        </SheetAction>
+      </Box>
+    </Box>
+  );
 }
 
 /* 只填一行的弹窗：改名等 */

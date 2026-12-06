@@ -1,131 +1,87 @@
 import React, { useEffect, useState } from 'react';
 import { Elements, PaymentElement, useStripe, useElements } from '@stripe/react-stripe-js';
-import { Typography, useTheme } from '@mui/material';
-import getStripe from '@/utils/stripe';
-import { LoadingButton } from '@mui/lab';
+import { Box, useTheme } from '@mui/material';
 import { useTranslation } from 'react-i18next';
+import { PageLoading } from '@/components/deferredComponent';
+import { sheetCardSx, useModalBar } from '@/components/Sheet';
+import { useOperationFailed } from '@/hooks/useFailureToast';
+import { ios } from '@/theme/appHomeStyle';
+import getStripe from '@/utils/stripe';
 
 // Stripe would otherwise follow the browser language; it names Simplified Chinese 'zh'.
 export const stripeLocales = { ja: 'ja', en: 'en', 'zh-CN': 'zh', 'zh-TW': 'zh-TW' };
 
-export const CmPay = ({ gStripe, submit }) => {
-  const { i18n } = useTranslation();
-  const theme = useTheme();
-  const [clientSecret, setClientSecret] = useState('');
-  const appearance = {
-    theme: theme.palette.mode === 'dark' ? 'night' : 'stripe',
-    variables: {
-      colorPrimary: '#28aeb1',
-    },
+// The one look of every Stripe form: follows the app's appearance, its tint and its rounded fields. Stripe draws in
+// its own frame and cannot read the app's colors, so the dark field color (iOS secondary fill) is repeated here.
+export const stripeAppearance = (theme) => {
+  const dark = theme.palette.mode === 'dark';
+  return {
+    theme: dark ? 'night' : 'stripe',
+    variables: { colorPrimary: ios.tint, borderRadius: '10px', ...(dark && { colorBackground: '#2C2C2E' }) },
   };
+};
+
+const LOG_SCOPE = 'components/biz/payment/CmPay';
+
+/* 添加付款方式，放在全局弹窗里：标题和「保存」在弹窗顶栏，下面一张卡片里是 Stripe 的表单。
+ * 表单比手机一屏长，所以手机上是整页面板（Sheet 的 page） */
+export const CmPay = ({ gStripe, submit }) => {
+  const { t, i18n } = useTranslation();
+  const theme = useTheme();
+  const operationFailed = useOperationFailed();
+  const [clientSecret, setClientSecret] = useState('');
+  const [form, setForm] = useState(null);
+  const [busy, setBusy] = useState(false);
   useEffect(() => {
     gStripe.getClientSecret((res) => {
-      res.success && setClientSecret(res.data);
+      if (res.success) setClientSecret(res.data);
+      else operationFailed(LOG_SCOPE, res.message);
     });
   }, []);
 
-  const options = {
-    clientSecret: clientSecret,
-    appearance,
-    locale: stripeLocales[i18n.language] || 'auto',
-  };
+  useModalBar({
+    title: t('admin.payment.addMethod'),
+    canConfirm: Boolean(form),
+    busy,
+    page: true,
+    onConfirm: async () => {
+      setBusy(true);
+      const { error, setupIntent } = await form.stripe.confirmSetup({
+        elements: form.elements,
+        redirect: 'if_required',
+      });
+      if (error || setupIntent.status !== 'succeeded') {
+        setBusy(false);
+        operationFailed(LOG_SCOPE, error || setupIntent.status);
+        return;
+      }
+      gStripe.changeDefaultPay(setupIntent.payment_method, () => {
+        setBusy(false);
+        submit?.();
+      });
+    },
+  });
 
+  if (!clientSecret) return <PageLoading />;
   return (
-    <>
-      {clientSecret && (
-        <div
-          style={{
-            maxHeight: '70vh',
-            overflowY: 'auto',
-            WebkitOverflowScrolling: 'touch',
-          }}
-        >
-          <Elements options={options} stripe={getStripe()}>
-            <CheckoutForm gStripe={gStripe} submit={submit} />
-          </Elements>
-        </div>
-      )}
-    </>
+    <Box sx={{ ...sheetCardSx, p: '16px' }}>
+      <Elements
+        stripe={getStripe()}
+        options={{
+          clientSecret,
+          appearance: stripeAppearance(theme),
+          locale: stripeLocales[i18n.language] || 'auto',
+        }}
+      >
+        <CardForm onReady={setForm} />
+      </Elements>
+    </Box>
   );
 };
 
-const CheckoutForm = ({ gStripe, submit }) => {
-  const { t } = useTranslation();
+/* Stripe 的表单画好了，才把它交给上面去提交 */
+const CardForm = ({ onReady }) => {
   const stripe = useStripe();
   const elements = useElements();
-  const [isPending, setIsPending] = useState(false);
-  const [errorMsg, setErrorMsg] = useState('');
-
-  const handleSubmit = async (event) => {
-    event.preventDefault();
-    if (!stripe || !elements) {
-      // Stripe.js has not yet loaded or Elements instance has not been created
-      setIsPending(false);
-      return;
-    }
-    setIsPending(true);
-    const result = await stripe.confirmSetup({
-      elements,
-      redirect: 'if_required',
-    });
-    if (result.error) {
-      // Handle error here
-      console.log('发生错误', result.error);
-      setIsPending(false);
-      setErrorMsg(result.error.message || '');
-    } else {
-      console.log('支付结果', result);
-      if (result.setupIntent && result.setupIntent.status === 'succeeded') {
-        gStripe.changeDefaultPay(result.setupIntent.payment_method, (_res) => {
-          setIsPending(false);
-          submit && submit();
-        });
-      }
-    }
-  };
-
-  return (
-    <>
-      <Typography sx={{ fontSize: '18px', fontWeight: 'bold', marginBottom: '10px' }}>
-        {t('admin.payment.addMethod')}
-      </Typography>
-      <PaymentElement
-        onFocus={() => {
-          setErrorMsg('');
-        }}
-      />
-      <LoadingButton
-        loading={isPending}
-        disableElevation
-        size="large"
-        fullWidth
-        variant="contained"
-        sx={{
-          fontSize: '16px',
-          fontWeight: 'bold',
-          marginTop: '10px',
-          backgroundColor: '#28aeb1',
-          '&:hover': {
-            backgroundColor: '#28aeb1',
-            opacity: '0.8',
-          },
-        }}
-        disabled={!stripe}
-        onClick={handleSubmit}
-      >
-        {t('admin.payment.addCard')}
-      </LoadingButton>
-      <Typography
-        color="error"
-        sx={{
-          display: errorMsg ? 'block' : 'none',
-          textAlign: 'center',
-          fontSize: '15px',
-          margin: '10px',
-        }}
-      >
-        {errorMsg}
-      </Typography>
-    </>
-  );
+  return <PaymentElement onReady={() => onReady({ stripe, elements })} />;
 };

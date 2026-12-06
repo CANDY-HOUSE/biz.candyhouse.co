@@ -1,48 +1,19 @@
 import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { gUtils } from '@/utils/gUtils';
-import LoadingButton from '@mui/lab/LoadingButton';
-import {
-  Card,
-  CardHeader,
-  Typography,
-  CardContent,
-  TextField,
-  FormControl,
-  FormLabel,
-  FormGroup,
-  Box,
-  FormControlLabel,
-  Checkbox,
-  Grid,
-} from '@mui/material';
 import DataTable from '@/components/biz/device/DataTable';
 import { DataTableColumns } from '@/components/biz/device/DataTableColumns';
-import SesameFloatingAdd from '@/components/biz/device/SesameFloatingAdd';
-import { accessLabel } from '@/utils/accessLabels';
+import AddSheet from '@/components/biz/device/AddSheet';
+import RoleAdd from '@/components/biz/device/RoleAdd';
 import { useTranslation } from 'react-i18next';
 import { textMatches } from '@/hooks/useSearch';
 
 const EmployeeRoles = () => {
-  const [tags, setTags] = useState([]);
-  const [role, setRole] = useState('');
-  const [roleCheck, setroleCheck] = useState(true);
-  const appAccessTags = gUtils.allTags;
   const initRole = [{ tag: '', companyID: '', access: ['1', '2'] }];
   const [companyRoles, setCompanyRoles] = useState(initRole);
-  const { gManageEmployee, gStripe, gMediaType } = useContext(GlobalStateContext);
-  const [isPending, setIsPending] = useState();
-  const floatingAddRef = useRef(null);
+  const { gManageEmployee, gStripe } = useContext(GlobalStateContext);
+  const addSheetRef = useRef(null);
   const { t } = useTranslation();
-
-  const handleTagsChange = (e) => {
-    const index = tags.indexOf(e.target.value);
-    if (index === -1) {
-      setTags([...tags, e.target.value]);
-    } else {
-      setTags(tags.filter((tag) => tag !== e.target.value));
-    }
-  };
 
   const changeSingleAccess = (tagSetting) => {
     delete tagSetting.isShowAdd;
@@ -81,114 +52,10 @@ const EmployeeRoles = () => {
     gManageEmployee.getTags();
   }, [gStripe.customerInfo.companyID]);
 
-  const addRoleComp = useMemo(() => {
-    return (
-      <Card>
-        <CardHeader
-          title={
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: '10px' }}>
-              <Typography variant="h2">{t('manage.role.addNew')}</Typography>
-            </Box>
-          }
-        />
-        <CardContent
-          sx={{
-            paddingBottom: 'unset',
-          }}
-        >
-          <Grid container spacing={1} alignItems="center">
-            <Grid item xs={gMediaType.isMobile ? 12 : 3}>
-              <TextField
-                size="small"
-                label={t('manage.role.name')}
-                variant="filled"
-                fullWidth
-                required
-                error={!roleCheck}
-                helperText={roleCheck ? '' : t('manage.role.reservedName')}
-                onChange={(e) => {
-                  setRole(e.target.value);
-                  setroleCheck(
-                    e.target.value === 'オーナー' || e.target.value === 'マネージャー' || e.target.value === 'ゲスト'
-                      ? false
-                      : true
-                  );
-                }}
-                value={role}
-              />
-            </Grid>
-            <Grid item xs={12}>
-              <FormControl
-                sx={{
-                  display: 'flex',
-                  alignItems: gMediaType.isMobile ? 'flex-start' : 'center',
-                  flexDirection: gMediaType.isMobile ? 'column' : 'row',
-                  mt: gMediaType.isMobile ? 1 : 0,
-                }}
-              >
-                <FormLabel sx={{ mr: '15px' }}>{t('manage.role.viewablePages')}</FormLabel>
-                <FormGroup
-                  sx={{
-                    width: '100%',
-                    display: 'flex',
-                    flexDirection: 'row',
-                  }}
-                >
-                  {appAccessTags.map((tag) => {
-                    return (
-                      <FormControlLabel
-                        control={
-                          <Checkbox
-                            onChange={(e) => {
-                              handleTagsChange(e);
-                            }}
-                            checked={tags.includes(tag)}
-                          />
-                        }
-                        label={accessLabel(t, tag)}
-                        key={tag}
-                        value={tag}
-                      />
-                    );
-                  })}
-                </FormGroup>
-              </FormControl>
-            </Grid>
-            <Grid item xs={12}>
-              <LoadingButton
-                loading={isPending}
-                variant="outlined"
-                size={gMediaType.isMobile ? 'large' : 'small'}
-                fullWidth={gMediaType.isMobile}
-                disabled={role === '' || tags.length === 0 || !roleCheck}
-                onClick={() => {
-                  const data = {
-                    access: tags,
-                    tag: role,
-                  };
-                  setIsPending(true);
-                  gManageEmployee.postTag(data, async (_res) => {
-                    setIsPending(false);
-                    setTags([]);
-                    setRole('');
-                    floatingAddRef.current.handleClose();
-                  });
-                }}
-              >
-                {t('contacts.register')}
-              </LoadingButton>
-            </Grid>
-          </Grid>
-        </CardContent>
-      </Card>
-    );
-  }, [roleCheck, role, appAccessTags, tags, isPending, handleTagsChange, gManageEmployee, t]);
-
   return (
-    <SesameFloatingAdd ref={floatingAddRef} isMobile={gMediaType.isMobile} popupComponent={addRoleComp}>
+    <AddSheet ref={addSheetRef} popupComponent={<RoleAdd onAdded={() => addSheetRef.current.handleClose()} />}>
       <DataTable
-        isMobile={gMediaType.isMobile}
-        isAdd={false}
+        wholePage
         data={companyRoles}
         loading={!gManageEmployee.tagsLoaded}
         selectableRows={'none'}
@@ -203,7 +70,7 @@ const EmployeeRoles = () => {
           changeSingleAccess,
         })}
         callAdd={() => {
-          floatingAddRef.current.handleOpen();
+          addSheetRef.current.handleOpen();
         }}
         /* 这张表的行可以就地编辑，所以自己留着一份；只有比对规则用共用的 */
         callSearch={(text) =>
@@ -211,7 +78,7 @@ const EmployeeRoles = () => {
         }
         searchPlaceholder={t('search.roles')}
       />
-    </SesameFloatingAdd>
+    </AddSheet>
   );
 };
 

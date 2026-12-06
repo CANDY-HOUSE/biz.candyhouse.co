@@ -1,6 +1,7 @@
 {
   "bizui": {
     "common": {
+      "add": "Add",
       "delete": "Delete",
       "cancel": "Cancel",
       "confirm": "Confirm",
@@ -30,7 +31,7 @@
       "refresh": "Refresh",
       "noMatch": "No matching results",
       "empty": "Nothing here yet",
-      "total": "{{count}} items",
+      "total": "{{count}} in total",
       "selected": "{{count}} selected",
       "select": "Select",
       "done": "Done",
@@ -62,11 +63,6 @@
     "checkMember": {
       "hint": "All users in the CSV file will be assigned the same role. (The owner's role will not be changed.)",
       "addUsers": "Add new users"
-    },
-    "addIcCard": {
-      "title": "Add new card",
-      "readCard": "Read card",
-      "hint": "Press the + button, then hold the card over the Touch / Touch Pro."
     },
     "bindMember": {
       "title": "Link user"

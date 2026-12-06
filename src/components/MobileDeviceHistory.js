@@ -271,8 +271,9 @@ const MobileDeviceHistory = ({
                     <CmHistoryExt.StatusView type={item.type} />
                   </ListItemIcon>
                   <ListItemText
+                    sx={{ minWidth: 0 }}
                     primary={
-                      <Typography sx={{ fontSize: { xs: 17, md: 16 }, color: ios.label }}>
+                      <Typography noWrap sx={{ fontSize: { xs: 17, md: 16 }, color: ios.label }}>
                         {getPrimaryTitle(item)}
                       </Typography>
                     }
@@ -283,7 +284,12 @@ const MobileDeviceHistory = ({
                     }
                   />
                   {item.deviceName?.length > 0 && (
-                    <Typography sx={{ fontSize: 13, color: ios.secondaryLabel, pl: 2 }}>{item.deviceName}</Typography>
+                    <Typography
+                      noWrap
+                      sx={{ flexShrink: 0, maxWidth: '45%', fontSize: 13, color: ios.secondaryLabel, pl: 2 }}
+                    >
+                      {item.deviceName}
+                    </Typography>
                   )}
                   <Box sx={{ display: 'flex', alignItems: 'center' }}>
                     <CmHistoryExt.ViaView

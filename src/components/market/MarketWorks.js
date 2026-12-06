@@ -248,12 +248,9 @@ export default function MarketWorks() {
           )}
           {detail.status !== 'processing' && (
             <Box sx={sheetCardSx}>
-              <ButtonBase
-                onClick={() => setDeleting(true)}
-                sx={{ ...rowSx, justifyContent: 'center', fontSize: 17, color: ios.red }}
-              >
+              <SheetAction danger onClick={() => setDeleting(true)}>
                 {t('market.works.delete')}
-              </ButtonBase>
+              </SheetAction>
             </Box>
           )}
         </Sheet>

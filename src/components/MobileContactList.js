@@ -29,8 +29,8 @@ import { restrictToVerticalAxis } from '@dnd-kit/modifiers';
 import { cancelAppPullRefresh } from '@/services/appPullRefresh';
 import { ContactsNavIcon } from './biz/layout/navIcons';
 
-export const ContactsEmpty = ({ loading }) => (
-  <ListEmpty loading={loading}>
+export const ContactsEmpty = ({ loading, onAdd }) => (
+  <ListEmpty loading={loading} onAdd={onAdd}>
     <ContactsNavIcon size={96} />
   </ListEmpty>
 );
@@ -135,7 +135,7 @@ const SortableContactItem = ({ index, user, callRowClick, enableDrag, selected }
   );
 };
 
-const MobileContactList = ({ contacts, callRowClick, callSearch, onDragEnd, selectedUUID }) => {
+const MobileContactList = ({ contacts, callRowClick, callSearch, callAdd, onDragEnd, selectedUUID }) => {
   const { t } = useTranslation();
   const [sortableData, setSortableData] = useState(contacts);
 
@@ -189,7 +189,7 @@ const MobileContactList = ({ contacts, callRowClick, callSearch, onDragEnd, sele
       <SortableContext items={sortableData.map((user) => user.subUUID)} strategy={verticalListSortingStrategy}>
         <Box sx={{ width: '100%', bgcolor: homeCards ? undefined : 'background.paper' }}>
           <Box sx={listSearchSx}>
-            <DataSearch callSearch={callSearch} placeholder={t('appHome.searchContacts')} />
+            <DataSearch callSearch={callSearch} placeholder={t('appHome.searchContacts')} onAdd={callAdd} />
           </Box>
           {homeCards && (
             <Typography sx={appSectionLabelSx}>{t('appHome.contactCount', { count: sortableData.length })}</Typography>

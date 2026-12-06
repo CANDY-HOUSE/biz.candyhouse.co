@@ -1,6 +1,7 @@
 {
   "bizui": {
     "common": {
+      "add": "添加",
       "delete": "删除",
       "cancel": "取消",
       "confirm": "确认",
@@ -62,11 +63,6 @@
     "checkMember": {
       "hint": "CSV 文件中的所有用户都将被分配相同的角色。（群主的角色不会更改）",
       "addUsers": "添加新用户"
-    },
-    "addIcCard": {
-      "title": "添加新卡片",
-      "readCard": "读取卡片",
-      "hint": "请按 + 按钮，然后将卡片靠近 Touch / Touch Pro。"
     },
     "bindMember": {
       "title": "绑定用户"

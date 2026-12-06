@@ -44,7 +44,6 @@ const EmployeeItem = () => {
     gManageGroup,
     gManageDevice,
     gManageAuthData,
-    gMediaType,
     setCustomModalOpen,
     setModalContent,
   } = useContext(GlobalStateContext);
@@ -171,7 +170,7 @@ const EmployeeItem = () => {
     setCustomModalOpen(true);
     setModalContent(
       <CheckTable
-        titleKey="contacts.selectDevices"
+        title={t('contacts.selectDevices')}
         data={canSelectedDevices}
         selectableRows={'single'}
         handleCheck={chooseKeyLevel}
@@ -302,9 +301,7 @@ const EmployeeItem = () => {
       {!gStripe.customerInfo.isSesameApp && employeeCards.length > 0 && (
         <Box sx={{ mx: '16px' }}>
           <DataTable
-            isMobile={gMediaType.isMobile}
             isShowFooter={false}
-            isAdd={false}
             data={employeeCards}
             loading={!gManageAuthData.cardsLoaded}
             selectableRows={'none'}

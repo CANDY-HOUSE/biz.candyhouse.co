@@ -122,8 +122,6 @@ const GroupShare = () => {
           </Box>
 
           <DataTable
-            isMobile={gMediaType.isMobile}
-            isAdd={false}
             data={itemsGroupDevice}
             loading={!gManageGroup.deviceGroupsLoaded}
             isBind={false}

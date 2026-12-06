@@ -15,10 +15,10 @@ import {
   Collapse,
   SvgIcon,
 } from '@mui/material';
-import { Add, MoreHoriz } from '@mui/icons-material';
+import { MoreHoriz } from '@mui/icons-material';
 import DisclosureChevron from './DisclosureChevron';
-import { circleButtonSx } from '@/theme/appHomeStyle';
 import { DataSearch } from '@components/biz/device/DataSearch';
+import { groupCardSx } from '@/components/SettingsGroup';
 import { useTranslation } from 'react-i18next';
 import useSearch from '@/hooks/useSearch';
 import { biz3utils } from '@/utils/biz3utils';
@@ -193,20 +193,20 @@ const MobileDeviceUsers = ({
   };
 
   if (isManage || defaultManageMode) {
+    // As a page of its own the list is one card on the grouped background (search box on the ground above it);
+    // as the users tab of the PC detail panel (defaultManageMode) it lies flat on the panel.
+    const inset = !defaultManageMode;
     return (
-      <Box sx={{ width: '100%', bgcolor: 'background.paper', pl: 0 }}>
+      <Box sx={{ width: '100%', bgcolor: inset ? undefined : 'background.paper' }}>
         {!isAppHome && !gStrip.isFromApp && isSettingPush && (
           <Box sx={{ display: 'flex', alignItems: 'center', pt: 1, pl: 2 }}>
             <BackButton onClick={back} disableRipple />
           </Box>
         )}
         <Box sx={{ p: 2, pb: 1, display: 'flex' }}>
-          <DataSearch callSearch={setQuery} placeholder={t('search.users')} />
-          <IconButton onClick={onAddClickHandler} sx={{ ...circleButtonSx, ml: 1 }}>
-            <Add />
-          </IconButton>
+          <DataSearch callSearch={setQuery} placeholder={t('search.users')} onAdd={onAddClickHandler} />
         </Box>
-        <List sx={{ pt: 0 }}>
+        <List sx={{ pt: 0, ...(inset && displayList.length > 0 && { ...groupCardSx, mx: '16px', py: '4px' }) }}>
           {displayList.map((user, _index) => (
             <Box key={user.subUUID || user.guestKeyId}>
               <ListItem

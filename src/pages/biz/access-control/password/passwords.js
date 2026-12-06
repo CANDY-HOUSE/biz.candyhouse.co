@@ -1,6 +1,6 @@
 import React, { useState, useContext, useEffect, useRef, useMemo } from 'react';
 import { Buffer } from 'buffer';
-import { Card, TextField, Typography } from '@mui/material';
+import { Box } from '@mui/material';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import CfpheaderCards from '@/components/biz/CfpHeaderCards';
 import DataTable from '@/components/biz/device/DataTable';
@@ -11,10 +11,8 @@ import { gConfig } from '@constants/gConfig';
 import useOperateIoT from '@hooks/useOperateIoT';
 import { registerIotCallback, unregisterIotCallback } from '@hooks/useIotCallbackRegistry';
 import { biz3utils } from '@/utils/biz3utils';
-import { Grid } from '@mui/material';
-import { LoadingButton } from '@mui/lab';
 import usePasscodeUploader from '@/hooks/TouchProDataBufferUploader/usePasscodeUploader';
-import SesameFloatingAdd from '@/components/biz/device/SesameFloatingAdd';
+import AddSheet from '@/components/biz/device/AddSheet';
 import { sesameTouchProAuthType } from '@constants/sesameTouchProAuthType';
 import { gUtils } from '@/utils/gUtils';
 import { PATHS } from '@/routes/manifest';
@@ -23,16 +21,16 @@ import { useSettingsBack, useSettingsLocationState, useSettingsNavigate } from '
 import useSearch from '@/hooks/useSearch';
 import OtpPanel, { supportsOtp } from '@/components/biz/device/OtpPanel';
 import { credentialLabels } from '@/services/peripheralSettings';
-import { capsuleButtonSx, panelCardSx, panelHeadingSx } from '@/components/biz/device/tableSkin';
+import { SheetAction, SheetField, SheetLabel, sheetCardSx } from '@/components/Sheet';
 
 export default function Passwords() {
   const cfpheaderCardsRef = useRef(null);
-  const floatingAddRef = useRef(null);
+  const addSheetRef = useRef(null);
   const navigate = useSettingsNavigate();
   const back = useSettingsBack();
   const { t } = useTranslation();
   const state = useSettingsLocationState();
-  const { gManageAuthData, gManageDevice, setModalTitle, setCustomModalOpen, setModalContent, gMediaType } =
+  const { gManageAuthData, gManageDevice, setCustomModalOpen, setModalContent, gMediaType } =
     useContext(GlobalStateContext);
 
   const ref = useRef(null);
@@ -72,7 +70,6 @@ export default function Passwords() {
   }, [gManageAuthData.passcodeFetchState.done]);
 
   const showError = async () => {
-    setModalTitle('');
     setModalContent(
       <CfpMsg
         msg={t('csv.passcodes.invalid')}
@@ -114,7 +111,7 @@ export default function Passwords() {
       list: serverList,
       cb: (res) => console.log('Passwords saved to database', res),
     });
-    floatingAddRef.current?.handleClose();
+    addSheetRef.current?.handleClose();
   };
 
   const processedPasswordOperations = new Set();
@@ -192,7 +189,7 @@ export default function Passwords() {
         });
       });
       unregisterIotCallback(gConfig.cmdCode.SSM_OS3_PASSCODE_CHANGE);
-      floatingAddRef.current?.handleClose();
+      addSheetRef.current?.handleClose();
     });
   };
 
@@ -229,7 +226,6 @@ export default function Passwords() {
         <CfpheaderCards
           ref={cfpheaderCardsRef}
           isShowCsv={!gMediaType.isMobile}
-          style={{ marginTop: '0px' }}
           csvLoading={uploadState !== 'Idle'}
           csvData={async (data) => {
             console.log('csv添加数据', data);
@@ -270,62 +266,30 @@ export default function Passwords() {
             });
           }}
         />
-        <Card elevation={0} sx={{ ...panelCardSx, px: 3.5, py: 2 }}>
-          <Typography sx={panelHeadingSx}>{t('csv.passcodes.manualTitle')}</Typography>
-          <Grid container spacing={1} sx={{ pt: 0, mt: 1, lineHeight: 3 }}>
-            <Grid item xs={4}>
-              <TextField
-                size="small"
-                label={t('csv.header.passcode')}
-                variant="filled"
-                fullWidth
-                required
-                value={manualAdd.passwordID}
-                onChange={(e) => {
-                  setManualAdd((preState) => {
-                    return {
-                      ...preState,
-                      passwordID: e.target.value.trim().replace(/\D/g, ''),
-                    };
-                  });
-                }}
-              />
-            </Grid>
-            <Grid item xs={4}>
-              <TextField
-                size="small"
-                label={t('csv.header.passcodeName')}
-                variant="filled"
-                fullWidth
-                required
-                value={manualAdd.name}
-                onChange={(e) => {
-                  setManualAdd((preState) => {
-                    return {
-                      ...preState,
-                      name: e.target.value.trim(),
-                    };
-                  });
-                }}
-              />
-            </Grid>
-            <Grid item xs={3}>
-              <LoadingButton
-                sx={{ ...capsuleButtonSx, minWidth: '64px', height: '40px' }}
-                loading={manualAdd.loading}
-                variant="outlined"
-                size="small"
-                disabled={!isManualAddReady}
-                onClick={(e) => {
-                  e.preventDefault();
-                  manualAddPasscode();
-                }}
-              >
-                {t('csv.passcodes.register')}
-              </LoadingButton>
-            </Grid>
-          </Grid>
-        </Card>
+        <Box>
+          <SheetLabel>{t('csv.passcodes.manualTitle')}</SheetLabel>
+          <Box sx={sheetCardSx}>
+            <SheetField
+              label={t('csv.header.passcode')}
+              placeholder={t('csv.header.passcode')}
+              disabled={manualAdd.loading}
+              value={manualAdd.passwordID}
+              onChange={(value) =>
+                setManualAdd((preState) => ({ ...preState, passwordID: value.trim().replace(/\D/g, '') }))
+              }
+            />
+            <SheetField
+              label={t('csv.header.passcodeName')}
+              placeholder={t('csv.header.passcodeName')}
+              disabled={manualAdd.loading}
+              value={manualAdd.name}
+              onChange={(value) => setManualAdd((preState) => ({ ...preState, name: value.trim() }))}
+            />
+            <SheetAction disabled={!isManualAddReady || manualAdd.loading} onClick={manualAddPasscode}>
+              {t('csv.passcodes.register')}
+            </SheetAction>
+          </Box>
+        </Box>
       </>
     ),
     [
@@ -342,17 +306,15 @@ export default function Passwords() {
   );
 
   return (
-    <SesameFloatingAdd
-      ref={floatingAddRef}
-      isMobile={gMediaType.isMobile}
+    <AddSheet
+      ref={addSheetRef}
+      maxWidth="sm"
       popupComponent={addPasswordComponent}
       onClose={() => {
         handleCarSetInputMode(false);
       }}
     >
       <DataTable
-        isMobile={gMediaType.isMobile}
-        isAdd={false}
         credentialExport={{ type: 'passcodes' }}
         data={tableData}
         loading={!gManageAuthData.passcodesLoaded}
@@ -372,7 +334,7 @@ export default function Passwords() {
           listDevices: gManageDevice.filteredAccessControlDevices,
         })}
         callAdd={() => {
-          floatingAddRef.current.handleOpen();
+          addSheetRef.current.handleOpen();
         }}
         callRowClick={(index) => {
           navigate({
@@ -394,6 +356,6 @@ export default function Passwords() {
             : null
         }
       />
-    </SesameFloatingAdd>
+    </AddSheet>
   );
 }

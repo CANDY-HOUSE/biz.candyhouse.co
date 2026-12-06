@@ -2,14 +2,14 @@ import BackButton from '@/components/BackButton';
 import { ThemeProvider, useTheme } from '@mui/material/styles';
 import { deepmerge } from '@mui/utils';
 import MUIDataTable from 'mui-datatables';
-import AddIcon from '@mui/icons-material/AddRounded';
 import LinkIcon from '@mui/icons-material/LinkRounded';
 import DeleteIcon from '@mui/icons-material/DeleteOutlineRounded';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { gUtils } from '@/utils/gUtils';
 import KeyIcon from '@mui/icons-material/VpnKeyOutlined';
 import RefreshIcon from '@mui/icons-material/RefreshRounded';
-import { DataSearch } from './DataSearch';
+import { AddButton, DataSearch } from './DataSearch';
+import ListEmpty from '@/components/ListEmpty';
 import TablePagination from '@mui/material/TablePagination';
 import { Box, Button, CircularProgress, Stack, IconButton, Tooltip, Typography } from '@mui/material';
 import ActionMenu, { ActionMenuItem } from '@/components/ActionMenu';
@@ -22,6 +22,7 @@ import {
   narrow,
   tableCaptionSx,
   tableGroundSx,
+  wholePageGroundSx,
   tableInsetSx,
   tableNoteSx,
   tableTheme,
@@ -81,6 +82,7 @@ export default function DataTable({
   credentialExport = null,
   isBind = true,
   isBack = false,
+  wholePage = false,
   onBack,
   isHideToolBar = false,
   adjustToolBar = false,
@@ -240,8 +242,21 @@ export default function DataTable({
   const singlePage = onPageConfChange === null && sortableData.length <= pageConf.rowsPerPage;
   const showPager = isShowFooter && !singlePage;
 
+  // 整页的列表（wholePage）一条都没有时，和卡片式列表的空状态是同一个：
+  // 没有搜索框、工具和表头，只有原位的新增按钮和一句话。搜索不到不算空，搜索框要留着改关键字。
+  if (wholePage && !loading && !searching && !data?.length) {
+    return <ListEmpty onAdd={callAdd}>{t('bizui.table.empty')}</ListEmpty>;
+  }
+
   return (
-    <Stack sx={{ ...tableGroundSx, ...(adjustToolBar && { mt: '20px' }), ...(below && { pb: 0 }) }}>
+    <Stack
+      sx={{
+        ...tableGroundSx,
+        ...(wholePage && wholePageGroundSx),
+        ...(adjustToolBar && { mt: '20px' }),
+        ...(below && { pb: 0 }),
+      }}
+    >
       <ThemeProvider theme={getMuiTheme()}>
         <Box sx={tableInsetSx}>
           <MUIDataTable
@@ -263,7 +278,7 @@ export default function DataTable({
                       display: 'flex',
                       alignItems: 'center',
                       flexDirection: 'row',
-                      justifyContent: text ? 'space-between' : 'flex-start',
+                      justifyContent: 'space-between',
                       width: '100%',
                     }}
                   >
@@ -284,16 +299,19 @@ export default function DataTable({
 
                       {text && <Typography sx={tableTitleSx}>{text}</Typography>}
                     </Box>
+                    {/* 新增在第一行的右端：有搜索框就跟在搜索框后面，没有（群组里的成员）就在标题这一行 */}
+                    {callAdd && !callSearch && <AddButton onClick={callAdd} />}
                   </Box>
                   {/* 搜索框是列表的第一行，占满宽度（与卡片式列表同一个位置） */}
                   {callSearch && (
-                    <Box sx={{ width: '100%', mt: 1 }}>
+                    <Box sx={{ width: '100%', mt: wholePage ? 0 : 1 }}>
                       <DataSearch
                         callSearch={(text) => {
                           setSearching(Boolean(text));
                           callSearch(text);
                         }}
                         placeholder={searchPlaceholder}
+                        onAdd={callAdd}
                       />
                     </Box>
                   )}
@@ -302,7 +320,7 @@ export default function DataTable({
                 <Box
                   sx={{
                     display:
-                      callAdd || isBind || isKey || isCsv || isDel || callSearch || isShowFooter || toolbarActions
+                      isBind || isKey || isCsv || isDel || callSearch || isShowFooter || toolbarActions
                         ? 'flex'
                         : 'none',
                     justifyContent: 'space-between',
@@ -310,18 +328,8 @@ export default function DataTable({
                     minHeight: 44,
                   }}
                 >
-                  {isBind || callAdd || isKey || isCsv || isDel || callSearch || toolbarActions ? (
+                  {isBind || isKey || isCsv || isDel || callSearch || toolbarActions ? (
                     <Box sx={toolbarSx}>
-                      {callAdd && (
-                        <IconButton
-                          sx={toolButtonSx}
-                          onClick={() => {
-                            if (callAdd) callAdd();
-                          }}
-                        >
-                          <AddIcon />
-                        </IconButton>
-                      )}
                       {/* 对选中的行做的事（连携、发钥匙、删除）只在多选时出现 */}
                       {isBind && selecting && (
                         <Tooltip title={t('bizui.table.linkOtherDevices')}>

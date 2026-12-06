@@ -60,7 +60,9 @@ export const pcFieldSx = {
   },
 };
 
-// One row of a card: label on the left, value or controls on the right.
+// One row of a card: label on the left, value or controls on the right. Where they do not fit side by side (a phone),
+// the controls move under the label and wrap among themselves; text breaks between words, inside one only when a
+// single word (a key, a URL) is wider than the row.
 export function PcRow({ label, value, children, onClick, sx }) {
   return (
     <Box
@@ -68,8 +70,10 @@ export function PcRow({ label, value, children, onClick, sx }) {
       sx={{
         position: 'relative',
         display: 'flex',
+        flexWrap: 'wrap',
         alignItems: 'center',
-        gap: '16px',
+        columnGap: '16px',
+        rowGap: '4px',
         minHeight: 52,
         px: '20px',
         py: '8px',
@@ -92,16 +96,17 @@ export function PcRow({ label, value, children, onClick, sx }) {
       )}
       <Box
         sx={{
-          flex: 1,
+          flex: '1 1 auto',
           minWidth: 0,
           display: 'flex',
+          flexWrap: 'wrap',
           alignItems: 'center',
           justifyContent: label !== undefined ? 'flex-end' : 'flex-start',
           gap: '8px',
           fontSize: 16,
           color: ios.secondaryLabel,
           textAlign: label !== undefined ? 'right' : 'left',
-          wordBreak: 'break-all',
+          overflowWrap: 'anywhere',
         }}
       >
         {value}

@@ -54,13 +54,13 @@
       "cards": {
         "title": "Add new card",
         "h2": "Read card",
-        "b2t": "Press the + button and hold the card over Touch / Touch Pro.",
+        "b2t": "Turn this on and hold the card over Touch / Touch Pro.",
         "warningMsg": "A bulk import deletes all existing data and replaces it with the uploaded content. To add or change entries, download the current list as CSV or Excel, add new cards / passcodes or edit existing ones, and then upload it."
       },
       "passcode": {
         "title": "Add new passcode",
         "h2": "Enter passcode",
-        "b2t": "Press the + button, enter the passcode on Touch Pro, and press the unlock button."
+        "b2t": "Turn this on, enter the passcode on Touch Pro, and press the unlock button."
       }
     }
   }

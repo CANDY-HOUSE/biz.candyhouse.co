@@ -25,6 +25,6 @@ export default function BizAiAssistant() {
 
   const hidden = pathname === PATHS.login || (!isAppHome && gStripe.isPending);
 
-  // Clear of the "+" button and the APP tab bar (and, by the same distance, of the top bars).
+  // Clear of the APP tab bar (and, by the same distance, of the top bars).
   return <AiAssistant {...aiAssistant} hidden={hidden} fabInset="calc(96px + env(safe-area-inset-bottom))" />;
 }

@@ -1,5 +1,4 @@
 import React, { useState, useContext, useEffect, useRef, useMemo } from 'react';
-import { Collapse } from '@mui/material';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import CheckTable from '@/components/biz/CheckTable';
 import AddIcCard from '@/components/biz/device/AddIcCard';
@@ -13,15 +12,15 @@ import useOperateIoT from '@hooks/useOperateIoT';
 import { Buffer } from 'buffer';
 import { registerIotCallback, unregisterIotCallback } from '@hooks/useIotCallbackRegistry';
 import useNfcCardUploader from '@/hooks/TouchProDataBufferUploader/useNfcCardUploader';
-import SesameFloatingAdd from '@/components/biz/device/SesameFloatingAdd';
+import AddSheet from '@/components/biz/device/AddSheet';
 import { sesameTouchProAuthType } from '@constants/sesameTouchProAuthType';
 import { PATHS } from '@/routes/manifest';
 import { gUtils } from '@/utils/gUtils';
 import useSearch from '@/hooks/useSearch';
 
-export default function Cards({ location }) {
+export default function Cards() {
   const addIcCardRef = useRef(null); // 创建 ref
-  const floatingAddRef = useRef(null);
+  const addSheetRef = useRef(null);
   const { t } = useTranslation(); // i18n
   const { gManageDevice, gManageAuthData, setCustomModalOpen, setModalContent, gManageEmployee, gMediaType } =
     useContext(GlobalStateContext);
@@ -270,7 +269,7 @@ export default function Cards({ location }) {
             });
           });
           console.log(`设备 ${device.deviceUUID} 处理完成`);
-          floatingAddRef.current?.handleClose();
+          addSheetRef.current?.handleClose();
         }
         console.log('所有设备处理完毕');
       } catch (error) {
@@ -348,52 +347,48 @@ export default function Cards({ location }) {
 
   const addIcCardComponent = useMemo(
     () => (
-      <Collapse in={true}>
-        <AddIcCard
-          ref={addIcCardRef} // 传递 ref
-          isShowCsv={!gMediaType.isMobile}
-          csvLoading={uploadState !== 'Idle'}
-          mdatas={recentlyAddedCards}
-          setTouchList={setTouchList}
-          touchList={touchList}
-          downData={tbData}
-          setCsvData={(data) => {
-            handleCSVData(data);
-          }}
-          chooseOpenHold={chooseOpen}
-          setChooseOpenHold={setChooseOpen}
-          location={location}
-          goSet={async (isChoose) => {
-            handleCarSetInputMode(isChoose);
-          }}
-          addCard={(d) => {
-            const param = {
-              cardID: d.cardID,
-              name: d.name,
-              cardNameUUID: d.nameUUID,
-              ownerSubUUID: d.memberID,
-              timestamp: new Date().getTime(),
-              cardType: d.cardType || '',
-              stpDeviceUUID: d.deviceID,
-            };
-            gManageAuthData.updateCardName(param, (res) => {
-              setRecentAddedCards((prevState) => prevState.filter((cardID) => cardID !== d.cardID));
-              gManageAuthData.updateCardOwner(param, () => {});
-              if (!res.success) {
-                return;
-              }
-            });
-          }}
-        />
-      </Collapse>
+      <AddIcCard
+        ref={addIcCardRef} // 传递 ref
+        isShowCsv={!gMediaType.isMobile}
+        csvLoading={uploadState !== 'Idle'}
+        mdatas={recentlyAddedCards}
+        setTouchList={setTouchList}
+        touchList={touchList}
+        setCsvData={(data) => {
+          handleCSVData(data);
+        }}
+        chooseOpenHold={chooseOpen}
+        setChooseOpenHold={setChooseOpen}
+        goSet={async (isChoose) => {
+          handleCarSetInputMode(isChoose);
+        }}
+        addCard={(d) => {
+          const param = {
+            cardID: d.cardID,
+            name: d.name,
+            cardNameUUID: d.nameUUID,
+            ownerSubUUID: d.memberID,
+            timestamp: new Date().getTime(),
+            cardType: d.cardType || '',
+            stpDeviceUUID: d.deviceID,
+          };
+          gManageAuthData.updateCardName(param, (res) => {
+            setRecentAddedCards((prevState) => prevState.filter((cardID) => cardID !== d.cardID));
+            gManageAuthData.updateCardOwner(param, () => {});
+            if (!res.success) {
+              return;
+            }
+          });
+        }}
+      />
     ),
-    [gMediaType.isMobile, uploadState, recentlyAddedCards, touchList, tbData, chooseOpen, location]
+    [gMediaType.isMobile, uploadState, recentlyAddedCards, touchList, chooseOpen]
   );
 
   return (
-    <SesameFloatingAdd
-      ref={floatingAddRef}
-      isMobile={gMediaType.isMobile}
+    <AddSheet
+      ref={addSheetRef}
+      maxWidth="sm"
       popupComponent={addIcCardComponent}
       onClose={() => {
         handleCarSetInputMode(false);
@@ -401,7 +396,7 @@ export default function Cards({ location }) {
       }}
     >
       <DataTable
-        isMobile={gMediaType.isMobile}
+        wholePage
         data={tbData}
         loading={!gManageAuthData.cardsLoaded}
         callBind={bindOpenModalChoose}
@@ -414,7 +409,7 @@ export default function Cards({ location }) {
           listDevices: gManageDevice.filteredAccessControlDevices,
         })}
         callAdd={() => {
-          floatingAddRef.current.handleOpen();
+          addSheetRef.current.handleOpen();
         }}
         callRowClick={(index) => {
           navigate({
@@ -431,6 +426,6 @@ export default function Cards({ location }) {
         callSearch={setQuery}
         searchPlaceholder={t('search.cards')}
       />
-    </SesameFloatingAdd>
+    </AddSheet>
   );
 }

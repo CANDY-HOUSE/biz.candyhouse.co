@@ -5,7 +5,7 @@ import RadioButtonUncheckedRounded from '@mui/icons-material/RadioButtonUnchecke
 import RemoveCircleRounded from '@mui/icons-material/RemoveCircleRounded';
 import baseTheme from '@/theme/theme';
 import { hairline, hoverSx, ios, pullDownMenuSx } from '@/theme/appHomeStyle';
-import { emptyNoteSx, groupCardSx, groupLabelSx } from '@/components/SettingsGroup';
+import { emptyNoteSx, groupLabelSx } from '@/components/SettingsGroup';
 
 // The one look of every data table (DataTable): an iOS grouped list drawn with a table.
 // The table is one rounded card on the grouped background, like every settings group and the one-time passcode
@@ -20,6 +20,9 @@ export const tableTitleSx = { fontSize: 20, fontWeight: 600, color: ios.label };
 // Sideways the parts inset themselves (tableInsetSx), so a settings group placed under the table lines up with it.
 export const tableGroundSx = { m: '16px', py: '16px', bgcolor: ios.background, borderRadius: ios.cardRadius };
 export const tableInsetSx = { mx: '16px' };
+// A table that is the whole page (a list page: users, groups, cards) has no panel of its own: it sits on the page's
+// grouped background like a card list, so its first row (search box, add button) is where a card list has it.
+export const wholePageGroundSx = { m: 0, pt: '3px', borderRadius: 0, bgcolor: 'transparent' };
 
 // Small grey lines around the card: the caption above it and the note below ("2 件"), the same as on a settings group.
 export const tableCaptionSx = { ...groupLabelSx, pt: '4px', pb: '6px' };
@@ -56,11 +59,6 @@ export const emptyCellSx = { color: ios.tertiaryLabel };
 // The row of toolbar actions.
 export const toolbarSx = { display: 'flex', flexDirection: 'row', alignItems: 'center', gap: '8px' };
 
-// The panels opened from a table's "+" (read a card on the reader, type a passcode): one grouped card each.
-export const panelCardSx = { ...groupCardSx, backgroundImage: 'none', boxShadow: 'none', '& + &': { mt: '16px' } };
-export const panelHeadingSx = { fontSize: 17, fontWeight: 600, color: ios.label };
-export const panelNoteSx = { fontSize: 15, color: ios.secondaryLabel };
-
 // A secondary action as a tinted capsule ("一括登録・更新", "登録").
 export const capsuleButtonSx = {
   minHeight: 34,
@@ -81,7 +79,9 @@ const captionSx = { fontSize: 13, fontWeight: 400, color: ios.secondaryLabel };
 export const narrow = '@media (max-width: 899.95px)';
 const emptyTitle = '[class*="MUIDataTableBody-emptyTitle"]';
 // the first data cell of a row: right after the selection cell, or first when rows are not selectable
-const nameCell = 'td[class*="MUIDataTableSelectCell"] + td, td[class*="MUIDataTableBodyCell"]:first-of-type';
+const dataCell = 'td[class*="MUIDataTableBodyCell"]';
+const nameCells = [`td[class*="MUIDataTableSelectCell"] + td`, `${dataCell}:first-of-type`];
+const nameCell = nameCells.join(', ');
 
 const skin = {
   MuiCircularProgress: baseTheme.components.MuiCircularProgress,
@@ -108,6 +108,8 @@ const skin = {
       paper: { backgroundColor: 'transparent', backgroundImage: 'none' },
       // the card: column titles and rows
       responsiveBase: { backgroundColor: ios.card, borderRadius: ios.cardRadius },
+      // narrow: records are blocks (see MUIDataTableBodyRow), so the table is one too
+      tableRoot: { [narrow]: { display: 'block', '& > tbody': { display: 'block' } } },
     },
   },
   MuiTableCell: {
@@ -137,14 +139,58 @@ const skin = {
   },
   MUIDataTableBodyRow: {
     styleOverrides: {
-      responsiveStacked: { [narrow]: { border: 'none', borderBottom: hairline, padding: '8px 0' } },
+      // the hairline between two records
+      responsiveStacked: {
+        [narrow]: { border: 'none', borderBottom: hairline, '&:last-of-type': { borderBottom: 'none' } },
+      },
       root: {
         // the first column names the row; the others step back to grey
         [`& > ${nameCell}`]: { color: ios.label, fontWeight: 500 },
         '&:last-of-type > td': { borderBottom: 'none' },
         [narrow]: {
-          // every pair of a record starts and ends on the same line, whichever column it comes from
-          '& > td.MuiTableCell-root': { borderBottom: 'none', padding: '0 8px' },
+          // a record is one block of the list: its name as the title, then one "column title … value" line per
+          // column, the value at the right end and cut with an ellipsis when it does not fit. The record is a block as
+          // wide as the card, so nothing in it can widen the card (never scrolled sideways)
+          display: 'block',
+          padding: '10px 0',
+          [`& > ${dataCell}`]: {
+            display: 'flex',
+            alignItems: 'baseline',
+            gap: '12px',
+            width: '100%',
+            boxSizing: 'border-box',
+            padding: '0 16px',
+            borderBottom: 'none',
+          },
+          [`& > ${dataCell} > div`]: { flexShrink: 0, width: 'auto', padding: '3px 0' },
+          [`& > ${dataCell} > div:first-of-type`]: captionSx,
+          [`& > ${dataCell} > div:last-of-type`]: {
+            flex: '1 1 0',
+            minWidth: 0,
+            overflow: 'hidden',
+            textAlign: 'right',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
+          },
+          // a value made of parts (chips) wraps onto more lines instead, and a chip longer than the line wraps its own
+          // text; a column with nothing in it has no line
+          [`& > ${dataCell} > div:last-of-type:has(> *)`]: {
+            display: 'flex',
+            flexWrap: 'wrap',
+            justifyContent: 'flex-end',
+            gap: '4px',
+            whiteSpace: 'normal',
+            '& .MuiChip-root': { height: 'auto', minHeight: 32, maxWidth: '100%' },
+            '& .MuiChip-label': { paddingBlock: '4px', whiteSpace: 'normal', overflowWrap: 'anywhere' },
+          },
+          [`& > ${dataCell}:has(> div:last-of-type:empty)`]: { display: 'none' },
+          [`& > ${nameCells.map((cell) => `${cell} > div:first-of-type`).join(', & > ')}`]: { display: 'none' },
+          [`& > ${nameCells.map((cell) => `${cell} > div:last-of-type`).join(', & > ')}`]: {
+            paddingBottom: 4,
+            fontSize: 17,
+            justifyContent: 'flex-start',
+            textAlign: 'left',
+          },
           // the "no results" row is one line across the card, not a title / value pair (the cell holds both halves)
           [`&:has(${emptyTitle}) > td`]: { display: 'block', width: '100%', height: 'auto', maxHeight: 'none' },
           [`&:has(${emptyTitle}) > td > div`]: { display: 'none' },
@@ -160,14 +206,12 @@ const skin = {
     styleOverrides: {
       stackedCommon: {
         [narrow]: {
-          padding: '3px 8px',
           borderBottom: 'none',
-          fontSize: '14px !important',
+          fontSize: 15,
           verticalAlign: 'top',
           maxHeight: 'none',
         },
       },
-      stackedHeader: { [narrow]: { ...captionSx, fontSize: '13px !important' } },
     },
   },
   MUIDataTableBody: {

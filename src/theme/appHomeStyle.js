@@ -70,7 +70,7 @@ export const circleButtonSx = {
   '&.Mui-disabled': { bgcolor: ios.elevated, color: ios.tertiaryLabel },
 };
 
-// A toolbar action (a table's "+", export, delete): the same raised circle, one size down so a row of them fits.
+// A toolbar action (refresh, export, delete): the same raised circle, one size down so a row of them fits.
 export const toolButtonSx = {
   ...circleButtonSx,
   width: 32,

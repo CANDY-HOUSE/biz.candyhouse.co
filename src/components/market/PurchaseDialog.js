@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import getStripe from '@/utils/stripe';
 import { Sheet, SheetNote, sheetCardSx } from '@/components/Sheet';
-import { stripeLocales } from '@/components/biz/payment/CmPay';
+import { stripeAppearance, stripeLocales } from '@/components/biz/payment/CmPay';
 import { notifyOperationFailure, withFailureReason } from '@/services/operationFailure';
 import { ios } from '@/theme/appHomeStyle';
 import { formatYen } from './price';
@@ -134,10 +134,7 @@ export default function PurchaseDialog({ item, name, createOrder, confirmOrder, 
             stripe={getStripe(order.stripeAccount)}
             options={{
               clientSecret: order.clientSecret,
-              appearance: {
-                theme: theme.palette.mode === 'dark' ? 'night' : 'stripe',
-                variables: { colorPrimary: ios.tint },
-              },
+              appearance: stripeAppearance(theme),
               locale: stripeLocales[i18n.language] || 'auto',
             }}
           >

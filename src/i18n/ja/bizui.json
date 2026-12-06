@@ -1,6 +1,7 @@
 {
   "bizui": {
     "common": {
+      "add": "追加",
       "delete": "削除",
       "cancel": "キャンセル",
       "confirm": "確認",
@@ -62,11 +63,6 @@
     "checkMember": {
       "hint": "CSVファイル内のユーザーには全て同じロールが付与されます。（オーナーのロールは変更されません）",
       "addUsers": "新規ユーザーを追加"
-    },
-    "addIcCard": {
-      "title": "新規カード追加",
-      "readCard": "カード読み取り",
-      "hint": "＋ボタンを押しタッチ/タッチプロにカードをかざして下さい。"
     },
     "bindMember": {
       "title": "ユーザーを紐付け"

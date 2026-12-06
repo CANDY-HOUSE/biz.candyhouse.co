@@ -65,8 +65,9 @@ export default function Settings() {
     return new Intl.NumberFormat('ja-JP').format(paymentConfig.total);
   }, [paymentConfig.total]);
 
+  // Until the plan arrives (time is still 0) the two payment rows stay blank instead of showing 1970 and 0.
   const formattedDate = useMemo(() => {
-    return gUtils.timeToDate(paymentConfig.time);
+    return paymentConfig.time ? gUtils.timeToDate(paymentConfig.time) : '';
   }, [paymentConfig.time]);
 
   const isShowPaymentPlan = useMemo(() => {
@@ -257,7 +258,7 @@ export default function Settings() {
             <PcRow label={t('admin.settings.nextPaymentDate')} value={formattedDate} />
             <PcRow
               label={t('admin.settings.nextPaymentAmount')}
-              value={t('admin.settings.priceWithTax', { price: formattedPrice })}
+              value={paymentConfig.time ? t('admin.settings.priceWithTax', { price: formattedPrice }) : ''}
             />
           </>
         )}

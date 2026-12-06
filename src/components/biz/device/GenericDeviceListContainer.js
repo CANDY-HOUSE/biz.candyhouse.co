@@ -1,5 +1,5 @@
 import React, { useCallback, useRef, forwardRef, useImperativeHandle } from 'react';
-import SesameFloatingAdd from './SesameFloatingAdd';
+import AddSheet from './AddSheet';
 import SesameDeviceList from '@/components/personal/SesameDeviceList';
 import useSearch from '@/hooks/useSearch';
 
@@ -9,32 +9,17 @@ import useSearch from '@/hooks/useSearch';
  * @param {Array} props.dataSource - 设备数据源
  * @param {Function} props.onDragEnd - 拖拽结束回调 (newData, oldIdx, newIdx) => void，传入则启用拖拽
  * @param {Function} props.onItemClick - 项目点击回调 (item, index) => void，传入则启用点击
- * @param {React.Component} props.popupComponent - 自定义弹窗内容组件
+ * @param {React.Component} props.popupComponent - 新增弹窗的内容；传入则搜索框后面有新增按钮
  * @param {Object} props.gIot - IoT 实例（可选）
- * @param {boolean} props.isMobile - 是否为移动端
- * @param {boolean} props.enableFloatingAdd - 是否启用浮动添加按钮，默认 true
- * @param {React.Ref} ref - 转发的 ref，可访问 floatingAddRef
+ * @param {React.Ref} ref - 转发的 ref，可访问 addSheetRef
  */
 const GenericDeviceListContainer = forwardRef(
-  (
-    {
-      dataSource = [],
-      onDragEnd,
-      onItemClick,
-      popupComponent,
-      gIot,
-      isMobile = false,
-      enableFloatingAdd = true,
-      selectedUUID,
-      fabSx,
-    },
-    ref
-  ) => {
-    const floatingAddRef = useRef(null);
+  ({ dataSource = [], onDragEnd, onItemClick, popupComponent, gIot, selectedUUID }, ref) => {
+    const addSheetRef = useRef(null);
     const { rows: displayData, setQuery } = useSearch(dataSource, (device) => device.deviceName);
 
-    // 暴露 floatingAddRef 给父组件
-    useImperativeHandle(ref, () => floatingAddRef.current);
+    // 暴露 addSheetRef 给父组件
+    useImperativeHandle(ref, () => addSheetRef.current);
 
     const handleRowClick = useCallback(
       (index) => {
@@ -64,19 +49,16 @@ const GenericDeviceListContainer = forwardRef(
         gIot={gIot}
         onDragEnd={enableDrag ? handleDragEnd : undefined}
         callSearch={setQuery}
+        callAdd={popupComponent ? () => addSheetRef.current.handleOpen() : undefined}
         callRowClick={onItemClick ? handleRowClick : undefined}
         selectedUUID={selectedUUID}
       />
     );
 
-    if (!enableFloatingAdd) {
-      return deviceListContent;
-    }
-
     return (
-      <SesameFloatingAdd ref={floatingAddRef} isMobile={isMobile} popupComponent={popupComponent} fabSx={fabSx}>
+      <AddSheet ref={addSheetRef} popupComponent={popupComponent}>
         {deviceListContent}
-      </SesameFloatingAdd>
+      </AddSheet>
     );
   }
 );
