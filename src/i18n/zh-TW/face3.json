@@ -8,7 +8,7 @@
         "medium": "中",
         "high": "高"
       },
-      "pirHint": "靈敏度越高，門口有人時越容易喚醒門鈴，也越耗電。",
+      "pirHint": "PIR（被動式紅外線）偵測人體熱量。靈敏度越高越耗電。",
       "speakerVolume": "喇叭音量"
     },
     "recordings": {

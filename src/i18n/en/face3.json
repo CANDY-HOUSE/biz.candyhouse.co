@@ -8,7 +8,7 @@
         "medium": "Medium",
         "high": "High"
       },
-      "pirHint": "Higher sensitivity wakes the doorbell more easily when someone is at the door, and uses more battery.",
+      "pirHint": "PIR (passive infrared) senses body heat. Higher sensitivity uses more battery.",
       "speakerVolume": "Speaker volume"
     },
     "recordings": {
