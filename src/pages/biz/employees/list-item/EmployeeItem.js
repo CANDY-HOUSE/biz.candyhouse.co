@@ -301,7 +301,6 @@ const EmployeeItem = () => {
       {!gStripe.customerInfo.isSesameApp && employeeCards.length > 0 && (
         <Box sx={{ mx: '16px' }}>
           <DataTable
-            isShowFooter={false}
             data={employeeCards}
             loading={!gManageAuthData.cardsLoaded}
             selectableRows={'none'}

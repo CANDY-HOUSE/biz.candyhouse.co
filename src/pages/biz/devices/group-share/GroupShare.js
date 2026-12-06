@@ -129,7 +129,6 @@ const GroupShare = () => {
             isPagination={false}
             isHideToolBar={true}
             selectableRows={'none'}
-            isShowFooter={false}
             columns={[
               {
                 name: 'name',

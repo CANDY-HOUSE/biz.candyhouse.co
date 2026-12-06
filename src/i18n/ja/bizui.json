@@ -22,7 +22,6 @@
       "authDeviceCount": "{{count}}台の認証機器"
     },
     "table": {
-      "rowsPerPage": "表示数",
       "sort": "並べ替え",
       "nextPage": "次のページ",
       "previousPage": "前のページ",

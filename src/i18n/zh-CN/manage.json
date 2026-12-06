@@ -13,6 +13,8 @@
     "group": {
       "addNew": "添加新群组",
       "name": "群组名称",
+      "devices": "设备",
+      "users": "用户",
       "devicesCount": "设备({{num}})",
       "usersCount": "用户({{num}})",
       "selectUsers": "选择用户",

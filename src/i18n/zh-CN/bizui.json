@@ -22,7 +22,6 @@
       "authDeviceCount": "{{count}}台认证设备"
     },
     "table": {
-      "rowsPerPage": "每页显示",
       "sort": "排序",
       "nextPage": "下一页",
       "previousPage": "上一页",

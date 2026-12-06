@@ -13,6 +13,8 @@
     "group": {
       "addNew": "新增群組",
       "name": "群組名稱",
+      "devices": "裝置",
+      "users": "使用者",
       "devicesCount": "裝置({{num}})",
       "usersCount": "使用者({{num}})",
       "selectUsers": "選擇使用者",

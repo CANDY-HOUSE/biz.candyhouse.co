@@ -108,8 +108,12 @@ const skin = {
       paper: { backgroundColor: 'transparent', backgroundImage: 'none' },
       // the card: column titles and rows
       responsiveBase: { backgroundColor: ios.card, borderRadius: ios.cardRadius },
+      // No rows (not read yet, none, no match): the card holds that one line alone, without column titles over nothing.
       // narrow: records are blocks (see MUIDataTableBodyRow), so the table is one too
-      tableRoot: { [narrow]: { display: 'block', '& > tbody': { display: 'block' } } },
+      tableRoot: {
+        [`&:has(${emptyTitle}) > thead`]: { display: 'none' },
+        [narrow]: { display: 'block', '& > tbody': { display: 'block' } },
+      },
     },
   },
   MuiTableCell: {

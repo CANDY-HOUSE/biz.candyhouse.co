@@ -1,7 +1,7 @@
 import { appSessionRevision } from '@/services/appSession';
 import { createDevicePageCollector } from '@/services/devicePages';
 import { isAppHome } from '@/services/deviceService';
-import { useEffect, useState, useCallback, useRef } from 'react';
+import { useEffect, useMemo, useState, useCallback, useRef } from 'react';
 import { gUtils } from '@/utils/gUtils';
 import { gConfig } from '@constants/gConfig';
 import { ACTION_TYPES } from '@constants/messageConstants';
@@ -13,10 +13,6 @@ import i18n from '@/i18n';
 const PubedCompanyDevice = 'PubedCompanyDevice';
 const PubedUserDevice = 'PubedUserDevice';
 export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
-  const [filteredSsmDevices, setFilteredSsmDevices] = useState([]); //公司用户ssm设备
-  const [filteredAccessControlDevices, setFilteredAccessControlDevices] = useState([]); //公司用户认证机器
-  const [canChoosedAccessControlDevices, setCanChoosedAccessControlDevices] = useState([]); //用户可选择的认证机器
-  const [canChoosedSsmDevices, setCanChoosedSsmDevices] = useState([]); //用户可选择的ssm设备
   const [userDevices, setUserDevices] = useState([]); //个人用户所有设备
   const [devicesLoaded, setDevicesLoaded] = useState(false);
   const [companyDevices, setCompanyDevices] = useState([]); //公司用户所有设备
@@ -124,10 +120,6 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
 
   useEffect(() => {
     if (gAuth.loginState === gConfig.loginState.loginOut) {
-      setFilteredSsmDevices([]);
-      setFilteredAccessControlDevices([]);
-      setCanChoosedAccessControlDevices([]);
-      setCanChoosedSsmDevices([]);
       setUserDevices([]);
       setCompanyDevices([]);
       setDevicesLoaded(false);
@@ -135,35 +127,38 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
     }
   }, [gAuth.loginState]);
 
-  useEffect(() => {
-    const willDisplayedSsmDevices = companyDevices.filter((item) => {
-      return gUtils.isLockModel(item.deviceModel);
-    });
-    setFilteredSsmDevices(willDisplayedSsmDevices);
-    const willDisplayedAcDevices = companyDevices.filter((item) => {
-      return gUtils.isSesameAccessControlDevice(item.deviceModel);
-    });
-    setFilteredAccessControlDevices(willDisplayedAcDevices);
-  }, [companyDevices]);
+  // 按种类分出来的设备清单都直接从读到的数据算，读到的那一刻就有，不晚一拍。
+  // 公司已有的门锁、认证机器：
+  const filteredSsmDevices = useMemo(
+    () => companyDevices.filter((item) => gUtils.isLockModel(item.deviceModel)),
+    [companyDevices]
+  );
+  const filteredAccessControlDevices = useMemo(
+    () => companyDevices.filter((item) => gUtils.isSesameAccessControlDevice(item.deviceModel)),
+    [companyDevices]
+  );
 
-  useEffect(() => {
-    setCanChoosedAccessControlDevices(
-      userDevices.filter((item) => {
-        if (gUtils.isSesameAccessControlDevice(item.deviceModel) && gUtils.isDeviceKeyOwner(item.keyLevel)) {
-          return !filteredAccessControlDevices.some((it) => it.deviceUUID === item.deviceUUID);
-        }
-        return false;
-      })
-    );
-    setCanChoosedSsmDevices(
-      userDevices.filter((item) => {
-        if (gUtils.isLockModel(item.deviceModel) && gUtils.isDeviceKeyOwner(item.keyLevel)) {
-          return !filteredSsmDevices.some((it) => it.deviceUUID === item.deviceUUID);
-        }
-        return false;
-      })
-    );
-  }, [userDevices, filteredAccessControlDevices, filteredSsmDevices]);
+  // 还能加进公司的：自己是 owner、公司还没有的那些。
+  const canChoosedAccessControlDevices = useMemo(
+    () =>
+      userDevices.filter(
+        (item) =>
+          gUtils.isSesameAccessControlDevice(item.deviceModel) &&
+          gUtils.isDeviceKeyOwner(item.keyLevel) &&
+          !filteredAccessControlDevices.some((it) => it.deviceUUID === item.deviceUUID)
+      ),
+    [userDevices, filteredAccessControlDevices]
+  );
+  const canChoosedSsmDevices = useMemo(
+    () =>
+      userDevices.filter(
+        (item) =>
+          gUtils.isLockModel(item.deviceModel) &&
+          gUtils.isDeviceKeyOwner(item.keyLevel) &&
+          !filteredSsmDevices.some((it) => it.deviceUUID === item.deviceUUID)
+      ),
+    [userDevices, filteredSsmDevices]
+  );
 
   const updateDeviceState = useCallback((updatedDevice) => {
     const mergeStateInfo = (device) =>
@@ -431,7 +426,6 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
     devicesLoaded,
     getCompanyDevices,
     filteredAccessControlDevices,
-    setFilteredAccessControlDevices,
     userDevices,
     getUserDevices,
     canChoosedAccessControlDevices,

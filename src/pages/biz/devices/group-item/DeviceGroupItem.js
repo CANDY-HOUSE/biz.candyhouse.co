@@ -122,13 +122,12 @@ const DeviceGroupItem = () => {
         </Box>
       </Card>
       <DataTable
-        isShowFooter={false}
         callAdd={btnAddDevice}
         data={items}
         loading={!gManageGroup.deviceGroupsLoaded}
         isBind={false}
         isBack={false}
-        text={t('manage.group.devicesCount', { num: items.length })}
+        text={t('manage.group.devices')}
         columns={DataTableColumns.ssmDevices({ datas: items, gIot: gIot })}
         callDelData={(items) => {
           const deviceItem = gManageGroup.deviceGroups.Items.find((item) => item.gid === gid);
@@ -140,7 +139,6 @@ const DeviceGroupItem = () => {
         }}
       />
       <DataTable
-        isShowFooter={false}
         isDel={false}
         isCsv={false}
         data={members}

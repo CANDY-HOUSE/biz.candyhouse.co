@@ -22,7 +22,6 @@
       "authDeviceCount": "Access readers: {{count}}"
     },
     "table": {
-      "rowsPerPage": "Rows per page",
       "sort": "Sort",
       "nextPage": "Next page",
       "previousPage": "Previous page",

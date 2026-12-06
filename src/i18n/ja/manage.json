@@ -13,6 +13,8 @@
     "group": {
       "addNew": "新規グループを追加",
       "name": "グループ名",
+      "devices": "デバイス",
+      "users": "ユーザー",
       "devicesCount": "デバイス({{num}})",
       "usersCount": "ユーザー({{num}})",
       "selectUsers": "ユーザーを選択",

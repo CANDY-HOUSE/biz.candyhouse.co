@@ -22,7 +22,6 @@
       "authDeviceCount": "{{count}}台認證裝置"
     },
     "table": {
-      "rowsPerPage": "每頁顯示",
       "sort": "排序",
       "nextPage": "下一頁",
       "previousPage": "上一頁",

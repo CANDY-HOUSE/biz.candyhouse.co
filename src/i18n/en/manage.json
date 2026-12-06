@@ -13,6 +13,8 @@
     "group": {
       "addNew": "Add new group",
       "name": "Group name",
+      "devices": "Devices",
+      "users": "Users",
       "devicesCount": "Devices ({{num}})",
       "usersCount": "Users ({{num}})",
       "selectUsers": "Select users",

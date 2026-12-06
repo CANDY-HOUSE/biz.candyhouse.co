@@ -98,7 +98,6 @@ const EmployeeGroupItem = () => {
         </Box>
       </Card>
       <DataTable
-        isShowFooter={false}
         callAdd={() => {
           setCustomModalOpen(true);
           setModalContent(
@@ -122,7 +121,7 @@ const EmployeeGroupItem = () => {
         loading={!gManageEmployee.employeeGroupsLoaded}
         isBind={false}
         isBack={false}
-        text={t('manage.group.usersCount', { num: items.length })}
+        text={t('manage.group.users')}
         columns={DataTableColumns.groupMember()}
         callDelData={(items) => {
           const userItem = gManageEmployee.employeeGroups?.find((item) => item.gid === gid);
@@ -133,7 +132,6 @@ const EmployeeGroupItem = () => {
         }}
       />
       <DataTable
-        isShowFooter={false}
         isDel={false}
         isCsv={false}
         data={members}
