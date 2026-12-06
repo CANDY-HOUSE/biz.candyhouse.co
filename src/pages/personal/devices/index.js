@@ -17,7 +17,6 @@ import { gUtils } from '@/utils/gUtils';
 import GenericDeviceListContainer from '@/components/biz/device/GenericDeviceListContainer';
 import SesameFloatingAdd from '@/components/biz/device/SesameFloatingAdd';
 import { DevicesEmpty } from '@/components/personal/SesameDeviceList';
-import { DeferredLoading } from '@/components/deferredComponent';
 import CheckTable from '@/components/biz/CheckTable';
 import { useNavigateUtils } from '@/hooks/useNavigateUtils';
 import { useTranslation } from 'react-i18next';
@@ -307,12 +306,11 @@ const Devices = ({ category = 'all' }) => {
   const canDrag = config.sortable && ssmDevices.some((device) => device.orderKey);
   const dragEndHandler = canDrag ? handleDragEnd : undefined;
 
-  // No device to show: still reading them, or there is none at all (the hint alone, with no search box).
+  // No device to show: the hint alone, with no search box, and a spinner under it until the list has been read.
   if (!gManageDevice.companyDevices.length) {
-    if (!gManageDevice.devicesLoaded) return <DeferredLoading />;
     return (
       <SesameFloatingAdd ref={floatingAddRef} isMobile={!gStripe.isFromApp} popupComponent={addDeviceComp}>
-        <DevicesEmpty />
+        <DevicesEmpty loading={!gManageDevice.devicesLoaded} />
       </SesameFloatingAdd>
     );
   }

@@ -43,7 +43,8 @@ import { DataSearch } from '../biz/device/DataSearch';
 import MobileHub3RemoteList from '@/components/MobileHub3RemoteList';
 import { AirStatusSummary } from '@/pages/personal/devices/wifi-module/ir/components/AirRemoteStatus.js';
 import DisclosureChevron from '@/components/DisclosureChevron';
-import { ios, appSectionLabelSx, homeCards, hoverSx, listEmptySx } from '@/theme/appHomeStyle';
+import { ios, appSectionLabelSx, homeCards, hoverSx } from '@/theme/appHomeStyle';
+import ListEmpty from '@/components/ListEmpty';
 import { listSearchSx } from '@/services/appNavigation';
 import { useTranslation } from 'react-i18next';
 import { gUtils } from '@/utils/gUtils';
@@ -514,21 +515,12 @@ const loadExpandedDevices = () => {
 };
 
 // What a page shows in place of the list when there is no device at all (not a search without matches).
-export const DevicesEmpty = () => {
+export const DevicesEmpty = ({ loading }) => {
   const { t } = useTranslation();
-  return <Box sx={listEmptySx}>{t('appHome.noDevices')}</Box>;
+  return <ListEmpty loading={loading}>{t('appHome.noDevices')}</ListEmpty>;
 };
 
-const SesameDeviceList = ({
-  devices,
-  gIot,
-  callRowClick,
-  onDragEnd,
-  callSearch,
-  localOnly = false,
-  selectedUUID,
-  showCount = true,
-}) => {
+const SesameDeviceList = ({ devices, gIot, callRowClick, onDragEnd, callSearch, localOnly = false, selectedUUID }) => {
   const { t } = useTranslation();
   const [sortableData, setSortableData] = useState(devices);
   const [expandedDevices, setExpandedDevices] = useState(loadExpandedDevices); // 存储展开的设备 UUID
@@ -602,7 +594,7 @@ const SesameDeviceList = ({
           <Box sx={listSearchSx}>
             <DataSearch callSearch={callSearch} placeholder={t('appHome.searchDevices')} />
           </Box>
-          {homeCards && showCount && (
+          {homeCards && (
             <Typography sx={appSectionLabelSx}>{t('appHome.deviceCount', { count: sortableData.length })}</Typography>
           )}
           <List

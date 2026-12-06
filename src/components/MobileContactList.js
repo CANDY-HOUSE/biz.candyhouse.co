@@ -3,7 +3,8 @@ import { Box, List, ListItem, ListItemAvatar, ListItemText, Typography } from '@
 import KeyboardArrowRightIcon from '@mui/icons-material/KeyboardArrowRight';
 import { useTranslation } from 'react-i18next';
 import { isAppHome } from '@/services/deviceService';
-import { ios, appSectionLabelSx, homeCards, hoverSx, hairline, listEmptySx } from '@/theme/appHomeStyle';
+import { ios, appSectionLabelSx, homeCards, hoverSx, hairline } from '@/theme/appHomeStyle';
+import ListEmpty from '@/components/ListEmpty';
 import { listSearchSx } from '@/services/appNavigation';
 import { DataSearch } from './biz/device/DataSearch';
 import Avatar from '@mui/material/Avatar';
@@ -28,10 +29,10 @@ import { restrictToVerticalAxis } from '@dnd-kit/modifiers';
 import { cancelAppPullRefresh } from '@/services/appPullRefresh';
 import { ContactsNavIcon } from './biz/layout/navIcons';
 
-export const ContactsEmpty = () => (
-  <Box sx={listEmptySx}>
+export const ContactsEmpty = ({ loading }) => (
+  <ListEmpty loading={loading}>
     <ContactsNavIcon size={96} />
-  </Box>
+  </ListEmpty>
 );
 
 const SortableContactItem = ({ index, user, callRowClick, enableDrag, selected }) => {

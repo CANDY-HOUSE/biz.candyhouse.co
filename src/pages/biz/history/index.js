@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Box } from '@mui/material';
 import { PcPage, PcSection } from '@/components/PcGrouped';
 import { emptyNoteSx } from '@/components/SettingsGroup';
+import { DeferredLoading } from '@/components/deferredComponent';
 import { useNavigate } from 'react-router-dom';
 import { biz3utils } from '@/utils/biz3utils';
 import { Buffer } from 'buffer';
@@ -90,10 +91,10 @@ const HistoryList = () => {
     [gManageGroup, gStripe.isFromApp, navigate]
   );
 
-  // Nothing to list: no device to ask about, or the selected one has no history. The card then holds one line, as every
-  // empty card does, instead of filling the page.
-  const empty = devices.length ? loaded && !deviceHistory.length : gManageDevice.devicesLoaded;
-  const fill = !empty;
+  // The card fills the page only when it has rows to scroll. Until the first reply it holds the spinner, and with
+  // nothing to list (no device to ask about, or no history) one line, as every empty card does.
+  const fill = deviceHistory.length > 0;
+  const reading = devices.length ? !loaded : !gManageDevice.devicesLoaded;
 
   return (
     <PcPage
@@ -105,8 +106,12 @@ const HistoryList = () => {
         sx={fill && { flex: 1, minHeight: 0, mb: 0, display: 'flex', flexDirection: 'column' }}
         cardSx={fill && { flex: 1, minHeight: 0 }}
       >
-        {empty ? (
-          <Box sx={emptyNoteSx}>{t('bizui.table.empty')}</Box>
+        {!fill ? (
+          reading ? (
+            <DeferredLoading />
+          ) : (
+            <Box sx={emptyNoteSx}>{t('bizui.table.empty')}</Box>
+          )
         ) : (
           <MobileDeviceHistory
             key={selectedDeviceId}

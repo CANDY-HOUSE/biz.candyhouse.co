@@ -4,7 +4,6 @@ import { createSearchParams, useNavigate, useSearchParams } from 'react-router-d
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import AddEmployee from '@/components/biz/device/AddEmployee';
 import ContactAdd from '@/components/ContactAdd';
-import { DeferredLoading } from '@/components/deferredComponent';
 import SesameFloatingAdd from '@/components/biz/device/SesameFloatingAdd';
 import DataTable from '@/components/biz/device/DataTable';
 import CmSureCancel from '@components/biz/device/CmSureCancel';
@@ -174,7 +173,7 @@ const ContactCards = ({ items, rows, query, onSearch }) => {
     </SesameFloatingAdd>
   );
 
-  if (items.length === 0) return gManageEmployee.employeesLoaded ? withAdd(<ContactsEmpty />) : <DeferredLoading />;
+  if (items.length === 0) return withAdd(<ContactsEmpty loading={!gManageEmployee.employeesLoaded} />);
 
   const list = withAdd(
     <MobileContactList
