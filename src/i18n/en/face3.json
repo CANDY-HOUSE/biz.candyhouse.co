@@ -18,7 +18,6 @@
       "loginRequired": "Sign in to view recordings.",
       "notFound": "This recording has expired or no longer exists.",
       "loading": "Loading recordings",
-      "empty": "No event recordings yet",
       "duration": "{{seconds}} seconds",
       "noAudio": "No audio",
       "tag": "Recording",

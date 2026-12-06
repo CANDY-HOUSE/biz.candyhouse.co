@@ -19,7 +19,6 @@
     },
     "free": "免费",
     "purchased": "已购买",
-    "empty": "暂无内容",
     "retry": "重试",
     "refunded": "已退款",
     "buy": "购买 {{price}}",
@@ -59,7 +58,6 @@
       "earnings": "收益"
     },
     "orders": {
-      "empty": "还没有购买记录",
       "loadFailed": "购买记录加载失败"
     },
     "upload": {
@@ -128,7 +126,6 @@
       "fee": "手续费",
       "net": "净收入",
       "sales": "卖出记录",
-      "empty": "还没有卖出记录",
       "feeOf": "手续费 {{fee}}",
       "refund": "退款",
       "refundNote": "把这笔款全额退给买家，对方将不能再使用这件作品。",

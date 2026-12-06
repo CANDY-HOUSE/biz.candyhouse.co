@@ -3,7 +3,6 @@
     "serverTime": "服务器接收时间",
     "bootInfo": "第 {{boot}} 次启动 · 启动后 {{up}} 秒",
     "loadMore": "加载更多",
-    "noData": "暂无记录",
     "loadFailed": "加载失败，请重试",
     "noPermission": "没有查看权限"
   }

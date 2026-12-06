@@ -18,7 +18,6 @@
       "loginRequired": "请先登录后查看录像",
       "notFound": "录像已过期或不存在",
       "loading": "正在加载录像",
-      "empty": "暂无事件录像",
       "duration": "{{seconds}} 秒",
       "noAudio": "无声音",
       "tag": "录像",

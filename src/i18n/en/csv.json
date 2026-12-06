@@ -51,8 +51,7 @@
       "forMac": "For Mac",
       "notice": "Note",
       "cancel": "Cancel",
-      "bulkRegister": "Bulk add/update",
-      "modify": "Edit"
+      "bulkRegister": "Bulk add/update"
     },
     "export": {
       "tooltip": "Export data",

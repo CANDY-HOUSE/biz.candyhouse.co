@@ -18,7 +18,6 @@
       "loginRequired": "請先登入後查看錄影",
       "notFound": "錄影已過期或不存在",
       "loading": "正在載入錄影",
-      "empty": "暫無事件錄影",
       "duration": "{{seconds}} 秒",
       "noAudio": "無聲音",
       "tag": "錄影",

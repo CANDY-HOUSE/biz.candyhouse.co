@@ -513,9 +513,14 @@ const loadExpandedDevices = () => {
   }
 };
 
+// What a page shows in place of the list when there is no device at all (not a search without matches).
+export const DevicesEmpty = () => {
+  const { t } = useTranslation();
+  return <Box sx={listEmptySx}>{t('appHome.noDevices')}</Box>;
+};
+
 const SesameDeviceList = ({
   devices,
-  isEmpty,
   gIot,
   callRowClick,
   onDragEnd,
@@ -582,11 +587,6 @@ const SesameDeviceList = ({
       return next;
     });
   };
-
-  // No device at all (not a search without matches): the hint alone, with no search box, as on the other tabs.
-  if (isEmpty) {
-    return <Box sx={listEmptySx}>{t('appHome.noDevices')}</Box>;
-  }
 
   return (
     <DndContext

@@ -1,3 +1,4 @@
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { Box, ButtonBase, CircularProgress, Dialog, InputBase, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { hairline, ios } from '@/theme/appHomeStyle';
@@ -134,6 +135,41 @@ export function Sheet({
   );
 }
 
+const ModalBarContext = createContext(null);
+
+/* 弹窗内容把自己的标题和「确定」放到弹窗顶栏（左「取消」、右「确定」，和 Sheet 一样），不在内容里另画按钮。
+ * bar: { title, confirmLabel, canConfirm, busy, onConfirm }
+ * 返回内容是否在弹窗里：不在（内容自己就是一页）时没有顶栏，由内容自己画那个操作 */
+export function useModalBar({ title, confirmLabel, canConfirm = true, busy = false, onConfirm }) {
+  const setBar = useContext(ModalBarContext);
+  const confirm = useRef(onConfirm);
+  confirm.current = onConfirm;
+  useEffect(() => {
+    setBar?.({ title, confirmLabel, canConfirm, busy, onConfirm: () => confirm.current() });
+  }, [setBar, title, confirmLabel, canConfirm, busy]);
+  useEffect(() => () => setBar?.(null), [setBar]);
+  return Boolean(setBar);
+}
+
+/* 顶栏可以交给内容的 Sheet：内容用 useModalBar 时按钮在顶栏，否则顶栏只有「关闭」 */
+export function ModalSheet({ title, children, ...sheet }) {
+  const [bar, setBar] = useState(null);
+  return (
+    <Sheet
+      title={bar?.title || title}
+      {...sheet}
+      {...(bar && {
+        busy: bar.busy,
+        canConfirm: bar.canConfirm,
+        confirmLabel: bar.confirmLabel,
+        onConfirm: bar.onConfirm,
+      })}
+    >
+      <ModalBarContext.Provider value={setBar}>{children}</ModalBarContext.Provider>
+    </Sheet>
+  );
+}
+
 /* 一段说明文字 */
 export function SheetText({ children }) {
   return (
@@ -144,10 +180,10 @@ export function SheetText({ children }) {
 }
 
 /* 卡片里的一行可以点的操作（主题色文字，居中），放在 sheetCardSx 的卡片里 */
-export function SheetAction({ onClick, children }) {
+export function SheetAction({ children, ...props }) {
   return (
     <ButtonBase
-      onClick={onClick}
+      {...props}
       sx={{
         width: '100%',
         minHeight: 52,
@@ -155,6 +191,7 @@ export function SheetAction({ onClick, children }) {
         fontSize: 17,
         color: 'primary.main',
         '&:active': { bgcolor: ios.pressed },
+        '&.Mui-disabled': { opacity: 0.4 },
       }}
     >
       {children}

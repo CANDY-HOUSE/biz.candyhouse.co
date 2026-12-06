@@ -3,7 +3,6 @@
     "serverTime": "サーバー受信時刻",
     "bootInfo": "{{boot}} 回目の起動 · 起動後 {{up}} 秒",
     "loadMore": "さらに読み込む",
-    "noData": "記録がありません",
     "loadFailed": "読み込みに失敗しました。もう一度お試しください",
     "noPermission": "閲覧権限がありません"
   }

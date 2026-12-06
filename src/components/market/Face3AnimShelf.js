@@ -134,7 +134,7 @@ export default function Face3AnimShelf({ market }) {
           <Button onClick={() => load(nextCursor)}>{t('face3.unlockClip.loadMore')}</Button>
         )}
         {!loading && !failed && nextCursor === null && shown.length === 0 && (
-          <Typography sx={{ color: ios.secondaryLabel }}>{t('market.empty')}</Typography>
+          <Typography sx={{ color: ios.secondaryLabel }}>{t('bizui.table.empty')}</Typography>
         )}
       </Box>
 

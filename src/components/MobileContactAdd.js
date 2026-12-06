@@ -1,6 +1,6 @@
 import React from 'react';
 import { Box } from '@mui/material';
-import AddEmployee from './biz/device/AddEmployee';
+import ContactAdd from './ContactAdd';
 import { biz3utils } from '@/utils/biz3utils';
 import { PATHS } from '@/routes/manifest';
 import { settingsPageSx } from './SettingsGroup';
@@ -25,10 +25,11 @@ const MobileContactAdd = () => {
   };
 
   return (
-    <Box sx={{ width: '100%', minHeight: '100%', ...settingsPageSx, pt: 0 }}>
-      <AddEmployee
-        grouped
-        completionCallback={(res) => {
+    <Box
+      sx={{ minHeight: '100%', ...settingsPageSx, px: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}
+    >
+      <ContactAdd
+        onAdded={(res) => {
           if (!res.success) {
             return;
           }

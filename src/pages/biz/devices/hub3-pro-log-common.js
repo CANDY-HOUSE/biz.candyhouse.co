@@ -79,7 +79,7 @@ export const LogEmpty = ({ error }) => {
   return (
     <Box sx={{ p: 3 }}>
       <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-        {error ? errorText(error, t) : t('hub3ProLog.noData')}
+        {error ? errorText(error, t) : t('bizui.table.empty')}
       </Typography>
     </Box>
   );

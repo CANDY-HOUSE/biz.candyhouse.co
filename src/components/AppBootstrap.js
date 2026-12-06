@@ -3,7 +3,7 @@ import { useLocation } from 'react-router-dom';
 import { isAppShell } from '@/services/appBridge';
 import { prepareAppSession } from '@/services/appSession';
 import AppOfflineDevices, { AppOfflineStateContext } from './AppOfflineDevices';
-import { DeferredLoading } from './deferredComponent';
+import { PageLoading } from './deferredComponent';
 
 export default function AppBootstrap({ children }) {
   const location = useLocation();
@@ -50,7 +50,7 @@ export default function AppBootstrap({ children }) {
       ) : location.pathname === '/' ? (
         <AppOfflineDevices retry={() => setAttempt((value) => value + 1)} connecting={connecting} />
       ) : connecting ? (
-        <DeferredLoading />
+        <PageLoading />
       ) : null}
     </AppOfflineStateContext.Provider>
   );

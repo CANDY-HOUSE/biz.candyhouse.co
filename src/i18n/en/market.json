@@ -19,7 +19,6 @@
     },
     "free": "Free",
     "purchased": "Purchased",
-    "empty": "Nothing here yet",
     "retry": "Retry",
     "refunded": "Refunded",
     "buy": "Buy for {{price}}",
@@ -59,7 +58,6 @@
       "earnings": "Earnings"
     },
     "orders": {
-      "empty": "No purchases yet",
       "loadFailed": "Couldn't load purchases"
     },
     "upload": {
@@ -128,7 +126,6 @@
       "fee": "Fees",
       "net": "Net",
       "sales": "Sales history",
-      "empty": "No sales yet",
       "feeOf": "Fee {{fee}}",
       "refund": "Refund",
       "refundNote": "Refund this payment in full. The buyer will no longer be able to use the creation.",

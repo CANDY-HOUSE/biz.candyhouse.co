@@ -6,12 +6,49 @@ import WifiRounded from '@mui/icons-material/WifiRounded';
 import { useTranslation } from 'react-i18next';
 import { DataSearch } from '@/components/biz/device/DataSearch';
 import { emptyNoteSx, groupLabelSx } from '@/components/SettingsGroup';
-import { sheetCardSx } from '@/components/Sheet';
+import { sheetCardSx, useModalBar } from '@/components/Sheet';
 import useSearch from '@/hooks/useSearch';
 import { hoverSx, ios } from '@/theme/appHomeStyle';
-import { useModalBar } from './CustomModal';
 
 const online = (item) => String(item.stateInfo?.wm2State) === 'true';
+
+// One row of a pick list: the round check mark, a title, an optional grey line under it and a mark at the end.
+export function CheckRow({ on, single, disabled, onClick, title, note, end }) {
+  const Mark = on ? CheckCircleRounded : RadioButtonUncheckedRounded;
+  return (
+    <ButtonBase
+      role={single ? 'radio' : 'checkbox'}
+      aria-checked={on}
+      disabled={disabled}
+      onClick={onClick}
+      sx={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: '12px',
+        width: '100%',
+        minHeight: 52,
+        px: '16px',
+        py: '8px',
+        textAlign: 'left',
+        '&.Mui-disabled': { opacity: (theme) => theme.palette.action.disabledOpacity },
+        ...hoverSx({ bgcolor: ios.pressed }),
+      }}
+    >
+      <Mark sx={{ flexShrink: 0, fontSize: 22, color: on ? ios.tint : ios.tertiaryLabel }} />
+      <Box sx={{ flex: 1, minWidth: 0 }}>
+        <Typography noWrap sx={{ fontSize: { xs: 17, md: 16 }, color: ios.label }}>
+          {title}
+        </Typography>
+        {note && (
+          <Typography noWrap sx={{ fontSize: 13, color: ios.secondaryLabel }}>
+            {note}
+          </Typography>
+        )}
+      </Box>
+      {end}
+    </ButtonBase>
+  );
+}
 
 /**
  * The one picker of the global modal: devices or members as a grouped list with a search box; the modal's top bar
@@ -90,42 +127,23 @@ const CheckTable = ({
         {rows.map((item) => {
           const id = idOf(item);
           const on = picked.includes(id);
-          const Mark = on ? CheckCircleRounded : RadioButtonUncheckedRounded;
           return (
-            <ButtonBase
+            <CheckRow
               key={id}
-              role={single ? 'radio' : 'checkbox'}
-              aria-checked={on}
+              on={on}
+              single={single}
               disabled={busy || !pickable(item)}
               onClick={() => toggle(id)}
-              sx={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '12px',
-                width: '100%',
-                minHeight: 52,
-                px: '16px',
-                py: '8px',
-                textAlign: 'left',
-                '&.Mui-disabled': { opacity: (theme) => theme.palette.action.disabledOpacity },
-                ...hoverSx({ bgcolor: ios.pressed }),
-              }}
-            >
-              <Mark sx={{ flexShrink: 0, fontSize: 22, color: on ? ios.tint : ios.tertiaryLabel }} />
-              <Box sx={{ flex: 1, minWidth: 0 }}>
-                <Typography noWrap sx={{ fontSize: { xs: 17, md: 16 }, color: ios.label }}>
-                  {nameOf(item)}
-                </Typography>
-                {noteOf(item) && (
-                  <Typography noWrap sx={{ fontSize: 13, color: ios.secondaryLabel }}>
-                    {noteOf(item)}
-                  </Typography>
-                )}
-              </Box>
-              {isWifi && (
-                <WifiRounded sx={{ flexShrink: 0, fontSize: 20, color: online(item) ? ios.tint : ios.tertiaryLabel }} />
-              )}
-            </ButtonBase>
+              title={nameOf(item)}
+              note={noteOf(item)}
+              end={
+                isWifi && (
+                  <WifiRounded
+                    sx={{ flexShrink: 0, fontSize: 20, color: online(item) ? ios.tint : ios.tertiaryLabel }}
+                  />
+                )
+              }
+            />
           );
         })}
       </Box>

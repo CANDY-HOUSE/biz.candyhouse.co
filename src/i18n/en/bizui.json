@@ -87,7 +87,6 @@
       "alwaysAvailable": "Always available"
     },
     "schedule": {
-      "empty": "No schedules",
       "cancel": "Cancel schedule",
       "action": {
         "lock": "Lock",

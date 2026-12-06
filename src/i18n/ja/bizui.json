@@ -87,7 +87,6 @@
       "alwaysAvailable": "常時利用"
     },
     "schedule": {
-      "empty": "予約はありません",
       "cancel": "予約をキャンセル",
       "action": {
         "lock": "施錠",

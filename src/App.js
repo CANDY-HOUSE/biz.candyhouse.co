@@ -1,8 +1,7 @@
 import { gUtils } from '@/utils/gUtils';
 import { Amplify } from '@aws-amplify/core';
-import { DeferredLoading } from './components/deferredComponent';
+import { PageLoading } from './components/deferredComponent';
 import Layout from '@components/biz/layout';
-import LoadingPage from '@components/biz/layout/Auth/LoadingPage';
 import { Box } from '@mui/material';
 import CssBaseline from '@mui/material/CssBaseline';
 import GlobalStyles from '@mui/material/GlobalStyles';
@@ -107,13 +106,11 @@ const AppContent = () => {
     );
   }
 
-  if (isAppHome && gAuth.isSigningOut) return <DeferredLoading />;
+  if (isAppHome && gAuth.isSigningOut) return <PageLoading />;
 
-  if (isAppHome && !allowedRoutes.length && location.pathname !== PATHS.login) return <DeferredLoading />;
+  if (isAppHome && !allowedRoutes.length && location.pathname !== PATHS.login) return <PageLoading />;
 
-  if (!isAppHome && gStripe.isPending) {
-    return <LoadingPage />;
-  }
+  if (!isAppHome && gStripe.isPending) return <PageLoading />;
 
   return (
     <>

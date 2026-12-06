@@ -51,8 +51,7 @@
       "forMac": "适用于 Mac",
       "notice": "注意",
       "cancel": "取消",
-      "bulkRegister": "批量添加/更新",
-      "modify": "修改"
+      "bulkRegister": "批量添加/更新"
     },
     "export": {
       "tooltip": "导出数据",

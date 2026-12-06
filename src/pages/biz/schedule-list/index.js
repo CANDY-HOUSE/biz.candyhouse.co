@@ -7,6 +7,7 @@ import SystemUpdateAltIcon from '@mui/icons-material/SystemUpdateAlt';
 import { useTranslation } from 'react-i18next';
 import { PcPage, PcRow, PcSection } from '@/components/PcGrouped';
 import { ios } from '@/theme/appHomeStyle';
+import { emptyNoteSx } from '@/components/SettingsGroup';
 import CircularProgress from '@mui/material/CircularProgress';
 import { useCallback, useContext, useEffect } from 'react';
 import { ACTION_TYPES } from '@constants/messageConstants';
@@ -60,13 +61,7 @@ const ScheduleList = () => {
   return (
     <PcPage title={t('access.scheduleList')}>
       <PcSection>
-        {items.length === 0 && (
-          <PcRow sx={{ minHeight: 120 }}>
-            <Typography sx={{ width: '100%', textAlign: 'center', fontSize: 15, color: ios.secondaryLabel }}>
-              {t('bizui.schedule.empty')}
-            </Typography>
-          </PcRow>
-        )}
+        {items.length === 0 && <Box sx={emptyNoteSx}>{t('bizui.table.empty')}</Box>}
         {items.map((item) => {
           const action = String(item.action || '')
             .trim()

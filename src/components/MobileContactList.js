@@ -134,7 +134,7 @@ const SortableContactItem = ({ index, user, callRowClick, enableDrag, selected }
   );
 };
 
-const MobileContactList = ({ contacts, isEmpty, callRowClick, callSearch, onDragEnd, selectedUUID }) => {
+const MobileContactList = ({ contacts, callRowClick, callSearch, onDragEnd, selectedUUID }) => {
   const { t } = useTranslation();
   const [sortableData, setSortableData] = useState(contacts);
 
@@ -176,10 +176,6 @@ const MobileContactList = ({ contacts, isEmpty, callRowClick, callSearch, onDrag
       onDragEnd && onDragEnd(updatedContacts, oldIndex, newIndex);
     }
   };
-
-  if (isEmpty) {
-    return <ContactsEmpty />;
-  }
 
   return (
     <DndContext

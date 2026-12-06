@@ -15,6 +15,8 @@ import SimCardDownloadIcon from '@mui/icons-material/SimCardDownload';
 import { biz3utils } from '@/utils/biz3utils';
 import { gUtils } from '@/utils/gUtils';
 import GenericDeviceListContainer from '@/components/biz/device/GenericDeviceListContainer';
+import SesameFloatingAdd from '@/components/biz/device/SesameFloatingAdd';
+import { DevicesEmpty } from '@/components/personal/SesameDeviceList';
 import CheckTable from '@/components/biz/CheckTable';
 import { useNavigateUtils } from '@/hooks/useNavigateUtils';
 import { useTranslation } from 'react-i18next';
@@ -304,11 +306,18 @@ const Devices = ({ category = 'all' }) => {
   const canDrag = config.sortable && ssmDevices.some((device) => device.orderKey);
   const dragEndHandler = canDrag ? handleDragEnd : undefined;
 
+  if (gManageDevice.devicesLoaded && !gManageDevice.companyDevices.length) {
+    return (
+      <SesameFloatingAdd ref={floatingAddRef} isMobile={!gStripe.isFromApp} popupComponent={addDeviceComp}>
+        <DevicesEmpty />
+      </SesameFloatingAdd>
+    );
+  }
+
   const list = (
     <GenericDeviceListContainer
       ref={floatingAddRef}
       dataSource={ssmDevices}
-      isEmpty={gManageDevice.devicesLoaded && !gManageDevice.companyDevices.length}
       onDragEnd={dragEndHandler}
       onItemClick={handleItemClick}
       popupComponent={addDeviceComp}

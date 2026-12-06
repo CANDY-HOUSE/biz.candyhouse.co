@@ -91,7 +91,7 @@ export const Cfpupload = ({ mdatas = [], isBindMm = true, addCard, buttonTitle, 
                 });
               }}
             >
-              {buttonTitle ?? t('csv.upload.modify')}
+              {buttonTitle ?? t('contacts.register')}
             </Button>
           </Box>
         </React.Fragment>

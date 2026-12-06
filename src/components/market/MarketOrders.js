@@ -67,7 +67,7 @@ export default function MarketOrders() {
         )}
         {orders && (
           <Box sx={groupCardSx}>
-            {orders.length === 0 && <Box sx={emptyNoteSx}>{t('market.orders.empty')}</Box>}
+            {orders.length === 0 && <Box sx={emptyNoteSx}>{t('bizui.table.empty')}</Box>}
             {orders.map((order, index) => {
               const item = goods[order.itemId];
               return (

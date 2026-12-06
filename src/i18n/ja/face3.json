@@ -18,7 +18,6 @@
       "loginRequired": "ログインして録画をご覧ください。",
       "notFound": "録画の有効期限が切れているか、存在しません。",
       "loading": "録画を読み込み中",
-      "empty": "イベント録画はありません",
       "duration": "{{seconds}}秒",
       "noAudio": "音声なし",
       "tag": "録画",

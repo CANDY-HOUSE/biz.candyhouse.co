@@ -191,7 +191,7 @@ export default function MarketEarnings() {
 
             <Typography sx={{ ...groupLabelSx, mt: 3, mb: '6px' }}>{t('market.earnings.sales')}</Typography>
             <Box sx={groupCardSx}>
-              {sales.length === 0 && <Box sx={emptyNoteSx}>{t('market.earnings.empty')}</Box>}
+              {sales.length === 0 && <Box sx={emptyNoteSx}>{t('bizui.table.empty')}</Box>}
               {sales.map((sale, index) => (
                 <ButtonBase
                   key={sale.saleId}

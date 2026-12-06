@@ -87,7 +87,6 @@
       "alwaysAvailable": "长期有效"
     },
     "schedule": {
-      "empty": "暂无预约",
       "cancel": "取消预约",
       "action": {
         "lock": "上锁",

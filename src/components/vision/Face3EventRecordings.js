@@ -324,7 +324,7 @@ export default function Face3EventRecordings({ device, listRecordings, selectedR
 
           {!loading && !listError && groups.length === 0 && !next && (
             <Typography sx={{ py: 3, flex: 1, textAlign: 'center' }} color="text.secondary">
-              {t('face3.recordings.empty')}
+              {t('bizui.table.empty')}
             </Typography>
           )}
           {/* 最左边：正在取更早的一页时转圈；否则是一个看不见的哨兵，滚到它就取 */}

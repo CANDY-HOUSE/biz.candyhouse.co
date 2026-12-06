@@ -250,10 +250,12 @@ export default function Face3Frame({ device, recording = null, onStartLive, chat
   };
 
   return (
-    <Box
-      ref={slotRef}
-      sx={{ position: 'relative', aspectRatio: '16 / 9', bgcolor: '#2A2A2E', overflow: 'hidden', ...sx }}
-    >
+    <>
+      <Box
+        ref={slotRef}
+        sx={{ position: 'relative', aspectRatio: '16 / 9', bgcolor: '#2A2A2E', overflow: 'hidden', ...sx }}
+      />
+      {/* The content is drawn into host (a node placed in the slot, or on the whole page when full screen). */}
       {device &&
         createPortal(
           <>
@@ -305,6 +307,6 @@ export default function Face3Frame({ device, recording = null, onStartLive, chat
           </>,
           host
         )}
-    </Box>
+    </>
   );
 }

@@ -31,7 +31,6 @@ import {
 import Divider from '@mui/material/Divider';
 import { useContext, useEffect, useMemo, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
-import LoadingPage from './Auth/LoadingPage.js';
 import PrivateRoute from './Auth/PrivateRoute.js';
 import BuildInfoBar from './BuildInfoBar.js';
 import Navigator from './Navigator.js';
@@ -438,22 +437,6 @@ const Layout = () => {
             )}
           </Grid2>
         </Grid2>
-        {!isAppHome && gStripe.isPending && (
-          <Grid2
-            sx={{
-              position: 'fixed',
-              margin: 'auto auto',
-              zIndex: '999',
-              left: 0,
-              right: 0,
-              top: 0,
-              bottom: 0,
-              backgroundColor: ios.card,
-            }}
-          >
-            <LoadingPage />
-          </Grid2>
-        )}
         <Sheet open={Boolean(csTool)} maxWidth="lg" onClose={() => setCsTool(null)}>
           <Box sx={{ height: 'min(70vh, 420px)', overflow: 'auto' }}>
             {csTool === 'search' && (

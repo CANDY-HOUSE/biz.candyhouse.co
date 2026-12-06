@@ -3,6 +3,7 @@ import { Box } from '@mui/material';
 import { createSearchParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import AddEmployee from '@/components/biz/device/AddEmployee';
+import ContactAdd from '@/components/ContactAdd';
 import SesameFloatingAdd from '@/components/biz/device/SesameFloatingAdd';
 import DataTable from '@/components/biz/device/DataTable';
 import CmSureCancel from '@components/biz/device/CmSureCancel';
@@ -10,7 +11,7 @@ import { DataTableColumns } from '@/components/biz/device/DataTableColumns';
 import MasterDetail, { fabInListSx, useMasterDetail } from '@/components/MasterDetail';
 import { DetailPanelContext } from '@/components/detailPanelContext';
 import { ContactsNavIcon } from '@/components/biz/layout/navIcons';
-import MobileContactList from '@/components/MobileContactList';
+import MobileContactList, { ContactsEmpty } from '@/components/MobileContactList';
 import EmployeeItem from '@/pages/biz/employees/list-item/EmployeeItem';
 import { ios } from '@/theme/appHomeStyle';
 import { biz3utils } from '@/utils/biz3utils';
@@ -26,10 +27,6 @@ export default function MemberList() {
   const View = gStripe.customerInfo.isSesameApp ? ContactCards : UserTable;
   return <View items={items} rows={rows} query={query} onSearch={setQuery} />;
 }
-
-const AddPopup = ({ floatingAddRef, tags }) => (
-  <AddEmployee tags={tags} completionCallback={() => floatingAddRef.current.handleClose()} />
-);
 
 const UserTable = ({ rows, onSearch }) => {
   const { gManageEmployee, setModalTitle, setModalContent, setCustomModalOpen, gStripe, gMediaType } =
@@ -63,7 +60,10 @@ const UserTable = ({ rows, onSearch }) => {
     <SesameFloatingAdd
       ref={floatingAddRef}
       isMobile={gMediaType.isMobile}
-      popupComponent={<AddPopup floatingAddRef={floatingAddRef} tags={gManageEmployee.tags} />}
+      maxWidth="xs"
+      popupComponent={
+        <AddEmployee tags={gManageEmployee.tags} completionCallback={() => floatingAddRef.current.handleClose()} />
+      }
     >
       <DataTable
         isMobile={gMediaType.isMobile}
@@ -95,8 +95,7 @@ const ContactCards = ({ items, rows, query, onSearch }) => {
   const floatingAddRef = useRef(null);
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  // With no contacts there is nothing to show beside the list, so the empty state fills the page as in the APP.
-  const masterDetail = useMasterDetail() && items.length > 0;
+  const masterDetail = useMasterDetail();
   const selectedUUID = masterDetail ? searchParams.get('uid') : null;
   // Dragging shows the new order before the server confirms it.
   const [ordered, setOrdered] = useState(null);
@@ -161,34 +160,42 @@ const ContactCards = ({ items, rows, query, onSearch }) => {
     else navigate({ pathname: PATHS.members.item, search: params.toString() });
   };
 
-  const list = (
+  // The add button around the page's content: the empty screen, or the list.
+  const withAdd = (content, fabSx) => (
     <SesameFloatingAdd
       ref={floatingAddRef}
       isMobile={!gStripe.isFromApp}
-      fabSx={masterDetail ? fabInListSx : undefined}
-      popupComponent={<AddPopup floatingAddRef={floatingAddRef} />}
+      fabSx={fabSx}
+      maxWidth="xs"
+      popupComponent={<ContactAdd onAdded={() => floatingAddRef.current.handleClose()} />}
     >
-      <MobileContactList
-        contacts={contacts}
-        isEmpty={items.length === 0}
-        callRowClick={handleRowClick}
-        callSearch={onSearch}
-        selectedUUID={selectedUUID}
-        onDragEnd={
-          query
-            ? null
-            : (newData) => {
-                setOrdered(newData);
-                gManageEmployee.reorderEmployees(
-                  newData.map((item, index) => ({ friendUUID: item.subUUID, rank: -index })),
-                  (response) => {
-                    if (!response.success) gManageEmployee.getEmployees();
-                  }
-                );
-              }
-        }
-      />
+      {content}
     </SesameFloatingAdd>
+  );
+
+  if (items.length === 0) return withAdd(<ContactsEmpty />);
+
+  const list = withAdd(
+    <MobileContactList
+      contacts={contacts}
+      callRowClick={handleRowClick}
+      callSearch={onSearch}
+      selectedUUID={selectedUUID}
+      onDragEnd={
+        query
+          ? null
+          : (newData) => {
+              setOrdered(newData);
+              gManageEmployee.reorderEmployees(
+                newData.map((item, index) => ({ friendUUID: item.subUUID, rank: -index })),
+                (response) => {
+                  if (!response.success) gManageEmployee.getEmployees();
+                }
+              );
+            }
+      }
+    />,
+    masterDetail ? fabInListSx : undefined
   );
 
   if (!masterDetail) return list;

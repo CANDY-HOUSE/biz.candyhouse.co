@@ -87,7 +87,6 @@
       "alwaysAvailable": "長期有效"
     },
     "schedule": {
-      "empty": "暫無預約",
       "cancel": "取消預約",
       "action": {
         "lock": "上鎖",

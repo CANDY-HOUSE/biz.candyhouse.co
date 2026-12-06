@@ -19,7 +19,6 @@
     },
     "free": "免費",
     "purchased": "已購買",
-    "empty": "目前沒有內容",
     "retry": "重試",
     "refunded": "已退款",
     "buy": "購買 {{price}}",
@@ -59,7 +58,6 @@
       "earnings": "收益"
     },
     "orders": {
-      "empty": "還沒有購買紀錄",
       "loadFailed": "購買紀錄載入失敗"
     },
     "upload": {
@@ -128,7 +126,6 @@
       "fee": "手續費",
       "net": "淨收入",
       "sales": "賣出紀錄",
-      "empty": "還沒有賣出紀錄",
       "feeOf": "手續費 {{fee}}",
       "refund": "退款",
       "refundNote": "把這筆款全額退給買家，對方將不能再使用這件作品。",

@@ -1,7 +1,9 @@
 import React, { useCallback, useContext, useMemo, useState } from 'react';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { useTranslation } from 'react-i18next';
+import { Box } from '@mui/material';
 import { PcPage, PcSection } from '@/components/PcGrouped';
+import { emptyNoteSx } from '@/components/SettingsGroup';
 import { useNavigate } from 'react-router-dom';
 import { biz3utils } from '@/utils/biz3utils';
 import { Buffer } from 'buffer';
@@ -14,6 +16,7 @@ const HistoryList = () => {
   const { t } = useTranslation();
   const [deviceHistory, setDeviceHistory] = useState([]);
   const [lastKeys, setLastKeys] = useState(undefined);
+  const [loaded, setLoaded] = useState(false); // the selected device's first page has arrived
   const [selectedDeviceId, setSelectedDeviceId] = useState('0'); // '0' 表示全部
 
   const devices = useMemo(() => {
@@ -25,6 +28,7 @@ const HistoryList = () => {
     (deviceUUID, lastKey = null, cb) => {
       gManageGroup.getDeviceHistory([{ deviceUUID, lastKey }], (resp) => {
         const res = resp.data || [];
+        setLoaded(true);
         res.map((item) => {
           const deviceName = devices.find((d) => d.deviceUUID === item.device_id)?.deviceName;
           item.deviceName = deviceName;
@@ -44,6 +48,7 @@ const HistoryList = () => {
       lastKey: lastKeys[device.deviceUUID] || null,
     }));
     gManageGroup.getDeviceHistory(deviceList, (result) => {
+      setLoaded(true);
       if (result.success && result.data) {
         const { items, deviceLastKeys, hasMore } = result.data || {};
         items.map((item) => {
@@ -64,6 +69,7 @@ const HistoryList = () => {
       setSelectedDeviceId(value);
       setDeviceHistory([]);
       setLastKeys(undefined);
+      setLoaded(false);
       if (value === '0') {
         loadAllDevicesHistory({});
       } else {
@@ -84,29 +90,38 @@ const HistoryList = () => {
     [gManageGroup, gStripe.isFromApp, navigate]
   );
 
+  // Nothing to list: no device to ask about, or the selected one has no history. The card then holds one line, as every
+  // empty card does, instead of filling the page.
+  const empty = devices.length ? loaded && !deviceHistory.length : gManageDevice.devicesLoaded;
+  const fill = !empty;
+
   return (
     <PcPage
       title={t('access.historys')}
       action={<CmDropdownSelect callSelect={handleSelectDevice} itemsSelect={gManageDevice.filteredSsmDevices} />}
-      sx={{ height: 'calc(100dvh - 68px)', display: 'flex', flexDirection: 'column', pb: '16px' }}
+      sx={fill && { height: 'calc(100dvh - 68px)', display: 'flex', flexDirection: 'column', pb: '16px' }}
     >
       <PcSection
-        sx={{ flex: 1, minHeight: 0, mb: 0, display: 'flex', flexDirection: 'column' }}
-        cardSx={{ flex: 1, minHeight: 0 }}
+        sx={fill && { flex: 1, minHeight: 0, mb: 0, display: 'flex', flexDirection: 'column' }}
+        cardSx={fill && { flex: 1, minHeight: 0 }}
       >
-        <MobileDeviceHistory
-          key={selectedDeviceId}
-          fullHeight={false}
-          histories={deviceHistory}
-          onLoadMore={(cb) => {
-            if (selectedDeviceId === '0') {
-              loadAllDevicesHistory(lastKeys, cb);
-            } else {
-              loadHistory(selectedDeviceId, lastKeys[selectedDeviceId], cb);
-            }
-          }}
-          onItemClick={handleItemClick}
-        />
+        {empty ? (
+          <Box sx={emptyNoteSx}>{t('bizui.table.empty')}</Box>
+        ) : (
+          <MobileDeviceHistory
+            key={selectedDeviceId}
+            fullHeight={false}
+            histories={deviceHistory}
+            onLoadMore={(cb) => {
+              if (selectedDeviceId === '0') {
+                loadAllDevicesHistory(lastKeys, cb);
+              } else {
+                loadHistory(selectedDeviceId, lastKeys[selectedDeviceId], cb);
+              }
+            }}
+            onItemClick={handleItemClick}
+          />
+        )}
       </PcSection>
     </PcPage>
   );

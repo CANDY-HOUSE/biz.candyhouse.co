@@ -2,7 +2,7 @@ import { isAppHome } from '@/services/deviceService';
 import React, { useContext, useEffect, useRef, useState } from 'react';
 import { Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
-import LoadingPage from './LoadingPage';
+import { PageLoading } from '@/components/deferredComponent';
 import { gConfig } from '@constants/gConfig';
 import { PATHS } from '@/routes/manifest';
 
@@ -53,18 +53,18 @@ function PrivateRoute({ children }) {
   }, [searchParams, gAuth.loginState, gStripe.isFromApp]);
 
   if (loading && !isAppHome) {
-    return <LoadingPage />;
+    return <PageLoading />;
   }
 
   if (gAuth.loginState === gConfig.loginState.login || gAuth.loginState === gConfig.loginState.configured) {
     return children;
   } else if (gAuth.loginState === 'tokenRefresh') {
-    return <LoadingPage />;
+    return <PageLoading />;
   } else {
     const spaceID = searchParams.get('spaceID');
     const token = searchParams.get('token');
     if (spaceID && token) {
-      return <LoadingPage />; // 自动登录中显示加载页面
+      return <PageLoading />; // 自动登录中显示加载页面
     } else {
       let redirectPath = `/login?redirect=${encodeURIComponent(location.pathname + location.search)}`;
       if (gAuth.isClearData) {

@@ -5,7 +5,7 @@ import { Box, ThemeProvider } from '@mui/material';
 import { onNativeEvent, requestNative } from '@/services/appBridge';
 import { themeFor } from '@/theme/theme';
 import { useAppearance } from '@/theme/appearance';
-import SesameDeviceList from './personal/SesameDeviceList';
+import SesameDeviceList, { DevicesEmpty } from './personal/SesameDeviceList';
 import { deviceService } from '@/services/deviceService';
 import useSearch from '@/hooks/useSearch';
 import { logOperationFailure } from '@/services/operationFailure';
@@ -80,13 +80,11 @@ export default function AppOfflineDevices({ retry, connecting }) {
   return (
     <ThemeProvider theme={themeFor(appearance)}>
       <Box sx={{ width: '100%' }}>
-        <SesameDeviceList
-          devices={visibleDevices}
-          isEmpty={devices?.length === 0 && !pending}
-          callSearch={setQuery}
-          localOnly
-          showCount={!pending}
-        />
+        {devices?.length === 0 && !pending ? (
+          <DevicesEmpty />
+        ) : (
+          <SesameDeviceList devices={visibleDevices} callSearch={setQuery} localOnly showCount={!pending} />
+        )}
       </Box>
     </ThemeProvider>
   );
