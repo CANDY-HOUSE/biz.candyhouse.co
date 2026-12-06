@@ -306,7 +306,7 @@ const Devices = ({ category = 'all' }) => {
   const canDrag = config.sortable && ssmDevices.some((device) => device.orderKey);
   const dragEndHandler = canDrag ? handleDragEnd : undefined;
 
-  // No device to show: the hint alone, with no search box, and a spinner under it until the list has been read.
+  // No device to show, and no search box: a spinner until the list has been read, then the hint alone.
   if (!gManageDevice.companyDevices.length) {
     return (
       <SesameFloatingAdd ref={floatingAddRef} isMobile={!gStripe.isFromApp} popupComponent={addDeviceComp}>

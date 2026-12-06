@@ -9,10 +9,11 @@ export function DeferredLoading() {
   );
 }
 
-// A whole page that is not ready yet (logging in, reading the account): the spinner alone, in the middle.
+// A whole page with nothing to show yet (logging in, reading the account, reading a tab's list): the spinner alone, in
+// the middle of the screen wherever it is rendered from, so one stage handing over to the next does not move it.
 export function PageLoading() {
   return (
-    <Box sx={{ height: '100dvh', display: 'grid', placeItems: 'center' }}>
+    <Box sx={{ position: 'fixed', inset: 0, display: 'grid', placeItems: 'center', pointerEvents: 'none' }}>
       <CircularProgress size={24} />
     </Box>
   );

@@ -1,11 +1,10 @@
-import { Box, CircularProgress } from '@mui/material';
+import { Box } from '@mui/material';
+import { PageLoading } from './deferredComponent';
 
 const emptySx = {
   display: 'flex',
-  flexDirection: 'column',
   alignItems: 'center',
   justifyContent: 'center',
-  gap: '20px',
   minHeight: '60vh',
   px: '20px',
   color: 'text.disabled',
@@ -15,13 +14,8 @@ const emptySx = {
 };
 
 // What a tab (devices, vision, contacts) shows in place of its list when there is nothing to list: no search box, only
-// its own mark (a hint or an icon), centred and grey. While the list is still being read a spinner turns under the
-// mark; its place is kept, so the mark does not move when it stops.
+// the page spinner while the list is still being read, then the tab's own mark (a hint or an icon), centred and grey.
+// The mark says "there is none", so it waits until that is known.
 export default function ListEmpty({ loading = false, children }) {
-  return (
-    <Box sx={emptySx}>
-      {children}
-      <Box sx={{ height: 24 }}>{loading && <CircularProgress size={24} />}</Box>
-    </Box>
-  );
+  return loading ? <PageLoading /> : <Box sx={emptySx}>{children}</Box>;
 }

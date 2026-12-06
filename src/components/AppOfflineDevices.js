@@ -81,7 +81,7 @@ export default function AppOfflineDevices({ retry, connecting }) {
         {devices?.length ? (
           <SesameDeviceList devices={visibleDevices} callSearch={setQuery} localOnly />
         ) : (
-          // No local key to show: the hint alone, with a spinner while the cloud list can still arrive.
+          // No local key to show: a spinner while the cloud list can still arrive, the hint when it cannot.
           <DevicesEmpty loading={navigator.onLine} />
         )}
       </Box>

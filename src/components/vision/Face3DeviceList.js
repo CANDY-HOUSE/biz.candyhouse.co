@@ -328,7 +328,7 @@ export default function Face3DeviceList() {
     </Box>
   );
 
-  /* 未添加 Face3 设备时（加载中 / 空 / 首次加载失败，凡是没有设备可展示）只显示猫头鹰，
+  /* 没有 Face3 设备可展示时：设备列表还在读取就转圈，读完（空 / 首次加载失败）只显示猫头鹰，
      添加设备统一使用设备页同款的悬浮 "+"。 */
   if (face3Devices.length === 0) {
     return (
