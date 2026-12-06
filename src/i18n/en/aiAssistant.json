@@ -15,8 +15,6 @@
       "back": "Back",
       "loading": "Loading",
       "loadFailed": "Could not load.",
-      "channelsEmpty": "No conversations yet.",
-      "historyEmpty": "No messages in this conversation.",
       "readOnly": "View only. Continue in the original app.",
       "platforms": {
         "BIZ": "This site"

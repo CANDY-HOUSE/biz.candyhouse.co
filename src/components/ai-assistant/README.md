@@ -35,7 +35,7 @@ import AiAssistant from '@/components/ai-assistant';
 
 - 对话：`open`、`title`、`newChat`、`close`、`placeholder`、`send`、`thinking`、`intro`、`examples: string[]`（还没有对话时列出的示例句，点一句填进输入框，不自动发送）、`alsoOn`（接在 `intro` 后面的半句，如「{LINE}・{X} の DM でも…」：花括号里的渠道换成 `links` 里对应的带标志链接，名称取自 `platforms`）。
 - 错误：`errors: { TIMEOUT, SEND_FAILED, TEXT_TOO_LONG, UNAUTHORIZED, INVALID_REQUEST, INTERNAL_ERROR }`，未知错误码按 `INTERNAL_ERROR` 显示。
-- 对话记录（提供 `request` 时用到）：`history`（入口与列表标题）、`back`、`loading`、`loadFailed`、`retry`、`channelsEmpty`、`historyEmpty`、`readOnly`（详情底部的说明）、`all`（列表底部「全部」的名称与标题）、`earlier`（没有时间的旧消息上方的分隔）、`platforms: { [platform]: 名称 }`、`media: { image, video, play, download }`（`play` 是视频块的无障碍名称，`download` 是视频放不了时的下载链接文字）、`messageCount(count) => string`、`formatTime(isoString) => string`（列表里的更新时间）、`formatDate(isoString) => string`（消息之间的日期分隔）。
+- 对话记录（提供 `request` 时用到）：`history`（入口与列表标题）、`back`、`loading`、`loadFailed`、`retry`、`empty`（列表或对话里什么都没有时的一句）、`readOnly`（详情底部的说明）、`all`（列表底部「全部」的名称与标题）、`earlier`（没有时间的旧消息上方的分隔）、`platforms: { [platform]: 名称 }`、`media: { image, video, play, download }`（`play` 是视频块的无障碍名称，`download` 是视频放不了时的下载链接文字）、`messageCount(count) => string`、`formatTime(isoString) => string`（列表里的更新时间）、`formatDate(isoString) => string`（消息之间的日期分隔）。
 
 只要状态和收发逻辑、自己画界面时，用 `useAiAssistant({ transport, timeoutMs, maxLength, onReply })`，返回 `{ messages, pending, send, reset, maxLength }`。
 

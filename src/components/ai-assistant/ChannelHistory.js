@@ -29,7 +29,7 @@ function useLoad(load) {
 }
 
 /** 加载中 / 出错（带重试）/ 空，居中显示在列表区域里 */
-function Status({ state, empty, labels, onRetry }) {
+function Status({ state, labels, onRetry }) {
   if (state.status === 'loading') {
     return (
       <Box sx={{ m: 'auto', display: 'flex' }}>
@@ -41,7 +41,7 @@ function Status({ state, empty, labels, onRetry }) {
   return (
     <Box sx={{ m: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px', py: '12px' }}>
       <Typography sx={{ maxWidth: 300, fontSize: 15, lineHeight: 1.45, color: 'text.secondary', textAlign: 'center' }}>
-        {failed ? labels.loadFailed : empty}
+        {failed ? labels.loadFailed : labels.empty}
       </Typography>
       {failed && (
         <ButtonBase
@@ -146,7 +146,7 @@ export function ChannelList({ request, labels, onOpen }) {
   return (
     <Box sx={{ ...scrollSx, gap: '24px' }}>
       {channels.length === 0 ? (
-        <Status state={state} empty={labels.channelsEmpty} labels={labels} onRetry={retry} />
+        <Status state={state} labels={labels} onRetry={retry} />
       ) : (
         <>
           <Box sx={groupSx}>
@@ -366,7 +366,7 @@ export function ChannelDetail({ request, channel, labels }) {
         }}
       >
         {state.messages.length === 0 ? (
-          <Status state={state} empty={labels.historyEmpty} labels={labels} onRetry={() => setAttempt((n) => n + 1)} />
+          <Status state={state} labels={labels} onRetry={() => setAttempt((n) => n + 1)} />
         ) : (
           <>
             {state.more === 'loading' && (

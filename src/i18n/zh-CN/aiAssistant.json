@@ -15,8 +15,6 @@
       "back": "返回",
       "loading": "加载中",
       "loadFailed": "加载失败。",
-      "channelsEmpty": "还没有对话记录。",
-      "historyEmpty": "这段对话还没有消息。",
       "readOnly": "仅供查看，如需继续请回到原应用。",
       "platforms": {
         "BIZ": "本网站"
