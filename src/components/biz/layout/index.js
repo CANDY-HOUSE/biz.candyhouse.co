@@ -2,7 +2,7 @@ import deferredComponent from '@/components/deferredComponent';
 import { NameSheet, Sheet } from '@/components/Sheet';
 import { appTabBarHeight, appTabPaths } from '@/services/appNavigation';
 import { isAppHome } from '@/services/deviceService';
-import { ios, pcCardPaths, hairline, pullDownMenuSx } from '@/theme/appHomeStyle';
+import { ios, pcCardPaths, pullDownMenuSx } from '@/theme/appHomeStyle';
 import siteIcon from '@assets/site-icon.png';
 import { URLs } from '@constants/URLs';
 import { GlobalStateContext } from '@context/GlobalContextProvider.js';
@@ -383,7 +383,6 @@ const Layout = () => {
                 display: 'flex',
                 flexDirection: 'column',
                 bgcolor: ios.sidebar,
-                borderRight: hairline,
               }}
             >
               <SidebarContent onCollapse={() => collapseNav(true)} />
