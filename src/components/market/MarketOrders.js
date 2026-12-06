@@ -62,7 +62,7 @@ export default function MarketOrders() {
       <Box sx={{ px: gMediaType.isMobile ? 2 : 4, pt: 1 }}>
         {!orders && (
           <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
-            {failed ? <Button onClick={load}>{t('market.retry')}</Button> : <CircularProgress size={24} />}
+            {failed ? <Button onClick={load}>{t('market.retry')}</Button> : <CircularProgress />}
           </Box>
         )}
         {orders && (

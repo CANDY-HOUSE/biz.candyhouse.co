@@ -124,7 +124,7 @@ export default function Face3AnimShelf({ market }) {
         ))}
       </Box>
       <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 56 }}>
-        {loading && <CircularProgress size={24} />}
+        {loading && <CircularProgress />}
         {!loading && failed && (
           <Button onClick={() => load(typeof nextCursor === 'string' ? nextCursor : undefined)}>
             {t('face3.unlockClip.loadFailed')}

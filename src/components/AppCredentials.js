@@ -372,7 +372,7 @@ export function Credentials({ deviceUUID: id, kind, deviceModel, onBack, embedde
               syncing ||
               (!isAppHome && cloudItems === null && !error) ||
               (isAppHome && native?.bleConnected && data?.loading !== false && !error && !data?.loadFailed)) && (
-              <CircularProgress size={20} sx={{ color: '#28aeb1' }} />
+              <CircularProgress size={20} />
             )}
             <IconButton
               {...longPress}

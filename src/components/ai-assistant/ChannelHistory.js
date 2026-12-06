@@ -33,7 +33,7 @@ function Status({ state, labels, onRetry }) {
   if (state.status === 'loading') {
     return (
       <Box sx={{ m: 'auto', display: 'flex' }}>
-        <CircularProgress size={24} aria-label={labels.loading} />
+        <CircularProgress aria-label={labels.loading} />
       </Box>
     );
   }

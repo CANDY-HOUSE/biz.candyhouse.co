@@ -125,7 +125,7 @@ export default function PurchaseDialog({ item, name, createOrder, confirmOrder, 
       </Box>
       {!order && (
         <Box sx={{ display: 'flex', justifyContent: 'center', py: 3 }}>
-          <CircularProgress size={24} />
+          <CircularProgress />
         </Box>
       )}
       {order && !charged && (

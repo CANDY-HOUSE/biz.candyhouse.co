@@ -90,6 +90,9 @@ const createAppTheme = (palette) =>
     },
     components: {
       MuiCircularProgress: {
+        // One size and one colour for every spinner; a call states its own only where its place needs another (inside
+        // a button or a row, over video).
+        defaultProps: { size: 24 },
         styleOverrides: {
           root: ({ theme }) => ({ color: theme.palette.primary.main }),
         },

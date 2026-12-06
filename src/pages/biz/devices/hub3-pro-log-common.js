@@ -90,7 +90,7 @@ export const LogFooter = ({ loading, lastKey, onLoadMore }) => {
   const { t } = useTranslation();
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', pb: 3 }}>
-      {loading && <CircularProgress size={24} />}
+      {loading && <CircularProgress />}
       {!loading && lastKey && (
         <Button variant="text" onClick={onLoadMore}>
           {t('hub3ProLog.loadMore')}

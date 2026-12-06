@@ -343,7 +343,7 @@ export default function OtpPanel({ deviceUUID, sx }) {
               {t('bizui.common.retry')}
             </ButtonBase>
           ) : (
-            <CircularProgress size={22} sx={{ mx: 'auto', color: ios.tint }} />
+            <CircularProgress size={22} sx={{ mx: 'auto' }} />
           )}
         </Box>
         {/* 过去的号码：点开在卡片里往下展开 */}

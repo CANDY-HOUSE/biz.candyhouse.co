@@ -199,7 +199,7 @@ const MobileDeviceHistory = ({
             pointerEvents: 'none',
           }}
         >
-          <CircularProgress size={24} />
+          <CircularProgress />
         </Box>
       )}
       <Box

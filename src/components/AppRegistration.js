@@ -212,7 +212,7 @@ export default function AppRegistration() {
                     {device.registered ? t('appHome.resetToRegister') : bleStateLabel(device.bleState)}
                   </Typography>
                 </Stack>
-                {busy === device.deviceUUID && <CircularProgress size={24} />}
+                {busy === device.deviceUUID && <CircularProgress />}
               </ListItemButton>
               <Divider />
             </Box>

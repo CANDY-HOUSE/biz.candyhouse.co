@@ -21,7 +21,7 @@ export default function WifiNetworkStatus({
     <Box key={IconComponent.name} sx={{ display: 'flex', alignItems: 'center', ...customSx }}>
       <Box sx={{ width: 25, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         {isLoading ? (
-          <CircularProgress size={14} sx={{ color: 'primary.main' }} />
+          <CircularProgress size={14} />
         ) : !!step1 ? (
           <></>
         ) : (

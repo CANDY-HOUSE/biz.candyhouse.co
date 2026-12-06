@@ -329,7 +329,7 @@ export default function Face3EventRecordings({ device, listRecordings, selectedR
           )}
           {/* 最左边：正在取更早的一页时转圈；否则是一个看不见的哨兵，滚到它就取 */}
           <Box ref={moreRef} sx={{ flexShrink: 0, width: loading ? 48 : 1, display: 'flex', alignItems: 'center' }}>
-            {loading && <CircularProgress size={24} aria-label={t('face3.recordings.loading')} />}
+            {loading && <CircularProgress aria-label={t('face3.recordings.loading')} />}
           </Box>
         </Box>
       </Box>

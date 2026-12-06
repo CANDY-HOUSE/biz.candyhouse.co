@@ -4,7 +4,7 @@ import { Box, CircularProgress } from '@mui/material';
 export function DeferredLoading() {
   return (
     <Box sx={{ display: 'flex', justifyContent: 'center', p: 3 }}>
-      <CircularProgress size={24} />
+      <CircularProgress />
     </Box>
   );
 }
@@ -14,7 +14,7 @@ export function DeferredLoading() {
 export function PageLoading() {
   return (
     <Box sx={{ position: 'fixed', inset: 0, display: 'grid', placeItems: 'center', pointerEvents: 'none' }}>
-      <CircularProgress size={24} />
+      <CircularProgress />
     </Box>
   );
 }

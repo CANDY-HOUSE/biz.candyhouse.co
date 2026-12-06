@@ -94,7 +94,7 @@ const ScheduleList = () => {
               </Box>
               <Tooltip title={t('bizui.schedule.cancel')}>
                 {item.isCancelling ? (
-                  <CircularProgress size={18} aria-label="Loading" sx={{ m: '7px' }} />
+                  <CircularProgress size={18} sx={{ m: '7px' }} />
                 ) : (
                   <IconButton
                     size="small"
