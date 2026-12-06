@@ -171,6 +171,7 @@ const DeviceShare = () => {
               filterType: 'textField',
               elevation: 0,
               textLabels: {
+                body: { toolTip: t('bizui.table.sort') },
                 pagination: {
                   next: t('contacts.nextPage'),
                   previous: t('contacts.previousPage'),

@@ -466,7 +466,7 @@ const RemoteLearn = () => {
                     <Box
                       component="img"
                       src={irMatchImage}
-                      alt="IR Auto Match Introduction"
+                      alt=""
                       sx={{
                         width: '100%',
                         height: 150,

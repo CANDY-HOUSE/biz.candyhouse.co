@@ -38,7 +38,6 @@ function CmChooseRadio({
         {legend}
       </Typography>
       <RadioGroup
-        aria-label="options"
         name="options"
         sx={{ marginTop: '8px' }}
         value={selectedValue}

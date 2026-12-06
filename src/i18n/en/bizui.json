@@ -7,6 +7,8 @@
       "save": "Save",
       "edit": "Edit",
       "close": "Close",
+      "menu": "Menu",
+      "help": "Help",
       "retry": "Retry",
       "notSet": "Not set",
       "user": "User",
@@ -20,6 +22,7 @@
     },
     "table": {
       "rowsPerPage": "Rows per page",
+      "sort": "Sort",
       "nextPage": "Next page",
       "previousPage": "Previous page",
       "linkOtherDevices": "Link with other access readers",

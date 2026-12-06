@@ -184,7 +184,7 @@ const Me = () => {
           <Box
             component="img"
             src={dataURL}
-            alt="QR Code"
+            alt={t('deviceMember.qr')}
             onClick={() => setQrDialogOpen(true)}
             sx={{
               mt: '24px',
@@ -384,7 +384,7 @@ const Me = () => {
           <Box sx={{ ...content }}>
             <img
               src={dataURL}
-              alt="QR Code"
+              alt={t('deviceMember.qr')}
               onClick={() => setQrDialogOpen(true)}
               style={{
                 marginTop: '6px',

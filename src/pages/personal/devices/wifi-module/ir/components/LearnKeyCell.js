@@ -99,7 +99,7 @@ const LearnKeyCell = ({ learning, onClick, showGuide = true }) => {
         {showGuide && (
           <IconButton
             size="small"
-            aria-label="learn guide"
+            aria-label={t('bizui.common.help')}
             onClick={(e) => {
               e.stopPropagation();
               setGuideOpen(true);

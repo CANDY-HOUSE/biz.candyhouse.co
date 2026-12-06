@@ -55,7 +55,7 @@ const KeyHints = ({ show }) => {
         <Typography sx={{ flex: 1, fontSize: '13px', lineHeight: 1.4, color: 'text.secondary', py: 0.75 }}>
           {t('pages.ir.remote.hintKeyEdit')}
         </Typography>
-        <IconButton size="small" aria-label="close" onClick={hide} sx={{ color: 'text.disabled' }}>
+        <IconButton size="small" aria-label={t('bizui.common.close')} onClick={hide} sx={{ color: 'text.disabled' }}>
           <CloseRoundedIcon sx={{ fontSize: 18 }} />
         </IconButton>
       </Box>

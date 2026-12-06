@@ -7,6 +7,8 @@
       "save": "保存",
       "edit": "編集",
       "close": "閉じる",
+      "menu": "メニュー",
+      "help": "ヘルプ",
       "retry": "再試行",
       "notSet": "未設定",
       "user": "ユーザー",
@@ -20,6 +22,7 @@
     },
     "table": {
       "rowsPerPage": "表示数",
+      "sort": "並べ替え",
       "nextPage": "次のページ",
       "previousPage": "前のページ",
       "linkOtherDevices": "他の認証機器と連携",

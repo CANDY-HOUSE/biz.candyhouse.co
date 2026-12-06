@@ -111,13 +111,13 @@ const Layout = () => {
             }}
           >
             <Box sx={{ display: 'flex', alignItems: 'center', overflow: 'hidden' }}>
-              <img src={siteIcon} width={30} height={30} alt="icon" />
+              <img src={siteIcon} width={30} height={30} alt="" />
             </Box>
           </ListItem>
           {onCollapse && (
             <IconButton
               onClick={onCollapse}
-              aria-label="collapse"
+              aria-label={t('bizui.common.close')}
               sx={{
                 position: 'absolute',
                 right: '12px',
@@ -134,7 +134,7 @@ const Layout = () => {
         <Navigator location={location} onClick={onItemClick} />
       </>
     );
-  }, [location.pathname, iconHeight]);
+  }, [location.pathname, iconHeight, t]);
 
   return (
     <PrivateRoute>
@@ -170,12 +170,22 @@ const Layout = () => {
             >
               <Box sx={{ display: 'inline-flex' }}>
                 {isMobile && (
-                  <IconButton edge="start" color="inherit" aria-label="menu" onClick={toggleDrawer(true)}>
+                  <IconButton
+                    edge="start"
+                    color="inherit"
+                    aria-label={t('bizui.common.menu')}
+                    onClick={toggleDrawer(true)}
+                  >
                     <MenuIcon />
                   </IconButton>
                 )}
                 {!isMobile && navCollapsed && (
-                  <IconButton edge="start" color="inherit" aria-label="expand" onClick={() => collapseNav(false)}>
+                  <IconButton
+                    edge="start"
+                    color="inherit"
+                    aria-label={t('bizui.common.menu')}
+                    onClick={() => collapseNav(false)}
+                  >
                     <MenuIcon />
                   </IconButton>
                 )}

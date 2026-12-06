@@ -276,18 +276,12 @@ const MobileBatteryTrendChart = ({
           boxSizing: 'border-box',
         }}
       >
-        <ToggleButtonGroup
-          value={yAxisUnit}
-          exclusive
-          onChange={handleUnitChange}
-          sx={segmentedSx}
-          aria-label="y-axis unit"
-        >
-          <ToggleButton value="V" aria-label="voltage" disableRipple>
+        <ToggleButtonGroup value={yAxisUnit} exclusive onChange={handleUnitChange} sx={segmentedSx}>
+          <ToggleButton value="V" disableRipple>
             {t('pages.sesameAccessControlDevice.index.VoltageValue')}
           </ToggleButton>
 
-          <ToggleButton value="%" aria-label="percentage" disableRipple>
+          <ToggleButton value="%" disableRipple>
             {t('pages.sesameAccessControlDevice.index.Percentage')}
           </ToggleButton>
         </ToggleButtonGroup>

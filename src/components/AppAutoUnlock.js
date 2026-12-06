@@ -234,7 +234,7 @@ export default function AppAutoUnlock() {
       >
         <Box ref={container} sx={{ position: 'absolute', inset: 0, zIndex: 0 }} />
         <IconButton
-          aria-label="my location"
+          aria-label={t('lockExtras.myLocation')}
           onClick={() => locate({ recenter: true, ask: true }).catch(error)}
           sx={{
             position: 'absolute',

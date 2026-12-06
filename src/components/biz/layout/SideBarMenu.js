@@ -37,7 +37,7 @@ const SideBarMenu = ({ location }) => {
             mr: '8px',
           }}
         >
-          <img src={siteIcon} width={30} height={30} alt="icon" />
+          <img src={siteIcon} width={30} height={30} alt="" />
         </Box>
       </Box>
     </>

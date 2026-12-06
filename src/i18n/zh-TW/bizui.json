@@ -7,6 +7,8 @@
       "save": "儲存",
       "edit": "編輯",
       "close": "關閉",
+      "menu": "選單",
+      "help": "說明",
       "retry": "重試",
       "notSet": "未設定",
       "user": "使用者",
@@ -20,6 +22,7 @@
     },
     "table": {
       "rowsPerPage": "每頁顯示",
+      "sort": "排序",
       "nextPage": "下一頁",
       "previousPage": "上一頁",
       "linkOtherDevices": "與其他認證裝置連結",

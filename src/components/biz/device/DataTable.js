@@ -500,6 +500,7 @@ export default function DataTable({
                   ) : (
                     t(searching ? 'bizui.table.noMatch' : 'bizui.table.empty')
                   ),
+                  toolTip: t('bizui.table.sort'),
                 },
                 pagination: {
                   next: t('bizui.table.nextPage'),

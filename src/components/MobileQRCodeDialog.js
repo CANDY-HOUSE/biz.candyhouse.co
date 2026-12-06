@@ -56,7 +56,7 @@ const MobileQRCodeDialog = ({
         <Box
           component="img"
           src={qrCodeUrl || undefined}
-          alt="QR Code"
+          alt={t('deviceMember.qr')}
           draggable={false}
           sx={{
             display: 'block',
