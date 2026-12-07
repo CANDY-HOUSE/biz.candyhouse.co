@@ -80,7 +80,7 @@ export default function Face3AnimShelf({ market }) {
   const tagOf = (item) => {
     if (item.welcomeVid === defaultVid) return t('face3.unlockClip.defaultTag');
     if (item.mine) return t('market.works.mine');
-    return t(item.official ? 'market.filter.official' : 'market.filter.community');
+    return item.official ? t('market.filter.official') : item.author || t('market.filter.community');
   };
   const shown = sortByName(
     (items || []).filter((item) => charge === 'all' || charge === (item.priceJpy > 0 ? 'paid' : 'free')),

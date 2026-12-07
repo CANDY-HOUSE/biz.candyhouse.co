@@ -151,7 +151,9 @@
       "official": "Official sales",
       "fee": "Community fees",
       "total": "Total",
-      "note": "Covers purchases in Extensions only, not Biz subscriptions. Refunded payments are excluded. Official sales are before Stripe processing fees."
+      "note": "Covers purchases in Extensions only, not Biz subscriptions. Refunded payments are excluded. Official sales are before Stripe processing fees. Months follow Japan time.",
+      "monthly": "By month",
+      "soldFor": "Sold for {{price}}"
     }
   }
 }

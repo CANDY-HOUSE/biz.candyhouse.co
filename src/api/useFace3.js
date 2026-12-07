@@ -77,7 +77,7 @@ const useFace3 = () => {
    * preview / poster 是 1 小时有效的地址；保存后，门铃下次开机联网时自己同步（选默认就回到内置，选别的就下载替换）。
    * 收费的视频（在扩展市场里买，见 useMarket）没买的账号在 List 里没有。op:welcomeVidShop 是扩展市场的货架：
    * 不分设备，整个片库都给，每项多带 priceJpy（0 = 免费）和 owned（免费或已买）；带 source:'community' 时列用户上架的作品
-   * （新上架的在前，每项另带 mine）；每项的 official 标出官方动画。op:welcomeVidItems 按 id 取几项（购买记录页）。
+   * （新上架的在前，每项另带 mine）；每项的 official 标出官方动画，author 是用户作品作者的账号名。op:welcomeVidItems 按 id 取几项（购买记录页）。
    *
    * 用户自己做的动画（作品）：op:welcomeVidWorkCreate 登记并拿上传地址（S3 表单上传，≤10MB）→ 传完 op:welcomeVidWorkSubmit
    * 开始转码和 AI 审核 → op:welcomeVidWorkList 看结果。每件 { workId, status, failCode, review, name, desc, seconds,
