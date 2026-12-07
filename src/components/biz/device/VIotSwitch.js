@@ -8,10 +8,11 @@ import { gConfig } from '@/constants/gConfig';
 import { keyframes } from '@mui/system';
 import LockRoundedIcon from '@mui/icons-material/LockRounded';
 import LockOpenRoundedIcon from '@mui/icons-material/LockOpenRounded';
+import MeetingRoomRoundedIcon from '@mui/icons-material/MeetingRoomRounded';
+import DoorFrontRoundedIcon from '@mui/icons-material/DoorFrontRounded';
 import PlayArrowRoundedIcon from '@mui/icons-material/PlayArrowRounded';
 import { ios } from '@/theme/appHomeStyle';
 import { useOperationFailed } from '@/hooks/useFailureToast';
-import { useTranslation } from 'react-i18next';
 
 const tintedTones = {
   locked: { bg: ios.redFill, fg: ios.red },
@@ -35,6 +36,8 @@ const TintedIcon = ({ size, tone, Icon }) => (
     {Icon ? <Icon sx={{ fontSize: Math.round(size * 0.46) }} /> : null}
   </Box>
 );
+// An open sensor reads like a lock: closed in the locked colour, open in the unlocked one, grey while unknown.
+const openSensorTones = { Closed: 'locked', Open: 'unlocked' };
 const os2LockModels = [gConfig.sesameDeviceModel.sesame_2, gConfig.sesameDeviceModel.sesame_4];
 const lockTone = (checked) => (checked === undefined ? 'unknown' : checked ? 'unlocked' : 'locked');
 
@@ -64,7 +67,6 @@ const VIotSwitch = ({
   disabled = false,
 }) => {
   const operationFailed = useOperationFailed();
-  const { t } = useTranslation();
   const inFlight = useRef(false);
   const lastCommandAt = useRef(-Infinity);
   const [shaking, setShaking] = useState(false);
@@ -149,22 +151,11 @@ const VIotSwitch = ({
     if (gUtils.isOPSModel(model)) {
       return (
         <IconButton>
-          <Box
-            sx={{
-              minWidth: size,
-              height: size,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: ios.secondaryLabel,
-              fontSize: 15,
-              fontWeight: 600,
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {/* The server's value (Open / Closed) is data: translated only here; one it has not sent before shows as is. */}
-            {defaultState && t(`peripheral.openSensorState.${defaultState}`, { defaultValue: defaultState })}
-          </Box>
+          <TintedIcon
+            size={size}
+            tone={openSensorTones[defaultState] || 'unknown'}
+            Icon={defaultState === 'Open' ? MeetingRoomRoundedIcon : DoorFrontRoundedIcon}
+          />
         </IconButton>
       );
     }
