@@ -1,6 +1,7 @@
 import { useContext, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Box, ButtonBase, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
+import InsightsRoundedIcon from '@mui/icons-material/InsightsRounded';
 import PaymentsRoundedIcon from '@mui/icons-material/PaymentsRounded';
 import ReceiptLongRoundedIcon from '@mui/icons-material/ReceiptLongRounded';
 import VideoLibraryRoundedIcon from '@mui/icons-material/VideoLibraryRounded';
@@ -19,11 +20,12 @@ const TYPES = [
   { key: 'faceAlgo', Shelf: null },
 ];
 
-/* 标题下面一排「我的」几页 */
+/* 标题下面一排「我的」几页；csOnly 的只有运营账号看得到 */
 const MINE_PAGES = [
   { key: 'works', path: PATHS.marketWorks, Icon: VideoLibraryRoundedIcon },
   { key: 'orders', path: PATHS.marketOrders, Icon: ReceiptLongRoundedIcon },
   { key: 'earnings', path: PATHS.marketEarnings, Icon: PaymentsRoundedIcon },
+  { key: 'revenue', path: PATHS.marketRevenue, Icon: InsightsRoundedIcon, csOnly: true },
 ];
 
 const mineCardSx = {
@@ -73,17 +75,18 @@ const segmentedSx = {
 export default function Market() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { gMediaType } = useContext(GlobalStateContext);
+  const { gMediaType, gStripe } = useContext(GlobalStateContext);
   const market = useMarket();
   const [type, setType] = useState(TYPES[0].key);
   const { Shelf } = TYPES.find((entry) => entry.key === type);
+  const minePages = MINE_PAGES.filter((page) => !page.csOnly || gStripe.customerInfo?.isCS);
 
   return (
     <Box sx={{ minHeight: '100%', bgcolor: ios.background, pb: 4 }}>
       <PageHeader onBack={() => navigate(-1)} title={t('market.title')} sx={{ bgcolor: ios.background }} />
       <Box sx={{ px: gMediaType.isMobile ? 2 : 4, pt: 1 }}>
         <Box sx={mineCardSx}>
-          {MINE_PAGES.map(({ key, path, Icon }) => (
+          {minePages.map(({ key, path, Icon }) => (
             <ButtonBase key={key} onClick={() => navigate(path)} sx={mineTileSx}>
               <Icon sx={{ fontSize: 24, color: ios.tint }} />
               <Typography noWrap sx={{ maxWidth: '100%', px: '4px', fontSize: 13, color: ios.label }}>

@@ -32,6 +32,7 @@ export const PATHS = {
   marketOrders: '/me/market/orders',
   marketWorks: '/me/market/works',
   marketEarnings: '/me/market/earnings',
+  marketRevenue: '/me/market/revenue',
   vision: '/vision',
   bizHome: '/biz',
   settings: '/biz/settings',
@@ -129,6 +130,7 @@ export const ROUTES = [
   { path: P.marketOrders, access: 'always', nativeTheme: true, appHeader: true, guestGate: true, grouped: true },
   { path: P.marketWorks, access: 'always', nativeTheme: true, appHeader: true, guestGate: true, grouped: true },
   { path: P.marketEarnings, access: 'always', nativeTheme: true, appHeader: true, guestGate: true, grouped: true },
+  { path: P.marketRevenue, access: 'always', nativeTheme: true, appHeader: true, guestGate: true, grouped: true },
   { path: P.vision, access: 'always', nativeTheme: true, pcCard: true },
 
   { path: P.members.list, access: 'members', pcCard: true },

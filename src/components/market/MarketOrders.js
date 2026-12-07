@@ -108,6 +108,8 @@ export default function MarketOrders() {
                     </Typography>
                     <Typography noWrap sx={{ fontSize: 13, color: ios.secondaryLabel }}>
                       {dateOf(order.paidAt)}
+                      {' · '}
+                      {t(order.official ? 'market.filter.official' : 'market.filter.community')}
                     </Typography>
                   </Box>
                   <Box sx={{ flexShrink: 0, textAlign: 'right' }}>

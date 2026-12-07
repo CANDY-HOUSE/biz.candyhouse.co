@@ -99,7 +99,7 @@ export default function PurchaseDialog({ item, name, createOrder, confirmOrder, 
 
   const rows = [
     [t('market.purchase.item'), name],
-    [t('market.purchase.seller'), order?.stripeAccount ? t('market.purchase.creator') : SELLER],
+    [t('market.purchase.seller'), order?.stripeAccount ? order.seller || t('market.purchase.creator') : SELLER],
     [t('market.purchase.amount'), formatYen(order?.amountJpy ?? item.priceJpy)],
   ];
 

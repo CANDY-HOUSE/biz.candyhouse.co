@@ -79,7 +79,8 @@ export default function Face3AnimShelf({ market }) {
     item.priceJpy ? (item.owned && !item.mine ? t('market.purchased') : formatYen(item.priceJpy)) : t('market.free');
   const tagOf = (item) => {
     if (item.welcomeVid === defaultVid) return t('face3.unlockClip.defaultTag');
-    return item.mine ? t('market.works.mine') : null;
+    if (item.mine) return t('market.works.mine');
+    return t(item.official ? 'market.filter.official' : 'market.filter.community');
   };
   const shown = sortByName(
     (items || []).filter((item) => charge === 'all' || charge === (item.priceJpy > 0 ? 'paid' : 'free')),

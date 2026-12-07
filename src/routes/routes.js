@@ -63,6 +63,7 @@ const Market = deferredComponent(() => import('@/components/market/Market'));
 const MarketOrders = deferredComponent(() => import('@/components/market/MarketOrders'));
 const MarketWorks = deferredComponent(() => import('@/components/market/MarketWorks'));
 const MarketEarnings = deferredComponent(() => import('@/components/market/MarketEarnings'));
+const MarketRevenue = deferredComponent(() => import('@/components/market/MarketRevenue'));
 
 const DoorList = () => <Devices category="doors" />;
 // A company space opens on its own home page; a bare / with a device query still shows that device.
@@ -90,6 +91,7 @@ const components = {
   [P.marketOrders]: MarketOrders,
   [P.marketWorks]: MarketWorks,
   [P.marketEarnings]: MarketEarnings,
+  [P.marketRevenue]: MarketRevenue,
   [P.vision]: Vision,
   [P.members.list]: MemberList,
   [P.members.item]: EmployeeItem,

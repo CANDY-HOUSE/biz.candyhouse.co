@@ -191,6 +191,8 @@ export default function MarketEarnings() {
                 </Box>
               ))}
             </Box>
+            <Typography sx={{ ...groupLabelSx, mt: '6px' }}>{t('market.earnings.netNote')}</Typography>
+            <Typography sx={{ ...groupLabelSx, mt: '6px' }}>{t('market.earnings.payoutNote')}</Typography>
 
             <Typography sx={{ ...groupLabelSx, mt: 3, mb: '6px' }}>{t('market.earnings.sales')}</Typography>
             <Box sx={groupCardSx}>

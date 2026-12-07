@@ -57,7 +57,8 @@
     "mine": {
       "works": "我的作品",
       "orders": "購買紀錄",
-      "earnings": "收益"
+      "earnings": "收益",
+      "revenue": "平台營收"
     },
     "orders": {
       "loadFailed": "購買紀錄載入失敗"
@@ -134,14 +135,23 @@
       "kycNote": "開通時需要在 Stripe 的頁面填寫本人身分資訊，並綁定收款的銀行帳戶。這是支付法規對收款方的要求，無法省略；資料直接提交給 Stripe，由 Stripe 審核與保管。",
       "loginNote": "第一步要填電子郵件並輸入驗證碼，這只是在 Stripe 建立登入方式，不需要事先註冊 Stripe 帳號，填自己常用的電子郵件即可。之後憑它回來接著填，開通後也用它查看入帳紀錄。",
       "gross": "銷售額",
-      "fee": "手續費",
-      "net": "淨收入",
+      "fee": "平台手續費",
+      "net": "扣除平台手續費後",
+      "netNote": "Stripe 還會從每筆款裡扣除支付處理費，實際入帳比上面的金額略少，以 Stripe 的紀錄為準。",
+      "payoutNote": "提領不經過本平台：Stripe 會依它的週期把餘額自動匯入你開通時綁定的銀行帳戶。入帳和提領紀錄請用開通時填寫的電子郵件登入 Stripe 查看。",
       "sales": "賣出紀錄",
       "feeOf": "手續費 {{fee}}",
       "refund": "退款",
       "refundNote": "把這筆款全額退給買家，對方將不能再使用這件作品。",
       "refundDone": "已退款",
       "refundFailed": "退款失敗"
+    },
+    "revenue": {
+      "loadFailed": "營收載入失敗",
+      "official": "官方銷售額",
+      "fee": "社群抽成",
+      "total": "合計",
+      "note": "只統計擴充功能裡的交易，不含 Biz 訂閱。已退款的不計；官方銷售額未扣除 Stripe 的支付處理費。"
     }
   }
 }

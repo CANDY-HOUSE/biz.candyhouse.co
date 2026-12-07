@@ -57,7 +57,8 @@
     "mine": {
       "works": "My creations",
       "orders": "Purchases",
-      "earnings": "Earnings"
+      "earnings": "Earnings",
+      "revenue": "Revenue"
     },
     "orders": {
       "loadFailed": "Couldn't load purchases"
@@ -134,14 +135,23 @@
       "kycNote": "To set up, you enter your identity details and add a bank account for payouts on Stripe's page. Payment regulations require this of anyone receiving money, so it can't be skipped. Your details go straight to Stripe, which verifies and stores them.",
       "loginNote": "The first step asks for an email and a verification code. That only creates a sign-in for Stripe: you don't need a Stripe account beforehand, and any email you normally use works. Use it to pick up where you left off, and later to check your payouts.",
       "gross": "Sales",
-      "fee": "Fees",
-      "net": "Net",
+      "fee": "Platform fee",
+      "net": "After platform fee",
+      "netNote": "Stripe also deducts its own processing fee from each payment, so what you actually receive is slightly less than the amount above. Stripe has the exact figures.",
+      "payoutNote": "Payouts don't go through this platform: Stripe automatically sends your balance to the bank account you added during setup, on its own schedule. To see payments and payouts, sign in to Stripe with the email you used during setup.",
       "sales": "Sales history",
       "feeOf": "Fee {{fee}}",
       "refund": "Refund",
       "refundNote": "Refund this payment in full. The buyer will no longer be able to use the creation.",
       "refundDone": "Refunded",
       "refundFailed": "Refund failed"
+    },
+    "revenue": {
+      "loadFailed": "Couldn't load revenue",
+      "official": "Official sales",
+      "fee": "Community fees",
+      "total": "Total",
+      "note": "Covers purchases in Extensions only, not Biz subscriptions. Refunded payments are excluded. Official sales are before Stripe processing fees."
     }
   }
 }
