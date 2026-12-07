@@ -122,6 +122,7 @@
       "onboardFailed": "Couldn't open the setup page",
       "accountNote": "Payouts are handled by Stripe: buyers pay into your payout account directly, and the platform keeps a 20% fee.",
       "kycNote": "To set up, you enter your identity details and add a bank account for payouts on Stripe's page. Payment regulations require this of anyone receiving money, so it can't be skipped. Your details go straight to Stripe, which verifies and stores them.",
+      "loginNote": "The first step asks for an email and a verification code. That only creates a sign-in for Stripe: you don't need a Stripe account beforehand, and any email you normally use works. Use it to pick up where you left off, and later to check your payouts.",
       "gross": "Sales",
       "fee": "Fees",
       "net": "Net",

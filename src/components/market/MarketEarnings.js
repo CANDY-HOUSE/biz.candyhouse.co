@@ -173,7 +173,10 @@ export default function MarketEarnings() {
             </Box>
             <Typography sx={{ ...groupLabelSx, mt: '6px' }}>{t('market.earnings.accountNote')}</Typography>
             {state !== 'ready' && (
-              <Typography sx={{ ...groupLabelSx, mt: '6px' }}>{t('market.earnings.kycNote')}</Typography>
+              <>
+                <Typography sx={{ ...groupLabelSx, mt: '6px' }}>{t('market.earnings.kycNote')}</Typography>
+                <Typography sx={{ ...groupLabelSx, mt: '6px' }}>{t('market.earnings.loginNote')}</Typography>
+              </>
             )}
 
             <Box sx={{ ...groupCardSx, mt: 3 }}>
