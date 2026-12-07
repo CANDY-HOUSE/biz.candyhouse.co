@@ -13,9 +13,11 @@
     },
     "comingSoon": "Coming soon",
     "filter": {
+      "official": "Official",
+      "community": "Community",
+      "usable": "Available",
       "all": "All",
-      "owned": "Available",
-      "community": "Community"
+      "paid": "Paid"
     },
     "free": "Free",
     "purchased": "Purchased",
@@ -65,6 +67,7 @@
       "confirm": "Upload",
       "pick": "Choose a video or image",
       "note": "Up to {{size}}. Only the first 5 seconds are used, cropped to 4:3 landscape. It is converted and reviewed automatically, usually within a minute.",
+      "replaceNote": "Up to {{size}}. Only the first 5 seconds are used, cropped to 4:3 landscape. The name, price and existing buyers stay the same. Doorbells that already downloaded it won't update automatically.",
       "tooLarge": "The file must be {{size}} or smaller",
       "tooManyUploads": "You've reached today's upload limit. Try again tomorrow.",
       "failed": "Upload failed",
@@ -77,6 +80,7 @@
       "loadFailed": "Couldn't load your creations",
       "empty": "No creations yet. Tap + at the top right to upload a video or an image.",
       "listedAt": "Listed · {{price}}",
+      "listed": "Listed",
       "unlisted": "Not listed",
       "status": {
         "uploading": "Upload incomplete",
@@ -85,8 +89,14 @@
         "failed": "Failed"
       },
       "limits": "{{count}} of {{max}}. Up to {{size}} per file.",
+      "limitsOfficial": "{{count}} items. Up to {{size}} per file.",
       "shelf": "List in Extensions",
       "shelfNote": "Once listed, other users can find it under Community in Extensions. To charge for it, set up payouts in Earnings first. The platform fee is 20%.",
+      "shelfNoteOfficial": "Once listed, all users can find it under Official in Extensions. Revenue from paid items goes to the platform.",
+      "defaultNote": "This is the doorbell's built-in default animation. It can't be unlisted, priced, replaced or deleted.",
+      "replace": "Replace video",
+      "replacingNote": "Converting the new video. This usually takes less than a minute. The current one stays in use until it finishes.",
+      "replaceFailedNote": "The new video couldn't be processed, so the current one is unchanged. Try replacing it again.",
       "shelfFailed": "Couldn't update the listing",
       "processingNote": "Converting and reviewing. This usually takes less than a minute.",
       "uploadingNote": "The upload didn't finish. Delete it and upload again.",

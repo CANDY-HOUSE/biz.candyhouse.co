@@ -13,9 +13,11 @@
     },
     "comingSoon": "即将推出",
     "filter": {
+      "official": "官方",
+      "community": "社区",
+      "usable": "可使用",
       "all": "全部",
-      "owned": "可使用",
-      "community": "社区"
+      "paid": "收费"
     },
     "free": "免费",
     "purchased": "已购买",
@@ -65,6 +67,7 @@
       "confirm": "上传",
       "pick": "选择视频或图片",
       "note": "不超过 {{size}}。只取前 5 秒，画面会裁成 4:3 横屏。上传后自动转换并审核，通常不到 1 分钟。",
+      "replaceNote": "不超过 {{size}}。只取前 5 秒，画面会裁成 4:3 横屏。名称、价格和已购买的用户不变；已经下载过它的门铃不会自动更新画面。",
       "tooLarge": "文件不能超过 {{size}}",
       "tooManyUploads": "今天的上传次数已用完，请明天再试",
       "failed": "上传失败",
@@ -77,6 +80,7 @@
       "loadFailed": "作品加载失败",
       "empty": "还没有作品。点右上角的 + 上传一段视频或一张图片。",
       "listedAt": "已上架 · {{price}}",
+      "listed": "已上架",
       "unlisted": "未上架",
       "status": {
         "uploading": "未上传完",
@@ -85,8 +89,14 @@
         "failed": "处理失败"
       },
       "limits": "{{count}} / {{max}} 件。每个文件不超过 {{size}}。",
+      "limitsOfficial": "{{count}} 件。每个文件不超过 {{size}}。",
       "shelf": "上架到扩展功能",
       "shelfNote": "上架后，其他用户可以在扩展功能的「社区」里看到。要收费需先在「收益」里开通收款，平台收取 20% 手续费。",
+      "shelfNoteOfficial": "上架后，所有用户可以在扩展功能的「官方」里看到。收费的收入归平台。",
+      "defaultNote": "这是门铃内置的默认动画，不能下架、定价、替换或删除。",
+      "replace": "替换画面",
+      "replacingNote": "新画面正在转换，通常不到 1 分钟。完成前仍使用原来的画面。",
+      "replaceFailedNote": "新画面处理失败，仍是原来的画面。请重新替换。",
       "shelfFailed": "上架状态保存失败",
       "processingNote": "正在转换和审核，通常不到 1 分钟。",
       "uploadingNote": "这件作品没有上传完，请删除后重新上传。",

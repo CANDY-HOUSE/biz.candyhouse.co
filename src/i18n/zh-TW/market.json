@@ -13,9 +13,11 @@
     },
     "comingSoon": "即將推出",
     "filter": {
+      "official": "官方",
+      "community": "社群",
+      "usable": "可使用",
       "all": "全部",
-      "owned": "可使用",
-      "community": "社群"
+      "paid": "收費"
     },
     "free": "免費",
     "purchased": "已購買",
@@ -65,6 +67,7 @@
       "confirm": "上傳",
       "pick": "選擇影片或圖片",
       "note": "不超過 {{size}}。只取前 5 秒，畫面會裁成 4:3 橫向。上傳後自動轉換並審核，通常不到 1 分鐘。",
+      "replaceNote": "不超過 {{size}}。只取前 5 秒，畫面會裁成 4:3 橫向。名稱、價格和已購買的使用者不變；已經下載過它的門鈴不會自動更新畫面。",
       "tooLarge": "檔案不能超過 {{size}}",
       "tooManyUploads": "今天的上傳次數已用完，請明天再試",
       "failed": "上傳失敗",
@@ -77,6 +80,7 @@
       "loadFailed": "作品載入失敗",
       "empty": "還沒有作品。點右上角的 + 上傳一段影片或一張圖片。",
       "listedAt": "已上架 · {{price}}",
+      "listed": "已上架",
       "unlisted": "未上架",
       "status": {
         "uploading": "未上傳完",
@@ -85,8 +89,14 @@
         "failed": "處理失敗"
       },
       "limits": "{{count}} / {{max}} 件。每個檔案不超過 {{size}}。",
+      "limitsOfficial": "{{count}} 件。每個檔案不超過 {{size}}。",
       "shelf": "上架到擴充功能",
       "shelfNote": "上架後，其他使用者可以在擴充功能的「社群」裡看到。要收費需先在「收益」裡開通收款，平台收取 20% 手續費。",
+      "shelfNoteOfficial": "上架後，所有使用者可以在擴充功能的「官方」裡看到。收費的收入歸平台。",
+      "defaultNote": "這是門鈴內建的預設動畫，不能下架、定價、替換或刪除。",
+      "replace": "替換畫面",
+      "replacingNote": "新畫面正在轉換，通常不到 1 分鐘。完成前仍使用原來的畫面。",
+      "replaceFailedNote": "新畫面處理失敗，仍是原來的畫面。請重新替換。",
       "shelfFailed": "上架狀態儲存失敗",
       "processingNote": "正在轉換和審核，通常不到 1 分鐘。",
       "uploadingNote": "這件作品沒有上傳完，請刪除後重新上傳。",

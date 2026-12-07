@@ -127,7 +127,6 @@
       "unavailable": "Unavailable",
       "save": "Save",
       "defaultTag": "Default",
-      "loadMore": "Load more",
       "loadFailed": "Couldn't load. Tap to retry",
       "saveFailed": "Couldn't save. Please try again later",
       "noPermission": "Only the owner or a manager can change this",

@@ -27,8 +27,8 @@ import { notifyOperationFailure } from '@/services/operationFailure';
  * 数据都从 Face3_qr 取（useFace3 的 getFace3Settings / listFace3WelcomeVids / setFace3WelcomeVid；当前选择与设备的其他设置一起读）。
  * Face3 一律显示这一组：打开设置页先查当前选择，查不到（网络或云端尚未支持）时行上显示「未获取」，
  * 仍可点开 —— 点开时再查一次，片库加载失败可点击重试；能否保存由云端按钥匙级别判定。
- * 片库分页加载，滚到底自动加载下一页。默认那个（云端回包的 defaultVid）就是固件出厂内置的那段，
- * 服务端把它排在第一个，这里加「默认」标记；没选过时当前选择就是它。
+ * 片库打开时一页页取完，按名称排序。默认那个（云端回包的 defaultVid）就是固件出厂内置的那段，
+ * 排在第一个，加「默认」标记；没选过时当前选择就是它。
  * 保存后门铃下次开机联网时自己同步：选默认就回到内置那套，选别的就下载替换。
  */
 
@@ -39,7 +39,7 @@ const SCREEN_H = 450;
 const LIST_W = 400;
 const LIST_MAX_H = 520;
 const COLUMN_GAP = 24;
-const PAGE_SIZE = 12;
+const PAGE_SIZE = 20;
 
 /* 界面语言对应名称 / 简介里的哪个键（ja / en / zh-CN / zh-TW） */
 export const textLang = (language) => {
@@ -50,6 +50,14 @@ export const textLang = (language) => {
 /* 服务端的名称 / 简介按 ja / en / zh-CN / zh-TW 给，按界面语言取，没有就退到英文、日文 */
 export const pickText = (texts, language) =>
   texts?.[textLang(language)] || texts?.en || texts?.ja || Object.values(texts || {})[0] || '';
+
+/* 按名称排：用界面语言的排序规则（中文按拼音首字母），名称里的数字按大小；pinned 的排最前（默认那个） */
+export const sortByName = (items, language, pinned = () => false) => {
+  const collator = new Intl.Collator(language, { numeric: true });
+  return [...items].sort(
+    (a, b) => pinned(b) - pinned(a) || collator.compare(pickText(a.name, language), pickText(b.name, language))
+  );
+};
 
 /** 4:3 横屏框：宽度跟随容器，最多 600px（1:1）；高度按比例 */
 const screenSx = {
@@ -78,8 +86,6 @@ export default function Face3UnlockClipSetting({ deviceUUID }) {
   const [current, setCurrent] = useState({ status: 'loading' });
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState([]);
-  /* undefined：还没加载第一页；null：没有下一页了；字符串：下一页的 cursor */
-  const [nextCursor, setNextCursor] = useState(undefined);
   const [listError, setListError] = useState(false);
   const [loading, setLoading] = useState(false);
   /* 默认那个（= 固件出厂内置）的 id，随查询 / 列表回包给出 */
@@ -90,13 +96,9 @@ export default function Face3UnlockClipSetting({ deviceUUID }) {
   const [saving, setSaving] = useState(false);
   const [toggling, setToggling] = useState(false);
   const videoRef = useRef(null);
-  const contentRef = useRef(null);
-  const listRef = useRef(null);
-  const sentinelRef = useRef(null);
   /* 宽屏横向（左预览、右片库，片库自己滚动）；手机等窄屏仍上下排（整个弹窗滚动） */
   const theme = useTheme();
   const wide = useMediaQuery(theme.breakpoints.up('md'));
-  const loadingRef = useRef(false);
   const listAbortRef = useRef(null);
   const getAbortRef = useRef(null);
   /* 弹窗里用户点过卡片没有：没点过时，晚到的查询结果可以改选中项 */
@@ -128,50 +130,35 @@ export default function Face3UnlockClipSetting({ deviceUUID }) {
 
   useEffect(() => () => listAbortRef.current?.abort(), []);
 
-  const loadMore = useCallback(() => {
-    if (loadingRef.current || nextCursor === null) return;
-    loadingRef.current = true;
-    setLoading(true);
-    setListError(false);
+  const loadList = useCallback(async () => {
+    listAbortRef.current?.abort();
     const controller = new AbortController();
     listAbortRef.current = controller;
-    listFace3WelcomeVids(deviceUUID, { cursor: nextCursor, limit: PAGE_SIZE, signal: controller.signal }).then(
-      (res) => {
-        loadingRef.current = false;
-        if (controller.signal.aborted) return;
+    setLoading(true);
+    setListError(false);
+    const all = [];
+    let page;
+    do {
+      const res = await listFace3WelcomeVids(deviceUUID, {
+        cursor: page?.nextCursor,
+        limit: PAGE_SIZE,
+        signal: controller.signal,
+      });
+      if (controller.signal.aborted) return;
+      if (!res?.success || !Array.isArray(res.data?.items)) {
         setLoading(false);
-        if (!res?.success || !Array.isArray(res.data?.items)) {
-          setListError(true);
-          return;
-        }
-        /* 翻页途中有视频被撤掉时，服务端会从头再给一遍：按 id 去重 */
-        setItems((prev) => {
-          const seen = new Set(prev.map((i) => i.welcomeVid));
-          return [...prev, ...res.data.items.filter((i) => !seen.has(i.welcomeVid))];
-        });
-        setNextCursor(res.data.nextCursor || null);
-        if (res.data.defaultVid) setDefaultVid(res.data.defaultVid);
+        setListError(true);
+        return;
       }
-    );
-  }, [deviceUUID, listFace3WelcomeVids, nextCursor]);
-
-  /* 打开后加载第一页 */
-  useEffect(() => {
-    if (open && nextCursor === undefined && !loadingRef.current) loadMore();
-  }, [open, nextCursor, loadMore]);
-
-  /* 滚到列表底部自动加载下一页（底部的「加载更多」按钮也能点） */
-  useEffect(() => {
-    const sentinel = sentinelRef.current;
-    if (!open || !sentinel || typeof IntersectionObserver === 'undefined') return undefined;
-    const observer = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && loadMore(), {
-      /* 横向时滚的是右栏，上下排时滚的是整个弹窗 */
-      root: wide ? listRef.current : contentRef.current,
-      rootMargin: '120px',
-    });
-    observer.observe(sentinel);
-    return () => observer.disconnect();
-  }, [open, loadMore, items.length, listError, wide]);
+      page = res.data;
+      /* 翻页途中有视频被撤掉时，服务端会从头再给一遍：按 id 去重 */
+      const seen = new Set(all.map((i) => i.welcomeVid));
+      all.push(...page.items.filter((i) => !seen.has(i.welcomeVid)));
+    } while (page.nextCursor);
+    setLoading(false);
+    setItems(all);
+    if (page.defaultVid) setDefaultVid(page.defaultVid);
+  }, [deviceUUID, listFace3WelcomeVids]);
 
   const itemOf = (id) =>
     items.find((i) => i.welcomeVid === id) || (current?.item?.welcomeVid === id ? current.item : null);
@@ -212,7 +199,6 @@ export default function Face3UnlockClipSetting({ deviceUUID }) {
   const close = () => {
     videoRef.current?.pause();
     listAbortRef.current?.abort();
-    loadingRef.current = false;
     setLoading(false);
     setPlaying(false);
     setOpen(false);
@@ -225,9 +211,8 @@ export default function Face3UnlockClipSetting({ deviceUUID }) {
     if (current.status !== 'ok') refreshCurrent();
     /* 每次打开重新加载：预览地址 1 小时就过期 */
     setItems([]);
-    setNextCursor(undefined);
-    setListError(false);
     setOpen(true);
+    loadList();
   };
 
   const failureText = (res) =>
@@ -274,6 +259,7 @@ export default function Face3UnlockClipSetting({ deviceUUID }) {
         ? t('face3.unlockClip.unavailable')
         : '';
   const pickedItem = picked ? itemOf(picked) : null;
+  const sorted = sortByName(items, i18n.language, (i) => i.welcomeVid === defaultVid);
 
   return (
     <>
@@ -316,7 +302,6 @@ export default function Face3UnlockClipSetting({ deviceUUID }) {
         onConfirm={save}
       >
         <Box
-          ref={contentRef}
           sx={{
             display: 'flex',
             flexDirection: { xs: 'column', md: 'row' },
@@ -374,7 +359,6 @@ export default function Face3UnlockClipSetting({ deviceUUID }) {
 
           {/* 右栏：片库（横向时自己滚动，高度与左栏大致齐平） */}
           <Box
-            ref={listRef}
             sx={{
               flex: { md: `0 0 ${LIST_W}px` },
               width: { xs: '100%', md: LIST_W },
@@ -386,7 +370,7 @@ export default function Face3UnlockClipSetting({ deviceUUID }) {
           >
             {/* 片库卡片：缩略图同为 4:3 横屏 */}
             <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 1.5 }}>
-              {items.map(({ welcomeVid: id, poster }) => {
+              {sorted.map(({ welcomeVid: id, poster }) => {
                 const selected = picked === id;
                 return (
                   <ButtonBase
@@ -448,17 +432,12 @@ export default function Face3UnlockClipSetting({ deviceUUID }) {
               })}
             </Box>
 
-            {/* 列表底部：加载中 / 失败重试 / 还有下一页 */}
+            {/* 列表底部：加载中 / 失败重试 */}
             <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 40, mt: 1 }}>
               {loading && <CircularProgress size={20} />}
               {!loading && listError && (
-                <Button size="small" onClick={loadMore}>
+                <Button size="small" onClick={loadList}>
                   {t('face3.unlockClip.loadFailed')}
-                </Button>
-              )}
-              {!loading && !listError && typeof nextCursor === 'string' && (
-                <Button ref={sentinelRef} size="small" onClick={loadMore}>
-                  {t('face3.unlockClip.loadMore')}
                 </Button>
               )}
             </Box>

@@ -127,8 +127,17 @@ const useFace3 = () => {
     (workId) => recordingRequests.current.request('welcomeVidWorkSubmit', { workId }),
     []
   );
+  const replaceFace3Work = useCallback(
+    (workId, size) => recordingRequests.current.request('welcomeVidWorkReplace', { workId, size }),
+    []
+  );
   const listFace3Works = useCallback(
-    (signal) => recordingRequests.current.request('welcomeVidWorkList', {}, signal),
+    (signal, { official, cursor } = {}) =>
+      recordingRequests.current.request(
+        'welcomeVidWorkList',
+        { ...(official ? { official: true } : {}), ...(cursor ? { cursor } : {}) },
+        signal
+      ),
     []
   );
   const deleteFace3Work = useCallback(
@@ -306,6 +315,7 @@ const useFace3 = () => {
     listFace3Shop,
     getFace3Items,
     createFace3Work,
+    replaceFace3Work,
     submitFace3Work,
     listFace3Works,
     deleteFace3Work,
