@@ -98,6 +98,26 @@ const brief = (v) => {
   }
 };
 
+export function startFrameTicker(fps, onTick) {
+  const interval = 1000 / fps;
+  let url = null;
+  try {
+    url = URL.createObjectURL(
+      new Blob([`setInterval(() => postMessage(0), ${interval});`], { type: 'text/javascript' })
+    );
+    const worker = new Worker(url);
+    worker.onmessage = onTick;
+    return () => {
+      worker.terminate();
+      URL.revokeObjectURL(url);
+    };
+  } catch {
+    if (url) URL.revokeObjectURL(url);
+    const timer = setInterval(onTick, interval);
+    return () => clearInterval(timer);
+  }
+}
+
 // 在发出唤醒前和真正创建Viewer时共用检查，局域网HTTP不能使用加密/媒体接口。
 export function getFace3ViewerEnvironmentError() {
   return typeof window !== 'undefined' && (!window.isSecureContext || !window.crypto?.subtle)
@@ -413,13 +433,14 @@ export function startFace3Viewer(
     let rawStream = null;
     let outputStream = null;
     let source = null;
-    let drawTimer;
+    let stopDrawTicker = null;
     let endedTrack = null;
     let endedHandler = null;
     let published = false;
     let setupTimer;
     const cleanup = () => {
-      clearInterval(drawTimer);
+      stopDrawTicker?.();
+      stopDrawTicker = null;
       if (endedTrack && endedHandler) endedTrack.removeEventListener?.('ended', endedHandler);
       if (source) {
         source.pause();
@@ -514,7 +535,7 @@ export function startFace3Viewer(
         draw();
         outputStream = canvas.captureStream(CAMERA_STREAM_FPS);
         rotatedCameraStream = outputStream;
-        drawTimer = setInterval(draw, 1000 / CAMERA_STREAM_FPS);
+        stopDrawTicker = startFrameTicker(CAMERA_STREAM_FPS, draw);
         sender = videoTr.sender;
         /* 带宽 / CPU 不够时只降码率（画面变糊），分辨率、帧率都不让浏览器主动降：门口按固定的 450x600
            解码显示，中途换分辨率它要重新适配，会卡。浏览器不认这个取值（setParameters 报错）时退一步，

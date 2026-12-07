@@ -1,5 +1,5 @@
 import { Room, RoomEvent, RpcError, Track, ConnectionState } from 'livekit-client';
-import { CAMERA_DEGRADATION_PREFERENCES } from './kvsViewer';
+import { CAMERA_DEGRADATION_PREFERENCES, startFrameTicker } from './kvsViewer';
 
 /**
  * Face3 多人观看 / 多方通话观看端（LiveKit）。
@@ -188,10 +188,10 @@ export function startFace3LiveKitViewer(
     };
     draw();
     const out = canvas.captureStream(CAMERA_STREAM_FPS);
-    const drawTimer = setInterval(draw, 1000 / CAMERA_STREAM_FPS);
+    const stopDrawTicker = startFrameTicker(CAMERA_STREAM_FPS, draw);
     const track = out.getVideoTracks()[0];
     const cleanup = () => {
-      clearInterval(drawTimer);
+      stopDrawTicker();
       source.pause();
       source.srcObject = null;
       out.getTracks().forEach((t) => t.stop());
