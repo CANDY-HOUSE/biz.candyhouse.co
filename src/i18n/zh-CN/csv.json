@@ -14,6 +14,7 @@
       "state": "状态",
       "time": "时间",
       "via": "操作方式",
+      "target": "操作对象",
       "deviceName": "设备名称",
       "model": "型号",
       "deviceUUID": "设备 UUID",

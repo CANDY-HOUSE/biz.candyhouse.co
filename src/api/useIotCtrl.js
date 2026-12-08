@@ -226,6 +226,31 @@ export const useIotCtrl = (gAuth, gStripe, gManageDevice) => {
               payloadArray = newPayloadArray;
             }
             break;
+          case gConfig.cmdCode.HUB3_ITEM_CODE_JEMA:
+            {
+              // Hub3 Pro JEM-A 门锁口命令：payload = [channel(1B), op(1B), historyTag(18B)]
+              // channel: 1=门锁一, 2=门锁二；op: 0=解锁 1=上锁 2=翻转 3=查询 0x10+模式=设置运行模式；historyTag 同开关锁命令
+              const channel = iotPayload.channel;
+              const op = iotPayload.op !== undefined ? iotPayload.op : gConfig.hub3JemaOp.unlock;
+              const isSetMode =
+                op >= gConfig.hub3JemaOp.setModeBase && op <= gConfig.hub3JemaOp.setModeBase + gConfig.hub3JemaMode.E;
+              if (![1, 2].includes(channel) || !Number.isInteger(op) || ((op < 0 || op > 3) && !isSetMode)) {
+                console.error('Invalid JEM-A command: channel=', channel, ', op=', op);
+                return;
+              }
+
+              const tagArray = Buffer.from(iotHistoryTag(gStripe.customerInfo.subUUID), 'base64');
+              const iotPayloadArray = new Uint8Array(2 + tagArray.length);
+              iotPayloadArray[0] = channel;
+              iotPayloadArray[1] = op;
+              iotPayloadArray.set(tagArray, 2);
+
+              const newPayloadArray = new Uint8Array(payloadArray.length + iotPayloadArray.length);
+              newPayloadArray.set(payloadArray, 0);
+              newPayloadArray.set(iotPayloadArray, payloadArray.length);
+              payloadArray = newPayloadArray;
+            }
+            break;
           case gConfig.cmdCode.HUB3_ITEM_CODE_CLEAR_WIFI_SSID:
             break;
 

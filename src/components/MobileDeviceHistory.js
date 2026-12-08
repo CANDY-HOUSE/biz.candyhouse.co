@@ -1,10 +1,13 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Box, CircularProgress, List, ListItem, ListItemIcon, ListItemText, SvgIcon, Typography } from '@mui/material';
 import { SvgArrow } from '@/assets/svg/svgLock';
 import { CmHistoryExt } from './biz/device/CmHistoryExt';
 import { Buffer } from 'buffer';
 import { formatTime, formatWeekdayDate } from '@/utils/dateTime';
 import { ios, hairline } from '@/theme/appHomeStyle';
+import { GlobalStateContext } from '@context/GlobalContextProvider';
+import { gUtils } from '@/utils/gUtils';
+import { hub3HistoryTargetLabel } from '@/utils/hub3HistoryTarget';
 
 // Rows scroll under the sticky date; these corners keep the card's top rounded to match its bottom.
 const corner = (at) => ({
@@ -41,6 +44,22 @@ const MobileDeviceHistory = ({
   const longPressTimer = useRef(null);
   const longPressFired = useRef(false);
   const longPressThreshold = 500;
+  const { gManageDevice } = useContext(GlobalStateContext);
+  // Hub3 Pro 的记录在时间后面标出操作的是哪一路（继电器 1 / JEM-A 门锁 2 …）
+  const hub3ProIds = useMemo(
+    () =>
+      new Set(
+        (gManageDevice?.companyDevices || [])
+          .filter((d) => gUtils.isHub3Pro(d.deviceModel))
+          .map((d) => d.deviceUUID?.toUpperCase())
+      ),
+    [gManageDevice?.companyDevices]
+  );
+  const getSecondaryText = (item) => {
+    const time = formatTime(item.timestamp);
+    const target = hub3ProIds.has(item.device_id?.toUpperCase()) ? hub3HistoryTargetLabel(item.parameter) : '';
+    return target ? `${time} · ${target}` : time;
+  };
 
   // 按日期分组历史记录
   const groupHistoriesByDate = (histories) => {
@@ -279,7 +298,7 @@ const MobileDeviceHistory = ({
                     }
                     secondary={
                       <Typography sx={{ fontSize: 13, color: ios.secondaryLabel, mt: '2px' }}>
-                        {formatTime(item.timestamp)}
+                        {getSecondaryText(item)}
                       </Typography>
                     }
                   />

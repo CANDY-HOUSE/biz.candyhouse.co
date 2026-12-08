@@ -19,9 +19,12 @@ const tintedTones = {
   unlocked: { bg: ios.tintFill, fg: ios.tint },
   unknown: { bg: ios.fill, fg: '#AEAEB2' },
 };
-const TintedIcon = ({ size, tone, Icon }) => (
+// badge：右下角的小角标，标明 Hub3 Pro 的哪一路：继电器 R1/R2、JEM-A 门锁 J1/J2，配色相同
+const badgeTone = { bg: '#fff', fg: ios.secondaryLabel, border: ios.separator };
+const TintedIcon = ({ size, tone, Icon, badge }) => (
   <Box
     sx={{
+      position: 'relative',
       width: size,
       height: size,
       borderRadius: '50%',
@@ -34,10 +37,35 @@ const TintedIcon = ({ size, tone, Icon }) => (
     }}
   >
     {Icon ? <Icon sx={{ fontSize: Math.round(size * 0.46) }} /> : null}
+    {badge !== undefined && (
+      <Box
+        sx={{
+          position: 'absolute',
+          right: -2,
+          bottom: -2,
+          minWidth: 14,
+          height: 14,
+          px: '3px',
+          boxSizing: 'border-box',
+          borderRadius: '7px',
+          bgcolor: badgeTone.bg,
+          color: badgeTone.fg,
+          border: `1px solid ${badgeTone.border}`,
+          fontSize: 9,
+          fontWeight: 700,
+          lineHeight: '12px',
+          textAlign: 'center',
+        }}
+      >
+        {badge}
+      </Box>
+    )}
   </Box>
 );
 // An open sensor reads like a lock: closed in the locked colour, open in the unlocked one, grey while unknown.
 const openSensorTones = { Closed: 'locked', Open: 'unlocked' };
+// A 模式由操作盘自动上锁：点了解锁后先按「已解锁」亮这么久，之后回到原样
+const JEMA_UNLOCK_SHOW_MS = 5000;
 const os2LockModels = [gConfig.sesameDeviceModel.sesame_2, gConfig.sesameDeviceModel.sesame_4];
 const lockTone = (checked) => (checked === undefined ? 'unknown' : checked ? 'unlocked' : 'locked');
 
@@ -59,6 +87,8 @@ const VIotSwitch = ({
   defaultState = undefined,
   relayIndex = gConfig.hub3RelayId.relay1,
   relayEnabled = true,
+  jemaIndex,
+  jemaMode = 0,
   onCommand,
   onCommandStart,
   position,
@@ -76,6 +106,9 @@ const VIotSwitch = ({
     setShaking(false);
   };
   useEffect(() => () => clearTimeout(shakeTimer.current), []);
+  const [jemaUnlocking, setJemaUnlocking] = useState(false);
+  const jemaTimer = useRef();
+  useEffect(() => () => clearTimeout(jemaTimer.current), []);
   const execute = async (command) => {
     const lock = isLockButtonModel(model);
     const now = performance.now();
@@ -159,11 +192,56 @@ const VIotSwitch = ({
         </IconButton>
       );
     }
+    // 按钮缩小后边距也跟着收，四个一行才放得下
+    const hub3ButtonSx = size < 51 ? { p: '4px' } : undefined;
+    if (gUtils.isHub3Pro(model) && Number.isInteger(jemaIndex)) {
+      // JEM-A 门锁按运行模式动作：
+      //   A 单次解锁：点一下发解锁，操作盘到时自动上锁
+      //   B 翻转 / E：已上锁发解锁、已解锁发上锁；没有监视线（状态未知）时发翻转
+      const isModeA = jemaMode === gConfig.hub3JemaMode.A;
+      const jemaOp = isModeA
+        ? gConfig.hub3JemaOp.unlock
+        : checked === false
+          ? gConfig.hub3JemaOp.unlock
+          : checked === true
+            ? gConfig.hub3JemaOp.lock
+            : gConfig.hub3JemaOp.toggle;
+      const unlocked = checked === true || jemaUnlocking;
+      return (
+        <IconButton
+          disabled={disabled}
+          sx={hub3ButtonSx}
+          onClick={(e) => {
+            e.stopPropagation();
+            execute(async () => {
+              await gIot.sendCommandToHub3WithConnectionId({
+                device_id: deviceUUID,
+                secretKey: shareKey,
+                cmd: gConfig.cmdCode.HUB3_ITEM_CODE_JEMA,
+                iotPayload: { channel: jemaIndex, op: jemaOp },
+              });
+              if (!isModeA) return; // B/E 的结果以监视线上报为准
+              clearTimeout(jemaTimer.current);
+              setJemaUnlocking(true);
+              jemaTimer.current = setTimeout(() => setJemaUnlocking(false), JEMA_UNLOCK_SHOW_MS);
+            });
+          }}
+        >
+          <TintedIcon
+            size={size}
+            tone={unlocked ? 'unlocked' : lockTone(checked)}
+            Icon={unlocked ? LockOpenRoundedIcon : LockRoundedIcon}
+            badge={`J${jemaIndex}`}
+          />
+        </IconButton>
+      );
+    }
     if (gUtils.isHub3Pro(model)) {
       const disabled = relayEnabled === false;
       return (
         <IconButton
           disabled={disabled}
+          sx={hub3ButtonSx}
           onClick={(e) => {
             e.stopPropagation();
             if (disabled) return;
@@ -183,12 +261,27 @@ const VIotSwitch = ({
             size={size}
             tone={disabled ? 'unknown' : lockTone(checked)}
             Icon={checked && !disabled ? LockOpenRoundedIcon : LockRoundedIcon}
+            badge={`R${relayIndex}`}
           />
         </IconButton>
       );
     }
     return <></>;
-  }, [checked, model, deviceUUID, shareKey, handleChange, relayIndex, relayEnabled, onCommand, botIndex, size]);
+  }, [
+    checked,
+    model,
+    deviceUUID,
+    shareKey,
+    handleChange,
+    relayIndex,
+    relayEnabled,
+    jemaIndex,
+    jemaMode,
+    jemaUnlocking,
+    onCommand,
+    botIndex,
+    size,
+  ]);
   return (
     <>
       <Hider show={isShow}>

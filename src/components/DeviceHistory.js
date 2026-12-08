@@ -12,6 +12,7 @@ import BlurOverlay from './BlurOverlay';
 import { isAppHome } from '@/services/deviceService';
 import { useTranslation } from 'react-i18next';
 import { PATHS } from '@/routes/manifest';
+import { hub3HistoryTargetLabel } from '@/utils/hub3HistoryTarget';
 
 export default function DeviceHistory({
   deviceUUID: propDeviceUUID,
@@ -19,7 +20,7 @@ export default function DeviceHistory({
   fullHeight = true,
   fill = false,
 }) {
-  const { gManageGroup, gStripe } = useContext(GlobalStateContext);
+  const { gManageGroup, gManageDevice, gStripe } = useContext(GlobalStateContext);
   const navigate = useNavigate();
   const [deviceHistory, setDeviceHistory] = useState([]);
   const [timestamp, setTimestamp] = useState(undefined);
@@ -91,7 +92,14 @@ export default function DeviceHistory({
     };
     await fetchAllHistory();
     if (allHistory.length > 0) {
-      gUtils.csvUtils.downloadLists(allHistory, isCsv, undefined, PATHS.doors.item);
+      // Hub3 Pro 多一列「操作对象」（继电器 1 / JEM-A 门锁 2 …）
+      const device = gManageDevice.companyDevices.find(
+        (d) => d.deviceUUID?.toUpperCase() === deviceUUID?.toUpperCase()
+      );
+      const rows = gUtils.isHub3Pro(device?.deviceModel)
+        ? allHistory.map((h) => ({ ...h, target: hub3HistoryTargetLabel(h.parameter) }))
+        : allHistory;
+      gUtils.csvUtils.downloadLists(rows, isCsv, undefined, PATHS.doors.item);
     }
   };
 

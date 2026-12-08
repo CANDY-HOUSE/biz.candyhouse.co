@@ -289,13 +289,14 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
   // Hub3 LTE 继电器使能：把 enable1/enable2 写入后台 hub3_status.relay_info
   // 只传需要改动的那一路即可（enable1 或 enable2）
   const updateRelayEnable = useCallback(
-    ({ deviceUUID, enable1, enable2 }, cb) => {
+    // 使能位：继电器 enable1/enable2，JEM-A 门锁 jemaEnable1/jemaEnable2，只发传了的
+    ({ deviceUUID, enable1, enable2, jemaEnable1, jemaEnable2 }, cb) => {
+      const enables = { enable1, enable2, jemaEnable1, jemaEnable2 };
       const messageData = {
         action: ACTION_TYPES.BIZ3_MANAGE_DEVICE,
         obj: {
           deviceUUID,
-          ...(enable1 !== undefined && { enable1 }),
-          ...(enable2 !== undefined && { enable2 }),
+          ...Object.fromEntries(Object.entries(enables).filter(([, v]) => v !== undefined)),
         },
         op: 'updateRelayEnable',
       };

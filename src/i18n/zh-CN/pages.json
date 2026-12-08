@@ -58,6 +58,13 @@
         "LED": "LED 🔆",
         "EnableRelay1": "使能继电器一",
         "EnableRelay2": "使能继电器二",
+        "EnableJema1": "使能 JEM-A 门锁一",
+        "EnableJema2": "使能 JEM-A 门锁二",
+        "JemaMode": "门锁{{index}} 运行模式",
+        "JemaModeA": "A 单次解锁",
+        "JemaModeB": "B 翻转（连续解锁）",
+        "JemaModeE": "E 上锁时单次解锁、解锁时上锁",
+        "JemaModeHint": "请选择与操作盘设定一致的运行模式",
         "RegisterTime": "注册时间",
         "UUID": "UUID",
         "Matter": "Matter",
@@ -104,7 +111,12 @@
         "wifiClick": "Wi-Fi 点击",
         "webClick": "Web 点击",
         "widgetClick": "{{name}} 小部件点击",
-        "manualClick": "手动点击"
+        "manualClick": "手动点击",
+        "hub3Relay": "继电器 {{index}}",
+        "hub3RelayBoth": "继电器 1+2",
+        "hub3Jema": "JEM-A 门锁 {{index}}",
+        "hub3ActionLock": "上锁",
+        "hub3ActionToggle": "翻转"
       }
     },
     "ir": {

@@ -50,6 +50,7 @@ import { listSearchSx } from '@/services/appNavigation';
 import { useTranslation } from 'react-i18next';
 import { gUtils } from '@/utils/gUtils';
 import { Error } from '@mui/icons-material';
+import { HUB3_OUTPUTS, isHub3OutputEnabled, hub3OutputButtonSize, hub3JemaMode } from '@/utils/hub3Outputs';
 
 const getDeviceLockState = (device) => {
   if (device.stateInfo?.hasOwnProperty('wm2State') && device.stateInfo.wm2State !== true) {
@@ -76,11 +77,38 @@ const getRelayLockState = (device, relayIndex) => {
   return Number(status) === 1 ? 'unlocked' : 'locked';
 };
 
-// Hub3 Pro 某一路是否使能（缺省视为已使能：添加设备时后台已写 enable=1，旧设备缺省也按开启兜底）
-const getRelayEnabled = (device, relayIndex) => {
-  const info = device.stateInfo?.relayInfo || {};
-  const enable = info[`enable${relayIndex}`];
-  return enable === undefined ? true : Number(enable) === 1;
+// Hub3 Pro JEM-A 门锁状态：jemaStatusN 0=解锁 1=上锁，2/缺省=未知（无监视线）
+const getJemaLockState = (device, jemaIndex) => {
+  if (device.stateInfo?.hasOwnProperty('wm2State') && device.stateInfo.wm2State !== true) {
+    return undefined;
+  }
+  const status = Number((device.stateInfo?.relayInfo || {})[`jemaStatus${jemaIndex}`]);
+  return status === 0 ? 'unlocked' : status === 1 ? 'locked' : undefined;
+};
+
+// Hub3 Pro 一行最多 4 个按钮（继电器 1/2、门锁 1/2），设置里关掉的那一路不显示
+const Hub3ProOutputs = ({ device, gIot, localOnly, baseSize = 51 }) => {
+  const relayInfo = device.stateInfo?.relayInfo;
+  const shown = HUB3_OUTPUTS.filter((o) => isHub3OutputEnabled(relayInfo, o));
+  const size = hub3OutputButtonSize(baseSize, shown.length);
+  return shown.map((o) => (
+    <VIotSwitch
+      key={`${o.kind}${o.index}`}
+      model={device.deviceModel}
+      deviceUUID={device.deviceUUID}
+      gIot={gIot}
+      shareKey={device.secretKey}
+      size={size}
+      disabled={localOnly}
+      {...(o.kind === 'relay'
+        ? { relayIndex: o.index, relayEnabled: !localOnly, defaultState: getRelayLockState(device, o.index) }
+        : {
+            jemaIndex: o.index,
+            jemaMode: hub3JemaMode(relayInfo, o.index),
+            defaultState: getJemaLockState(device, o.index),
+          })}
+    />
+  ));
 };
 
 const nameSize = 20;
@@ -367,29 +395,8 @@ const SortableItemComponent = ({
           onClick={handleSwitchClick}
         >
           {gUtils.isHub3Pro(device.deviceModel) ? (
-            // Hub3 Pro：分开显示两路继电器 icon
-            <>
-              <VIotSwitch
-                model={device.deviceModel}
-                deviceUUID={device.deviceUUID}
-                gIot={gIot}
-                relayIndex={1}
-                relayEnabled={!localOnly && getRelayEnabled(device, 1)}
-                defaultState={getRelayLockState(device, 1)}
-                shareKey={device.secretKey}
-                {...appSwitchProps}
-              />
-              <VIotSwitch
-                model={device.deviceModel}
-                deviceUUID={device.deviceUUID}
-                gIot={gIot}
-                relayIndex={2}
-                relayEnabled={!localOnly && getRelayEnabled(device, 2)}
-                defaultState={getRelayLockState(device, 2)}
-                shareKey={device.secretKey}
-                {...appSwitchProps}
-              />
-            </>
+            // Hub3 Pro：继电器与 JEM-A 门锁按钮排一行，按显示个数缩放
+            <Hub3ProOutputs device={device} gIot={gIot} localOnly={localOnly} baseSize={appSwitchProps.size} />
           ) : (
             <>
               {/* Hub3 右侧没有开关：示意空调遥控器的状态，点击展开遥控器列表 */}

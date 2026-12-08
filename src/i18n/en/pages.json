@@ -58,6 +58,13 @@
         "LED": "LED 🔆",
         "EnableRelay1": "Enable Relay 1",
         "EnableRelay2": "Enable Relay 2",
+        "EnableJema1": "Enable JEM-A Lock 1",
+        "EnableJema2": "Enable JEM-A Lock 2",
+        "JemaMode": "Lock {{index}} Mode",
+        "JemaModeA": "A Single unlock",
+        "JemaModeB": "B Toggle (continuous unlock)",
+        "JemaModeE": "E Single unlock when locked, lock when unlocked",
+        "JemaModeHint": "Choose the mode set on the control panel",
         "RegisterTime": "Registration Time",
         "UUID": "UUID",
         "Matter": "Matter",
@@ -104,7 +111,12 @@
         "wifiClick": "Wifi Click",
         "webClick": "Web Click",
         "widgetClick": "{{name}} Widget Click",
-        "manualClick": "Manual Click"
+        "manualClick": "Manual Click",
+        "hub3Relay": "Relay {{index}}",
+        "hub3RelayBoth": "Relay 1+2",
+        "hub3Jema": "JEM-A Lock {{index}}",
+        "hub3ActionLock": "Lock",
+        "hub3ActionToggle": "Toggle"
       }
     },
     "ir": {

@@ -275,7 +275,10 @@ function downloadLists(list, isCsv = true, fileName = 'sesamebiz', pathname = wi
         item.battery = item.stateInfo?.batteryPercentage;
       }
     } else if (pathname === PATHS.doors.item || pathname === PATHS.accessControl.region) {
-      headers = headersDeviceHistory;
+      // 带 target 的（Hub3 Pro）在「操作方式」后多一列「操作对象」
+      headers = list.some((row) => row.target !== undefined)
+        ? { ...headersDeviceHistory, target: 'csv.header.target' }
+        : headersDeviceHistory;
       item = processDeviceHistoryItem(item);
     } else if (pathname === PATHS.doors.groupItem) {
       headers = headersDevice2;

@@ -58,6 +58,13 @@
         "LED": "LED 🔆",
         "EnableRelay1": "啟用繼電器一",
         "EnableRelay2": "啟用繼電器二",
+        "EnableJema1": "啟用 JEM-A 門鎖一",
+        "EnableJema2": "啟用 JEM-A 門鎖二",
+        "JemaMode": "門鎖{{index}} 運行模式",
+        "JemaModeA": "A 單次解鎖",
+        "JemaModeB": "B 切換（連續解鎖）",
+        "JemaModeE": "E 上鎖時單次解鎖、解鎖時上鎖",
+        "JemaModeHint": "請選擇與操作盤設定一致的運行模式",
         "RegisterTime": "註冊時間",
         "UUID": "UUID",
         "Matter": "Matter",
@@ -104,7 +111,12 @@
         "wifiClick": "Wi-Fi 點擊",
         "webClick": "Web 點擊",
         "widgetClick": "{{name}} 小工具點擊",
-        "manualClick": "手動點擊"
+        "manualClick": "手動點擊",
+        "hub3Relay": "繼電器 {{index}}",
+        "hub3RelayBoth": "繼電器 1+2",
+        "hub3Jema": "JEM-A 門鎖 {{index}}",
+        "hub3ActionLock": "上鎖",
+        "hub3ActionToggle": "切換"
       }
     },
     "ir": {

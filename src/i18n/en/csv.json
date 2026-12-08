@@ -14,6 +14,7 @@
       "state": "Status",
       "time": "Time",
       "via": "Method",
+      "target": "Target",
       "deviceName": "Device name",
       "model": "Model",
       "deviceUUID": "Device UUID",

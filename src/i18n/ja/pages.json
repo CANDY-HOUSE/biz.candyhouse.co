@@ -58,6 +58,13 @@
         "LED": "LED 🔆",
         "EnableRelay1": "リレー1 有効",
         "EnableRelay2": "リレー2 有効",
+        "EnableJema1": "JEM-A 錠1 有効",
+        "EnableJema2": "JEM-A 錠2 有効",
+        "JemaMode": "錠{{index}} 運用モード",
+        "JemaModeA": "A 一回解錠",
+        "JemaModeB": "B 反転（連続解錠）",
+        "JemaModeE": "E 施錠時一回解錠・解錠時施錠",
+        "JemaModeHint": "操作盤の設定と同じ運用モードを選んでください",
         "RegisterTime": "登録時間",
         "UUID": "UUID",
         "Matter": "Matter",
@@ -104,7 +111,12 @@
         "wifiClick": "Wi-Fi クリック",
         "webClick": "Web クリック",
         "widgetClick": "{{name}} ウィジェットクリック",
-        "manualClick": "手動クリック"
+        "manualClick": "手動クリック",
+        "hub3Relay": "リレー{{index}}",
+        "hub3RelayBoth": "リレー1+2",
+        "hub3Jema": "JEM-A 錠{{index}}",
+        "hub3ActionLock": "施錠",
+        "hub3ActionToggle": "切替"
       }
     },
     "ir": {

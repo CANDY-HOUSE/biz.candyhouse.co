@@ -37,6 +37,9 @@ import ClearOutlinedIcon from '@mui/icons-material/ClearOutlined';
 import { SvgArrow } from '@/assets/svg/svgLock';
 import Hub3Connected from './Hub3Connected';
 import { gConfig } from '@/constants/gConfig';
+import { HUB3_OUTPUTS, JEMA_MODES, hub3JemaMode, hub3OutputEnableMap } from '@/utils/hub3Outputs';
+import { Sheet, SheetText, sheetCardSx } from '@/components/Sheet';
+import { CheckRow } from '@/components/biz/CheckTable';
 import { registerIotCallback } from '@/hooks/useIotCallbackRegistry';
 import { biz3utils } from '@/utils/biz3utils';
 import { deviceModelDisplayName } from '@/constants/sesameDeviceModel';
@@ -119,7 +122,11 @@ const ExistingWifiModule = () => {
   const [LEDBrightness, setLEDBrightness] = useState(null);
   const [isRequestMatter, setIsRequestMatter] = useState(false);
   const [networkConnectivity, setNetworkConnectivity] = useState({ wifi: false, lte: false, ethernet: false });
-  const [relayEnable, setRelayEnable] = useState({ enable1: true, enable2: true });
+  const [relayEnable, setRelayEnable] = useState(() => hub3OutputEnableMap());
+  // JEM-A 各路运行模式（0=A 1=B 2=E），以设备上报为准；modeMenu 为正在选模式的那一路，modePick 为弹窗里勾着的模式
+  const [jemaModes, setJemaModes] = useState({ 1: 0, 2: 0 });
+  const [modeMenu, setModeMenu] = useState(null);
+  const [modePick, setModePick] = useState(0);
   const [isHub3Pro, setIsHub3Pro] = useState(searchParams.get('deviceModel') === gConfig.sesameDeviceModel.hub3_pro);
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -163,11 +170,11 @@ const ExistingWifiModule = () => {
       lte: currentDevice.stateInfo?.lteConnected ?? false,
       ethernet: currentDevice.stateInfo?.ethernetConnected ?? false,
     });
-    // 继电器使能：缺省视为已使能（添加设备时后台已写 enable=1，旧设备缺省也按开启兜底）
-    const relayInfo = currentDevice.stateInfo?.relayInfo || {};
-    setRelayEnable({
-      enable1: relayInfo.enable1 === undefined ? true : Number(relayInfo.enable1) === 1,
-      enable2: relayInfo.enable2 === undefined ? true : Number(relayInfo.enable2) === 1,
+    // 继电器 / JEM-A 门锁使能：未写过的按默认（继电器 1、门锁 1 开，其余关）
+    setRelayEnable(hub3OutputEnableMap(currentDevice.stateInfo?.relayInfo));
+    setJemaModes({
+      1: hub3JemaMode(currentDevice.stateInfo?.relayInfo, 1),
+      2: hub3JemaMode(currentDevice.stateInfo?.relayInfo, 2),
     });
     setIsHub3Pro(currentDevice.deviceModel === gConfig.sesameDeviceModel.hub3_pro);
   }, [currentDevice]);
@@ -187,16 +194,37 @@ const ExistingWifiModule = () => {
       });
   }, [nativeDevice]);
 
-  // 切换某一路继电器使能，乐观更新本地并写入后台 relay_info
+  // 切换某一路继电器 / 门锁使能（enableKey 见 HUB3_OUTPUTS），乐观更新本地并写入后台 relay_info
+  // 写失败时开关弹回原状态
   const handleToggleRelayEnable = useCallback(
-    (relayIndex, value) => {
-      setRelayEnable((prev) => ({ ...prev, [`enable${relayIndex}`]: value }));
-      gManageDevice.updateRelayEnable({
-        deviceUUID: did,
-        [`enable${relayIndex}`]: value ? 1 : 0,
-      });
+    (enableKey, value) => {
+      setRelayEnable((prev) => ({ ...prev, [enableKey]: value }));
+      gManageDevice.updateRelayEnable(
+        {
+          deviceUUID: did,
+          [enableKey]: value ? 1 : 0,
+        },
+        (response) => {
+          if (response?.success === false) setRelayEnable((prev) => ({ ...prev, [enableKey]: !value }));
+        }
+      );
     },
     [did, gManageDevice]
+  );
+
+  // 设置某一路 JEM-A 的运行模式：下发 211 op=0x10+模式，设备存好后上报，页面随上报更新
+  const handleSetJemaMode = useCallback(
+    (channel, mode) => {
+      setModeMenu(null);
+      setJemaModes((prev) => ({ ...prev, [channel]: mode }));
+      gIot.sendCommandToHub3WithConnectionId({
+        device_id: did,
+        secretKey: currentDevice.secretKey,
+        cmd: gConfig.cmdCode.HUB3_ITEM_CODE_JEMA,
+        iotPayload: { channel, op: gConfig.hub3JemaOp.setModeBase + mode },
+      });
+    },
+    [did, gIot, currentDevice.secretKey]
   );
 
   useEffect(() => {
@@ -572,29 +600,43 @@ const ExistingWifiModule = () => {
               </ListItemIcon>
             </ListItem>
           )}
-          {/* 继电器使能：放在 Matter 栏之后 */}
-          {isHub3Pro && (
-            <>
-              <ListItem>
-                <ListItemText primary={t('pages.sesameAccessControlDevice.index.EnableRelay1')} />
-                <Switch
-                  edge="end"
-                  checked={relayEnable.enable1}
-                  onChange={(e) => handleToggleRelayEnable(1, e.target.checked)}
-                />
-              </ListItem>
-              <Divider variant="middle" sx={{ opacity: 0.4 }} />
-              <ListItem>
-                <ListItemText primary={t('pages.sesameAccessControlDevice.index.EnableRelay2')} />
-                <Switch
-                  edge="end"
-                  checked={relayEnable.enable2}
-                  onChange={(e) => handleToggleRelayEnable(2, e.target.checked)}
-                />
-              </ListItem>
-              <Divider variant="middle" sx={{ opacity: 0.4 }} />
-            </>
-          )}
+          {/* 继电器 / JEM-A 门锁使能：放在 Matter 栏之后；关掉的那一路不在设备卡片上显示 */}
+          {isHub3Pro &&
+            HUB3_OUTPUTS.map((o) => (
+              <React.Fragment key={o.enableKey}>
+                <ListItem>
+                  <ListItemText
+                    primary={t(
+                      `pages.sesameAccessControlDevice.index.${o.kind === 'relay' ? 'EnableRelay' : 'EnableJema'}${o.index}`
+                    )}
+                  />
+                  <Switch
+                    edge="end"
+                    checked={relayEnable[o.enableKey]}
+                    onChange={(e) => handleToggleRelayEnable(o.enableKey, e.target.checked)}
+                  />
+                </ListItem>
+                <Divider variant="middle" sx={{ opacity: 0.4 }} />
+                {o.kind === 'jema' && relayEnable[o.enableKey] && (
+                  <>
+                    <ListItem
+                      onClick={() => {
+                        setModePick(jemaModes[o.index]);
+                        setModeMenu(o.index);
+                      }}
+                      sx={{ cursor: 'pointer' }}
+                    >
+                      <ListItemText primary={t('pages.sesameAccessControlDevice.index.JemaMode', { index: o.index })} />
+                      <Typography sx={{ color: 'title.other' }}>
+                        {t(`pages.sesameAccessControlDevice.index.JemaMode${JEMA_MODES[jemaModes[o.index]]}`)}
+                      </Typography>
+                      <SvgIcon component={SvgArrow} />
+                    </ListItem>
+                    <Divider variant="middle" sx={{ opacity: 0.4 }} />
+                  </>
+                )}
+              </React.Fragment>
+            ))}
         </SettingsGroup>
         <Hub3Connected device={currentDevice} did={did} />
         <MobileRemoveDevice
@@ -604,6 +646,27 @@ const ExistingWifiModule = () => {
         />
       </List>
       {wifiOpen && <AppHubWifi deviceUUID={did} onClose={() => setWifiOpen(false)} />}
+      <Sheet
+        open={modeMenu !== null}
+        title={t('pages.sesameAccessControlDevice.index.JemaMode', { index: modeMenu })}
+        maxWidth="sm"
+        confirmLabel={t('deviceMember.opt.ok')}
+        onClose={() => setModeMenu(null)}
+        onConfirm={() => handleSetJemaMode(modeMenu, modePick)}
+      >
+        <SheetText>{t('pages.sesameAccessControlDevice.index.JemaModeHint')}</SheetText>
+        <Box sx={sheetCardSx}>
+          {JEMA_MODES.map((name, mode) => (
+            <CheckRow
+              key={name}
+              single
+              on={modePick === mode}
+              onClick={() => setModePick(mode)}
+              title={t(`pages.sesameAccessControlDevice.index.JemaMode${name}`)}
+            />
+          ))}
+        </Box>
+      </Sheet>
       <MobileQRCodeDialog
         onClose={() => {
           setMatterInfo({ qrCode: '', manualCode: '' });
