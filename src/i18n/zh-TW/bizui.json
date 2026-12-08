@@ -89,7 +89,9 @@
       "action": {
         "lock": "上鎖",
         "unlock": "開鎖",
-        "upgrade_firmware": "升級韌體"
+        "upgrade_firmware": "升級韌體",
+        "ir_send": "遙控器按鍵",
+        "ir_ac_set": "冷氣設定"
       }
     }
   }

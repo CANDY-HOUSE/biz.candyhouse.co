@@ -4,6 +4,8 @@ import { Box, IconButton, Tooltip, Typography } from '@mui/material';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import LockOpenOutlinedIcon from '@mui/icons-material/LockOpenOutlined';
 import SystemUpdateAltIcon from '@mui/icons-material/SystemUpdateAlt';
+import SettingsRemoteOutlinedIcon from '@mui/icons-material/SettingsRemoteOutlined';
+import AcUnitOutlinedIcon from '@mui/icons-material/AcUnitOutlined';
 import { useTranslation } from 'react-i18next';
 import { PcPage, PcRow, PcSection } from '@/components/PcGrouped';
 import { ios } from '@/theme/appHomeStyle';
@@ -28,6 +30,8 @@ const actionIcons = {
   lock: { Icon: LockOutlinedIcon, color: ios.red, bg: ios.redFill },
   unlock: { Icon: LockOpenOutlinedIcon, color: ios.tint, bg: ios.tintFill },
   upgrade_firmware: { Icon: SystemUpdateAltIcon, color: ios.secondaryLabel, bg: ios.fill },
+  ir_send: { Icon: SettingsRemoteOutlinedIcon, color: ios.tint, bg: ios.tintFill },
+  ir_ac_set: { Icon: AcUnitOutlinedIcon, color: ios.tint, bg: ios.tintFill },
 };
 
 const ScheduleList = () => {

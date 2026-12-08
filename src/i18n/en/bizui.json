@@ -89,7 +89,9 @@
       "action": {
         "lock": "Lock",
         "unlock": "Unlock",
-        "upgrade_firmware": "Update firmware"
+        "upgrade_firmware": "Update firmware",
+        "ir_send": "Press remote key",
+        "ir_ac_set": "Set air conditioner"
       }
     }
   }

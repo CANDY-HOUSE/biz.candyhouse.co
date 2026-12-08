@@ -89,7 +89,9 @@
       "action": {
         "lock": "施錠",
         "unlock": "解錠",
-        "upgrade_firmware": "ファームウェア更新"
+        "upgrade_firmware": "ファームウェア更新",
+        "ir_send": "リモコン操作",
+        "ir_ac_set": "エアコン設定"
       }
     }
   }

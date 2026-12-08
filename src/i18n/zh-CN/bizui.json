@@ -89,7 +89,9 @@
       "action": {
         "lock": "上锁",
         "unlock": "开锁",
-        "upgrade_firmware": "升级固件"
+        "upgrade_firmware": "升级固件",
+        "ir_send": "遥控器按键",
+        "ir_ac_set": "空调设置"
       }
     }
   }
