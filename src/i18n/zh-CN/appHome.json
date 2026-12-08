@@ -22,6 +22,8 @@
     "close": "关闭",
     "qrNotFound": "图片中未发现二维码",
     "qrRedeemFailed": "通过二维码获取钥匙失败",
+    "guestKeyRejected": "「{{name}}」的访客钥匙已失效，请让分享者重新分享",
+    "guestKeyUnverified": "「{{name}}」的访客钥匙未能通过验证，暂时无法连接",
     "permissionDenied": "权限未被允许",
     "searchDevices": "搜索设备",
     "deviceCount": "设备（{{count}}台）",

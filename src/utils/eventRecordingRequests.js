@@ -23,12 +23,12 @@ export function createEventRecordingRequests(send, action, timeoutMs = 15000) {
           return;
         }
         signal?.addEventListener('abort', cancel, { once: true });
+        const unsent = (error) =>
+          settle(requestId, { success: false, local: true, code: 'offline', message: error?.message });
         try {
-          Promise.resolve(send({ action, op, ...fields, [correlationField]: requestId })).catch(() =>
-            settle(requestId, { success: false, message: 'network_error' })
-          );
+          Promise.resolve(send({ action, op, ...fields, [correlationField]: requestId })).catch(unsent);
         } catch (err) {
-          settle(requestId, { success: false, message: 'network_error' });
+          unsent(err);
         }
       });
     },

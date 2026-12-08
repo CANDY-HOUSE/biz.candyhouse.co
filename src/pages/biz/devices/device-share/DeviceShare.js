@@ -234,9 +234,9 @@ const DeviceShare = () => {
           disabled={selectedUsers.length === 0 || disableSend}
           onClick={() => {
             setLoading(true);
-            submitShare(() => {
+            submitShare((res) => {
               setLoading(false);
-              navigate(-1);
+              if (res.success) navigate(-1);
             });
           }}
         >

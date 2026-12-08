@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Elements, PaymentElement, useStripe, useElements } from '@stripe/react-stripe-js';
-import { Box, useTheme } from '@mui/material';
+import { Box, Button, useTheme } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { PageLoading } from '@/components/deferredComponent';
 import { sheetCardSx, useModalBar } from '@/components/Sheet';
@@ -21,6 +21,12 @@ export const stripeAppearance = (theme) => {
   };
 };
 
+// Stripe names what went wrong in three fields; all of them go in front of its message as the reason.
+export const stripeFailure = (error) => ({
+  code: [error.type, error.code, error.decline_code].filter(Boolean).join(' '),
+  message: error.message,
+});
+
 const LOG_SCOPE = 'components/biz/payment/CmPay';
 
 /* 添加付款方式，放在全局弹窗里：标题和「保存」在弹窗顶栏，下面一张卡片里是 Stripe 的表单。
@@ -32,12 +38,21 @@ export const CmPay = ({ gStripe, submit }) => {
   const [clientSecret, setClientSecret] = useState('');
   const [form, setForm] = useState(null);
   const [busy, setBusy] = useState(false);
-  useEffect(() => {
+  const [failed, setFailed] = useState(false);
+  // The card Stripe has already saved: a retry only repeats making it the default.
+  const added = useRef(null);
+  const load = () => {
+    setFailed(false);
     gStripe.getClientSecret((res) => {
-      if (res.success) setClientSecret(res.data);
-      else operationFailed(LOG_SCOPE, res.message);
+      if (res.success) {
+        setClientSecret(res.data);
+        return;
+      }
+      setFailed(true);
+      operationFailed(LOG_SCOPE, res);
     });
-  }, []);
+  };
+  useEffect(load, []);
 
   useModalBar({
     title: t('admin.payment.addMethod'),
@@ -46,22 +61,42 @@ export const CmPay = ({ gStripe, submit }) => {
     page: true,
     onConfirm: async () => {
       setBusy(true);
-      const { error, setupIntent } = await form.stripe.confirmSetup({
-        elements: form.elements,
-        redirect: 'if_required',
-      });
-      if (error || setupIntent.status !== 'succeeded') {
-        setBusy(false);
-        operationFailed(LOG_SCOPE, error || setupIntent.status);
-        return;
+      if (!added.current) {
+        try {
+          const { error, setupIntent } = await form.stripe.confirmSetup({
+            elements: form.elements,
+            redirect: 'if_required',
+          });
+          if (error || setupIntent.status !== 'succeeded') {
+            setBusy(false);
+            operationFailed(LOG_SCOPE, error ? stripeFailure(error) : setupIntent.status);
+            return;
+          }
+          added.current = setupIntent.payment_method;
+        } catch (error) {
+          setBusy(false);
+          operationFailed(LOG_SCOPE, error);
+          return;
+        }
       }
-      gStripe.changeDefaultPay(setupIntent.payment_method, () => {
+      gStripe.changeDefaultPay(added.current, (res) => {
         setBusy(false);
+        if (!res.success) {
+          gStripe.getCardList();
+          operationFailed(`${LOG_SCOPE}.setDefault`, res, t('admin.payment.setDefaultFailed'));
+          return;
+        }
         submit?.();
       });
     },
   });
 
+  if (!clientSecret && failed)
+    return (
+      <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
+        <Button onClick={load}>{t('bizui.common.retry')}</Button>
+      </Box>
+    );
   if (!clientSecret) return <PageLoading />;
   return (
     <Box sx={{ ...sheetCardSx, p: '16px' }}>
@@ -73,15 +108,15 @@ export const CmPay = ({ gStripe, submit }) => {
           locale: stripeLocales[i18n.language] || 'auto',
         }}
       >
-        <CardForm onReady={setForm} />
+        <CardForm onReady={setForm} onLoadError={({ error }) => operationFailed(LOG_SCOPE, stripeFailure(error))} />
       </Elements>
     </Box>
   );
 };
 
 /* Stripe 的表单画好了，才把它交给上面去提交 */
-const CardForm = ({ onReady }) => {
+const CardForm = ({ onReady, onLoadError }) => {
   const stripe = useStripe();
   const elements = useElements();
-  return <PaymentElement onReady={() => onReady({ stripe, elements })} />;
+  return <PaymentElement onReady={() => onReady({ stripe, elements })} onLoadError={onLoadError} />;
 };

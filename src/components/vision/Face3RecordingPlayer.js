@@ -4,6 +4,7 @@ import PlayArrowIcon from '@mui/icons-material/PlayArrow';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import { useTranslation } from 'react-i18next';
 import { createRecordingTimeline } from './recordingTimeline';
+import { failureReason, withFailureReason } from '@/services/operationFailure';
 
 const formatClock = (seconds) => {
   const total = Math.max(0, Math.floor(Number(seconds) || 0));
@@ -86,7 +87,7 @@ export default function Face3RecordingPlayer({ media, durationMs, label, onRetry
         onClick={toggle}
         onPlay={() => setPaused(false)}
         onPause={() => setPaused(true)}
-        onError={() => setVideoError(true)}
+        onError={(event) => setVideoError(failureReason(event.currentTarget.error))}
         sx={{
           position: 'absolute',
           inset: 0,
@@ -220,7 +221,7 @@ export default function Face3RecordingPlayer({ media, durationMs, label, onRetry
           }}
         >
           <Typography variant="body2" sx={{ color: 'rgba(255,255,255,0.85)' }}>
-            {t('face3.recordings.playError')}
+            {withFailureReason(t('face3.recordings.playError'), videoError)}
           </Typography>
           <Button
             variant="outlined"

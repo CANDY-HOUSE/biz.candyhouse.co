@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState, useCallback, useRef } from 'react';
 import { gUtils } from '@/utils/gUtils';
 import { gConfig } from '@constants/gConfig';
 import { ACTION_TYPES } from '@constants/messageConstants';
-import { useWebSocket, sendMessage } from '@hooks/useWebSocket.ts';
+import { useWebSocket } from '@hooks/useWebSocket.ts';
 import { useCallbacks } from '../hooks/useCallbacks.js';
 import WebSocketManager, { WS_STATUS } from '@/websocket/WebSocketManager.ts';
 import i18n from '@/i18n';
@@ -17,7 +17,7 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
   const [devicesLoaded, setDevicesLoaded] = useState(false);
   const [companyDevices, setCompanyDevices] = useState([]); //公司用户所有设备
   const [deviceStatus, setDeviceStatus] = useState(null); //单个设备详情
-  const { registerCallback, invokeCallbacks } = useCallbacks();
+  const { request, refuse, settleReply } = useCallbacks();
   // A completed save may arrive after sign-out, an account switch, or unmount.
   const orderScope = useRef({ key: null, revision: 0 });
   const orderScopeKey = JSON.stringify([
@@ -43,20 +43,12 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
   const handleManageDeviceResponse = useCallback(
     (message) => {
       if (message.action !== ACTION_TYPES.BIZ3_MANAGE_DEVICE) return;
-      invokeCallbacks(message);
-      if (!message.success) {
-        if (message.message === 'Limit Exceeded') {
-          setSnackbarValue({ open: true, msg: i18n.t('manage.devices.limitExceeded') });
-        } else {
-          setSnackbarValue({
-            logScope: 'api/useManageDevice.handleManageDeviceResponse',
-            severity: 'error',
-            open: true,
-            msg: message.message,
-          });
-        }
-        return;
-      }
+      settleReply(
+        message,
+        `api/useManageDevice.${message.op}`,
+        message.message === 'Limit Exceeded' ? i18n.t('manage.devices.limitExceeded') : undefined
+      );
+      if (!message.success) return;
       switch (message.op) {
         case PubedCompanyDevice:
         case PubedUserDevice:
@@ -111,11 +103,12 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
   }, []);
 
   // 发送消息给 Hub3WebSocket
-  const handleSendMessage = (message) => {
+  const handleSendMessage = (message, cb) => {
     if (gStripe.isFromApp && !isAppHome) {
+      if (cb) refuse(message, cb, 'unsupported_host');
       return;
     }
-    sendMessage(message);
+    request(message, cb);
   };
 
   useEffect(() => {
@@ -229,7 +222,7 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
   const getUserDevices = useCallback(
     (forceFetch = false) => {
       let message = { action: ACTION_TYPES.BIZ3_MANAGE_DEVICE, op: 'getUserDevice' };
-      forceFetch ? sendMessage(message) : handleSendMessage(message);
+      forceFetch ? request(message) : handleSendMessage(message);
     },
     [handleSendMessage]
   );
@@ -239,7 +232,7 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
       const companyID = gStripe.customerInfo.companyID;
       if (!companyID) return;
       let message = { action: ACTION_TYPES.BIZ3_MANAGE_DEVICE, op: 'getCompanyDevice', companyID };
-      forceFetch ? sendMessage(message) : handleSendMessage(message);
+      forceFetch ? request(message) : handleSendMessage(message);
     },
     [handleSendMessage, gStripe.customerInfo.companyID]
   );
@@ -247,12 +240,11 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
   const removeSesameDevices = useCallback(
     (items, cb, forceFetch = false) => {
       const companyID = gStripe.customerInfo.companyID;
-      if (!companyID) return;
       let message = { action: ACTION_TYPES.BIZ3_MANAGE_DEVICE, op: 'del', companyID, items };
-      forceFetch ? sendMessage(message) : handleSendMessage(message);
-      registerCallback(message.action, message.op, cb);
+      if (!companyID) return refuse(message, cb, 'no_company');
+      forceFetch ? request(message, cb) : handleSendMessage(message, cb);
     },
-    [gStripe.customerInfo.companyID, handleSendMessage, registerCallback]
+    [gStripe.customerInfo.companyID, handleSendMessage, request, refuse]
   );
 
   const updateDeviceName = useCallback(
@@ -266,10 +258,9 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
         },
         op: 'updateName',
       };
-      sendMessage(messageData);
-      registerCallback(messageData.action, messageData.op, cb);
+      request(messageData, cb);
     },
-    [registerCallback]
+    [request]
   );
 
   const addSesameDevicesToBiz3 = useCallback(
@@ -280,10 +271,9 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
         items,
         companyID: gStripe.customerInfo.companyID,
       };
-      handleSendMessage(message);
-      registerCallback(message.action, message.op, cb);
+      handleSendMessage(message, cb);
     },
-    [gStripe.customerInfo.companyID, handleSendMessage, registerCallback]
+    [gStripe.customerInfo.companyID, handleSendMessage]
   );
 
   // Hub3 LTE 继电器使能：把 enable1/enable2 写入后台 hub3_status.relay_info
@@ -300,10 +290,9 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
         },
         op: 'updateRelayEnable',
       };
-      sendMessage(messageData);
-      registerCallback(messageData.action, messageData.op, cb);
+      request(messageData, cb);
     },
-    [registerCallback]
+    [request]
   );
 
   const updateDeviceOrderKey = useCallback(
@@ -315,8 +304,7 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
         obj,
         op: 'updateDeviceOrderKey',
       };
-      handleSendMessage(message);
-      registerCallback(message.action, message.op, (response) => {
+      handleSendMessage(message, (response) => {
         if (revision !== orderScope.current.revision || sessionRevision !== appSessionRevision()) return;
         if (response.success && orderedIds) {
           const positions = new Map(orderedIds.map((id, index) => [id, index]));
@@ -334,13 +322,12 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
         cb?.(response);
       });
     },
-    [gStripe.customerInfo.companyID, handleSendMessage, registerCallback, getCompanyDevices]
+    [gStripe.customerInfo.companyID, handleSendMessage, getCompanyDevices]
   );
 
   const getDevicesNotifyStatus = useCallback(
     ({ pushToken, items }, cb) => {
       let companyID = gStripe.customerInfo.companyID;
-      if (!companyID) return;
       const messageData = {
         action: ACTION_TYPES.BIZ3_MANAGE_DEVICE,
         companyID,
@@ -348,16 +335,15 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
         items,
         op: 'notifyList',
       };
-      sendMessage(messageData);
-      registerCallback(messageData.action, messageData.op, cb);
+      if (!companyID) return refuse(messageData, cb, 'no_company');
+      request(messageData, cb);
     },
-    [gStripe.customerInfo.companyID, registerCallback]
+    [gStripe.customerInfo.companyID, request, refuse]
   );
 
   const switchDeviceNotify = useCallback(
     ({ pushToken, deviceUUID, enablePush }, cb) => {
       let companyID = gStripe.customerInfo.companyID;
-      if (!companyID) return;
       const messageData = {
         action: ACTION_TYPES.BIZ3_MANAGE_DEVICE,
         companyID,
@@ -366,10 +352,10 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
         pushToken,
         op: 'notifyManage',
       };
-      sendMessage(messageData);
-      registerCallback(messageData.action, messageData.op, cb);
+      if (!companyID) return refuse(messageData, cb, 'no_company');
+      request(messageData, cb);
     },
-    [gStripe.customerInfo.companyID, registerCallback]
+    [gStripe.customerInfo.companyID, request, refuse]
   );
 
   // 设备状态订阅由服务端在 getCompanyDevice / getDeviceStatus 时自动完成；重连后重新拉取即重新订阅
@@ -389,10 +375,9 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
         isRechargeBattery: isRechargeBattery ? 1 : 0,
         op: 'switchRecharge',
       };
-      sendMessage(messageData);
-      registerCallback(messageData.action, messageData.op, cb);
+      request(messageData, cb);
     },
-    [registerCallback]
+    [request]
   );
 
   const getDeviceStatus = useCallback(
@@ -403,23 +388,22 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
         deviceUUID,
         op: 'getDeviceStatus',
       };
-      sendMessage(messageData);
+      request(messageData);
     },
-    [sendMessage, gStripe.isFromApp]
+    [request, gStripe.isFromApp]
   );
 
   const getFactoryInfo = useCallback(
     (deviceUUID, cb) => {
-      if (!deviceUUID) return;
       const messageData = {
         action: ACTION_TYPES.BIZ3_MANAGE_DEVICE,
         deviceUUID,
         op: 'getFactoryInfo',
       };
-      sendMessage(messageData);
-      registerCallback(messageData.action, messageData.op, cb);
+      if (!deviceUUID) return refuse(messageData, cb, 'no_device');
+      request(messageData, cb);
     },
-    [registerCallback]
+    [request, refuse]
   );
 
   return {

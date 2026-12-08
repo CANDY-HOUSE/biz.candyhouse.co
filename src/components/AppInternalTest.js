@@ -3,8 +3,10 @@ import { Box, Button, Drawer, IconButton, Radio, Switch, Typography } from '@mui
 import { Close } from '@mui/icons-material';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
 import useAppLayer from '@/hooks/useAppLayer';
+import { useOperationFailed } from '@/hooks/useFailureToast';
 import { onNativeEvent, requestNative } from '@/services/appBridge';
 import { deviceService } from '@/services/deviceService';
+import { isStaffEmail } from '@/services/staffAccount';
 
 // Internal tool: texts stay as in the former native sheet. Counter, selection and intervals persist per install.
 const storeKey = 'sesame.internalTest';
@@ -35,6 +37,7 @@ const grayButton = {
 
 function InternalTestSheet({ onClose }) {
   const { gManageDevice } = useContext(GlobalStateContext);
+  const operationFailed = useOperationFailed();
   const [locks, setLocks] = useState([]);
   const [prefs, setPrefs] = useState(readStore);
   const [running, setRunning] = useState(false);
@@ -68,13 +71,13 @@ function InternalTestSheet({ onClose }) {
   useEffect(() => {
     requestNative('internalTest', { operation: 'devices' })
       .then(({ data }) => setLocks(data || []))
-      .catch(() => {});
+      .catch((error) => operationFailed('components/AppInternalTest.devices', error));
     requestNative('internalTest', { operation: 'firmwareDir' })
       .then(({ data }) => setFirmwareDir(data.firmwareDir))
-      .catch(() => {});
+      .catch((error) => operationFailed('components/AppInternalTest.firmwareDir', error));
     requestNative('pushInfo')
       .then(({ data }) => setIdentifyId(data.appIdentifyId || ''))
-      .catch(() => {});
+      .catch((error) => operationFailed('components/AppInternalTest.pushInfo', error));
     // Same source as the bottom-left build info bar.
     const abort = new AbortController();
     const timeout = setTimeout(() => abort.abort(), 6000);
@@ -126,7 +129,9 @@ function InternalTestSheet({ onClose }) {
       next += interval(device.deviceUUID) * 1000;
       requestNative('internalTest', { operation: 'run', deviceUUID: device.deviceUUID })
         .then(() => device.action === 'click' && record())
-        .catch(() => {});
+        .catch((error) => {
+          if (session.current === id) operationFailed('components/AppInternalTest.run', error);
+        });
       timer = setTimeout(tick, Math.max(0, next - performance.now()));
     };
     tick();
@@ -158,10 +163,14 @@ function InternalTestSheet({ onClose }) {
   };
   const changeFirmware = (checked) => {
     const value = checked ? 'prod' : 'dev';
+    const previous = firmwareDir;
     setFirmwareDir(value);
     requestNative('internalTest', { operation: 'firmwareDir', value })
       .then(({ data }) => setFirmwareDir(data.firmwareDir))
-      .catch(() => {});
+      .catch((error) => {
+        setFirmwareDir(previous);
+        operationFailed('components/AppInternalTest.firmwareDir', error);
+      });
   };
   return (
     <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column', px: 2, pt: 1.5, pb: 3 }}>
@@ -277,11 +286,14 @@ function InternalTestSheet({ onClose }) {
   );
 }
 
-/** Opened by a long press in the middle of the home header. */
+/** Opened by a long press in the middle of the home header. Staff only: it runs a lock in a loop and switches
+ *  where firmware is downloaded from. */
 export default function AppInternalTest() {
+  const { gManageEmployee } = useContext(GlobalStateContext);
+  const staff = isStaffEmail(gManageEmployee?.currentUserProfile?.email);
   const [open, setOpen] = useState(false);
   const close = useRef(() => setOpen(false)).current;
-  useAppLayer(open, close);
+  useAppLayer(open && staff, close);
   useEffect(() => {
     const show = () => setOpen(true);
     window.addEventListener('app-internal-test', show);
@@ -290,12 +302,12 @@ export default function AppInternalTest() {
   return (
     <Drawer
       anchor="bottom"
-      open={open}
+      open={open && staff}
       onClose={close}
       slotProps={{ backdrop: { sx: { bgcolor: 'rgba(0, 0, 0, 0.35)' } } }}
       PaperProps={{ sx: { height: 'calc(100% - 40px)', borderRadius: '16px 16px 0 0' } }}
     >
-      {open && <InternalTestSheet onClose={close} />}
+      {open && staff && <InternalTestSheet onClose={close} />}
     </Drawer>
   );
 }

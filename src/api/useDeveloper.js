@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { useWebSocket, sendMessage } from '@hooks/useWebSocket.ts';
+import { useWebSocket } from '@hooks/useWebSocket.ts';
 import { ACTION_TYPES } from '@constants/messageConstants.js';
 import { useCallbacks } from '../hooks/useCallbacks.js';
 import { Cmac } from '@/utils/Cmac.js';
@@ -12,11 +12,13 @@ const API = {
 };
 
 export const useDeveloper = (gStripe, gAuth) => {
-  const { registerCallback, invokeCallbacks } = useCallbacks();
+  const { request, settleReply } = useCallbacks();
 
   const handleAPIInfoResponse = useCallback(
     (message) => {
-      invokeCallbacks(message);
+      if (message.action !== ACTION_TYPES.BIZ3_INVOKE_WEBAPI) return;
+      settleReply(message, `api/useDeveloper.${message.op}`);
+      if (!message.success) return;
       switch (message.action) {
         case ACTION_TYPES.BIZ3_INVOKE_WEBAPI:
           gStripe.getDevApiInfo();
@@ -38,10 +40,9 @@ export const useDeveloper = (gStripe, gAuth) => {
         query,
         body,
       };
-      sendMessage(msgData);
-      registerCallback(ACTION_TYPES.BIZ3_INVOKE_WEBAPI, msgData.op, cb);
+      request(msgData, cb);
     },
-    [gStripe.apiKey.apiKeyId, registerCallback]
+    [gStripe.apiKey.apiKeyId, request]
   );
 
   const getIoTDeviceState = useCallback(

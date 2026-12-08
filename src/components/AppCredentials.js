@@ -47,8 +47,8 @@ import faceProImage from '@/assets/peripheral/facepro_tips.png';
 import palmImage from '@/assets/peripheral/palm_tips.png';
 import palmProImage from '@/assets/peripheral/palmpro_tips.png';
 import nfcCardIcon from '@/assets/peripheral/nfc_card.png';
-import { useFailureToast } from '@/hooks/useFailureToast';
-import { failureReason, notifyOperationFailure } from '@/services/operationFailure';
+import { useFailureToast, useOperationFailed } from '@/hooks/useFailureToast';
+import { failureReason } from '@/services/operationFailure';
 
 export default function AppCredentials() {
   const [params] = useSearchParams();
@@ -63,6 +63,7 @@ export default function AppCredentials() {
 export function Credentials({ deviceUUID: id, kind, deviceModel, onBack, embedded = false }) {
   const { t } = useTranslation();
   const { gManageDevice, gStripe, setSnackbarValue } = useContext(GlobalStateContext);
+  const operationFailed = useOperationFailed();
   const navigate = useNavigate();
   const account = gStripe.customerInfo.subUUID;
   const device = gManageDevice.companyDevices.find((d) => d.deviceUUID?.toUpperCase() === id.toUpperCase());
@@ -107,7 +108,8 @@ export function Credentials({ deviceUUID: id, kind, deviceModel, onBack, embedde
   const longPressed = useRef(false);
   /* notify：选错文件、超过上限这类要用户自己改的；importFailed：导入真的失败了 */
   const notify = (msg) => setSnackbarValue({ open: true, msg, severity: 'warning' });
-  const importFailed = (msg) => notifyOperationFailure(setSnackbarValue, 'components/AppCredentials.import', msg);
+  const importFailed = (reason, msg = t('peripheral.importFailed')) =>
+    operationFailed('components/AppCredentials.import', reason, msg);
   useEffect(() => {
     if (data?.loadFailed || data?.failureRevision > 0) setError(true);
   }, [data?.failureRevision, data?.loadFailed]);
@@ -141,7 +143,7 @@ export function Credentials({ deviceUUID: id, kind, deviceModel, onBack, embedde
         setCloudItems(list);
       })
       .catch((e) => {
-        if (active && !isAppHome) setError(failureReason(e));
+        if (active) setError(failureReason(e));
       });
     return () => {
       active = false;
@@ -196,10 +198,10 @@ export function Credentials({ deviceUUID: id, kind, deviceModel, onBack, embedde
         setNames((old) => ({ ...old, ...aliases }));
       }
     })
-      .catch(() => {
+      .catch((e) => {
         if (alive.current && expected === generation.current) {
           lastSynced.current = null;
-          setError(true);
+          setError(failureReason(e));
         }
       })
       .finally(() => {
@@ -215,7 +217,7 @@ export function Credentials({ deviceUUID: id, kind, deviceModel, onBack, embedde
     }
     importRevision.current = data.importRevision;
     if (data.importError) {
-      importFailed(t('peripheral.importFailed', { message: data.importError }));
+      importFailed(data.importError);
       return;
     }
     // Same as the retry action: read the whole list again after a JSON import.
@@ -309,8 +311,10 @@ export function Credentials({ deviceUUID: id, kind, deviceModel, onBack, embedde
     if (!manualReady) return;
     const value = credentialValueHex(kind, manualValue.trim());
     const nameValue = manualName.trim();
-    setManual(false);
-    act(() => request('credentialAdd', { value, name: nameValue }));
+    act(async () => {
+      await request('credentialAdd', { value, name: nameValue });
+      if (alive.current) setManual(false);
+    });
   };
   const startImport = () => {
     setManual(false);
@@ -328,7 +332,7 @@ export function Credentials({ deviceUUID: id, kind, deviceModel, onBack, embedde
     try {
       payload = credentialImport(kind, await file.text());
     } catch (readError) {
-      importFailed(t('peripheral.importReadFailed', { message: readError.message }));
+      importFailed(readError, t('peripheral.importReadFailed'));
       return;
     }
     // A batch import replaces the device list (seen on Touch 2 Pro), so only the file must fit 1000 cards / 100 passcodes.
@@ -336,10 +340,11 @@ export function Credentials({ deviceUUID: id, kind, deviceModel, onBack, embedde
       notify(t('peripheral.importOverLimit', { incoming: payload.count, limit }));
       return;
     }
-    if (!native?.bleConnected) return;
-    request('credentialImport', { data: payload.data }).catch((importError) =>
-      importFailed(t('peripheral.importFailed', { message: importError.message }))
-    );
+    if (!native?.bleConnected) {
+      notify(t('lockSettings.connectBluetooth'));
+      return;
+    }
+    request('credentialImport', { data: payload.data }).catch((importError) => importFailed(importError));
   };
   const ItemIcon = { card: CreditCard, fingerprint: Fingerprint, passcode: Dialpad, face: Face, palm: BackHand }[kind];
   const plainFace = ['sesame_face', 'sesame_face_2'].includes(model);
@@ -413,7 +418,7 @@ export function Credentials({ deviceUUID: id, kind, deviceModel, onBack, embedde
           sx={{ mx: '16px', mt: '8px' }}
           onClick={() => {
             setError(false);
-            if (!isAppHome) {
+            if (!isAppHome || offline) {
               setReload((n) => n + 1);
               return;
             }
@@ -529,6 +534,7 @@ export function Credentials({ deviceUUID: id, kind, deviceModel, onBack, embedde
             title={t(`peripheral.default_${kind}`)}
             confirmLabel={t('bizui.common.confirm')}
             canConfirm={manualReady}
+            busy={busy}
             onClose={() => setManual(false)}
             onConfirm={confirmManual}
           >

@@ -3,7 +3,8 @@ import BackButton from '@/components/BackButton';
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Box, Card, Typography, Switch, List, ListItem, ListItemText } from '@mui/material';
 import { ACTION_TYPES } from '@constants/messageConstants';
-import { useWebSocket, sendMessage } from '@hooks/useWebSocket.ts';
+import { useWebSocket } from '@hooks/useWebSocket.ts';
+import { useCallbacks } from '@/hooks/useCallbacks';
 import MobileBatteryTrendChart from './MobileBatteryTrendChart';
 import { useTranslation } from 'react-i18next';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
@@ -25,6 +26,7 @@ const MobileBatteryChart = ({ deviceUUID: userDeviceUUID }) => {
   const back = useSettingsBack();
   const { t } = useTranslation();
   const isSettingPush = Boolean(searchParams.get('setting')) === true;
+  const { request, settleReply } = useCallbacks();
 
   const device = useMemo(() => {
     return gManageDevice.companyDevices.find((d) => d.deviceUUID === deviceUUID) || gManageDevice.deviceStatus;
@@ -38,6 +40,8 @@ const MobileBatteryChart = ({ deviceUUID: userDeviceUUID }) => {
 
   const getBatteryRecordCallback = useCallback((message) => {
     if (message.action !== ACTION_TYPES.BIZ3_GET_BATTERY_RECORD) return;
+    settleReply(message, `components/MobileBatteryChart.${message.op}`);
+    if (!message.success) return;
     if (message.op === 'batch-get') {
       const processedData = (message.data.records || []).map((item) => ({
         time: formatDateTime(item.ts * 1000),
@@ -50,15 +54,12 @@ const MobileBatteryChart = ({ deviceUUID: userDeviceUUID }) => {
       }));
       setLastKey(message.data.lastEvaluatedKey);
       setChartData((prevData) => [...processedData, ...prevData]);
-    } else if (message.op === 'makeInvisible') {
-      message.success &&
-        setChartData((prevData) => prevData.filter((item) => item.timestamp !== message.data.timestamp_second));
     }
   }, []);
 
   useWebSocket(ACTION_TYPES.BIZ3_GET_BATTERY_RECORD, getBatteryRecordCallback);
 
-  const getBatteryRecord = async (lastKey = null) => {
+  const getBatteryRecord = async (lastKey = null, onFailed) => {
     const msgData = {
       action: ACTION_TYPES.BIZ3_GET_BATTERY_RECORD,
       deviceUUID,
@@ -66,7 +67,9 @@ const MobileBatteryChart = ({ deviceUUID: userDeviceUUID }) => {
       pageSize: isFromApp ? 50 : 100,
       op: 'batch-get',
     };
-    sendMessage(msgData);
+    request(msgData, (reply) => {
+      if (!reply.success) onFailed?.();
+    });
   };
 
   const makeInvisibleRecord = ({ deviceUUID, timestamp_second }) => {
@@ -77,7 +80,9 @@ const MobileBatteryChart = ({ deviceUUID: userDeviceUUID }) => {
       timestamp_second,
       op: 'makeInvisible',
     };
-    sendMessage(msgData);
+    request(msgData, (reply) => {
+      if (reply.success) setChartData((prevData) => prevData.filter((item) => item.timestamp !== timestamp_second));
+    });
   };
 
   // 机种未知时等 deviceModel 到位再初始化，用 ref 保证只初始化一次。
@@ -153,8 +158,8 @@ const MobileBatteryChart = ({ deviceUUID: userDeviceUUID }) => {
           showDeleteButton={gMediaType.isMobile}
           chartData={chartData}
           lastKey={lastKey}
-          onLoadMore={() => {
-            lastKey && getBatteryRecord(lastKey);
+          onLoadMore={(onFailed) => {
+            lastKey && getBatteryRecord(lastKey, onFailed);
           }}
           height={isFromApp ? 300 : 400}
           onDeleteItemPress={({ payload }) => {

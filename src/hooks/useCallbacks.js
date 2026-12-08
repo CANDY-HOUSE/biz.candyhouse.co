@@ -1,34 +1,96 @@
-import { useCallback, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
+import WebSocketManager from '@/websocket/WebSocketManager.ts';
+import { localFailure, notificationCount, reportFailure } from '@/services/operationFailure';
 
+const REPLY_TIMEOUT_MS = 30000;
+
+/* 接口层（src/api）发请求、收回包的统一出口。任何请求都有结果：成功、云端回的失败，或本地合成的失败回包
+ * （success: false、local: true，code 为 offline / timeout / no_company 等），三者走同一条路回到 settleReply。
+ *
+ * request(message, callback)：发送；发不出去、带 callback 而 30 秒内没有回包，都合成失败回包。
+ * refuse(message, callback, code)：条件不够、根本不发的请求，同样合成失败回包，不让页面一直等。
+ * settleReply(reply, logScope, msg)：收到回包时调用。交给等它的那一个 callback（云端回包不带请求编号，同一
+ *   action + op 先发的先得）；失败而 callback 没有自己提示的，按标准格式「句子 (code 原因)」提示，句子默认是
+ *   通用的「操作失败」，要更具体就传 msg（已翻译）。返回是否有 callback 接了。 */
 export const useCallbacks = () => {
-  const callbacksRef = useRef({});
+  const pending = useRef([]);
+  const own = useRef(new WeakSet());
 
-  const registerCallback = useCallback((action, op, callback) => {
-    if (typeof callback !== 'function') return;
-    if (!callbacksRef.current[action]) {
-      callbacksRef.current[action] = {};
-    }
-    if (!callbacksRef.current[action][op]) {
-      callbacksRef.current[action][op] = [];
-    }
-    callbacksRef.current[action][op].push(callback);
+  useEffect(
+    () => () => {
+      pending.current.forEach((entry) => clearTimeout(entry.timer));
+    },
+    []
+  );
+
+  const fail = useCallback((message, code) => {
+    queueMicrotask(() => WebSocketManager.deliverLocal(localFailure(message, code)));
   }, []);
 
-  const invokeCallbacks = useCallback((response) => {
-    try {
-      const { action, op } = response;
-      const callbacks = callbacksRef.current[action]?.[op];
-      if (Array.isArray(callbacks)) {
-        const currentCallbacks = [...callbacks];
-        callbacks.length = 0;
-        currentCallbacks.forEach((cb) => {
-          cb(response);
-        });
+  // 连接断了，已经发出去的请求不会再有回包：当场按 offline 结算，不留到下一条同名请求的回包来时被错配。
+  useEffect(
+    () =>
+      WebSocketManager.onSocketLost(() => {
+        pending.current
+          .filter((entry) => entry.timer && !WebSocketManager.isQueued(entry.message))
+          .forEach((entry) => {
+            clearTimeout(entry.timer);
+            entry.timer = null;
+            fail(entry.message, 'offline');
+          });
+      }),
+    [fail]
+  );
+
+  const request = useCallback(
+    (message, callback, { allowQueue = true, timeoutMs = REPLY_TIMEOUT_MS } = {}) => {
+      own.current.add(message);
+      const tracked = typeof callback === 'function';
+      if (tracked) {
+        const timer = setTimeout(() => {
+          WebSocketManager.dropQueued(message);
+          fail(message, 'timeout');
+        }, timeoutMs);
+        pending.current.push({ message, callback, timer });
       }
-    } catch (error) {
-      console.error('Error invoking callbacks:', error);
+      WebSocketManager.sendMessage(message, allowQueue, tracked).catch(() => fail(message, 'offline'));
+    },
+    [fail]
+  );
+
+  const refuse = useCallback(
+    (message, callback, code) => {
+      own.current.add(message);
+      if (typeof callback === 'function') pending.current.push({ message, callback });
+      fail(message, code);
+    },
+    [fail]
+  );
+
+  const settleReply = useCallback((reply, logScope, msg) => {
+    if (reply.local && !own.current.has(reply.request)) return false;
+    const index = pending.current.findIndex((entry) =>
+      reply.local
+        ? entry.message === reply.request
+        : entry.message.action === reply.action && entry.message.op === reply.op
+    );
+    const entry = index === -1 ? null : pending.current.splice(index, 1)[0];
+    const shown = notificationCount();
+    if (entry) {
+      clearTimeout(entry.timer);
+      try {
+        entry.callback(reply);
+      } catch (error) {
+        reportFailure(logScope, error);
+      }
     }
+    // 等这一轮结束再看：callback 包成 Promise 时，页面的 catch 要到微任务里才提示。
+    if (reply.success === false)
+      setTimeout(() => {
+        if (notificationCount() === shown) reportFailure(logScope, reply, msg);
+      });
+    return !!entry;
   }, []);
 
-  return { registerCallback, invokeCallbacks };
+  return { request, refuse, settleReply };
 };

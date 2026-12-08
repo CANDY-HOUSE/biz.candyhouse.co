@@ -28,8 +28,12 @@ const HistoryList = () => {
   const loadHistory = useCallback(
     (deviceUUID, lastKey = null, cb) => {
       gManageGroup.getDeviceHistory([{ deviceUUID, lastKey }], (resp) => {
-        const res = resp.data || [];
         setLoaded(true);
+        if (!resp.success) {
+          cb && cb(null, true);
+          return;
+        }
+        const res = resp.data || [];
         res.map((item) => {
           const deviceName = devices.find((d) => d.deviceUUID === item.device_id)?.deviceName;
           item.deviceName = deviceName;
@@ -50,6 +54,10 @@ const HistoryList = () => {
     }));
     gManageGroup.getDeviceHistory(deviceList, (result) => {
       setLoaded(true);
+      if (!result.success) {
+        cb && cb(false, true);
+        return;
+      }
       if (result.success && result.data) {
         const { items, deviceLastKeys, hasMore } = result.data || {};
         items.map((item) => {
@@ -83,6 +91,7 @@ const HistoryList = () => {
   const handleItemClick = useCallback(
     (item) => {
       gManageGroup.getHistoryEnv({ deviceUUID: item.device_id, timestamp: item.timestamp }, (resp) => {
+        if (!resp.success) return;
         const raw = resp?.data ?? {};
         const json = typeof raw === 'string' ? raw : JSON.stringify(raw);
         biz3utils.openEnvSnapshot(Buffer.from(json, 'utf8').toString('base64'), gStripe.isFromApp, navigate);

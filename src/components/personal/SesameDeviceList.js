@@ -1,5 +1,5 @@
 import { bleStateLabel } from '@/services/blePresentation';
-import { logOperationFailure } from '@/services/operationFailure';
+import { reportFailure } from '@/services/operationFailure';
 import { useOperationFailed } from '@/hooks/useFailureToast';
 import { reportDeviceLocation } from '@/services/deviceLocation';
 import { cancelAppPullRefresh } from '@/services/appPullRefresh';
@@ -186,7 +186,8 @@ const SortableItemComponent = ({
   const webScripts = !isAppHome && isScriptBotModel(device.deviceModel);
   const appOnly = useAppOnlyNotice();
   const reportError = (error) => {
-    if (localOnly) return logOperationFailure('SesameDeviceList', 'localCommand');
+    // The offline list is also shown before the session is ready, outside the provider operationFailed needs.
+    if (localOnly) return reportFailure('components/personal/SesameDeviceList.localCommand', error);
     operationFailed('components/personal/SesameDeviceList.reportError', error);
   };
   const runNative = (scriptIndex) =>

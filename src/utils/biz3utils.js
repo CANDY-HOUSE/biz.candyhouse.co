@@ -106,7 +106,7 @@ const readUserQrcode = (imgUrl, call) => {
     })
     .catch((error) => {
       console.error('数据data', error);
-      call(null);
+      call(error);
     });
 };
 

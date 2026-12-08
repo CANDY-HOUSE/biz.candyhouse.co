@@ -5,6 +5,7 @@ import { Box, Divider, IconButton, InputAdornment, Link, List, ListItem, TextFie
 import ActionMenu, { ActionMenuItem } from '@/components/ActionMenu';
 import { useTranslation } from 'react-i18next';
 import { gUtils } from '@/utils/gUtils';
+import { useOperationFailed } from '@/hooks/useFailureToast';
 
 const getItemText = (item) => {
   if (typeof item === 'string') return item;
@@ -66,6 +67,7 @@ const initialSearchState = {
 
 const CSUserSearchDialog = ({ open, gManageEmployee, setSnackbarValue }) => {
   const { t } = useTranslation();
+  const operationFailed = useOperationFailed();
   const [keyword, setKeyword] = useState('');
   const [resultKeyword, setResultKeyword] = useState('');
   const [confirming, setConfirming] = useState(false);
@@ -117,12 +119,7 @@ const CSUserSearchDialog = ({ open, gManageEmployee, setSnackbarValue }) => {
     gManageEmployee.queryByCS(keywordStr, (res) => {
       if (res?.success === false) {
         setSearchState((prevState) => ({ ...prevState, searching: false }));
-        setSnackbarValue({
-          logScope: 'components/cs/CSUserSearchDialog.handleSearch',
-          severity: 'error',
-          open: true,
-          msg: res.message,
-        });
+        operationFailed('components/cs/CSUserSearchDialog.handleSearch', res);
         return;
       }
       setSearchState({
@@ -146,12 +143,8 @@ const CSUserSearchDialog = ({ open, gManageEmployee, setSnackbarValue }) => {
     const loginWindow = window.open('', '_blank');
     gManageEmployee.confirmQueryByCS(selectedEmail, async (res) => {
       setConfirming(false);
-      setSnackbarValue({
-        open: true,
-        msg: res.message,
-        severity: res?.success === false ? 'error' : 'success',
-        logScope: 'CSUserSearchDialog.confirmQueryByCS',
-      });
+      if (res?.success === false) operationFailed('CSUserSearchDialog.confirmQueryByCS', res);
+      else setSnackbarValue({ open: true, msg: res.message, severity: 'success' });
       let { loginUrl = null } = res?.success === false ? {} : res.data || {};
       if (loginUrl && loginWindow) {
         loginWindow.location.href = loginUrl;

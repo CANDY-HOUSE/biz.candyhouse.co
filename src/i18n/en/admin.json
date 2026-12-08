@@ -48,7 +48,8 @@
     },
     "payment": {
       "addMethod": "Add payment method",
-      "default": "Default"
+      "default": "Default",
+      "setDefaultFailed": "The card was added, but could not be set as the default payment method"
     },
     "developer": {
       "qrReadFailed": "Failed to read. Please check that the QR code is correct.",
@@ -74,8 +75,7 @@
       "operateDevice": "Operate device"
     },
     "webhook": {
-      "saveFailed": "Failed to save: {{message}}",
-      "unknownError": "An error occurred",
+      "saveFailed": "Failed to save",
       "saved": "Saved",
       "notifyUrl": "Notification URL",
       "hintStateChange": "When a device state (locked, unlocked, online, battery, etc.) changes, a POST notification is sent to the specified URL.",

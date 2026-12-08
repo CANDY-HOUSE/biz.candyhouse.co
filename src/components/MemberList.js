@@ -156,7 +156,9 @@ const ContactCards = ({ items, rows, query, onSearch }) => {
   };
 
   // The APP adds contacts from its own screen, so the list has no add sheet (and no add button) there.
-  const addSheet = gStripe.isFromApp ? undefined : <ContactAdd onAdded={() => addSheetRef.current.handleClose()} />;
+  const addSheet = gStripe.isFromApp ? undefined : (
+    <ContactAdd onAdded={(res) => res.success && addSheetRef.current.handleClose()} />
+  );
   const onAdd = addSheet && (() => addSheetRef.current.handleOpen());
   // The add sheet around the page's content: the empty screen, or the list.
   const withAdd = (content) => (
@@ -182,7 +184,9 @@ const ContactCards = ({ items, rows, query, onSearch }) => {
               gManageEmployee.reorderEmployees(
                 newData.map((item, index) => ({ friendUUID: item.subUUID, rank: -index })),
                 (response) => {
-                  if (!response.success) gManageEmployee.getEmployees();
+                  if (response.success) return;
+                  setOrdered(null);
+                  gManageEmployee.getEmployees();
                 }
               );
             }

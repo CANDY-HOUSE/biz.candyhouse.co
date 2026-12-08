@@ -3,7 +3,7 @@ import { Box, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { Sheet, SheetField, SheetNote, sheetCardSx } from '@/components/Sheet';
-import { notifyOperationFailure, withFailureReason } from '@/services/operationFailure';
+import { useOperationFailed } from '@/hooks/useFailureToast';
 import { ios } from '@/theme/appHomeStyle';
 import { PRICE_MAX, PRICE_MIN, formatYen } from './price';
 
@@ -11,6 +11,7 @@ import { PRICE_MAX, PRICE_MIN, formatYen } from './price';
 export default function PriceSheet({ item, type, setPrice, onClose, onSaved }) {
   const { t } = useTranslation();
   const { setSnackbarValue } = useContext(GlobalStateContext);
+  const operationFailed = useOperationFailed();
   const [text, setText] = useState(String(item.priceJpy));
   const [saving, setSaving] = useState(false);
   const priceJpy = text === '' ? NaN : Number(text);
@@ -22,11 +23,7 @@ export default function PriceSheet({ item, type, setPrice, onClose, onSaved }) {
     const res = await setPrice(item.itemId, type, priceJpy);
     setSaving(false);
     if (!res?.success) {
-      notifyOperationFailure(
-        setSnackbarValue,
-        'components/market/PriceSheet.save',
-        withFailureReason(t('market.price.failed'), res?.message)
-      );
+      operationFailed('components/market/PriceSheet.save', res, t('market.price.failed'));
       return;
     }
     setSnackbarValue({ open: true, msg: t('market.price.saved') });

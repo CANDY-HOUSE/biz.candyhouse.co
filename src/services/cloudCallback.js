@@ -1,10 +1,11 @@
-// Convert the existing WebSocket callbacks without introducing another transport.
+// Convert the existing WebSocket callbacks without introducing another transport. The request layer always
+// answers (a reply, or a local failure when it cannot be sent or times out), so no timer is kept here; a
+// failure rejects with the reply's own code and message.
 export function cloudCallback(send) {
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('Cloud response timed out')), 30000);
     send((response) => {
-      clearTimeout(timer);
-      response?.success ? resolve(response.data) : reject(new Error(response?.message));
+      if (response?.success) resolve(response.data);
+      else reject(Object.assign(new Error(response?.message || ''), { code: response?.code, local: response?.local }));
     });
   });
 }

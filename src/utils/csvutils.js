@@ -6,6 +6,7 @@ import * as XLSX from 'xlsx';
 import { Buffer } from 'buffer';
 import { PATHS } from '@/routes/manifest';
 import i18n, { languages } from '@/i18n';
+import { reportFailure } from '@/services/operationFailure';
 
 // Field -> header key, in template column order.
 const importFields = {
@@ -162,6 +163,7 @@ function downloadTemplate(format) {
       data = [templateRow(importFields.passcodes)];
     } else {
       console.log(`no setting pathname download${format}`);
+      reportFailure('utils/csvutils.downloadTemplate', `no template for ${pathname}`);
       return;
     }
     if (format === 'csv') {
@@ -180,7 +182,7 @@ function downloadTemplate(format) {
       saveAs(blob, 'sesamebiz.xlsx');
     }
   } catch (error) {
-    console.error('An error occurred:', error);
+    reportFailure('utils/csvutils.downloadTemplate', error);
   }
 }
 

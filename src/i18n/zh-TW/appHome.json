@@ -22,6 +22,8 @@
     "close": "關閉",
     "qrNotFound": "圖片中未發現 QR 碼",
     "qrRedeemFailed": "透過 QR 碼取得鑰匙失敗",
+    "guestKeyRejected": "「{{name}}」的訪客鑰匙已失效，請讓分享者重新分享",
+    "guestKeyUnverified": "「{{name}}」的訪客鑰匙未能通過驗證，暫時無法連線",
     "permissionDenied": "權限未被允許",
     "searchDevices": "搜尋裝置",
     "deviceCount": "裝置（{{count}}台）",

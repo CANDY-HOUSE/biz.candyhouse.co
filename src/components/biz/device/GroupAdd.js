@@ -28,8 +28,12 @@ export default function GroupAdd({ member, onAdded }) {
     busy,
     onConfirm: () => {
       setBusy(true);
-      if (member) gManageEmployee.addEmployeeGroup({ name, uuids: ids }, onAdded);
-      else gManageGroup.addDeviceGroup(name, ids, onAdded);
+      const added = (res) => {
+        if (res.success) onAdded(res);
+        else setBusy(false);
+      };
+      if (member) gManageEmployee.addEmployeeGroup({ name, uuids: ids }, added);
+      else gManageGroup.addDeviceGroup(name, ids, added);
     },
   });
 

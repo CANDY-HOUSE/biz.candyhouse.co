@@ -2,7 +2,8 @@ import WebSocketManager from '@/websocket/WebSocketManager.ts';
 import { useCallback } from 'react';
 import { useWebSocket } from './useWebSocket.ts';
 import { ACTION_TYPES } from '@constants/messageConstants.js';
-import { getIotCallbacks } from './useIotCallbackRegistry.js';
+import { getIotCallbacks, rejectIotRequests } from './useIotCallbackRegistry.js';
+import { notificationCount, reportFailure } from '@/services/operationFailure';
 const useOperateIoT = () => {
   const iotReceive = (message) => {
     console.log({ '【iotReceive】': message });
@@ -17,29 +18,24 @@ const useOperateIoT = () => {
         uuid = message.touch_id;
       }
     }
-    const callback = getIotCallbacks(op);
-    console.log({ '【callback】': callback });
-
-    if (callback) {
-      // 检查 uuid 是否为有效值
-      const isValidUuid = uuid != null && uuid !== '';
-
+    const isValidUuid = uuid != null && uuid !== '';
+    const callbacks = getIotCallbacks(op, isValidUuid ? uuid : undefined);
+    if (callbacks.length === 0) console.log(`没有回调函数: 操作名称为 "${op}"`);
+    const shown = notificationCount();
+    callbacks.forEach((callback) => {
       try {
-        if (isValidUuid) {
-          if (message.data) {
-            callback(uuid, message.data); // 传递 uuid 和 message 数据
-          } else {
-            callback(uuid, message); // 传递 uuid 数据
-          }
-        } else {
-          callback('', message); // 仅传递 message 数据
-        }
+        if (!isValidUuid) callback('', message);
+        else callback(uuid, message.data ? message.data : message);
       } catch (error) {
-        console.error(`回调函数执行失败: ${error.message}`);
+        reportFailure(`hooks/useOperateIoT.${op}`, error);
       }
-    } else {
-      // 改进日志信息，包含 op 的具体值
-      console.log(`没有回调函数: 操作名称为 "${op}"`);
+    });
+    // 云端拒绝转发的指令（没有权限、出错）：等它的页面没有提示的话，在这里按标准格式提示。
+    if (message.success === false) {
+      if (!isValidUuid) rejectIotRequests(op, message);
+      setTimeout(() => {
+        if (notificationCount() === shown) reportFailure(`hooks/useOperateIoT.${op}`, message);
+      });
     }
   };
 
@@ -49,13 +45,14 @@ const useOperateIoT = () => {
     }
   });
   useWebSocket(ACTION_TYPES.BIZ3_OPERATE_IOT, handleBiz3OperateIoTResponse);
-  const sendCmd = async (cmd, allowQueue = true) => {
+  // 设备指令不排队：连不上就当场 reject，不在重连后补发一条过时的指令。
+  const sendCmd = async (cmd) => {
     console.log('sendCmd', cmd);
     let message = {
       action: ACTION_TYPES.BIZ3_OPERATE_IOT,
       ...cmd,
     };
-    await WebSocketManager.sendMessage(message, allowQueue);
+    await WebSocketManager.sendMessage(message, false);
   };
 
   return {

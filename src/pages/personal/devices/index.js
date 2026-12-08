@@ -1,4 +1,4 @@
-import React, { useCallback, useContext, useEffect, useMemo, useRef } from 'react';
+import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { createSearchParams, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { Box } from '@mui/material';
@@ -14,6 +14,7 @@ import { DevicesEmpty } from '@/components/personal/SesameDeviceList';
 import CheckTable from '@/components/biz/CheckTable';
 import { SheetAction, SheetLabel, sheetCardSx } from '@/components/Sheet';
 import { useNavigateUtils } from '@/hooks/useNavigateUtils';
+import { useOperationFailed } from '@/hooks/useFailureToast';
 import { useTranslation } from 'react-i18next';
 
 // all: the personal space's list of every device; doors / authenticators: the company space's two menus.
@@ -36,8 +37,9 @@ const Devices = ({ category = 'all' }) => {
   const location = useLocation();
   const config = categories[category];
 
-  const { gManageDevice, gManageGroup, setSnackbarValue, gIot, gStripe, setModalContent, setCustomModalOpen } =
+  const { gManageDevice, gManageGroup, gIot, gStripe, setModalContent, setCustomModalOpen } =
     useContext(GlobalStateContext);
+  const operationFailed = useOperationFailed();
   const addSheetRef = useRef(null);
   const { navigateToDeviceDetail, navigateToDeviceShare } = useNavigateUtils();
   const { t } = useTranslation();
@@ -46,6 +48,9 @@ const Devices = ({ category = 'all' }) => {
   const masterDetail = useMasterDetail();
   const selectedUUID = masterDetail ? searchParams.get('deviceUUID') : null;
   const ssmDevices = config.devices(gManageDevice);
+  const [orderRollback, setOrderRollback] = useState(0);
+  // A new array makes the list drop the order a row was dragged into.
+  const listDevices = useMemo(() => [...ssmDevices], [ssmDevices, orderRollback]);
 
   const handleOpenModal = useCallback(() => {
     if (!config.importable) return;
@@ -64,7 +69,7 @@ const Devices = ({ category = 'all' }) => {
   const handleCheck = useCallback(
     (is, cb) => {
       gManageDevice.addSesameDevicesToBiz3(is, (res) => {
-        setCustomModalOpen(false);
+        if (res.success) setCustomModalOpen(false);
         cb && cb(res);
       });
     },
@@ -103,30 +108,22 @@ const Devices = ({ category = 'all' }) => {
                 hidden
                 onChange={(e) => {
                   const fileInput = e.target;
-                  const fail = () => {
+                  const fail = (error) => {
                     addSheetRef.current.handleClose();
-                    setSnackbarValue({
-                      open: true,
-                      msg: t('contacts.qrReadFailed'),
-                    });
+                    operationFailed('pages/personal/devices/index.readQrcodeUrl', error, t('contacts.qrReadFailed'));
                     fileInput.value = '';
                   };
                   // 1) 解码图片得到二维码 URL（qrToken）
                   biz3utils.readQrcodeUrl(e.target.files[0], (err, qrUrl) => {
                     if (!qrUrl) {
-                      fail();
+                      fail(err);
                       return;
                     }
                     // 2) 先去服务端换取真正的二维码内容（对齐 app 的 redeem 流程）
                     gManageGroup.redeemQRToken(qrUrl, (res) => {
                       addSheetRef.current.handleClose();
                       if (!res.success) {
-                        setSnackbarValue({
-                          logScope: 'pages/personal/devices/index.addDeviceComp',
-                          severity: 'error',
-                          open: true,
-                          msg: res.message,
-                        });
+                        operationFailed('pages/personal/devices/index.redeemQRToken', res, t('appHome.qrRedeemFailed'));
                         fileInput.value = '';
                         return;
                       }
@@ -134,14 +131,16 @@ const Devices = ({ category = 'all' }) => {
                       // 3) 从换取的内容解析设备信息
                       const qrKeyInfo = redeemedUrl ? biz3utils.parseDeviceKeyFromUrl(redeemedUrl) : null;
                       if (!qrKeyInfo) {
-                        setSnackbarValue({
-                          open: true,
-                          msg: t('contacts.qrReadFailed'),
-                        });
+                        operationFailed(
+                          'pages/personal/devices/index.parseDeviceKeyFromUrl',
+                          undefined,
+                          t('contacts.qrReadFailed')
+                        );
                         fileInput.value = '';
                         return;
                       }
-                      gManageDevice.addSesameDevicesToBiz3([qrKeyInfo]);
+                      // Given a callback, a reply that never comes is reported as a failure.
+                      gManageDevice.addSesameDevicesToBiz3([qrKeyInfo], () => {});
                       fileInput.value = '';
                     });
                   });
@@ -205,7 +204,7 @@ const Devices = ({ category = 'all' }) => {
     ),
     [
       config,
-      setSnackbarValue,
+      operationFailed,
       gManageDevice,
       t,
       handleOpenModal,
@@ -227,7 +226,9 @@ const Devices = ({ category = 'all' }) => {
       const nextKey = newData.slice(newIndex + 1).find((device) => device.orderKey)?.orderKey;
       gManageDevice.updateDeviceOrderKey(
         { subUUID: moved.subUUID, deviceUUID: moved.deviceUUID, prevKey, nextKey },
-        undefined,
+        (res) => {
+          if (!res.success) setOrderRollback((count) => count + 1);
+        },
         newData.map((device) => device.deviceUUID)
       );
     },
@@ -301,7 +302,7 @@ const Devices = ({ category = 'all' }) => {
   const list = (
     <GenericDeviceListContainer
       ref={addSheetRef}
-      dataSource={ssmDevices}
+      dataSource={listDevices}
       onDragEnd={dragEndHandler}
       onItemClick={handleItemClick}
       popupComponent={addSheet}

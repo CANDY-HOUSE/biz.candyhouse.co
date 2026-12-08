@@ -2,7 +2,7 @@ import { ACTION_TYPES } from '@constants/messageConstants';
 import { sendMessage, useWebSocket } from '@hooks/useWebSocket.ts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createEventRecordingRequests } from '../utils/eventRecordingRequests';
-import { useCallbacks } from '../hooks/useCallbacks.js';
+import { localFailure } from '@/services/operationFailure';
 
 /**
  * Face3 设备二维码绑定。
@@ -29,7 +29,18 @@ const useFace3 = () => {
   /* 设备上报 streamState 时附带的原因（如 stopped 的 "doorbell" = 门铃挂断）。
      与 face3StreamStates 分开存，不改变后者的取值形态。 */
   const [face3StreamReasons, setFace3StreamReasons] = useState({});
-  const { registerCallback, invokeCallbacks } = useCallbacks();
+  /* 实时画面的唤醒 / 取凭证在等的回调，按 `<op>:<设备编号>` 存：同时看几台时各等各的回包，
+     不能按 op 先发先得（useCallbacks 的配对方式）。 */
+  const liveCallbacks = useRef({});
+  const registerCallback = useCallback((callbackKey, cb) => {
+    if (typeof cb !== 'function') return;
+    liveCallbacks.current[callbackKey] = [...(liveCallbacks.current[callbackKey] || []), cb];
+  }, []);
+  const invokeCallbacks = useCallback((callbackKey, message) => {
+    const callbacks = liveCallbacks.current[callbackKey];
+    delete liveCallbacks.current[callbackKey];
+    callbacks?.forEach((cb) => cb(message));
+  }, []);
 
   const recordingRequests = useRef(null);
   if (!recordingRequests.current) {
@@ -192,13 +203,13 @@ const useFace3 = () => {
 
   /**
    * 唤醒、取观看凭证这类请求只在连接可用时发送，不进断线队列：
-   * 页面关掉后才重连补发，会把设备白白唤醒一次。断线时立即回调 ws_disconnected。
+   * 页面关掉后才重连补发，会把设备白白唤醒一次。断线时立即回调一条本地的失败回包（code: offline）。
    */
   const sendWithoutQueue = useCallback(
     (messageData, callbackKey, cb) => {
       sendMessage(messageData, false).then(
-        () => registerCallback(ACTION_TYPES.BIZ3_FACE3_QR, callbackKey, cb),
-        () => cb?.({ success: false, message: 'ws_disconnected' })
+        () => registerCallback(callbackKey, cb),
+        (error) => cb?.({ ...localFailure(messageData, 'offline'), message: error?.message })
       );
     },
     [registerCallback]
@@ -265,11 +276,7 @@ const useFace3 = () => {
       /* AI 开关的唤醒带 requestId，由 recordingRequests 按请求对回包；不再分发给按 wake:<deviceId>
          等回包的实时画面回调，免得把别人的唤醒结果当成自己的。 */
       if (message.op !== 'wake' || !Number.isSafeInteger(message.requestId)) {
-        invokeCallbacks(
-          callbackDeviceId && ['wake', 'viewer'].includes(message.op)
-            ? { ...message, op: `${message.op}:${callbackDeviceId}` }
-            : message
-        );
+        invokeCallbacks(`${message.op}:${callbackDeviceId}`, message);
       }
       switch (message.action) {
         case ACTION_TYPES.BIZ3_FACE3_QR:

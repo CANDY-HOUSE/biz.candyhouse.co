@@ -133,10 +133,10 @@ export function useFace3AiSession({ accountId, deviceIds: devices, request, onSe
         if (!signal || signal.aborted) return;
         wake(deviceId, signal).then(
           (awakened) => {
-            if (!awakened.success && !signal.aborted) onError(awakened.message);
+            if (!awakened.success && !signal.aborted) onError(awakened);
           },
           (error) => {
-            if (!signal.aborted) onError(error.message);
+            if (!signal.aborted) onError(error);
           }
         );
       } else if (session.state === 'ENDED' && earlier.state !== 'ENDED' && NOTIFIED_END_REASONS.has(session.reason)) {
@@ -166,7 +166,7 @@ export function useFace3AiSession({ accountId, deviceIds: devices, request, onSe
         const status = await request(deviceId, 'status', {}, signal);
         if (cancelled()) return;
         if (!status.success) {
-          onError(status.message);
+          onError(status);
           return;
         }
         const current = status.data.session;
@@ -183,7 +183,7 @@ export function useFace3AiSession({ accountId, deviceIds: devices, request, onSe
           const awakened = await wake(deviceId, signal);
           if (cancelled()) return;
           if (!awakened.success) {
-            onError(awakened.message);
+            onError(awakened);
             return;
           }
 
@@ -195,9 +195,9 @@ export function useFace3AiSession({ accountId, deviceIds: devices, request, onSe
         }
         if (cancelled() || !result) return;
         if (result.success) update(deviceId, { session: result.data.session });
-        else onError(result.message);
+        else onError(result);
       } catch (error) {
-        if (!cancelled()) onError(error.message);
+        if (!cancelled()) onError(error);
       } finally {
         resume?.();
         scope.pending.delete(deviceId);

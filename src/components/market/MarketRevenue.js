@@ -10,8 +10,8 @@ import { pickText } from '@/components/vision/Face3UnlockClipSetting';
 import { PATHS } from '@/routes/manifest';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import useMarket from '@/api/useMarket';
-import { useFailureToast } from '@/hooks/useFailureToast';
-import { notifyOperationFailure, withFailureReason } from '@/services/operationFailure';
+import { useFailureToast, useOperationFailed } from '@/hooks/useFailureToast';
+import { failureReason } from '@/services/operationFailure';
 import { hairline, ios } from '@/theme/appHomeStyle';
 import { formatYen } from './price';
 
@@ -51,6 +51,7 @@ export default function MarketRevenue() {
   const [refunding, setRefunding] = useState(false);
   const abortRef = useRef(null);
   useFailureToast(failed, LOG_SCOPE, t('market.revenue.loadFailed'));
+  const operationFailed = useOperationFailed();
 
   const load = useCallback(async () => {
     abortRef.current?.abort();
@@ -61,7 +62,7 @@ export default function MarketRevenue() {
     const res = await getRevenue(month, controller.signal);
     if (controller.signal.aborted) return;
     if (!res?.success) {
-      setFailed(res?.message || true);
+      setFailed(failureReason(res));
       return;
     }
     setLoaded({ month, data: res.data });
@@ -76,15 +77,11 @@ export default function MarketRevenue() {
     setRefunding(true);
     const res = await refundOfficialSale(refundItem.id, refundItem.buyerId, refundItem.itemId);
     setRefunding(false);
-    setRefundItem(null);
     if (!res?.success) {
-      notifyOperationFailure(
-        setSnackbarValue,
-        `${LOG_SCOPE}.refund`,
-        withFailureReason(t('market.earnings.refundFailed'), res?.message)
-      );
+      operationFailed(`${LOG_SCOPE}.refund`, res, t('market.earnings.refundFailed'));
       return;
     }
+    setRefundItem(null);
     setSnackbarValue({ open: true, msg: t('market.earnings.refundDone') });
     load();
   };

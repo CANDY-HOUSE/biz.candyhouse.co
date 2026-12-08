@@ -92,10 +92,10 @@ export default function useAiAssistant({ transport, timeoutMs = 60000, maxLength
       inflightRef.current = { requestId, timer };
       Promise.resolve()
         .then(() => transport.send({ requestId, sessionId, text: value }))
-        .catch(() => {
+        .catch((error) => {
           if (inflightRef.current?.requestId !== requestId) return;
           finish();
-          append({ role: 'error', code: CLIENT_ERRORS.SEND_FAILED });
+          append({ role: 'error', code: CLIENT_ERRORS.SEND_FAILED, detail: error?.message });
         });
       return true;
     },

@@ -7,7 +7,7 @@ import SettingsGroup from '@/components/SettingsGroup';
 import DisclosureChevron from '@/components/DisclosureChevron';
 import EditableText from '@/components/EditableText';
 import LineIcon from '@/components/LineIcon';
-import { notifyOperationFailure, withFailureReason } from '@/services/operationFailure';
+import { failureMessage, failureReason, notifyOperationFailure, withFailureReason } from '@/services/operationFailure';
 import { peripheralCapabilities } from '@/services/peripheralSettings';
 
 // 有数字密码的机型就有一次性密码（OTP），不另列一份机型表：跟着 peripheralSettings 的能力表走。
@@ -34,8 +34,6 @@ const RefreshLineIcon = (props) => (
 const iconButtonSx = { flexShrink: 0, color: ios.tint, '&.Mui-disabled': { color: ios.tertiaryLabel } };
 
 const PAGE_SIZE = 50;
-// 后端签发要 Invoke 另一个 Lambda，给足时间；超时后忽略迟到的回包
-const TIMEOUT_MS = 30000;
 
 // 12 位号码按 4-4-4 分组显示：000157702457 → 0001-5770-2457
 export const formatOtp = (passcode) => String(passcode || '').replace(/(\d{4})(?=\d)/g, '$1-');
@@ -73,6 +71,7 @@ const errorKey = (code) => {
   if (code === 404) return 'otp.error.notRegistered';
   if (code === 400) return 'otp.error.invalid';
   if (code === 'timeout') return 'otp.error.timeout';
+  if (code === 'offline') return 'appHome.networkError';
   return 'otp.error.failed';
 };
 /* 签发太频繁（429）：后端给了还要等多少秒（retryAfter）就说出来，不到 1 小时按分钟，否则按小时 */
@@ -83,17 +82,22 @@ const rateLimitedText = (t, retryAfter) => {
     ? t('otp.error.rateLimitedMinutes', { n: minutes })
     : t('otp.error.rateLimitedHours', { n: Math.ceil(minutes / 60) });
 };
-/* 提示里带上代码，方便对照后端日志。data：失败回包里的附加信息 */
-const failureText = (t, code, data) =>
-  withFailureReason(code === 429 ? rateLimitedText(t, data?.retryAfter) : t(errorKey(code)), String(code ?? ''));
+/* 提示里带上回包的代码和原因，方便对照后端日志。response：失败的回包 */
+const failureText = (t, response) =>
+  withFailureReason(
+    response.code === 429 ? rateLimitedText(t, response.data?.retryAfter) : t(errorKey(response.code)),
+    failureReason(response)
+  );
 
 const writeClipboard = async (text) => {
+  let refused;
   if (navigator.clipboard?.writeText) {
     try {
       await navigator.clipboard.writeText(text);
       return;
-    } catch {
+    } catch (error) {
       /* 不支持时退回 execCommand */
+      refused = error;
     }
   }
   const area = document.createElement('textarea');
@@ -105,17 +109,21 @@ const writeClipboard = async (text) => {
   area.select();
   const ok = document.execCommand('copy');
   document.body.removeChild(area);
-  if (!ok) throw new Error('copy failed');
+  if (!ok) throw refused || new Error('copy failed');
 };
 
 /* 复制这个号码（按显示的样子，带分隔符） */
 function CopyButton({ passcode, size, disabled }) {
   const { t } = useTranslation();
   const { setSnackbarValue } = useContext(GlobalStateContext);
-  const notify = (ok) =>
+  const notify = (ok, error) =>
     ok
       ? setSnackbarValue({ open: true, msg: t('otp.copied'), severity: 'success' })
-      : notifyOperationFailure(setSnackbarValue, 'components/OtpPanel.copy', t('otp.copyFailed'));
+      : notifyOperationFailure(
+          setSnackbarValue,
+          'components/OtpPanel.copy',
+          failureMessage(t, error, t('otp.copyFailed'))
+        );
   return (
     <IconButton
       size={size}
@@ -124,7 +132,7 @@ function CopyButton({ passcode, size, disabled }) {
       onClick={() =>
         writeClipboard(formatOtp(passcode))
           .then(() => notify(true))
-          .catch(() => notify(false))
+          .catch((error) => notify(false, error))
       }
       sx={iconButtonSx}
     >
@@ -139,26 +147,18 @@ const codeSx = {
   whiteSpace: 'nowrap',
 };
 
-// 发一次请求，超时或组件已换设备时丢弃回包
+// 发一次请求，组件已换设备时丢弃回包。没有回包由接口层按超时回一条失败（code: timeout），这里不另计时
 const useOtpRequest = () => {
   const token = useRef(0);
   useEffect(() => () => token.current++, []);
   return useCallback((send, onDone) => {
     const mine = ++token.current;
-    const timer = setTimeout(() => {
-      if (mine === token.current) {
-        token.current++;
-        onDone({ code: 'timeout', success: false, data: {} });
-      }
-    }, TIMEOUT_MS);
     send((response) => {
       if (mine !== token.current) return;
-      clearTimeout(timer);
       token.current++;
       onDone(response);
     });
     return () => {
-      clearTimeout(timer);
       if (mine === token.current) token.current++;
     };
   }, []);
@@ -186,8 +186,7 @@ function OtpName({ item, deviceUUID, onRenamed }) {
             (response) => {
               const ok = response.code === 200;
               if (ok) onRenamed(item.count, label);
-              else
-                notifyOperationFailure(setSnackbarValue, 'components/OtpPanel.rename', failureText(t, response.code));
+              else notifyOperationFailure(setSnackbarValue, 'components/OtpPanel.rename', failureText(t, response));
               done(ok);
             }
           )
@@ -222,8 +221,8 @@ export default function OtpPanel({ deviceUUID, sx }) {
 
   /* 失败一律弹提示（带代码）；一个号码都还没有时，卡片里留一行「点按重试」 */
   const fail = useCallback(
-    (scope, code, data) => {
-      notifyOperationFailure(setSnackbarValue, `components/OtpPanel.${scope}`, failureText(t, code, data));
+    (scope, response) => {
+      notifyOperationFailure(setSnackbarValue, `components/OtpPanel.${scope}`, failureText(t, response));
       setError(true);
     },
     [setSnackbarValue, t]
@@ -244,7 +243,7 @@ export default function OtpPanel({ deviceUUID, sx }) {
           setItems((old) => [{ ...item, label, status: 'unused' }, ...old.filter((it) => it.count !== item.count)]);
           return;
         }
-        fail('issue', response.code, response.data);
+        fail('issue', response.code === 200 ? { ...response, message: 'no passcode in reply' } : response);
       }
     );
   }, [deviceUUID, fail, issueOtp, issueRequest, t]);
@@ -268,7 +267,7 @@ export default function OtpPanel({ deviceUUID, sx }) {
         (response) => {
           if (!quiet) setLoading(false);
           if (response.code !== 200) {
-            if (!quiet) fail('load', response.code);
+            if (!quiet) fail('load', response);
             return;
           }
           const page = Array.isArray(response.data?.items) ? response.data.items : [];

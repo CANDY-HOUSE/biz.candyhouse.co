@@ -97,7 +97,7 @@ const MobileBatteryTrendChart = ({
     e.stopPropagation();
     if (!onLoadMore) return;
     setLoadingMore(true);
-    onLoadMore();
+    onLoadMore(() => setLoadingMore(false));
   };
 
   useEffect(() => {

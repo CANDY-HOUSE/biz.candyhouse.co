@@ -160,6 +160,7 @@ async function saveToApp(blob, fileName, mimeType, kind) {
   const call = (operation, payload) =>
     requestNative('saveMedia', { operation, ...payload }).catch((err) => {
       err.name = `saveMedia_${operation}`;
+      err.code = err.name;
       throw err;
     });
   const begin = await call('begin', { kind, fileName, mimeType });

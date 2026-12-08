@@ -46,7 +46,7 @@ const EmployeeGroupItem = () => {
 
   const getDeviceGroup = () => {
     gManageEmployee.getDeviceGroup(gid, (res) => {
-      setBindGroups(res.data || []);
+      if (res.success) setBindGroups(res.data || []);
       setBindGroupsLoaded(true);
     });
   };
@@ -71,6 +71,7 @@ const EmployeeGroupItem = () => {
   );
 
   useEffect(() => {
+    if (!gStripe.customerInfo.companyID) return;
     getDeviceGroup();
   }, [gStripe.customerInfo.companyID]);
 
@@ -111,7 +112,7 @@ const EmployeeGroupItem = () => {
                 const userItem = gManageEmployee.employeeGroups?.find((item) => item.gid === gid);
                 gManageEmployee.addEmployeeInGroup(gid, userItem.uuids, items, (res) => {
                   if (res.success) gManageEmployee.getEmployeeGroups();
-                  else operationFailed('pages/EmployeeGroupItem.addUser', res.message);
+                  else operationFailed('pages/EmployeeGroupItem.addUser', res);
                 });
               }}
             />
@@ -127,7 +128,7 @@ const EmployeeGroupItem = () => {
           const userItem = gManageEmployee.employeeGroups?.find((item) => item.gid === gid);
           gManageEmployee.removeEmployeeInGroup(gid, userItem.uuids, items, (res) => {
             if (res.success) gManageEmployee.getEmployeeGroups();
-            else operationFailed('pages/EmployeeGroupItem.removeUser', res.message);
+            else operationFailed('pages/EmployeeGroupItem.removeUser', res);
           });
         }}
       />
@@ -151,7 +152,7 @@ const EmployeeGroupItem = () => {
               };
               gManageEmployee.removeDeviceGroup(param, (res) => {
                 if (res.success) getDeviceGroup();
-                else operationFailed('pages/EmployeeGroupItem.removeGroupKey', res.message);
+                else operationFailed('pages/EmployeeGroupItem.removeGroupKey', res);
               });
             }
           },

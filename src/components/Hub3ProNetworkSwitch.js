@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import DisclosureChevron from './DisclosureChevron';
 import { Box, Collapse, Divider, ListItem, ListItemText, Typography } from '@mui/material';
 import { RadioButtonChecked, RadioButtonUnchecked, WarningAmberRounded } from '@mui/icons-material';
 import { useTranslation } from 'react-i18next';
+import { useOperationFailed } from '@/hooks/useFailureToast';
 
 // 仅 Hub3 Pro：网络掉线次数（展开显示各网络 1 小时内掉线次数）/ 接入方式。
 //
@@ -19,6 +20,8 @@ const NET_LABEL_KEYS = {
 // 显示顺序与设备优先级一致：LAN > WiFi > LTE
 const NET_ORDER = ['ethernet', 'wifi', 'lte'];
 const DROP_FIELDS = { ethernet: 'ethDrop', wifi: 'wifiDrop', lte: 'lteDrop' };
+// 下发接入方式后等设备上报的时长：设备可能要先换到另一种网络才能上报
+const ACCESS_MODE_REPORT_TIMEOUT_MS = 60000;
 
 const formatDuration = (t, minutes) => {
   const m = Math.max(0, Math.round(minutes || 0));
@@ -42,6 +45,8 @@ const Hub3ProNetworkSwitch = ({ info, connectivity = {}, onSetAccessMode }) => {
   const [modeOpen, setModeOpen] = useState(false);
   // 已下发、等待设备上报确认的接入方式（设备经 shadow 回报 mode 后清除）
   const [pendingMode, setPendingMode] = useState(null);
+  const pendingTimer = useRef(null);
+  const operationFailed = useOperationFailed();
 
   const data = resolveNetSwitchInfo(info);
   const k = (key, opts) => t(`pages.sesameAccessControlDevice.index.${key}`, opts);
@@ -49,13 +54,24 @@ const Hub3ProNetworkSwitch = ({ info, connectivity = {}, onSetAccessMode }) => {
 
   const currentMode = data?.mode || 'auto';
   useEffect(() => {
-    if (pendingMode && pendingMode === currentMode) setPendingMode(null);
+    if (pendingMode && pendingMode === currentMode) {
+      clearTimeout(pendingTimer.current);
+      setPendingMode(null);
+    }
   }, [pendingMode, currentMode]);
+  useEffect(() => () => clearTimeout(pendingTimer.current), []);
 
   const handleSelectMode = (value) => {
     if (!onSetAccessMode || value === (pendingMode || currentMode)) return;
+    const fail = (error) => {
+      clearTimeout(pendingTimer.current);
+      setPendingMode(null);
+      operationFailed('components/Hub3ProNetworkSwitch.setAccessMode', error);
+    };
     setPendingMode(value);
-    onSetAccessMode(value);
+    clearTimeout(pendingTimer.current);
+    pendingTimer.current = setTimeout(() => fail({ code: 'timeout', local: true }), ACCESS_MODE_REPORT_TIMEOUT_MS);
+    Promise.resolve(onSetAccessMode(value)).catch(fail);
   };
 
   // 各网络 1 小时内掉线次数；达到设备阈值的视为不稳定（设备会暂时改用其它网络）

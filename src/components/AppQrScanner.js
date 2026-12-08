@@ -1,11 +1,11 @@
-import { useContext, useEffect, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { Box, ButtonBase, Typography } from '@mui/material';
 import { keyframes } from '@mui/system';
 import { Decoder } from '@nuintun/qrcode';
 import { useTranslation } from 'react-i18next';
-import { GlobalStateContext } from '@/context/GlobalContextProvider';
 import useAppLayer from '@/hooks/useAppLayer';
+import { useOperationFailed } from '@/hooks/useFailureToast';
 import { onNativeEvent } from '@/services/appBridge';
 import { appQrScanner } from '@/services/appQrScanner';
 import { AlbumIcon, CloseIcon } from './appIcons';
@@ -21,7 +21,7 @@ const decodeWidth = 720;
 /** Full-screen QR scanner: the camera stream and photo picker come from the system, everything else is the page. */
 function Scanner() {
   const { t } = useTranslation();
-  const { setSnackbarValue } = useContext(GlobalStateContext);
+  const operationFailed = useOperationFailed();
   const video = useRef(null);
   const preview = useRef(null);
   const file = useRef(null);
@@ -145,8 +145,8 @@ function Scanner() {
       const result = await new Decoder().scan(url);
       if (!result?.data) throw new Error('No QR code found');
       finish(result.data);
-    } catch (_) {
-      setSnackbarValue({ open: true, msg: t('appHome.qrNotFound'), severity: 'warning' });
+    } catch (error) {
+      operationFailed('components/AppQrScanner.pickImage', error, t('appHome.qrNotFound'));
     } finally {
       URL.revokeObjectURL(url);
     }

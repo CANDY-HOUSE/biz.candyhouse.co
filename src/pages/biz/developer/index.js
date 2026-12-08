@@ -17,9 +17,11 @@ import WebhookCard from './WebhookCard';
 import { roleLabel } from '@/utils/accessLabels';
 import { PcPage, PcRow, PcSection, pcFieldSx } from '@/components/PcGrouped';
 import { ios } from '@/theme/appHomeStyle';
+import { useOperationFailed } from '@/hooks/useFailureToast';
 
 export default function Developer() {
   const { t } = useTranslation(); // i18n
+  const operationFailed = useOperationFailed();
   const { gManageDevice, gManageGroup, gStripe, setModalContent, setCustomModalOpen, gDeveloper, setSnackbarValue } =
     useContext(GlobalStateContext);
   const [sesameKey, setSesameKey] = useState({ UUID: '', secretKey: '', deviceModel: '' });
@@ -58,18 +60,13 @@ export default function Developer() {
     // 1) 解码图片得到二维码 URL（qrToken）
     biz3utils.readQrcodeUrl(imgFile, (err, qrUrl) => {
       if (!qrUrl) {
-        setSnackbarValue({ open: true, msg: t('admin.developer.qrReadFailed') });
+        operationFailed('pages/biz/developer/index.readQrcode', err, t('admin.developer.qrReadFailed'));
         return;
       }
       // 2) 先去服务端换取真正的二维码内容（对齐 app 的 redeem 流程）
       gManageGroup.redeemQRToken(qrUrl, (res) => {
         if (!res.success) {
-          setSnackbarValue({
-            logScope: 'pages/biz/developer/index.readQrcode',
-            severity: 'error',
-            open: true,
-            msg: res.message,
-          });
+          operationFailed('pages/biz/developer/index.readQrcode', res, t('admin.developer.qrReadFailed'));
           return;
         }
         const redeemedUrl = res?.success ? res?.data : null;
@@ -108,6 +105,12 @@ export default function Developer() {
       />
     );
     setCustomModalOpen(true);
+  };
+
+  // A failed call has no API response to show: the box shows the failure itself.
+  const showApiResponse = (res) => {
+    setApiResponse(res.success ? res.data : { success: false, code: res.code, message: res.message });
+    setPending(false);
   };
 
   const demoButtonSx = { minWidth: 'auto', px: '10px', color: ios.tint };
@@ -151,10 +154,10 @@ export default function Developer() {
               }}
               onClick={() => {
                 setIsKeyRefresing(true);
-                getApiInfo(true);
-                setTimeout(() => {
+                gStripe.getDevApiInfo(true, (res) => {
                   setIsKeyRefresing(false);
-                }, 1500);
+                  if (res.success && !res.data?.apiKeyValue) operationFailed('pages/biz/developer/index.changeApiKey');
+                });
               }}
             >
               <Refresh fontSize="small" />
@@ -247,10 +250,7 @@ export default function Developer() {
                 variant="text"
                 onClick={() => {
                   setPending(true);
-                  gDeveloper.getIoTDeviceState(sesameKey.deviceUUID, (res) => {
-                    setApiResponse(res.data);
-                    setPending(false);
-                  });
+                  gDeveloper.getIoTDeviceState(sesameKey.deviceUUID, showApiResponse);
                 }}
               >
                 {t('admin.developer.getStatus')}
@@ -261,10 +261,7 @@ export default function Developer() {
                 variant="text"
                 onClick={() => {
                   setPending(true);
-                  gDeveloper.getDeviceHistory(sesameKey.deviceUUID, (res) => {
-                    setApiResponse(res.data);
-                    setPending(false);
-                  });
+                  gDeveloper.getDeviceHistory(sesameKey.deviceUUID, showApiResponse);
                 }}
               >
                 {t('admin.developer.getHistory')}
@@ -281,17 +278,19 @@ export default function Developer() {
                     cmd = 83;
                   }
                   setPending(true);
-                  gDeveloper.triggerDevice(
-                    {
-                      device_id: sesameKey.deviceUUID,
-                      cmd,
-                      sescretKey: sesameKey.secretKey,
-                    },
-                    (res) => {
-                      setApiResponse(res.data);
+                  gDeveloper
+                    .triggerDevice(
+                      {
+                        device_id: sesameKey.deviceUUID,
+                        cmd,
+                        sescretKey: sesameKey.secretKey,
+                      },
+                      showApiResponse
+                    )
+                    .catch((error) => {
                       setPending(false);
-                    }
-                  );
+                      operationFailed('pages/biz/developer/index.triggerDevice', error);
+                    });
                 }}
               >
                 {t('admin.developer.operateDevice')}

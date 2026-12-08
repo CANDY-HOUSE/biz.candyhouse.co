@@ -1,10 +1,11 @@
 import BackButton from '@/components/BackButton';
 import React, { useContext, useEffect, useState } from 'react';
-import { Box, Divider, List, ListItem, Typography } from '@mui/material';
+import { Box, Button, Divider, List, ListItem, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { useSettingsBack, useSettingsSearchParams } from '@/components/settingsSubPage';
 import SettingsGroup, { settingsPageSx } from '@/components/SettingsGroup';
+import { DeferredLoading } from '@/components/deferredComponent';
 import { ios } from '@/theme/appHomeStyle';
 
 const formatValue = (value) => {
@@ -36,16 +37,22 @@ const FactoryInfoDetail = () => {
   const deviceUUID = searchParams.get('deviceUUID');
   const isFromApp = searchParams.get('fromType') === 'app';
 
-  const [rows, setRows] = useState([]);
+  const [rows, setRows] = useState(null);
+  const [failed, setFailed] = useState(false);
 
-  useEffect(() => {
-    if (!deviceUUID) {
-      return;
-    }
+  const load = () => {
+    setFailed(false);
     gManageDevice.getFactoryInfo(deviceUUID, (res) => {
-      if (res?.success === false) return;
+      if (res?.success === false) {
+        setFailed(true);
+        return;
+      }
       setRows(flattenFactoryInfo(res?.data));
     });
+  };
+
+  useEffect(() => {
+    load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deviceUUID]);
 
@@ -61,7 +68,13 @@ const FactoryInfoDetail = () => {
         </Box>
       )}
 
-      {rows.length === 0 ? (
+      {failed ? (
+        <Box sx={{ display: 'flex', justifyContent: 'center', p: 3 }}>
+          <Button onClick={load}>{t('bizui.common.retry')}</Button>
+        </Box>
+      ) : !rows ? (
+        <DeferredLoading />
+      ) : rows.length === 0 ? (
         <Box sx={{ p: 3 }}>
           <Typography variant="body2" sx={{ color: ios.secondaryLabel }}>
             {t('envSnapshot.noData', 'No Data')}

@@ -369,8 +369,9 @@ const Layout = () => {
                   newCompany,
                   gStripe.customerInfo.employeeEmail,
                   gStripe.customerInfo.subUUID,
-                  (_res) => {
+                  (res) => {
                     setIsPending(false);
+                    if (!res.success) return;
                     handleClose();
                     setNewCompany('');
                   }

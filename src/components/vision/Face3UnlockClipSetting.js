@@ -19,7 +19,8 @@ import { useTranslation } from 'react-i18next';
 import { SvgArrow } from '@/assets/svg/svgLock';
 import SettingsGroup, { rowSeparatorSx } from '../SettingsGroup';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
-import { notifyOperationFailure } from '@/services/operationFailure';
+import { failureMessage, failureReason, notifyOperationFailure } from '@/services/operationFailure';
+import { useFailureToast, useOperationFailed } from '@/hooks/useFailureToast';
 
 /**
  * Face3 设置页的「欢迎动画」分组：识别成功后门铃屏幕播放的动画，可以关掉，也可以从服务端的片库里换一个。
@@ -80,6 +81,7 @@ const centerSx = { position: 'absolute', inset: 0, display: 'flex', alignItems: 
 export default function Face3UnlockClipSetting({ deviceUUID }) {
   const { t, i18n } = useTranslation();
   const { gFace3, setSnackbarValue } = useContext(GlobalStateContext);
+  const operationFailed = useOperationFailed();
   const { getFace3Settings, listFace3WelcomeVids, setFace3WelcomeVid } = gFace3;
 
   /* 当前选择：status 为 loading / ok / error；ok 时带 welcomeVid、canEdit、item（当前那项）、off（关着；云端还不支持时没有） */
@@ -87,6 +89,7 @@ export default function Face3UnlockClipSetting({ deviceUUID }) {
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState([]);
   const [listError, setListError] = useState(false);
+  useFailureToast(listError, 'components/Face3UnlockClipSetting.loadList');
   const [loading, setLoading] = useState(false);
   /* 默认那个（= 固件出厂内置）的 id，随查询 / 列表回包给出 */
   const [defaultVid, setDefaultVid] = useState(null);
@@ -118,9 +121,10 @@ export default function Face3UnlockClipSetting({ deviceUUID }) {
         if (!pickTouchedRef.current) setPicked(welcomeVid);
       } else {
         setCurrent((prev) => (prev.status === 'ok' ? prev : { status: 'error' }));
+        if (!res?.success) operationFailed('components/Face3UnlockClipSetting.refreshCurrent', res);
       }
     });
-  }, [deviceUUID, getFace3Settings]);
+  }, [deviceUUID, getFace3Settings, operationFailed]);
 
   useEffect(() => {
     setCurrent({ status: 'loading' });
@@ -147,7 +151,7 @@ export default function Face3UnlockClipSetting({ deviceUUID }) {
       if (controller.signal.aborted) return;
       if (!res?.success || !Array.isArray(res.data?.items)) {
         setLoading(false);
-        setListError(true);
+        setListError(res?.success ? true : failureReason(res));
         return;
       }
       page = res.data;
@@ -216,7 +220,11 @@ export default function Face3UnlockClipSetting({ deviceUUID }) {
   };
 
   const failureText = (res) =>
-    t(res?.message === 'no_permission' ? 'face3.unlockClip.noPermission' : 'face3.unlockClip.saveFailed');
+    failureMessage(
+      t,
+      res,
+      t(res?.message === 'no_permission' ? 'face3.unlockClip.noPermission' : 'face3.unlockClip.saveFailed')
+    );
 
   const toggle = async (on) => {
     setToggling(true);

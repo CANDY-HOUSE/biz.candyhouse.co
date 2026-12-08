@@ -26,7 +26,7 @@ const DeviceGroupItem = () => {
 
   const fetchEmployeeGroups = () => {
     gManageGroup.getEmployeeGroup(gid, (res) => {
-      setBindGroups(res.data || []);
+      if (res.success) setBindGroups(res.data || []);
       setBindGroupsLoaded(true);
     });
   };
@@ -90,7 +90,7 @@ const DeviceGroupItem = () => {
           const deviceItem = gManageGroup.deviceGroups.Items.find((item) => item.gid === gid);
           gManageGroup.addDeviceInGroup(gid, deviceItem.uuids, items, (res) => {
             gManageGroup.getDeviceGroups();
-            if (!res.success) operationFailed('pages/DeviceGroupItem.addDevice', res.message);
+            if (!res.success) operationFailed('pages/DeviceGroupItem.addDevice', res);
           });
         }}
         isWifi={false}
@@ -134,7 +134,7 @@ const DeviceGroupItem = () => {
           gManageGroup.removeDeviceInGroup(gid, deviceItem.uuids, items, (res) => {
             gManageGroup.getDeviceGroups();
             console.log('删除设备', res);
-            if (!res.success) operationFailed('pages/DeviceGroupItem.removeDevice', res.message);
+            if (!res.success) operationFailed('pages/DeviceGroupItem.removeDevice', res);
           });
         }}
       />
@@ -156,7 +156,7 @@ const DeviceGroupItem = () => {
               delete data.msgdata;
               gManageGroup.removeEmployeeGroup(data, (res) => {
                 fetchEmployeeGroups();
-                if (!res.success) operationFailed('pages/DeviceGroupItem.removeGroupKey', res.message);
+                if (!res.success) operationFailed('pages/DeviceGroupItem.removeGroupKey', res);
               });
             }
           },

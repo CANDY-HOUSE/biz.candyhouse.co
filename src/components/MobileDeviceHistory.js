@@ -40,6 +40,8 @@ const MobileDeviceHistory = ({
   const [hasMore, setHasMore] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
   const loadMoreTriggerRef = useRef(null);
+  // After a failed page the trigger is still in view: wait until it has left before loading again.
+  const loadFailed = useRef(false);
   const rowHeight = 64;
   const longPressTimer = useRef(null);
   const longPressFired = useRef(false);
@@ -113,12 +115,17 @@ const MobileDeviceHistory = ({
     const observer = new IntersectionObserver(
       (entries) => {
         const [entry] = entries;
-        if (entry.isIntersecting && !isLoading && hasMore) {
+        if (!entry.isIntersecting) {
+          loadFailed.current = false;
+          return;
+        }
+        if (!loadFailed.current && !isLoading && hasMore) {
           setIsLoading(true);
           if (onLoadMore) {
-            onLoadMore((lastKey) => {
+            onLoadMore((lastKey, failed) => {
               setTimeout(() => {
-                setHasMore(!!lastKey);
+                loadFailed.current = !!failed;
+                if (!failed) setHasMore(!!lastKey);
                 setIsLoading(false);
               }, 100);
             });

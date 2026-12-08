@@ -1,4 +1,4 @@
-import { useState, useContext, useEffect, useMemo, useRef } from 'react';
+import { useState, useContext, useMemo } from 'react';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { CfpDgBindMember } from '@/components/biz/device/CfpDialogBindMember';
 import CheckTable from '@/components/biz/CheckTable';
@@ -9,19 +9,20 @@ import { biz3utils } from '@/utils/biz3utils';
 import useOperateIoT from '@hooks/useOperateIoT';
 import { Buffer } from 'buffer';
 import CardInfoDisplay, { DetailPage } from '@/components/biz/device/CardDeviceInfo';
-import { registerIotCallback, unregisterIotCallback } from '@hooks/useIotCallbackRegistry';
 import { useSettingsBack, useSettingsSearchParams } from '@/components/settingsSubPage';
+import { useOperationFailed } from '@/hooks/useFailureToast';
+import { cloudCallback } from '@/services/cloudCallback';
 
 export default function CardDetails() {
   const [searchParams] = useSettingsSearchParams();
   const did = searchParams.get('did') || '';
   const { t } = useTranslation(); // i18n
-  const { gManageAuthData, gManageDevice, setCustomModalOpen, gManageEmployee, setModalContent, setSnackbarValue } =
+  const { gManageAuthData, gManageDevice, setCustomModalOpen, gManageEmployee, setModalContent } =
     useContext(GlobalStateContext);
   const back = useSettingsBack();
   const [isBindMember, setIsBindMember] = useState(false);
-  const pendingDevicesRef = useRef({ deviceIDs: [], cb: null });
   const { sendCmd } = useOperateIoT();
+  const operationFailed = useOperationFailed();
 
   const cards = useMemo(() => {
     return gManageAuthData
@@ -49,39 +50,6 @@ export default function CardDetails() {
     return gManageEmployee.employees.Items.find((item) => item.subUUID === cards[0].subUUID);
   }, [gManageEmployee.employees, cards]);
 
-  useEffect(() => {
-    registerIotCallback(gConfig.cmdCode.SSM_OS3_CARD_CHANGE, async (deviceUUID, data) => {
-      // 加卡后，给默认名称
-      if (!data) {
-        return;
-      }
-      const cardItem = biz3utils.parseHexStrToCardInfo(data.c);
-      if (!cardItem || cards.length < 1) {
-        return;
-      }
-      const idx = pendingDevicesRef.current.deviceIDs.indexOf(deviceUUID);
-      if (idx > -1) {
-        pendingDevicesRef.current.deviceIDs.splice(idx, 1);
-      }
-      if (pendingDevicesRef.current.deviceIDs.length === 0) {
-        pendingDevicesRef.current.cb && pendingDevicesRef.current.cb(true);
-        setCustomModalOpen(false);
-      }
-      const param = {
-        cardID: cardItem.cardID,
-        name: cards[0].name || '',
-        cardNameUUID: cardItem.nameUUID || '',
-        timestamp: new Date().getTime(),
-        cardType: cardItem.cardType || '',
-        stpDeviceUUID: deviceUUID,
-      };
-      gManageAuthData.updateCardName(param, () => {});
-    });
-    return () => {
-      unregisterIotCallback(gConfig.cmdCode.SSM_OS3_CARD_CHANGE);
-    };
-  }, []);
-
   const handleOpenModal = () => {
     let value = gManageDevice.filteredAccessControlDevices.filter(
       (item) => !cards[0].uuids.some((it) => it === item.deviceUUID)
@@ -101,24 +69,39 @@ export default function CardDetails() {
 
   const handleCheck = async (items, cb) => {
     console.log('items', items);
-    pendingDevicesRef.current = {
-      deviceIDs: items.map((it) => it.deviceUUID),
-      cb: cb,
-    };
     // 计算 卡片 uuid 的长度
     const cardID = cards[0].cardID;
-    const payload = biz3utils.buildPayloadCardAdd({ cardID });
-    for (const item of items) {
-      let cmd = {
-        topic: `stp${item.deviceUUID}cmd`,
-        payload: Buffer.from(payload).toString('base64'),
-        op: gConfig.cmdCode.SSM_OS3_CARD_ADD,
-      };
-      await sendCmd(cmd);
-      if (items.length > 1) {
-        await new Promise((resolve) => setTimeout(resolve, 500));
+    const name = cards[0].name || '';
+    try {
+      const payload = biz3utils.buildPayloadCardAdd({ cardID });
+      for (const item of items) {
+        let cmd = {
+          topic: `stp${item.deviceUUID}cmd`,
+          payload: Buffer.from(payload).toString('base64'),
+          op: gConfig.cmdCode.SSM_OS3_CARD_ADD,
+        };
+        const cardItem = await gManageAuthData.waitCardChange(item.deviceUUID, cardID, () => sendCmd(cmd));
+        // 加卡后，给默认名称
+        const param = {
+          cardID: cardItem.cardID,
+          name,
+          cardNameUUID: cardItem.nameUUID || '',
+          timestamp: new Date().getTime(),
+          cardType: cardItem.cardType || '',
+          stpDeviceUUID: item.deviceUUID,
+        };
+        await cloudCallback((done) => gManageAuthData.updateCardName(param, done));
+        if (items.length > 1) {
+          await new Promise((resolve) => setTimeout(resolve, 500));
+        }
       }
+    } catch (error) {
+      operationFailed('pages/biz/cards/details/carddetails.link', error);
+      cb && cb(false);
+      return;
     }
+    cb && cb(true);
+    setCustomModalOpen(false);
   };
 
   const sendCardDeleteToSesameTouchPro = async (card) => {
@@ -158,23 +141,13 @@ export default function CardDetails() {
                 cardType: cardItem.cardType || '',
                 stpDeviceUUID: cardItem.deviceID,
               };
-              gManageAuthData.updateCardName(param, (resp) => {
-                if (resp.errMsg) {
-                  setSnackbarValue({
-                    logScope: 'pages/biz/cards/details/carddetails',
-                    severity: 'error',
-                    open: true,
-                    msg: resp.errMsg,
-                  });
-                  callback(false);
-                } else {
-                  callback(true);
-                }
-              });
+              gManageAuthData.updateCardName(param, (resp) => callback(resp.success));
             }
           }}
           onDelete={(label, index) => {
-            sendCardDeleteToSesameTouchPro(cards[index]);
+            sendCardDeleteToSesameTouchPro(cards[index]).catch((error) =>
+              operationFailed('pages/biz/cards/details/carddetails.delete', error)
+            );
           }}
           onAdd={handleOpenModal}
         />
@@ -188,9 +161,9 @@ export default function CardDetails() {
             cardID: cards[0].cardID,
             ownerSubUUID: arg?.subUUID || '',
           };
-          gManageAuthData.updateCardOwner(param, (_res) => {
-            setIsBindMember(false);
-            cb(true);
+          gManageAuthData.updateCardOwner(param, (res) => {
+            cb(res.success);
+            if (res.success) setIsBindMember(false);
           });
         }}
       />

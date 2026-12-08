@@ -3,6 +3,7 @@ import { Box, Divider, ListItem, ListItemText } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { requestNative } from '@/services/appBridge';
 import { Sheet, SheetAction, sheetCardSx } from './Sheet';
+import { useOperationFailed } from '@/hooks/useFailureToast';
 
 const LOCK_MODELS = [
   'sesame_2',
@@ -29,12 +30,15 @@ export const voiceShortcutOperations = (model) => {
 export default function AppVoiceShortcut({ deviceUUID, deviceModel }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  const operationFailed = useOperationFailed();
   const operations = voiceShortcutOperations(deviceModel);
   if (!operations.length) return null;
 
   const addToSiri = (operation) => {
     setOpen(false);
-    requestNative('voiceShortcut', { deviceUUID, operation }).catch(() => {});
+    requestNative('voiceShortcut', { deviceUUID, operation }).catch((error) =>
+      operationFailed('components/AppVoiceShortcut', error)
+    );
   };
 
   return (

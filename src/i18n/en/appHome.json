@@ -22,6 +22,8 @@
     "close": "Close",
     "qrNotFound": "No QR code found in this image",
     "qrRedeemFailed": "QR redemption failed",
+    "guestKeyRejected": "The guest key for \"{{name}}\" is no longer valid. Ask the person who shared it to share it again.",
+    "guestKeyUnverified": "The guest key for \"{{name}}\" could not be verified, so it cannot connect for now.",
     "permissionDenied": "Permission not granted",
     "searchDevices": "Search devices",
     "deviceCount": "Devices ({{count}})",

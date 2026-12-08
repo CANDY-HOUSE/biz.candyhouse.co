@@ -23,14 +23,14 @@ export default function ContactAdd({ onAdded }) {
     setBusy(true);
     gManageEmployee.addEmployee([{ ...contact, companyID: gStripe.customerInfo.companyID }], (res) => {
       setBusy(false);
-      setMail('');
+      if (res.success) setMail('');
       onAdded?.(res);
     });
   };
   const addByMail = () => canAdd && !busy && add({ employeeEmail: mail, employeeName: '', tag: [] });
   const addByQr = (userInfo) => {
     if (userInfo) add(userInfo);
-    else setSnackbarValue({ open: true, msg: t('contacts.qrReadFailed') });
+    else setSnackbarValue({ open: true, msg: t('appHome.unsupportedQr') });
   };
   // In the app the scanner offers camera and photo picker itself; a browser picks a picture of the code.
   const scanQr = (event) => {
@@ -43,9 +43,10 @@ export default function ContactAdd({ onAdded }) {
   };
   const pickQr = (event) => {
     const input = event.target;
-    biz3utils.readUserQrcode(input.files[0], (_, userInfo) => {
+    biz3utils.readQrcodeUrl(input.files[0], (error, text) => {
       input.value = '';
-      addByQr(userInfo);
+      if (error) operationFailed('components/ContactAdd.pickQr', error, t('contacts.qrReadFailed'));
+      else addByQr(biz3utils.parseUserQrcode(text));
     });
   };
 

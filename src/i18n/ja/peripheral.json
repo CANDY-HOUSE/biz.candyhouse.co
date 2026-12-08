@@ -40,7 +40,7 @@
     "manualCardIdHint": "0-9、A-F、a-f",
     "importOverLimit": "容量を超えています：{{incoming}} 件が上限 {{limit}} 件を超えます",
     "importSelectJson": "JSONファイルを選択してください",
-    "importReadFailed": "ファイルの読み込みに失敗しました：{{message}}",
-    "importFailed": "インポートに失敗しました：{{message}}"
+    "importReadFailed": "ファイルの読み込みに失敗しました",
+    "importFailed": "インポートに失敗しました"
   }
 }

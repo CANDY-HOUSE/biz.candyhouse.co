@@ -70,7 +70,10 @@ export default function CreditCardList() {
               <ListItemIcon
                 onClick={(event) => {
                   event.stopPropagation();
-                  gStripe.delCard(row.id);
+                  setLoadingId(row.id);
+                  gStripe.delCard(row.id, () => {
+                    setLoadingId('');
+                  });
                 }}
               >
                 <DeleteOutlineIcon

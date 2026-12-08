@@ -1,41 +1,37 @@
 import { useCallback, useState } from 'react';
 import { ACTION_TYPES } from '@constants/messageConstants';
-import { useWebSocket, sendMessage } from '@hooks/useWebSocket.ts';
+import { useWebSocket } from '@hooks/useWebSocket.ts';
 import { useCallbacks } from '../hooks/useCallbacks.js';
 
 const useManageGroup = (gStripe) => {
   const init = { count: 0, Items: [] };
   const [deviceGroups, setDeviceGroups] = useState(init);
   const [deviceGroupsLoaded, setDeviceGroupsLoaded] = useState(false);
-  const { registerCallback, invokeCallbacks } = useCallbacks();
+  const { request, refuse, settleReply } = useCallbacks();
 
   const getDeviceGroups = useCallback(() => {
     const companyID = gStripe.customerInfo.companyID;
     if (!companyID) return;
-    sendMessage({
-      action: ACTION_TYPES.BIZ3_MANAGE_DEVICE_GROUP,
-      cid: companyID,
-      op: 'getGroups',
-    });
-  }, [gStripe.customerInfo.companyID]);
+    request(
+      {
+        action: ACTION_TYPES.BIZ3_MANAGE_DEVICE_GROUP,
+        cid: companyID,
+        op: 'getGroups',
+      },
+      (res) => {
+        if (res.success) setDeviceGroups({ count: res.data.length, Items: res.data });
+        setDeviceGroupsLoaded(true);
+      }
+    );
+  }, [gStripe.customerInfo.companyID, request]);
 
   const handleDeviceResponse = useCallback(
     (message) => {
-      invokeCallbacks(message);
+      settleReply(message, `api/useManageGroup.${message.op}`);
+      if (!message.success) return;
       switch (message.action) {
         case ACTION_TYPES.BIZ3_MANAGE_DEVICE_GROUP:
           switch (message.op) {
-            case 'getGroups':
-              const data = {
-                count: message.data.length,
-                Items: message.data,
-              };
-              setDeviceGroups(data);
-              setDeviceGroupsLoaded(true);
-              break;
-            case 'deleteGroups':
-              getDeviceGroups();
-              break;
             case 'add':
               getDeviceGroups();
               break;
@@ -47,12 +43,12 @@ const useManageGroup = (gStripe) => {
           break;
       }
     },
-    [invokeCallbacks, getDeviceGroups]
+    [settleReply, getDeviceGroups]
   );
 
   const handleDeviceToEmployeeResponse = useCallback(
     (message) => {
-      invokeCallbacks(message);
+      settleReply(message, `api/useManageGroup.${message.op}`);
       switch (message.action) {
         case ACTION_TYPES.BIZ3_MANAGE_EMPLOYEE_DEVICE:
           // Handle employee device response
@@ -61,7 +57,7 @@ const useManageGroup = (gStripe) => {
           break;
       }
     },
-    [invokeCallbacks]
+    [settleReply]
   );
 
   useWebSocket(ACTION_TYPES.BIZ3_MANAGE_DEVICE_GROUP, handleDeviceResponse);
@@ -69,24 +65,27 @@ const useManageGroup = (gStripe) => {
   const removeDeviceGroups = useCallback(
     (groupIds) => {
       const companyID = gStripe.customerInfo.companyID;
-      if (!companyID) return;
       const objsWithCid = groupIds.map((obj) => ({
         ...obj,
         cid: companyID,
       }));
-      sendMessage({
+      const message = {
         action: ACTION_TYPES.BIZ3_MANAGE_DEVICE_GROUP,
         objs: objsWithCid,
         op: 'deleteGroups',
-      });
+      };
+      const done = (res) => {
+        if (res.success) getDeviceGroups();
+      };
+      if (!companyID) return refuse(message, done, 'no_company');
+      request(message, done);
     },
-    [gStripe.customerInfo.companyID]
+    [gStripe.customerInfo.companyID, request, refuse, getDeviceGroups]
   );
 
   const addDeviceGroup = useCallback(
     (name, ids, cb) => {
       const companyID = gStripe.customerInfo.companyID;
-      if (!companyID) return;
       const data = {
         name,
         cid: companyID,
@@ -97,10 +96,10 @@ const useManageGroup = (gStripe) => {
         obj: { ...data },
         op: 'add',
       };
-      sendMessage(messageData);
-      registerCallback(messageData.action, messageData.op, cb);
+      if (!companyID) return refuse(messageData, cb, 'no_company');
+      request(messageData, cb);
     },
-    [gStripe.customerInfo.companyID, registerCallback]
+    [gStripe.customerInfo.companyID, request, refuse]
   );
 
   useWebSocket(ACTION_TYPES.BIZ3_MANAGE_EMPLOYEE_DEVICE, handleDeviceToEmployeeResponse);
@@ -108,32 +107,30 @@ const useManageGroup = (gStripe) => {
   const shareDeviceKeysToEmployees = useCallback(
     (items, cb) => {
       const companyID = gStripe.customerInfo.companyID;
-      if (!companyID) return;
       const messageData = {
         action: ACTION_TYPES.BIZ3_MANAGE_EMPLOYEE_DEVICE,
         items,
         op: 'add',
       };
-      sendMessage(messageData);
-      registerCallback(messageData.action, messageData.op, cb);
+      if (!companyID) return refuse(messageData, cb, 'no_company');
+      request(messageData, cb);
     },
-    [gStripe.customerInfo.companyID, registerCallback]
+    [gStripe.customerInfo.companyID, request, refuse]
   );
 
   const shareDeviceGroupKeysToEmployeeGroup = useCallback(
     (item, cb) => {
       const companyID = gStripe.customerInfo.companyID;
-      if (!companyID) return;
       const messageData = {
         action: ACTION_TYPES.BIZ3_MANAGE_EMPLOYEE_DEVICE,
         ...item,
         companyID,
         op: 'group',
       };
-      sendMessage(messageData);
-      registerCallback(messageData.action, messageData.op, cb);
+      if (!companyID) return refuse(messageData, cb, 'no_company');
+      request(messageData, cb);
     },
-    [gStripe.customerInfo.companyID, registerCallback]
+    [gStripe.customerInfo.companyID, request, refuse]
   );
 
   const getEmployeeDeviceKeys = useCallback(
@@ -143,10 +140,9 @@ const useManageGroup = (gStripe) => {
         subUUID,
         op: 'get',
       };
-      sendMessage(messageData);
-      registerCallback(messageData.action, messageData.op, cb);
+      request(messageData, cb);
     },
-    [registerCallback]
+    [request]
   );
 
   const removeEmployeeDeviceKey = useCallback(
@@ -156,10 +152,9 @@ const useManageGroup = (gStripe) => {
         ...data,
         op: 'del',
       };
-      sendMessage(messageData);
-      registerCallback(messageData.action, messageData.op, cb);
+      request(messageData, cb);
     },
-    [registerCallback]
+    [request]
   );
 
   const updateGuestKeyTag = useCallback(
@@ -169,10 +164,9 @@ const useManageGroup = (gStripe) => {
         ...data,
         op: 'updateGuestTag',
       };
-      sendMessage(messageData);
-      registerCallback(messageData.action, messageData.op, cb);
+      request(messageData, cb);
     },
-    [registerCallback]
+    [request]
   );
 
   const generateQRToken = useCallback(
@@ -182,10 +176,9 @@ const useManageGroup = (gStripe) => {
         ...data,
         op: 'generateQRToken',
       };
-      sendMessage(messageData);
-      registerCallback(messageData.action, messageData.op, cb);
+      request(messageData, cb);
     },
-    [registerCallback]
+    [request]
   );
 
   const redeemQRToken = useCallback(
@@ -195,10 +188,9 @@ const useManageGroup = (gStripe) => {
         qrToken,
         op: 'redeemQRToken',
       };
-      sendMessage(messageData);
-      registerCallback(messageData.action, messageData.op, cb);
+      request(messageData, cb);
     },
-    [registerCallback]
+    [request]
   );
 
   const getEmployeeGroup = useCallback(
@@ -208,32 +200,29 @@ const useManageGroup = (gStripe) => {
         gid,
         op: 'getBindUserGroup',
       };
-      sendMessage(msgData);
-      registerCallback(msgData.action, msgData.op, cb);
+      request(msgData, cb);
     },
-    [registerCallback]
+    [request]
   );
 
   const removeEmployeeGroup = useCallback(
     (data, cb) => {
       const companyID = gStripe.customerInfo.companyID;
-      if (!companyID) return;
       const msgData = {
         action: ACTION_TYPES.BIZ3_MANAGE_DEVICE_GROUP,
         cid: companyID,
         ...data,
         op: 'removeBindUserGroup',
       };
-      sendMessage(msgData);
-      registerCallback(msgData.action, msgData.op, cb);
+      if (!companyID) return refuse(msgData, cb, 'no_company');
+      request(msgData, cb);
     },
-    [gStripe.customerInfo.companyID, registerCallback]
+    [gStripe.customerInfo.companyID, request, refuse]
   );
 
   const removeDeviceInGroup = useCallback(
     (gid, uuids, items, cb) => {
       const companyID = gStripe.customerInfo.companyID;
-      if (!companyID) return;
       const params = items.map((item) => ({
         deviceUUID: item.deviceUUID,
         secretKey: item.secretKey,
@@ -246,16 +235,15 @@ const useManageGroup = (gStripe) => {
         items: params,
         op: 'removeBindDevice',
       };
-      sendMessage(msgData);
-      registerCallback(msgData.action, msgData.op, cb);
+      if (!companyID) return refuse(msgData, cb, 'no_company');
+      request(msgData, cb);
     },
-    [gStripe.customerInfo.companyID, registerCallback]
+    [gStripe.customerInfo.companyID, request, refuse]
   );
 
   const addDeviceInGroup = useCallback(
     (gid, uuids, items, cb) => {
       const companyID = gStripe.customerInfo.companyID;
-      if (!companyID) return;
       const msgData = {
         action: ACTION_TYPES.BIZ3_MANAGE_DEVICE_GROUP,
         cid: companyID,
@@ -264,10 +252,10 @@ const useManageGroup = (gStripe) => {
         items,
         op: 'addBindDevice',
       };
-      sendMessage(msgData);
-      registerCallback(msgData.action, msgData.op, cb);
+      if (!companyID) return refuse(msgData, cb, 'no_company');
+      request(msgData, cb);
     },
-    [gStripe.customerInfo.companyID, registerCallback]
+    [gStripe.customerInfo.companyID, request, refuse]
   );
 
   useWebSocket(ACTION_TYPES.BIZ3_GET_DEVICEEMOLOYEEKEYS, handleDeviceResponse);
@@ -275,7 +263,6 @@ const useManageGroup = (gStripe) => {
   const getDeviceEmployeeKeys = useCallback(
     ({ deviceUUID, limit }, cb) => {
       const companyID = gStripe.customerInfo.companyID;
-      if (!companyID) return;
       const op = limit > 0 ? 'getLimited' : 'get';
       const msgData = {
         action: ACTION_TYPES.BIZ3_GET_DEVICEEMOLOYEEKEYS,
@@ -284,10 +271,10 @@ const useManageGroup = (gStripe) => {
         limit,
         op,
       };
-      sendMessage(msgData);
-      registerCallback(msgData.action, msgData.op, cb);
+      if (!companyID) return refuse(msgData, cb, 'no_company');
+      request(msgData, cb);
     },
-    [gStripe.customerInfo.companyID, registerCallback]
+    [gStripe.customerInfo.companyID, request, refuse]
   );
 
   useWebSocket(ACTION_TYPES.BIZ3_GET_DEVICEHISTORY, handleDeviceResponse);
@@ -295,7 +282,6 @@ const useManageGroup = (gStripe) => {
   const getDeviceHistory = useCallback(
     (list, cb, pageSize = null) => {
       const companyID = gStripe.customerInfo.companyID;
-      if (!companyID) return;
       const msgData = {
         action: ACTION_TYPES.BIZ3_GET_DEVICEHISTORY,
         companyID,
@@ -303,10 +289,10 @@ const useManageGroup = (gStripe) => {
         pageSize,
         op: 'getHistory',
       };
-      sendMessage(msgData);
-      registerCallback(msgData.action, msgData.op, cb);
+      if (!companyID) return refuse(msgData, cb, 'no_company');
+      request(msgData, cb);
     },
-    [gStripe.customerInfo.companyID, registerCallback]
+    [gStripe.customerInfo.companyID, request, refuse]
   );
 
   const makeInvisibleHistory = useCallback(
@@ -317,10 +303,9 @@ const useManageGroup = (gStripe) => {
         timestamp,
         op: 'makeInvisible',
       };
-      sendMessage(msgData);
-      registerCallback(msgData.action, msgData.op, cb);
+      request(msgData, cb);
     },
-    [registerCallback]
+    [request]
   );
 
   const getHistoryEnv = useCallback(
@@ -331,18 +316,17 @@ const useManageGroup = (gStripe) => {
         timestamp,
         op: 'getEnv',
       };
-      sendMessage(msgData);
-      registerCallback(msgData.action, msgData.op, cb);
+      request(msgData, cb);
     },
-    [registerCallback]
+    [request]
   );
 
   // 响应未带 op 时按 'get' 分发，回调按 action + op 注册
   const handleHub3ProLogResponse = useCallback(
     (message) => {
-      invokeCallbacks({ ...message, op: message.op || 'get' });
+      settleReply({ ...message, op: message.op || 'get' }, 'api/useManageGroup.hub3ProDiag');
     },
-    [invokeCallbacks]
+    [settleReply]
   );
 
   useWebSocket(ACTION_TYPES.BIZ3_GET_HUB3_PRO_DIAG, handleHub3ProLogResponse);
@@ -351,15 +335,14 @@ const useManageGroup = (gStripe) => {
   const sendHub3ProLogQuery = useCallback(
     (action, { deviceUUID, ...optional }, cb) => {
       const companyID = gStripe.customerInfo.companyID;
-      if (!companyID) return;
       const msgData = { action, companyID, deviceUUID, op: 'get' };
+      if (!companyID) return refuse(msgData, cb, 'no_company');
       Object.entries(optional).forEach(([key, value]) => {
         if (value) msgData[key] = value;
       });
-      sendMessage(msgData);
-      registerCallback(msgData.action, msgData.op, cb);
+      request(msgData, cb);
     },
-    [gStripe.customerInfo.companyID, registerCallback]
+    [gStripe.customerInfo.companyID, request, refuse]
   );
 
   // 查询 Hub3 Pro 设备诊断事件，按时间倒序分页；type 为空表示全部类型
@@ -372,7 +355,6 @@ const useManageGroup = (gStripe) => {
   const postDeviceGroupInfo = useCallback(
     (item, cb) => {
       const companyID = gStripe.customerInfo.companyID;
-      if (!companyID) return;
       const messageData = {
         action: ACTION_TYPES.BIZ3_MANAGE_DEVICE_GROUP,
         obj: {
@@ -381,10 +363,10 @@ const useManageGroup = (gStripe) => {
         },
         op: 'update',
       };
-      sendMessage(messageData);
-      registerCallback(messageData.action, messageData.op, cb);
+      if (!companyID) return refuse(messageData, cb, 'no_company');
+      request(messageData, cb);
     },
-    [gStripe.customerInfo.companyID, registerCallback]
+    [gStripe.customerInfo.companyID, request, refuse]
   );
 
   return {

@@ -5,9 +5,11 @@ import { Box, Button, Card, Divider, Typography } from '@mui/material';
 import { parse } from 'papaparse';
 import { useTranslation } from 'react-i18next';
 import { checkRange, downloadCsv, shopifyCSV2ShippingCSV, yamatoHeaders } from './CsUtils';
+import { useOperationFailed } from '@/hooks/useFailureToast';
 
 const YamatoShippingCsv = () => {
   const { t } = useTranslation();
+  const operationFailed = useOperationFailed();
   const fileInputRef = useRef(null);
   const [csvYamatoData, setYamatoCSV] = useState([]);
   const [shippingAmount, setShippingAmount] = useState({ start: '', end: '' });
@@ -17,16 +19,20 @@ const YamatoShippingCsv = () => {
 
   const handleFile = async (file) => {
     if (!file) return;
-    const text = await file.text();
-    const csvArray = parse(text, { header: true, skipEmptyLines: true });
-    const [start, end, startEndData] = checkRange(csvArray.data);
-    const [yamatoList, nextInStockData, nextException, nextOrderChangeList] = shopifyCSV2ShippingCSV(startEndData);
-    setYamatoCSV(yamatoList);
-    setShippingAmount({ start, end });
-    setInStockData(nextInStockData);
-    setException(nextException);
-    setOrderChangeList(nextOrderChangeList);
-    downloadCsv(yamatoList, 'yamato_b2.csv', yamatoHeaders);
+    try {
+      const text = await file.text();
+      const csvArray = parse(text, { header: true, skipEmptyLines: true });
+      const [start, end, startEndData] = checkRange(csvArray.data);
+      const [yamatoList, nextInStockData, nextException, nextOrderChangeList] = shopifyCSV2ShippingCSV(startEndData);
+      setYamatoCSV(yamatoList);
+      setShippingAmount({ start, end });
+      setInStockData(nextInStockData);
+      setException(nextException);
+      setOrderChangeList(nextOrderChangeList);
+      downloadCsv(yamatoList, 'yamato_b2.csv', yamatoHeaders);
+    } catch (error) {
+      operationFailed('components/cs/YamatoShippingCsv.handleFile', error);
+    }
   };
 
   return (

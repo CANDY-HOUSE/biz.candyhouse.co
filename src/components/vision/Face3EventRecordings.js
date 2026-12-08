@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { ReactComponent as VisionIcon } from '@assets/svg/vision.svg';
 import { ios } from '@/theme/appHomeStyle';
 import { useFailureToast } from '@/hooks/useFailureToast';
+import { failureReason } from '@/services/operationFailure';
 
 export const recordingTime = (item) => Number(item.startTs) * 1000;
 
@@ -66,11 +67,13 @@ const dayKey = (ms) => {
   return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
 };
 
-/** 云端错误码 -> 文案键。列表和播放（详情页）共用。 */
-export const recordingErrorKey = (message, playing = false) => {
+/** 失败的回包 -> 文案键。列表和播放（详情页）共用。 */
+export const recordingErrorKey = (response, playing = false) => {
+  const message = response?.message;
+  if (response?.local) return 'appHome.networkError';
   if (message === 'not_bound') return 'face3.errNotBound';
   if (message === 'not_authenticated') return 'face3.recordings.loginRequired';
-  if (message === 'timeout' || message === 'network_error') return 'face3.errTimeout';
+  if (message === 'timeout') return 'face3.errTimeout';
   if (message === 'not_found') return 'face3.recordings.notFound';
   return playing ? 'face3.recordings.playError' : 'face3.recordings.listError';
 };
@@ -111,7 +114,12 @@ export default function Face3EventRecordings({ device, listRecordings, selectedR
       if (generation !== request.generation) return;
       request.busy = false;
       if (!response.success) {
-        setList((current) => ({ ...current, loading: false, error: recordingErrorKey(response.message) }));
+        setList((current) => ({
+          ...current,
+          loading: false,
+          error: recordingErrorKey(response),
+          reason: failureReason(response),
+        }));
         return;
       }
       setList((current) => {
@@ -195,7 +203,11 @@ export default function Face3EventRecordings({ device, listRecordings, selectedR
     return () => observer.disconnect();
   }, [next, load]);
 
-  useFailureToast(!!listError, 'components/Face3EventRecordings.list', listError ? t(listError) : undefined);
+  useFailureToast(
+    listError && list.reason,
+    'components/Face3EventRecordings.list',
+    listError ? t(listError) : undefined
+  );
 
   return (
     <Box component="section" aria-labelledby={titleId}>

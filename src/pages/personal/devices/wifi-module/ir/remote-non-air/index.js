@@ -1,4 +1,4 @@
-import React, { useContext, useState, useMemo, useEffect, useCallback } from 'react';
+import React, { useContext, useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { Card, CardContent, Box } from '@mui/material';
 import { createSearchParams } from 'react-router-dom';
 import { useSettingsNavigate, useSettingsSearchParams } from '@/components/settingsSubPage';
@@ -25,6 +25,7 @@ import KeyHints from '../components/KeyHints.js';
 import { KEY_KIND, mergeRemoteKeys, mapKeyIds } from '../utils/remoteKeys.js';
 import { getNonAirKeyId, isNonAirKeyAvailable, getNonAirPowerOnKeyId, getNonAirPowerOffKeyId } from './keyIds.js';
 import { PATHS } from '@/routes/manifest';
+import { useOperationFailed } from '@/hooks/useFailureToast';
 
 const RemoteNonAir = () => {
   const navigate = useSettingsNavigate();
@@ -53,6 +54,13 @@ const RemoteNonAir = () => {
   const [matchedRemotes, setMatchedRemotes] = useState([]);
   const { t } = useTranslation();
   const { showBack, goBack, frameSx, scrollSx } = useRemotePageFrame();
+
+  const operationFailed = useOperationFailed();
+  const showError = useCallback(
+    (key, error) =>
+      operationFailed('pages/personal/devices/wifi-module/ir/remote-non-air/index.showError', error, t(key)),
+    [operationFailed, t]
+  );
 
   useEffect(() => {
     const initializeRemote = () => {
@@ -87,6 +95,7 @@ const RemoteNonAir = () => {
           console.log('已使用默认 remote 参数初始化');
         } catch (error) {
           console.error('parse default remote parameter error:', error);
+          showError('pages.ir.remote.invalidRemoteParam', error);
         }
       } else {
         console.warn('没有找到 remote 参数');
@@ -108,11 +117,6 @@ const RemoteNonAir = () => {
   const deviceConfig = useMemo(
     () => (remote.code === undefined || remote.code === null ? [] : getRemotePanel(remote.type, remote.code, t)),
     [remote.type, remote.code, t]
-  );
-
-  const showError = useCallback(
-    (key) => setSnackbarValue({ open: true, msg: t(key), severity: 'error', logReason: key }),
-    [setSnackbarValue, t]
   );
 
   // 按键 = 预置按键（全量存储后以后台为准，之前是整个面板）+ 学习按键；未保存的遥控器只能改预置按键，先存草稿
@@ -157,7 +161,7 @@ const RemoteNonAir = () => {
       remote,
       savedUuid: hasRemoteSave ? remote.uuid : '',
       defaultIds: defaultKeyIds,
-      persist: (uuid, keyOrder) => setRemoteKeyOrder(hub3DeviceId, uuid, keyOrder),
+      persist: (uuid, keyOrder, cb) => setRemoteKeyOrder(hub3DeviceId, uuid, keyOrder, cb),
       onPersisted: (keyOrder) => updateLocalRemoteList(hub3DeviceId, { ...remote, keyOrder }),
     }
   );
@@ -184,14 +188,15 @@ const RemoteNonAir = () => {
     getName: (item) => item.customName || item.title || '',
     isNameTaken: (item, name) =>
       orderedItems.some((other) => other.id !== item.id && (other.customName || other.title) === name),
-    onRename: (item, name) =>
-      remoteKeys.renameKey(item, name, (success) => {
-        if (!success) showError('pages.ir.remote.updateIRCodeFail');
+    onRename: (item, name, done) =>
+      remoteKeys.renameKey(item, name, (success, response) => {
+        done(success);
+        if (!success) showError('pages.ir.remote.updateIRCodeFail', response);
       }),
     onDelete: (item) =>
-      remoteKeys.deleteKey(item, (success, keyId) => {
+      remoteKeys.deleteKey(item, (success, keyId, response) => {
         if (success) removeKey(keyId);
-        else showError('pages.ir.remote.deleteIRCodeFail');
+        else showError('pages.ir.remote.deleteIRCodeFail', response);
       }),
   });
 
@@ -218,6 +223,7 @@ const RemoteNonAir = () => {
   // 构建命令的函数
   // 键号按 keyIds.js 取（1..N = HXD 码表列号，64 起 = SwitchBot 独有键），后端用同一份映射找码。
   // 返回 null 表示这台遥控器没有这个键（码源里就没有这一列），不发；返回 '' 表示构建出错。
+  const buildFailure = useRef(null);
   const buildCommand = (item, remoteDevice) => {
     try {
       // 键号按面板按键 id（presetId）取；全量存储后按键 id 是 keyUUID
@@ -230,6 +236,7 @@ const RemoteNonAir = () => {
       return commandProcessor.toHexString(command);
     } catch (error) {
       console.error('buildCommand error:', error);
+      buildFailure.current = error;
       return '';
     }
   };
@@ -237,7 +244,7 @@ const RemoteNonAir = () => {
   // 学习按键：发学到的码（learnEmit），不改遥控器的状态
   const emitLearnedKey = (item) => {
     sendIR(hub3DeviceId, remote.uuid, item.id, 'learnEmit', remote.type, (response) => {
-      if (!response.success) console.error('learned IR code send failed:', response.message);
+      if (!response.success) showError('pages.ir.remote.sendFail', response);
     });
   };
 
@@ -262,7 +269,7 @@ const RemoteNonAir = () => {
       if (cmd === null) {
         setSnackbarValue({
           open: true,
-          // msg: t('pages.ir.remote.keyNotAvailable'),
+          msg: t('pages.ir.remote.keyNotAvailable'),
           severity: 'info',
         });
         return;
@@ -270,13 +277,7 @@ const RemoteNonAir = () => {
       setCommand(cmd);
       if (!cmd) {
         console.error('handleItemClick buildCommand is empty!');
-        setSnackbarValue({
-          logScope: 'pages/personal/devices/wifi-module/ir/remote-non-air/index.handleItemClick',
-          logReason: 'pages.ir.remote.operationFailed',
-          open: true,
-          msg: t('pages.ir.remote.operationFailed'),
-          severity: 'error',
-        });
+        showError('pages.ir.remote.operationFailed', buildFailure.current);
         return;
       }
 
@@ -298,26 +299,16 @@ const RemoteNonAir = () => {
           }
         } else if (response.code === 406) {
           // 后端找不到这台遥控器这个键的码（HXD 码表该列为空 / SwitchBot 数据里没有）。
-          // useRemoteCtrl 对 406 是全局静默的（空调页依赖这点），所以在这里单独提示。
           console.warn('IR key not available:', response.message);
-          setSnackbarValue({
-            open: true,
-            // msg: t('pages.ir.remote.keyNotAvailable'),
-            severity: 'info',
-          });
+          showError('pages.ir.remote.keyNotAvailable', response);
         } else {
           console.error('IR code send failed:', response.message);
+          showError('pages.ir.remote.sendFail', response);
         }
       });
     } catch (error) {
       console.error('handleItemClick error:', error);
-      setSnackbarValue({
-        logScope: 'pages/personal/devices/wifi-module/ir/remote-non-air/index.handleItemClick',
-        logReason: 'pages.ir.remote.operationFailed',
-        open: true,
-        msg: t('pages.ir.remote.operationFailed'),
-        severity: 'error',
-      });
+      showError('pages.ir.remote.operationFailed', error);
     } finally {
       // 重置点击状态
       setTimeout(() => {
@@ -360,24 +351,13 @@ const RemoteNonAir = () => {
         } else {
           onComplete(false);
           console.error('remote modification failed:', response.message);
-          setSnackbarValue({
-            logScope: 'pages/personal/devices/wifi-module/ir/remote-non-air/index.handleModify',
-            logReason: 'pages.ir.remote.updateIRRemoteFail',
-            open: true,
-            msg: t('pages.ir.remote.updateIRRemoteFail'),
-            severity: 'error',
-          });
+          showError('pages.ir.remote.updateIRRemoteFail', response);
         }
       });
     } catch (error) {
       console.error('handleModify error:', error);
-      setSnackbarValue({
-        logScope: 'pages/personal/devices/wifi-module/ir/remote-non-air/index.handleModify',
-        logReason: 'pages.ir.remote.handleFailed',
-        open: true,
-        msg: t('pages.ir.remote.handleFailed'),
-        severity: 'error',
-      });
+      onComplete(false);
+      showError('pages.ir.remote.handleFailed', error);
     }
   };
 
@@ -425,8 +405,8 @@ const RemoteNonAir = () => {
           remote.uuid = remoteToSave.uuid;
           // 拖过的顺序随按键全量写入一起交给后台，后台换成 keyUUID 后写入
           const keyOrder = takeOrderForSave();
-          remoteKeys.persistAfterSave(remoteToSave.uuid, keyOrder, (success) => {
-            if (!success) showError('pages.ir.remote.updateIRCodeFail');
+          remoteKeys.persistAfterSave(remoteToSave.uuid, keyOrder, (success, _data, storeResponse) => {
+            if (!success) showError('pages.ir.remote.updateIRCodeFail', storeResponse);
           });
           setHasRemoteSave(true);
           updateLocalRemoteList(hub3DeviceId, keyOrder ? { ...remoteToSave, keyOrder } : remoteToSave);
@@ -434,24 +414,13 @@ const RemoteNonAir = () => {
         } else {
           console.error('remote save failed:', response.message);
           setIsSaving(false);
-          setSnackbarValue({
-            logScope: 'pages/personal/devices/wifi-module/ir/remote-non-air/index.handleSave',
-            open: true,
-            msg: t(response.message || 'pages.ir.remote.addIRRemoteFail'),
-            severity: 'error',
-          });
+          showError('pages.ir.remote.addIRRemoteFail', response);
         }
       });
     } catch (error) {
       setIsSaving(false);
       console.error('handleSave error:', error);
-      setSnackbarValue({
-        logScope: 'pages/personal/devices/wifi-module/ir/remote-non-air/index.handleSave',
-        logReason: 'pages.ir.remote.handleFailed',
-        open: true,
-        msg: t('pages.ir.remote.handleFailed'),
-        severity: 'error',
-      });
+      showError('pages.ir.remote.handleFailed', error);
     }
   };
 

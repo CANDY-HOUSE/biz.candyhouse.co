@@ -9,9 +9,9 @@ import { pickText } from '@/components/vision/Face3UnlockClipSetting';
 import { PATHS } from '@/routes/manifest';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import useMarket from '@/api/useMarket';
-import { useFailureToast } from '@/hooks/useFailureToast';
+import { useFailureToast, useOperationFailed } from '@/hooks/useFailureToast';
 import { isAppShell, requestNative } from '@/services/appBridge';
-import { notifyOperationFailure, withFailureReason } from '@/services/operationFailure';
+import { failureReason } from '@/services/operationFailure';
 import { hairline, ios } from '@/theme/appHomeStyle';
 import { formatYen } from './price';
 
@@ -47,12 +47,16 @@ export default function MarketEarnings() {
   const [refunding, setRefunding] = useState(false);
   const abortRef = useRef(null);
   useFailureToast(failed, LOG_SCOPE, t('market.earnings.loadFailed'));
+  const [namesFailed, setNamesFailed] = useState(false);
+  useFailureToast(namesFailed, `${LOG_SCOPE}.works`, t('market.works.loadFailed'));
+  const operationFailed = useOperationFailed();
 
   const load = useCallback(async () => {
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
     setFailed(false);
+    setNamesFailed(false);
     const [account, sold, works] = await Promise.all([
       getSeller(controller.signal),
       listSales(controller.signal),
@@ -60,11 +64,13 @@ export default function MarketEarnings() {
     ]);
     if (controller.signal.aborted) return;
     if (!account?.success || !Array.isArray(sold?.data?.items)) {
-      setFailed(account?.message || sold?.message || true);
+      const reasons = [account, sold].filter((res) => !res?.success).map(failureReason);
+      setFailed(reasons.filter((reason) => reason !== true).join('; ') || true);
       return;
     }
     setSeller(account.data.seller);
     setSales(sold.data.items);
+    setNamesFailed(works?.success ? false : failureReason(works));
     setNames(Object.fromEntries((works?.data?.items || []).map((work) => [work.workId, work.name])));
   }, [getSeller, listSales, listFace3Works]);
 
@@ -91,19 +97,13 @@ export default function MarketEarnings() {
     const res = await onboardSeller(`${origin}${PATHS.marketEarnings}`);
     setOpening(false);
     if (!res?.success || !res.data?.url) {
-      notifyOperationFailure(
-        setSnackbarValue,
-        `${LOG_SCOPE}.onboard`,
-        withFailureReason(t('market.earnings.onboardFailed'), res?.message)
-      );
+      operationFailed(`${LOG_SCOPE}.onboard`, res, t('market.earnings.onboardFailed'));
       return;
     }
     if (isAppShell) {
       requestNative('openWebPage', { url: res.data.url })
         .then(() => setAwaiting(true))
-        .catch(() =>
-          notifyOperationFailure(setSnackbarValue, `${LOG_SCOPE}.onboard`, t('market.earnings.onboardFailed'))
-        );
+        .catch((error) => operationFailed(`${LOG_SCOPE}.onboard`, error, t('market.earnings.onboardFailed')));
       return;
     }
     window.location.assign(res.data.url);
@@ -113,15 +113,11 @@ export default function MarketEarnings() {
     setRefunding(true);
     const res = await refundSale(refundId);
     setRefunding(false);
-    setRefundId(null);
     if (!res?.success) {
-      notifyOperationFailure(
-        setSnackbarValue,
-        `${LOG_SCOPE}.refund`,
-        withFailureReason(t('market.earnings.refundFailed'), res?.message)
-      );
+      operationFailed(`${LOG_SCOPE}.refund`, res, t('market.earnings.refundFailed'));
       return;
     }
+    setRefundId(null);
     setSales((prev) => prev.map((sale) => (sale.saleId === refundId ? { ...sale, status: 'refunded' } : sale)));
     setSnackbarValue({ open: true, msg: t('market.earnings.refundDone') });
   };

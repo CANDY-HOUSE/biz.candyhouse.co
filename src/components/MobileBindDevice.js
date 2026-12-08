@@ -5,13 +5,15 @@ import { MoreHoriz, Add as AddIcon } from '@mui/icons-material';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
 import { useTranslation } from 'react-i18next';
 import { gConfig } from '@/constants/gConfig';
-import { registerIotCallback } from '@/hooks/useIotCallbackRegistry';
+import { iotRequest } from '@/hooks/useIotCallbackRegistry';
 import CheckTable from './biz/CheckTable';
 import { gUtils } from '@/utils/gUtils';
 import { useSettingsNavigate } from '@/components/settingsSubPage';
+import { useOperationFailed } from '@/hooks/useFailureToast';
 
 const MobileBindDevice = ({ device: currentDevice, editable = true }) => {
   const { gIot, gManageDevice, setCustomModalOpen, setModalContent, customModalOpen } = useContext(GlobalStateContext);
+  const operationFailed = useOperationFailed();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [selectedDevice, setSelectedDevice] = useState(null);
   const [addOpen, setAddOpen] = useState(false);
@@ -78,31 +80,35 @@ const MobileBindDevice = ({ device: currentDevice, editable = true }) => {
     );
   }, [addOpen, canAddSesameDevice]);
 
-  const performSesameOperation = (cmdCode, deviceData, onSuccess) => {
-    gIot.sendCommandToHub3WithConnectionId({
-      device_id: currentDevice.deviceUUID,
-      cmd: cmdCode,
-      secretKey: currentDevice.secretKey,
-      iotPayload: {
-        sesameId: deviceData.deviceUUID,
-        ssmSecKa: deviceData.secretKey,
-        nickName: deviceData.deviceName,
-        deviceModel: deviceData.deviceModel,
-      },
-    });
-    registerIotCallback(cmdCode, (iotDeviceUUID, data) => {
-      console.log(`[${cmdCode}]`, iotDeviceUUID, data);
-      //调查 iot 时序，为何立即取状态不对应
-      setTimeout(() => {
-        gManageDevice.getDeviceStatus(currentDevice.deviceUUID);
-      }, 3000);
-      onSuccess && onSuccess(data);
-    });
-  };
+  // The Hub answers on its own UUID with the list it now holds; the answer carries no result code.
+  const performSesameOperation = (cmdCode, deviceData, onSuccess) =>
+    iotRequest(cmdCode, currentDevice.deviceUUID, () =>
+      gIot.sendCommandToHub3WithConnectionId({
+        device_id: currentDevice.deviceUUID,
+        cmd: cmdCode,
+        secretKey: currentDevice.secretKey,
+        iotPayload: {
+          sesameId: deviceData.deviceUUID,
+          ssmSecKa: deviceData.secretKey,
+          nickName: deviceData.deviceName,
+          deviceModel: deviceData.deviceModel,
+        },
+      })
+    )
+      .then((data) => {
+        console.log(`[${cmdCode}]`, currentDevice.deviceUUID, data);
+        //调查 iot 时序，为何立即取状态不对应
+        setTimeout(() => {
+          gManageDevice.getDeviceStatus(currentDevice.deviceUUID);
+        }, 3000);
+        onSuccess && onSuccess(data);
+      })
+      .catch((error) => operationFailed('components/MobileBindDevice.performSesameOperation', error));
 
   const handleCheck = (selectedItems, cb) => {
-    setCustomModalOpen(false);
-    performSesameOperation(gConfig.cmdCode.SSM3_ITEM_ADD_SESAME, selectedItems[0], () => cb && cb());
+    performSesameOperation(gConfig.cmdCode.SSM3_ITEM_ADD_SESAME, selectedItems[0], () =>
+      setCustomModalOpen(false)
+    ).finally(() => cb && cb());
   };
 
   const onDelSesameButtonClickHandler = (selectedItem) => {

@@ -10,7 +10,7 @@ import { gUtils } from '@/utils/gUtils';
 import { biz3utils } from '@/utils/biz3utils';
 import LanguageMenu from '@/components/LanguageMenu';
 import { followsSystemLanguage } from '@/i18n';
-import { notifyOperationFailure } from '@/services/operationFailure';
+import { useOperationFailed } from '@/hooks/useFailureToast';
 import { SheetField } from '@/components/Sheet';
 import { ios } from '@/theme/appHomeStyle';
 
@@ -34,6 +34,7 @@ const LoginIndex = () => {
   const navigate = useNavigate();
   const { gAuth, gStripe, setSnackbarValue } = useContext(GlobalStateContext);
   const { t } = useTranslation(); // i18n
+  const operationFailed = useOperationFailed();
   const [sending, setSending] = useState(false); // 正在请求发送验证码
   const [pagePwd, setPagePwd] = useState('');
   const [loginMail, setMail] = useState('');
@@ -45,8 +46,6 @@ const LoginIndex = () => {
   // The APP's back leaves the page from the code step too, on purpose: returning to the mail step invites a second
   // login, which sends a second code and leaves the user with two mails. Only the page's own button goes back.
 
-  const notifyLoginFailure = (logScope, msgKey) => notifyOperationFailure(setSnackbarValue, logScope, t(msgKey));
-
   // Send the verification code, then show the code step. code: the one a login link carries, entered for the user.
   const requestCode = (mail, code = '') => {
     setSending(true);
@@ -55,7 +54,7 @@ const LoginIndex = () => {
       cb: (resp) => {
         setSending(false);
         if (resp instanceof Error) {
-          notifyLoginFailure('pages/login.requestCode', 'pages.login.LoginFailed');
+          operationFailed('pages/login.requestCode', resp, t('pages.login.LoginFailed'));
           return;
         }
         setPagePwd(code);
@@ -89,7 +88,11 @@ const LoginIndex = () => {
           setIsSigning(false);
           setVerifying(false);
           if (resp instanceof Error) {
-            notifyLoginFailure('pages/login.LoginIndex', 'pages.login.VerificationCodeIncorrect');
+            operationFailed(
+              'pages/login.LoginIndex',
+              resp,
+              t(resp.wrongCode ? 'pages.login.VerificationCodeIncorrect' : 'pages.login.LoginFailed')
+            );
             return;
           }
           // App 内登录成功由 native 接管（关闭 webview + 刷新），无需 Web 侧跳转

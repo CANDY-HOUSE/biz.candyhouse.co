@@ -5,6 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { Sheet, SheetAction, SheetNote, sheetCardSx } from '@/components/Sheet';
 import { pickText, sortByName } from '@/components/vision/Face3UnlockClipSetting';
+import { useFailureToast } from '@/hooks/useFailureToast';
+import { failureReason } from '@/services/operationFailure';
 import { ios } from '@/theme/appHomeStyle';
 import MarketItemCard, { gridSx } from './MarketItemCard';
 import PurchaseDialog from './PurchaseDialog';
@@ -28,6 +30,7 @@ export default function Face3AnimShelf({ market }) {
   /* null：还没读到 */
   const [items, setItems] = useState(null);
   const [failed, setFailed] = useState(false);
+  useFailureToast(failed, 'components/market/Face3AnimShelf', t('face3.unlockClip.loadFailed'));
   const [filter, setFilter] = useState(FILTERS[0]);
   const [charge, setCharge] = useState('all');
   const [defaultVid, setDefaultVid] = useState(null);
@@ -56,7 +59,7 @@ export default function Face3AnimShelf({ market }) {
       });
       if (controller.signal.aborted) return;
       if (!res?.success || !Array.isArray(res.data?.items)) {
-        setFailed(true);
+        setFailed(failureReason(res));
         return;
       }
       page = res.data;

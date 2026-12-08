@@ -48,7 +48,8 @@
     },
     "payment": {
       "addMethod": "お支払い方法の追加",
-      "default": "デフォルト"
+      "default": "デフォルト",
+      "setDefaultFailed": "カードは追加されましたが、デフォルトのお支払い方法に設定できませんでした"
     },
     "developer": {
       "qrReadFailed": "読み取りに失敗しました。QRコードが正しいか確認してください。",
@@ -74,8 +75,7 @@
       "operateDevice": "デバイス操作"
     },
     "webhook": {
-      "saveFailed": "保存に失敗しました：{{message}}",
-      "unknownError": "エラーが発生しました",
+      "saveFailed": "保存に失敗しました",
       "saved": "保存しました",
       "notifyUrl": "通知先 URL",
       "hintStateChange": "デバイスの状態（施錠・解錠・オンライン・電池など）が変化すると、指定した URL に POST で通知します。",

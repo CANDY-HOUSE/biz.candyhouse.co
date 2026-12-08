@@ -282,7 +282,12 @@ export default function AppAutoUnlock() {
             valueLabelDisplay="auto"
             valueLabelFormat={(value) => Number(value.toFixed(1))}
             onChange={(_, value) => setPreferences((old) => ({ ...old, radius: value }))}
-            onChangeCommitted={(_, value) => request('region', { radius: value }).catch(error)}
+            onChangeCommitted={(_, value) =>
+              request('region', { radius: value }).catch((e) => {
+                error(e);
+                if (active.current && latest.current) setPreferences(latest.current);
+              })
+            }
           />
           <Box sx={{ display: 'flex', justifyContent: 'space-between', fontWeight: 600, textShadow: halo }}>
             <Typography sx={{ color: FILLED, fontWeight: 'inherit' }}>20 m</Typography>

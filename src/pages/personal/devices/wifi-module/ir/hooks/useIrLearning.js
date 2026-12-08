@@ -17,7 +17,7 @@ export const IR_MODE = {
  *                                     false：进入页面就订阅（自学习页）
  * @param {object}   p.api             useRemoteCtrl 的 { getIRMode, setIRMode, subscribeIRMode, subscribeIRData, addIRCode }
  * @param {function} p.onLearned       (row) => void  学到的按键保存成功后调用，row 与 ir_device_keys 的学习按键行一致
- * @param {function} p.onError         (i18nKey) => void  出错时提示
+ * @param {function} p.onError         (i18nKey, response) => void  出错时提示，response 是失败的回包（带 code、message）
  */
 export const useIrLearning = ({ hub3DeviceId, remoteUuid, enabled, lazy = false, api, onLearned, onError }) => {
   const [isLearnMode, setIsLearnMode] = useState(false);
@@ -36,7 +36,7 @@ export const useIrLearning = ({ hub3DeviceId, remoteUuid, enabled, lazy = false,
     a.setIRMode(hub, mode, (response) => {
       if (!response.success) {
         console.error('set IR mode error:', response.message);
-        latest.current.onError?.('pages.ir.remote.setIRModeFail');
+        latest.current.onError?.('pages.ir.remote.setIRModeFail', response);
       }
     });
   }, []);
@@ -83,7 +83,7 @@ export const useIrLearning = ({ hub3DeviceId, remoteUuid, enabled, lazy = false,
           latest.current.onLearned?.({ uuid, keyUUID, kind: 'learned', keyName: '', name: '', timestamp: Date.now() });
         } else {
           console.error('add IR code failed:', addResponse.message);
-          latest.current.onError?.('pages.ir.remote.addIRCodeFail');
+          latest.current.onError?.('pages.ir.remote.addIRCodeFail', addResponse);
         }
         exitLearnMode();
       });

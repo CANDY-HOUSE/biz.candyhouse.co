@@ -8,6 +8,7 @@ import { pickText } from '@/components/vision/Face3UnlockClipSetting';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import useMarket from '@/api/useMarket';
 import { useFailureToast } from '@/hooks/useFailureToast';
+import { failureReason } from '@/services/operationFailure';
 import { hairline, ios } from '@/theme/appHomeStyle';
 import { formatYen } from './price';
 
@@ -27,15 +28,18 @@ export default function MarketOrders() {
   const [goods, setGoods] = useState({});
   const abortRef = useRef(null);
   useFailureToast(failed, 'components/market/MarketOrders', t('market.orders.loadFailed'));
+  const [goodsFailed, setGoodsFailed] = useState(false);
+  useFailureToast(goodsFailed, 'components/market/MarketOrders.items', t('market.orders.loadFailed'));
 
   const load = useCallback(async () => {
     const controller = new AbortController();
     abortRef.current = controller;
     setFailed(false);
+    setGoodsFailed(false);
     const res = await listOrders(controller.signal);
     if (controller.signal.aborted) return;
     if (!res?.success || !Array.isArray(res.data?.items)) {
-      setFailed(res?.message || true);
+      setFailed(failureReason(res));
       return;
     }
     setOrders(res.data.items);
@@ -43,6 +47,7 @@ export default function MarketOrders() {
     for (let at = 0; at < ids.length; at += ITEMS_PER_REQUEST) {
       const found = await getFace3Items(ids.slice(at, at + ITEMS_PER_REQUEST), controller.signal);
       if (controller.signal.aborted) return;
+      if (!found?.success) setGoodsFailed(failureReason(found));
       const items = found?.data?.items || [];
       setGoods((prev) => ({ ...prev, ...Object.fromEntries(items.map((item) => [item.welcomeVid, item])) }));
     }

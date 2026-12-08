@@ -17,6 +17,8 @@ import { sesameTouchProAuthType } from '@constants/sesameTouchProAuthType';
 import { PATHS } from '@/routes/manifest';
 import { gUtils } from '@/utils/gUtils';
 import useSearch from '@/hooks/useSearch';
+import { useOperationFailed } from '@/hooks/useFailureToast';
+import { cloudCallback } from '@/services/cloudCallback';
 
 export default function Cards() {
   const addIcCardRef = useRef(null); // 创建 ref
@@ -33,9 +35,7 @@ export default function Cards() {
   const [recentAddedCards, setRecentAddedCards] = useState([]);
   const { sendCmd } = useOperateIoT();
   const { uploadCardBatch, uploadState } = useNfcCardUploader(sendCmd);
-
-  let cardQueue = [];
-  let isProcessing = false;
+  const operationFailed = useOperationFailed();
 
   useEffect(() => {
     if (gManageDevice.filteredAccessControlDevices.length > 0) {
@@ -53,87 +53,42 @@ export default function Cards() {
   };
   registerIotCallback(gConfig.cmdCode.SSM_OS3_CARD_MODE_SET, cardModeSetCallback);
   const handleCheck = async (devices, cb) => {
-    registerIotCallback(gConfig.cmdCode.SSM_OS3_CARD_CHANGE, batchLinkCardCallback);
-    cardQueue = [];
-    tbSelect.forEach((card) => {
-      devices.forEach((device) => {
-        cardQueue.push({
-          cardID: card.cardID,
-          deviceUUID: device.deviceUUID,
-          name: card.name,
-          processed: false,
-        });
-      });
-    });
-    processQueue(cb);
-    console.log(`队列已创建，共 ${cardQueue.length} 个任务`);
-  };
-
-  // 处理队列中的下一项
-  const processQueue = async (cb) => {
-    // 如果已经在处理或队列为空，则返回
-    if (isProcessing || cardQueue.length === 0) {
-      return;
-    }
-    const index = cardQueue.findIndex((item) => !item.processed);
-    if (index === -1) {
-      console.log('所有卡片处理完成');
-      setTbSelect([]);
-      cardQueue = [];
-      unregisterIotCallback(gConfig.cmdCode.SSM_OS3_CARD_CHANGE);
-      cb && cb();
-      setCustomModalOpen(false);
-      setRefreshTb((prev) => prev + 1);
-      return;
-    }
-    // 标记为处理中
-    isProcessing = true;
-    const item = cardQueue[index];
-    item.processed = true;
-    console.log(`处理: 设备 ${item.deviceUUID} 的卡片 ${item.cardID}`);
-    // 准备发送数据
-    const payload = biz3utils.buildPayloadCardAdd({ cardID: item.cardID });
-    let cmd = {
-      topic: `stp${item.deviceUUID}cmd`,
-      payload: Buffer.from(payload).toString('base64'),
-      op: gConfig.cmdCode.SSM_OS3_CARD_ADD,
-    };
-    await sendCmd(cmd);
-  };
-
-  // 卡片添加回调
-  const batchLinkCardCallback = (deviceUUID, data) => {
-    // 如果没有正在处理，忽略回调
-    if (!isProcessing) return;
     try {
-      // 解析卡片ID
-      const cardInfo = biz3utils.parseHexStrToCardInfo(data.c);
-      const cardID = cardInfo.cardID;
-      // 获取当前正在处理的项
-      const currentItem = cardQueue.find(
-        (item) => item.processed && !item.completed && item.cardID === cardID && item.deviceUUID === deviceUUID
-      );
-      if (currentItem) {
-        const param = {
-          cardID: cardInfo.cardID,
-          name: currentItem.name || '',
-          cardNameUUID: cardInfo.nameUUID || '',
-          timestamp: new Date().getTime(),
-          cardType: cardInfo.cardType || '',
-          stpDeviceUUID: deviceUUID,
-        };
-        gManageAuthData.updateCardName(param, () => {});
-        console.log(`成功添加卡片: ${cardID} 到设备: ${deviceUUID}`);
-        // 标记为已完成
-        currentItem.completed = true;
-        // 重置处理状态
-        isProcessing = false;
-        // 延迟处理下一项，给设备一些恢复时间
-        setTimeout(processQueue, 200);
+      for (const card of tbSelect) {
+        for (const device of devices) {
+          console.log(`处理: 设备 ${device.deviceUUID} 的卡片 ${card.cardID}`);
+          // 准备发送数据
+          const payload = biz3utils.buildPayloadCardAdd({ cardID: card.cardID });
+          let cmd = {
+            topic: `stp${device.deviceUUID}cmd`,
+            payload: Buffer.from(payload).toString('base64'),
+            op: gConfig.cmdCode.SSM_OS3_CARD_ADD,
+          };
+          const cardInfo = await gManageAuthData.waitCardChange(device.deviceUUID, card.cardID, () => sendCmd(cmd));
+          const param = {
+            cardID: cardInfo.cardID,
+            name: card.name || '',
+            cardNameUUID: cardInfo.nameUUID || '',
+            timestamp: new Date().getTime(),
+            cardType: cardInfo.cardType || '',
+            stpDeviceUUID: device.deviceUUID,
+          };
+          await cloudCallback((done) => gManageAuthData.updateCardName(param, done));
+          console.log(`成功添加卡片: ${card.cardID} 到设备: ${device.deviceUUID}`);
+          // 延迟处理下一项，给设备一些恢复时间
+          await new Promise((resolve) => setTimeout(resolve, 200));
+        }
       }
     } catch (error) {
-      console.error('解析回调数据失败:', error);
+      operationFailed('pages/biz/cards.link', error);
+      cb && cb();
+      return;
     }
+    console.log('所有卡片处理完成');
+    setTbSelect([]);
+    cb && cb();
+    setCustomModalOpen(false);
+    setRefreshTb((prev) => prev + 1);
   };
 
   const uniqueCards = useMemo(() => {
@@ -209,9 +164,15 @@ export default function Cards() {
 
   const handleDeleteData = async (cards) => {
     handleOpenModalChoose(async (devices, cb) => {
-      for (const device of devices) {
-        await gManageAuthData.sendDelCardsCmd(device.deviceUUID, cards);
-        await new Promise((resolve) => setTimeout(resolve, 200));
+      try {
+        for (const device of devices) {
+          await gManageAuthData.sendDelCardsCmd(device.deviceUUID, cards);
+          await new Promise((resolve) => setTimeout(resolve, 200));
+        }
+      } catch (error) {
+        operationFailed('pages/biz/cards.delete', error);
+        cb && cb(false);
+        return;
       }
       cb && cb(true);
       setCustomModalOpen(false);
@@ -242,7 +203,8 @@ export default function Cards() {
         isError = true;
       }
     });
-    if (isError) {
+    if (isError || list.length === 0) {
+      operationFailed('pages/biz/cards.csv', undefined, t('csv.cards.invalid'));
       return;
     }
     handleOpenModalCsv(async (devices) => {
@@ -258,22 +220,19 @@ export default function Cards() {
             ...item,
             nameUUID: biz3utils.insertUUIDIsolationCharacter(item.nameUUID.toLowerCase()),
           }));
-          await new Promise((resolve, _reject) => {
+          await cloudCallback((cb) =>
             gManageAuthData.postCards({
               deviceUUID: uploadedData.deviceUUID,
               list: serverList,
-              cb: (res) => {
-                console.log(`设备 ${device.deviceUUID} 卡片已保存到数据库`, res);
-                resolve(res);
-              },
-            });
-          });
+              cb,
+            })
+          );
           console.log(`设备 ${device.deviceUUID} 处理完成`);
           addSheetRef.current?.handleClose();
         }
         console.log('所有设备处理完毕');
       } catch (error) {
-        console.error('处理过程中出错:', error);
+        operationFailed('pages/biz/cards.csv', error);
       }
     });
   };
@@ -305,15 +264,19 @@ export default function Cards() {
       }
     });
     const needAddedDevices = touchList.filter((item) => item.deviceUUID !== deviceUUID);
-    for (const item of needAddedDevices) {
-      const payload = biz3utils.buildPayloadCardAdd({ cardID });
-      let base64 = Buffer.from(payload).toString('base64');
-      let cmd = {
-        topic: `stp${item.deviceUUID}cmd`,
-        payload: base64,
-        op: gConfig.cmdCode.SSM_OS3_CARD_ADD,
-      };
-      await sendCmd(cmd);
+    try {
+      for (const item of needAddedDevices) {
+        const payload = biz3utils.buildPayloadCardAdd({ cardID });
+        let base64 = Buffer.from(payload).toString('base64');
+        let cmd = {
+          topic: `stp${item.deviceUUID}cmd`,
+          payload: base64,
+          op: gConfig.cmdCode.SSM_OS3_CARD_ADD,
+        };
+        await sendCmd(cmd);
+      }
+    } catch (error) {
+      operationFailed('pages/biz/cards.addToReaders', error);
     }
   };
 
@@ -331,10 +294,15 @@ export default function Cards() {
   }, []);
 
   const handleCarSetInputMode = async (isInput) => {
-    for (const item of touchList) {
-      await sendCmd(
-        biz3utils.buildPayloadModeSet({ uuid: item.deviceUUID, type: sesameTouchProAuthType.card, insertOn: isInput })
-      );
+    try {
+      for (const item of touchList) {
+        await sendCmd(
+          biz3utils.buildPayloadModeSet({ uuid: item.deviceUUID, type: sesameTouchProAuthType.card, insertOn: isInput })
+        );
+      }
+    } catch (error) {
+      operationFailed('pages/biz/cards.modeSet', error);
+      if (isInput) return;
     }
     setRecentAddedCards([]);
     processedCardOperations.clear();
@@ -372,12 +340,17 @@ export default function Cards() {
             cardType: d.cardType || '',
             stpDeviceUUID: d.deviceID,
           };
+          // Cfpupload 点「登録」时已把这一行拿掉：没存成就换一个新数组，让它把这一行放回来。
+          const settle = (res) =>
+            setRecentAddedCards((prevState) =>
+              res.success ? prevState.filter((cardID) => cardID !== d.cardID) : [...prevState]
+            );
           gManageAuthData.updateCardName(param, (res) => {
-            setRecentAddedCards((prevState) => prevState.filter((cardID) => cardID !== d.cardID));
-            gManageAuthData.updateCardOwner(param, () => {});
             if (!res.success) {
+              settle(res);
               return;
             }
+            gManageAuthData.updateCardOwner(param, settle);
           });
         }}
       />

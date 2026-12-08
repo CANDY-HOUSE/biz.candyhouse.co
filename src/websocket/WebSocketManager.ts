@@ -3,6 +3,7 @@ import { WS_HEARTBEAT_INTERVAL_MS, ACTION_TYPES } from '@constants/messageConsta
 import { envConfig } from '../env_config';
 import i18n from '@/i18n';
 import { appUpdateEnabled } from '@/services/appBuildVersion';
+import { reportFailure } from '@/services/operationFailure';
 
 /* eslint-disable no-unused-vars */
 export enum WS_STATUS {
@@ -36,7 +37,7 @@ class WebSocketManager {
   private readonly SLEEP_CHECK_INTERVAL = 2000;
   private readonly SLEEP_THRESHOLD = 5000;
   // 断线期间的待发消息。owner 记排队时的账号，换账号后不能替新账号补发。
-  private messageQueue: { key: string; owner: string; message: any }[] = [];
+  private messageQueue: { owner: string; message: any }[] = [];
   private authenticatedToken: string = '';
   private connectionId: string = '';
   private connectionFailureCallback: ((_token: string) => Promise<boolean>) | null = null;
@@ -44,6 +45,7 @@ class WebSocketManager {
   private currentStatus: WS_STATUS = WS_STATUS.DISCONNECTED;
   private statusListeners: Set<(_status: WS_STATUS) => void> = new Set();
   private connectionIdListeners: Set<(_connectionId: string) => void> = new Set();
+  private socketLostListeners: Set<() => void> = new Set();
 
   private constructor() {
     window.addEventListener('beforeunload', () => {
@@ -102,6 +104,16 @@ class WebSocketManager {
     this.statusListeners.add(callback);
     callback(this.currentStatus);
     return () => this.statusListeners.delete(callback);
+  }
+
+  /** 连接真的没了（关闭或被换掉）：已经发出去的请求不会再有回包。状态变成「连接中」不算，探测链路时连接还在。 */
+  public onSocketLost(callback: () => void) {
+    this.socketLostListeners.add(callback);
+    return () => this.socketLostListeners.delete(callback);
+  }
+
+  private socketLost() {
+    this.socketLostListeners.forEach((listener) => listener());
   }
 
   private updateConnectionId(newConnectionId: string) {
@@ -173,6 +185,7 @@ class WebSocketManager {
       if (this.ws.readyState === WebSocket.OPEN || this.ws.readyState === WebSocket.CONNECTING) {
         this.ws.close();
       }
+      this.socketLost();
     }
     this.ws = null;
     this.authenticatedToken = '';
@@ -204,6 +217,7 @@ class WebSocketManager {
       this.ws.onerror = null;
       this.ws.close();
       this.ws = null;
+      this.socketLost();
     }
     this.retryCount = 0;
     this.initWebSocket(this.authenticatedToken);
@@ -260,6 +274,7 @@ class WebSocketManager {
       if (this.ws) {
         this.ws.onclose = null;
         this.ws.close();
+        this.socketLost();
       }
       this.ws = new WebSocket(wsUrl);
       console.log('【WS】WebSocket实例已创建: ', this.ws);
@@ -292,18 +307,21 @@ class WebSocketManager {
       this.processMessageQueue();
     };
     this.ws.onmessage = (event) => {
+      let message;
       try {
-        const message = JSON.parse(event.data);
-        if (message.action !== 'biz3AppOperations' && message.op !== 'eventRecPlay')
-          console.log(`【WS 收到消息⬇${new Date().toLocaleString()}】`, message.action, message);
-        this.lastActiveTime = Date.now();
-        this.notifySubscribers(message);
+        message = JSON.parse(event.data);
       } catch (e) {
-        console.error('【WS】消息解析失败:', e);
+        reportFailure('websocket.parse', e);
+        return;
       }
+      if (message.action !== 'biz3AppOperations' && message.op !== 'eventRecPlay')
+        console.log(`【WS 收到消息⬇${new Date().toLocaleString()}】`, message.action, message);
+      this.lastActiveTime = Date.now();
+      this.notifySubscribers(message);
     };
     this.ws.onclose = (event) => {
       this.updateStatus(WS_STATUS.DISCONNECTED);
+      this.socketLost();
       console.log('【WS】WebSocket连接关闭', event, new Date().toLocaleString());
       this.clearAllTimers();
       this.handleReconnect();
@@ -316,7 +334,7 @@ class WebSocketManager {
   // ---- 心跳防假死机制 ----
   private triggerHeartbeatCheck() {
     this.clearPongTimeout();
-    this.sendMessage({ action: ACTION_TYPES.BIZ3_KEEP_ALIVE });
+    this.sendMessage({ action: ACTION_TYPES.BIZ3_KEEP_ALIVE }).catch(() => {});
     this.pongTimeoutTimer = setTimeout(() => {
       console.log('【WS】心跳超时未响应，判定假死，尝试重连');
       this.reconnect();
@@ -373,45 +391,58 @@ class WebSocketManager {
     if (callbacks?.size === 0) this.subscribers.delete(key);
   }
 
+  // 一个订阅方处理回包时抛出的异常不影响其他订阅方，也不在这里消失：按操作失败上报。
   private notifySubscribers(message: any) {
     const action = message.action;
     if (this.subscribers.has(action)) {
-      this.subscribers.get(action)!.forEach((callback) => callback(message));
+      this.subscribers.get(action)!.forEach((callback) => {
+        try {
+          callback(message);
+        } catch (error) {
+          reportFailure(`websocket.${action}.${message.op ?? ''}`, error);
+        }
+      });
     } else {
       console.log(`【WS】 No subscriber for action: ${action}`);
     }
   }
 
-  async sendMessage(message: any, allowQueue = true) {
-    if (!allowQueue && (!navigator.onLine || this.ws?.readyState !== WebSocket.OPEN)) {
-      throw new Error('Connection unavailable. Please try again after reconnecting.');
-    }
-
-    if (message.action !== 'biz3AppOperations' && message.op !== 'eventRecPlay')
-      console.log(`【WS 发送消息⬆${new Date().toLocaleString()}】`, message.action, message);
-    if (!this.checkNetworkStatus()) {
-      console.error('【WS】当前无网络连接，消息发送失败');
-      return;
-    }
-    if (this.ws?.readyState !== WebSocket.OPEN) {
-      // 同一操作、同一目标只留最新一条；不同 op 或不同设备的消息互不覆盖。
-      const key = WebSocketManager.queueKey(message);
-      const entry = { key, owner: WebSocketManager.tokenSubject(this.authenticatedToken), message };
-      const existingIndex = this.messageQueue.findIndex((item) => item.key === key);
-      if (existingIndex !== -1) {
-        this.messageQueue[existingIndex] = entry;
-      } else {
-        this.messageQueue.push(entry);
-      }
-      console.log('【WS】WebSocket未连接，消息已加入队列');
-      return;
-    }
-    this.ws.send(JSON.stringify(message));
+  /** 没有得到云端回复的请求（发不出去、超时）以一条失败回包交给订阅方，和云端回的失败走同一条路。 */
+  public deliverLocal(reply: any) {
+    this.notifySubscribers(reply);
   }
 
-  private static queueKey(message: any) {
-    const target = message.deviceUUID ?? message.deviceId ?? message.device_id ?? message.uuid ?? message.topic ?? '';
-    return `${message.action}|${message.op ?? ''}|${String(target).toUpperCase()}`;
+  /**
+   * 发不出去就 reject，不悄悄丢掉。断线重连期间默认先排队（allowQueue），连上后按顺序补发。
+   * 排队时内容完全相同的消息只留一条；keepDuplicates 为 true（每条都有自己的回调在等）时一条都不合并。
+   */
+  async sendMessage(message: any, allowQueue = true, keepDuplicates = false) {
+    if (!this.checkNetworkStatus() || (!allowQueue && this.ws?.readyState !== WebSocket.OPEN)) {
+      throw new Error('Connection unavailable. Please try again after reconnecting.');
+    }
+    if (this.ws?.readyState !== WebSocket.OPEN) {
+      const text = JSON.stringify(message);
+      if (keepDuplicates || !this.messageQueue.some((item) => JSON.stringify(item.message) === text))
+        this.messageQueue.push({ owner: WebSocketManager.tokenSubject(this.authenticatedToken), message });
+      console.log('【WS】WebSocket未连接，消息已加入队列', message.action, message.op);
+      return;
+    }
+    this.transmit(message);
+  }
+
+  /** 把还在排队的消息撤掉：请求已经按超时报了失败，就不能在重连后再补发。 */
+  public dropQueued(message: any) {
+    this.messageQueue = this.messageQueue.filter((item) => item.message !== message);
+  }
+
+  public isQueued(message: any) {
+    return this.messageQueue.some((item) => item.message === message);
+  }
+
+  private transmit(message: any) {
+    if (message.action !== 'biz3AppOperations' && message.op !== 'eventRecPlay')
+      console.log(`【WS 发送消息⬆${new Date().toLocaleString()}】`, message.action, message);
+    this.ws!.send(JSON.stringify(message));
   }
 
   /** 取 JWT 的 sub 作为账号标识；解析不了返回空串（视为未知账号）。 */
@@ -424,24 +455,20 @@ class WebSocketManager {
     }
   }
 
-  private async processMessageQueue() {
+  private processMessageQueue() {
     if (this.messageQueue.length > 0) {
       console.log({ '【WS】检查队列消息': JSON.stringify(this.messageQueue.map((item) => item.message)) });
     }
     const owner = WebSocketManager.tokenSubject(this.authenticatedToken);
     while (this.messageQueue.length > 0 && this.ws?.readyState === WebSocket.OPEN) {
-      const { owner: queuedOwner, message } = this.messageQueue.shift()!;
+      const { owner: queuedOwner, message } = this.messageQueue[0];
       // 登录前排队的（owner 为空）照常发；其他账号排队的直接丢弃。
       if (queuedOwner && queuedOwner !== owner) {
         console.log('【WS】丢弃其他账号排队的消息', message.action, message.op);
-        continue;
+      } else {
+        this.transmit(message);
       }
-      try {
-        await this.sendMessage(message);
-      } catch (error) {
-        console.error(`【WS】队列消息发送失败:`, error);
-        break;
-      }
+      this.messageQueue.shift();
     }
   }
 }

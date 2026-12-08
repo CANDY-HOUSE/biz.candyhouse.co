@@ -36,9 +36,10 @@ export default function AddEmployee({ tags, completionCallback }) {
     setBusy(true);
     gManageEmployee.addEmployee(items, (res) => {
       setBusy(false);
+      done?.(res.success);
+      if (!res.success) return;
       setMember(blank);
       setRoles([]);
-      done?.();
       completionCallback?.(res);
     });
   };
@@ -84,12 +85,16 @@ export default function AddEmployee({ tags, completionCallback }) {
         phone: row.phone || '',
         department: row.department || '',
       }));
-    if (!items.every(valid)) return failed(t('contacts.invalidProfile'));
+    const invalid = items.filter((item) => !valid(item));
+    if (invalid.length)
+      return failed(
+        `${t('contacts.invalidProfile')}\n${invalid.map((item) => `${item.employeeName} ${item.employeeEmail}`).join('\n')}`
+      );
     const mails = items.map((item) => item.employeeEmail.toLowerCase());
     const repeated = [...new Set(mails.filter((mail, index) => mails.indexOf(mail) !== index))];
     if (repeated.length) return failed(`${t('contacts.duplicateEmails')}\n${repeated.join('\n')}`);
-    submit(items, () => {
-      setCustomModalOpen(false);
+    submit(items, (added) => {
+      if (added) setCustomModalOpen(false);
       done();
     });
   };

@@ -11,6 +11,8 @@ import { illustrationSx } from '@/theme/appHomeStyle';
 
 import RemoteFooter from '../components/RemoteFooter.js';
 import StatusBar from '@/components/StatusBar';
+import { useFailureToast, useOperationFailed } from '@/hooks/useFailureToast';
+import { failureReason } from '@/services/operationFailure';
 const RemoteMatch = () => {
   const back = useSettingsBack();
   const locationState = useSettingsLocationState();
@@ -24,14 +26,31 @@ const RemoteMatch = () => {
   const [isSearching, setIsSearching] = useState(false);
   const [isConnected, setIsConnected] = useState(true);
   const [isLearningMode, setIsLearningMode] = useState(false);
+  const [matchFailed, setMatchFailed] = useState(false);
 
   // 从路由参数获取数据
   const hub3DeviceId = searchParams.get('hub3DeviceId');
-  const remote = JSON.parse(searchParams.get('remote') || '{}');
+  const [params] = useState(() => {
+    try {
+      return {
+        remote: JSON.parse(searchParams.get('remote') || '{}'),
+        matchedRemotes: JSON.parse(searchParams.get('matchedRemotes') || '[]'),
+      };
+    } catch (error) {
+      return { remote: {}, matchedRemotes: [], failed: failureReason(error) };
+    }
+  });
+  const remote = params.remote;
 
   const existingResults = locationState.searchResults || [];
   const { t } = useTranslation();
   const { showBack, goBack, frameSx, scrollSx, contentSx } = useRemotePageFrame();
+  const operationFailed = useOperationFailed();
+  useFailureToast(
+    params.failed,
+    'pages/personal/devices/wifi-module/ir/remote-match/index.params',
+    t('pages.ir.remote.invalidRemoteParam')
+  );
 
   // 常量定义
   const IR_MODE = {
@@ -40,8 +59,7 @@ const RemoteMatch = () => {
   };
 
   useEffect(() => {
-    let list = JSON.parse(searchParams.get('matchedRemotes') || '[]');
-    setMatchedRemotes(list);
+    setMatchedRemotes(params.matchedRemotes);
   }, []);
 
   // 获取设备类型显示名称
@@ -62,13 +80,11 @@ const RemoteMatch = () => {
     setIRMode(hub3DeviceId, mode, (response) => {
       if (!response.success) {
         console.error('set IR mode failed:', response.message);
-        setSnackbarValue({
-          logScope: 'pages/personal/devices/wifi-module/ir/remote-match/index.setMode',
-          logReason: 'pages.ir.remote.setIRModeFail',
-          open: true,
-          msg: t('pages.ir.remote.setIRModeFail'),
-          severity: 'error',
-        });
+        operationFailed(
+          'pages/personal/devices/wifi-module/ir/remote-match/index.setMode',
+          response,
+          t('pages.ir.remote.setIRModeFail')
+        );
       }
     });
   };
@@ -148,6 +164,7 @@ const RemoteMatch = () => {
         matchRemote(response.data.data, parseInt(remote.type), remote.model, (matchResponse) => {
           setIsLearningMode(true);
           setMode(IR_MODE.REGISTER);
+          setMatchFailed(!matchResponse.success);
           if (matchResponse.success) {
             console.log('match successful:', matchResponse);
             const matchedList = parseMatchResults(matchResponse.data.matches, parseInt(remote.type));
@@ -208,6 +225,7 @@ const RemoteMatch = () => {
       return [];
     } catch (error) {
       console.error('parse match results failed:', error);
+      operationFailed('pages/personal/devices/wifi-module/ir/remote-match/index.parseMatchResults', error);
       return [];
     }
   };
@@ -401,7 +419,7 @@ const RemoteMatch = () => {
             </Box>
           )}
 
-          {!isSearching && matchedRemotes.length === 0 && (
+          {!isSearching && !matchFailed && matchedRemotes.length === 0 && (
             <Box
               sx={{
                 display: 'flex',

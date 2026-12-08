@@ -22,6 +22,8 @@ import useSearch from '@/hooks/useSearch';
 import OtpPanel, { supportsOtp } from '@/components/biz/device/OtpPanel';
 import { credentialLabels } from '@/services/peripheralSettings';
 import { SheetAction, SheetField, SheetLabel, sheetCardSx } from '@/components/Sheet';
+import { useOperationFailed } from '@/hooks/useFailureToast';
+import { cloudCallback } from '@/services/cloudCallback';
 
 export default function Passwords() {
   const cfpheaderCardsRef = useRef(null);
@@ -38,6 +40,7 @@ export default function Passwords() {
   const { sendCmd } = useOperateIoT();
   const { uploadPasswordBatch, uploadState } = usePasscodeUploader(sendCmd);
   const [manualAdd, setManualAdd] = useState({ passwordID: '', name: '', loading: false });
+  const operationFailed = useOperationFailed();
 
   const isManualAddReady = useMemo(() => {
     return manualAdd.passwordID && manualAdd.name;
@@ -96,21 +99,29 @@ export default function Passwords() {
     // 入力検証
     if (!Array.isArray(list) || list.length === 0) {
       console.warn('[passwords][sendDataToSesameTouchPro] Invalid input: list must be a non-empty array');
+      showError();
       return;
     }
     const firmwareDataList = biz3utils.buildNameUUIDMappedDataList(list);
-    const uploadedData = await uploadPasswordBatch({ deviceUUID: state.uuid, list: firmwareDataList });
-    const serverList = uploadedData.list.map((item, _index) => {
-      return {
-        ...item,
-        nameUUID: biz3utils.insertUUIDIsolationCharacter(item.nameUUID.toLowerCase()),
-      };
-    });
-    gManageAuthData.postPasscodes({
-      deviceUUID: uploadedData.deviceUUID,
-      list: serverList,
-      cb: (res) => console.log('Passwords saved to database', res),
-    });
+    try {
+      const uploadedData = await uploadPasswordBatch({ deviceUUID: state.uuid, list: firmwareDataList });
+      const serverList = uploadedData.list.map((item, _index) => {
+        return {
+          ...item,
+          nameUUID: biz3utils.insertUUIDIsolationCharacter(item.nameUUID.toLowerCase()),
+        };
+      });
+      await cloudCallback((cb) =>
+        gManageAuthData.postPasscodes({
+          deviceUUID: uploadedData.deviceUUID,
+          list: serverList,
+          cb,
+        })
+      );
+    } catch (error) {
+      operationFailed('pages/biz/access-control/password/passwords.csv', error);
+      return;
+    }
     addSheetRef.current?.handleClose();
   };
 
@@ -145,8 +156,11 @@ export default function Passwords() {
 
   const refreshPasswords = () => {
     if (wifiStateTrue) {
-      gManageAuthData.clearPasswords(state.uuid, (_res) => {
-        gManageAuthData.getAllPasscodes(state.uuid);
+      gManageAuthData.clearPasswords(state.uuid, (res) => {
+        if (!res.success) return;
+        gManageAuthData
+          .getAllPasscodes(state.uuid)
+          .catch((error) => operationFailed('pages/biz/access-control/password/passwords.refresh', error));
       });
     }
   };
@@ -165,32 +179,39 @@ export default function Passwords() {
   }, [state.uuid, gManageDevice.companyDevices]);
 
   const manualAddPasscode = async () => {
-    const payload = biz3utils.buildPayloadPasscodeAdd({ password: biz3utils.formatPasscodeID(manualAdd.passwordID) });
+    const passwordID = biz3utils.formatPasscodeID(manualAdd.passwordID);
+    const payload = biz3utils.buildPayloadPasscodeAdd({ password: passwordID });
     let base64 = Buffer.from(payload).toString('base64');
     let cmd = {
       topic: `stp${state.uuid}cmd`,
       payload: base64,
       op: gConfig.cmdCode.SSM_OS3_PASSCODE_ADD,
     };
-    await sendCmd(cmd);
     setManualAdd((preState) => {
       return {
         ...preState,
         loading: true,
       };
     });
-    registerIotCallback(gConfig.cmdCode.SSM_OS3_PASSCODE_CHANGE, async (deviceUUID, data) => {
-      const passcodeInfo = biz3utils.parseHexStrToPasscodeInfo(data.p);
-      updatePasscodeItem({ ...passcodeInfo, name: manualAdd.name }, (_resp) => {
-        setManualAdd({
-          passwordID: '',
-          name: '',
+    try {
+      const passcodeInfo = await gManageAuthData.waitPasscodeChange(state.uuid, passwordID, () => sendCmd(cmd));
+      await cloudCallback((done) => updatePasscodeItem({ ...passcodeInfo, name: manualAdd.name }, done));
+    } catch (error) {
+      operationFailed('pages/biz/access-control/password/passwords.manualAdd', error);
+      setManualAdd((preState) => {
+        return {
+          ...preState,
           loading: false,
-        });
+        };
       });
-      unregisterIotCallback(gConfig.cmdCode.SSM_OS3_PASSCODE_CHANGE);
-      addSheetRef.current?.handleClose();
+      return;
+    }
+    setManualAdd({
+      passwordID: '',
+      name: '',
+      loading: false,
     });
+    addSheetRef.current?.handleClose();
   };
 
   const updatePasscodeItem = (passcodeInfo, cb) => {
@@ -208,9 +229,14 @@ export default function Passwords() {
   };
 
   const handleCarSetInputMode = async (isChoose) => {
-    await sendCmd(
-      biz3utils.buildPayloadModeSet({ uuid: state.uuid, type: sesameTouchProAuthType.password, insertOn: isChoose })
-    );
+    try {
+      await sendCmd(
+        biz3utils.buildPayloadModeSet({ uuid: state.uuid, type: sesameTouchProAuthType.password, insertOn: isChoose })
+      );
+    } catch (error) {
+      operationFailed('pages/biz/access-control/password/passwords.modeSet', error);
+      if (isChoose) return;
+    }
     setRecentAddedPasswords([]);
     processedPasswordOperations.clear();
     if (isChoose) {
@@ -261,8 +287,11 @@ export default function Passwords() {
           id={'passwordID'}
           mdatas={recentlyAddedPasswords}
           addCard={(d) => {
-            updatePasscodeItem(d, (_res) => {
-              setRecentAddedPasswords((prevState) => prevState.filter((password) => password !== d.passwordID));
+            // Cfpupload 点「登録」时已把这一行拿掉：没存成就换一个新数组，让它把这一行放回来。
+            updatePasscodeItem(d, (res) => {
+              setRecentAddedPasswords((prevState) =>
+                res.success ? prevState.filter((password) => password !== d.passwordID) : [...prevState]
+              );
             });
           }}
         />
@@ -344,7 +373,10 @@ export default function Passwords() {
         }}
         callDelData={(items) => {
           console.log('删除数据', items);
-          wifiStateTrue && gManageAuthData.sendDelPasswordsCmd(state.uuid, items);
+          gManageDevice.getWifiState(state.uuid) &&
+            gManageAuthData
+              .sendDelPasswordsCmd(state.uuid, items)
+              .catch((error) => operationFailed('pages/biz/access-control/password/passwords.delete', error));
         }}
         callSearch={setQuery}
         searchPlaceholder={t('search.passwords')}

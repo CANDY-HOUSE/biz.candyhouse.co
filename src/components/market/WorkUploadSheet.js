@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { Sheet, SheetField, SheetNote, sheetCardSx } from '@/components/Sheet';
 import { textLang } from '@/components/vision/Face3UnlockClipSetting';
-import { notifyOperationFailure, withFailureReason } from '@/services/operationFailure';
+import { useOperationFailed } from '@/hooks/useFailureToast';
 import { ios } from '@/theme/appHomeStyle';
 
 const LOG_SCOPE = 'components/market/WorkUploadSheet';
@@ -26,6 +26,7 @@ export const megabytes = (bytes) => `${Math.round(bytes / 1024 / 1024)}MB`;
 export default function WorkUploadSheet({ maxBytes, official, replaceId, onClose, onDone }) {
   const { t, i18n } = useTranslation();
   const { gFace3, setSnackbarValue } = useContext(GlobalStateContext);
+  const operationFailed = useOperationFailed();
   const [file, setFile] = useState(null);
   const [name, setName] = useState('');
   const [desc, setDesc] = useState('');
@@ -34,13 +35,10 @@ export default function WorkUploadSheet({ maxBytes, official, replaceId, onClose
   const size = megabytes(maxBytes);
   const tooLarge = !!file && file.size > maxBytes;
 
-  const fail = (message) => {
+  const fail = (error) => {
     setBusy(false);
-    notifyOperationFailure(
-      setSnackbarValue,
-      LOG_SCOPE,
-      REFUSALS[message] ? t(REFUSALS[message], { size }) : withFailureReason(t('market.upload.failed'), message)
-    );
+    const refusal = REFUSALS[error?.message];
+    operationFailed(LOG_SCOPE, error, refusal ? t(refusal, { size }) : t('market.upload.failed'));
   };
 
   const upload = async () => {
@@ -56,18 +54,22 @@ export default function WorkUploadSheet({ maxBytes, official, replaceId, onClose
           ...(official ? { official: true } : {}),
         });
     if (!created?.success) {
-      fail(created?.message);
+      fail(created);
       return;
     }
     const { work, upload: target } = created.data;
     const form = new FormData();
     Object.entries(target.fields).forEach(([key, value]) => form.append(key, value));
     form.append('file', file);
-    const sent = await fetch(target.url, { method: 'POST', mode: 'no-cors', body: form }).catch(() => null);
-    const submitted = sent ? await gFace3.submitFace3Work(work.workId) : { message: 'network_error' };
+    let sendError = null;
+    const sent = await fetch(target.url, { method: 'POST', mode: 'no-cors', body: form }).catch((error) => {
+      sendError = error;
+      return null;
+    });
+    const submitted = sent ? await gFace3.submitFace3Work(work.workId) : null;
     if (!submitted?.success) {
       if (!replaceId) gFace3.deleteFace3Work(work.workId);
-      fail(submitted?.message);
+      fail(sent ? submitted : sendError);
       return;
     }
     setSnackbarValue({ open: true, msg: t('market.upload.started') });

@@ -1,13 +1,10 @@
-import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { Box, Button, CircularProgress, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
-import { GlobalStateContext } from '@/context/GlobalContextProvider';
-import { notifyOperationFailure } from '@/services/operationFailure';
+import { useOperationFailed } from '@/hooks/useFailureToast';
 import { formatDateTime } from '@/utils/dateTime';
 
 export const PAGE_SIZE = 50;
-// 无响应（离线、路由未就绪）时停止转圈的超时
-const REQUEST_TIMEOUT_MS = 15000;
 
 export const formatTime = (ts) => (ts ? formatDateTime(Number(ts)) : '-');
 
@@ -18,19 +15,18 @@ export const usePagedLog = (query) => {
   const [loading, setLoading] = useState(false);
   // null / 'failed' / 'forbidden'
   const [error, setError] = useState(null);
-  const { setSnackbarValue } = useContext(GlobalStateContext);
+  const operationFailed = useOperationFailed();
   const { t } = useTranslation();
   /* 失败弹提示；列表为空时的说明由 LogEmpty 写 */
   const fail = useCallback(
-    (kind) => {
+    (kind, reply) => {
       setError(kind);
-      notifyOperationFailure(setSnackbarValue, `pages/hub3-pro-log.${kind}`, errorText(kind, t));
+      operationFailed(`pages/hub3-pro-log.${kind}`, reply, reply.local ? undefined : errorText(kind, t));
     },
-    [setSnackbarValue, t]
+    [operationFailed, t]
   );
-  // 每次请求递增，丢弃过期或超时后的响应
+  // 每次请求递增，丢弃过期的响应；无响应由请求层按超时回一个失败回包
   const reqIdRef = useRef(0);
-  const timerRef = useRef(null);
 
   const load = useCallback(
     (key) => {
@@ -41,20 +37,11 @@ export const usePagedLog = (query) => {
       }
       setLoading(true);
       setError(null);
-      clearTimeout(timerRef.current);
-      timerRef.current = setTimeout(() => {
-        if (reqId !== reqIdRef.current) return;
-        reqIdRef.current++;
-        setLoading(false);
-        fail('failed');
-      }, REQUEST_TIMEOUT_MS);
-
       query(key || undefined, (resp) => {
         if (reqId !== reqIdRef.current) return;
-        clearTimeout(timerRef.current);
         setLoading(false);
         if (resp?.success === false) {
-          fail(Number(resp?.code) === 403 ? 'forbidden' : 'failed');
+          fail(Number(resp.code) === 403 ? 'forbidden' : 'failed', resp);
           return;
         }
         const payload = resp?.data && !Array.isArray(resp.data) ? resp.data : resp || {};
@@ -65,8 +52,6 @@ export const usePagedLog = (query) => {
     },
     [fail, query]
   );
-
-  useEffect(() => () => clearTimeout(timerRef.current), []);
 
   return { items, lastKey, loading, error, load };
 };

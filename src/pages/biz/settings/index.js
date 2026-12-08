@@ -15,7 +15,7 @@ import { useNavigate } from 'react-router-dom';
 import LanguageMenu from '@/components/LanguageMenu';
 import { followsSystemLanguage } from '@/i18n';
 import { PcPage, PcRow, PcSection } from '@/components/PcGrouped';
-import { notifyOperationFailure } from '@/services/operationFailure';
+import { useOperationFailed } from '@/hooks/useFailureToast';
 import { ios } from '@/theme/appHomeStyle';
 import { setAppearance, useAppearance } from '@/theme/appearance';
 import { iosSwitchSx } from '@/components/SettingsGroup';
@@ -49,9 +49,9 @@ const DeleteConfirm = ({ t, onCancel, onConfirm }) => {
 };
 
 export default function Settings() {
-  const { gStripe, setCustomModalOpen, setModalContent, setCustomModalKeep, setSnackbarValue } =
-    useContext(GlobalStateContext);
+  const { gStripe, setCustomModalOpen, setModalContent, setCustomModalKeep } = useContext(GlobalStateContext);
   const { t } = useTranslation();
+  const operationFailed = useOperationFailed();
   const navigate = useNavigate();
   const appearance = useAppearance();
   const [paymentConfig, setPaymentConfig] = useState({
@@ -94,13 +94,14 @@ export default function Settings() {
     }
   }, [gStripe.priorityCompany.companyID, isShowPaymentPlan]);
 
-  const openCmPay = () => {
+  const openCmPay = (added) => {
     setCustomModalOpen(true);
     setModalContent(
       <CmPay
         gStripe={gStripe}
         submit={() => {
-          setCustomModalOpen(false);
+          if (added) added();
+          else setCustomModalOpen(false);
         }}
       />
     );
@@ -117,9 +118,9 @@ export default function Settings() {
         onConfirm={(done) => {
           gStripe.deleteCompany((res) => {
             if (!res.success) {
-              notifyOperationFailure(
-                setSnackbarValue,
+              operationFailed(
                 'pages/biz/settings/index.confirmDelete',
+                res,
                 t(
                   res.code === 400
                     ? 'setting.deleteOrgDowngrade'
@@ -140,51 +141,58 @@ export default function Settings() {
     );
   };
 
-  const callUpdate = async (chooseLevel, isCancel) => {
-    if (isCancel) {
-      gStripe.updateLevel({ level: 0, isUpgrade: false, isCancel: true });
-    } else {
-      if (gStripe.cardList.length > 0) {
-        setCustomModalOpen(true);
-        setCustomModalKeep(true);
-        setModalContent(
-          <CmLevelUpdate
-            levelConfig={paymentConfig.config}
-            clickCancel={() => {
+  const openLevelUpdate = (chooseLevel) => {
+    setCustomModalOpen(true);
+    setCustomModalKeep(true);
+    setModalContent(
+      <CmLevelUpdate
+        levelConfig={paymentConfig.config}
+        clickCancel={() => {
+          setCustomModalKeep(false);
+          setCustomModalOpen(false);
+        }}
+        clickSure={(nlevel, isYear, callback) => {
+          //  if (isYear)
+          let c = isYear ? 1 : 0;
+          let plevel = Math.floor(nlevel * 2 + c);
+          let isUpgrade = paymentConfig.level * 2 < plevel;
+          console.log('levelInfo', plevel, nlevel, isYear, paymentConfig.level, isUpgrade);
+          gStripe.updateLevel({
+            level: plevel,
+            isUpgrade,
+            cb: (_res) => {
+              callback && callback();
+              if (!_res.success) {
+                operationFailed('pages/biz/settings/index.callUpdate', _res);
+                return;
+              }
               setCustomModalKeep(false);
               setCustomModalOpen(false);
-            }}
-            clickSure={(nlevel, isYear, callback) => {
-              //  if (isYear)
-              let c = isYear ? 1 : 0;
-              let plevel = Math.floor(nlevel * 2 + c);
-              let isUpgrade = paymentConfig.level * 2 < plevel;
-              console.log('levelInfo', plevel, nlevel, isYear, paymentConfig.level, isUpgrade);
-              gStripe.updateLevel({
-                level: plevel,
-                isUpgrade,
-                cb: (_res) => {
-                  setCustomModalKeep(false);
-                  setCustomModalOpen(false);
-                  callback && callback();
-                  if (!_res.success) {
-                    setSnackbarValue({
-                      logScope: 'pages/biz/settings/index.callUpdate',
-                      severity: 'error',
-                      open: true,
-                      msg: _res.message,
-                    });
-                  }
-                },
-              });
-            }}
-            chooseLevel={chooseLevel}
-            curLevel={paymentConfig.level}
-          />
-        );
+            },
+          });
+        }}
+        chooseLevel={chooseLevel}
+        curLevel={paymentConfig.level}
+      />
+    );
+  };
+
+  const callUpdate = async (chooseLevel, isCancel) => {
+    if (isCancel) {
+      gStripe.updateLevel({
+        level: 0,
+        isUpgrade: false,
+        isCancel: true,
+        cb: (res) => {
+          if (!res.success) operationFailed('pages/biz/settings/index.cancelDowngrade', res);
+        },
+      });
+    } else {
+      if (gStripe.cardList.length > 0) {
+        openLevelUpdate(chooseLevel);
       } else {
         console.log('openCmPay');
-        openCmPay();
+        openCmPay(() => openLevelUpdate(chooseLevel));
       }
     }
   };
@@ -286,7 +294,7 @@ export default function Settings() {
           <PcSection
             title={t('admin.settings.paymentInfo')}
             action={
-              <IconButton size="small" aria-label={t('admin.settings.paymentInfo')} onClick={openCmPay}>
+              <IconButton size="small" aria-label={t('admin.settings.paymentInfo')} onClick={() => openCmPay()}>
                 <AddCircleIcon sx={{ color: ios.tint }} />
               </IconButton>
             }
@@ -296,7 +304,7 @@ export default function Settings() {
             ) : (
               <PcRow
                 value={<Typography sx={{ color: ios.tint }}>{t('admin.payment.addMethod')}</Typography>}
-                onClick={openCmPay}
+                onClick={() => openCmPay()}
               />
             )}
           </PcSection>

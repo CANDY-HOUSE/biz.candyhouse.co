@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { failureReason } from '@/services/operationFailure';
 
 const PAGE_SIZE = 50;
 /* 同一台重读（实时画面开关、AI 会话开始或结束）时先等一下，让最后几句落库 */
@@ -50,7 +51,8 @@ export function useFace3AiChatHistory({ deviceId, list, reloadKey = '' }) {
       if (controller.signal.aborted) return;
       setState((current) => {
         const base = current.deviceId === deviceId ? current : { ...IDLE, deviceId };
-        if (!response?.success) return base.status === 'ready' ? base : { ...base, status: 'failed' };
+        if (!response?.success)
+          return base.status === 'ready' ? base : { ...base, status: 'failed', reason: failureReason(response) };
         const page = toMessages(response.data?.messages);
         const next = response.data?.next ?? null;
         if (base.status !== 'ready' || !page.length) return { ...base, messages: page, next, status: 'ready' };
@@ -71,11 +73,13 @@ export function useFace3AiChatHistory({ deviceId, list, reloadKey = '' }) {
   const loadEarlier = useCallback(async () => {
     const { deviceId: device, next, loadingEarlier } = stateRef.current;
     if (!device || !next || loadingEarlier || !list) return;
-    setState((current) => (current.deviceId === device ? { ...current, loadingEarlier: true } : current));
+    setState((current) =>
+      current.deviceId === device ? { ...current, loadingEarlier: true, earlierFailed: false } : current
+    );
     const response = await list(device, { before: next, limit: PAGE_SIZE });
     setState((current) => {
       if (current.deviceId !== device) return current;
-      if (!response?.success) return { ...current, loadingEarlier: false };
+      if (!response?.success) return { ...current, loadingEarlier: false, earlierFailed: failureReason(response) };
       const ids = new Set(current.messages.map((message) => message.id));
       const older = toMessages(response.data?.messages).filter((message) => !ids.has(message.id));
       return {

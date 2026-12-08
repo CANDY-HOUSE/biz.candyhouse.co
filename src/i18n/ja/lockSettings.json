@@ -6,6 +6,7 @@
     "connectBluetooth": "Bluetoothをオンにしてデバイスに接続してください",
     "useApp": "アプリで操作してください",
     "failed": "操作に失敗しました",
+    "noReply": "応答がありません。しばらくしてからもう一度お試しください",
     "firmwareBusy": "他のCANDY HOUSE製品を更新中、お待ち下さいませ",
     "setLocked": "施錠の位置を固定する",
     "setUnlocked": "解錠の位置を固定する",

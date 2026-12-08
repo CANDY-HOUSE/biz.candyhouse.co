@@ -8,7 +8,7 @@ import { useAppearance } from '@/theme/appearance';
 import SesameDeviceList, { DevicesEmpty } from './personal/SesameDeviceList';
 import { deviceService } from '@/services/deviceService';
 import useSearch from '@/hooks/useSearch';
-import { logOperationFailure } from '@/services/operationFailure';
+import { failureReason, reportFailure } from '@/services/operationFailure';
 
 // Share only within this bootstrap lifetime, so session initialization does not clear the local list.
 export const AppOfflineStateContext = createContext(null);
@@ -23,13 +23,20 @@ export default function AppOfflineDevices({ retry, connecting }) {
   connectingRef.current = connecting;
   useEffect(() => {
     let retrying = false;
+    let lastFailure = null;
     const reconnect = async () => {
       if (!navigator.onLine || document.hidden || connectingRef.current || retrying) return;
       retrying = true;
       try {
         await retryRef.current();
-      } catch (_) {
-        logOperationFailure('AppOfflineDevices', 'reconnect');
+        lastFailure = null;
+      } catch (error) {
+        const reason = failureReason(error);
+        // Retried every 15 seconds while it keeps failing: the same failure is reported once.
+        if (lastFailure !== reason) {
+          lastFailure = reason;
+          reportFailure('components/AppOfflineDevices.reconnect', error);
+        }
       } finally {
         retrying = false;
       }
@@ -62,8 +69,8 @@ export default function AppOfflineDevices({ retry, connecting }) {
           setDevices(data.devices);
           if (data.language) i18n.changeLanguage(normalizeLanguage(data.language) || 'en');
         })
-        .catch(() => {
-          if (active) logOperationFailure('AppOfflineDevices', 'loadDevices');
+        .catch((error) => {
+          if (active) reportFailure('components/AppOfflineDevices.loadDevices', error);
         });
     const off = onNativeEvent(({ type, data }) => {
       if (type === 'resume') refreshDevices();

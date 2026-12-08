@@ -6,7 +6,7 @@ import { NameSheet } from './Sheet';
 
 /* 页面上一段可以改的文字：文字后面跟一支小铅笔，点一下弹出只有一行的弹窗来改。全项目「点了就改」的文字都用它。
  * onSave(新值, 完成回调(是否成功))：不传就只是显示文字、不能改。成功后先显示新值，等外面的数据跟上；
- *   失败时弹窗照样关、文字不变，失败的提示由调用的地方自己发（notifyOperationFailure）。
+ *   失败时弹窗不关、文字不变，失败的提示由调用的地方自己发（notifyOperationFailure）。
  * title：弹窗标题，不传就是「编辑」。allowEmpty：能不能清空（默认不能，空着时保存不动作）。
  * style：文字的字号、粗细、颜色等。placeHolder：没有值时显示的淡色文字，也是输入框的提示 */
 export default function EditableText({
@@ -58,7 +58,8 @@ export default function EditableText({
     setBusy(true);
     onSave(next, (ok) => {
       setBusy(false);
-      if (ok) setShown(next);
+      if (!ok) return;
+      setShown(next);
       setOpen(false);
     });
   };

@@ -17,7 +17,9 @@ const EmployeeRoles = () => {
 
   const changeSingleAccess = (tagSetting) => {
     delete tagSetting.isShowAdd;
-    gManageEmployee.postTag(tagSetting, async (_res) => {});
+    gManageEmployee.postTag(tagSetting, (res) => {
+      if (!res.success) gManageEmployee.getTags();
+    });
   };
 
   useEffect(() => {

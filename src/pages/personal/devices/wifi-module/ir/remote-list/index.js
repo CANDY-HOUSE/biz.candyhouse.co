@@ -1,7 +1,7 @@
 import PageHeader from '@/components/PageHeader';
 import { useRemotePageFrame } from '../hooks/useRemotePageFrame.js';
 import React, { useContext, useState, useMemo, useRef, useEffect, useCallback } from 'react';
-import { Box, Card, CardContent, Typography, List, CircularProgress } from '@mui/material';
+import { Box, Button, Card, CardContent, Typography, List, CircularProgress } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { createSearchParams } from 'react-router-dom';
 import { useSettingsNavigate, useSettingsSearchParams } from '@/components/settingsSubPage';
@@ -77,6 +77,9 @@ export default function RemoteList() {
   const [dataVersion, setDataVersion] = useState(null);
   // IndexedDB 读缓存是异步的，读完之前显示加载中
   const [restoring, setRestoring] = useState(true);
+  // 列表 / 搜索没读到（请求失败）：不能当成「没有数据」显示
+  const [listFailed, setListFailed] = useState(false);
+  const [searchFailed, setSearchFailed] = useState(false);
 
   const saveListToCache = useCallback(
     (listData, paginationData, version) => {
@@ -129,7 +132,9 @@ export default function RemoteList() {
 
   const fetchFirstPage = useCallback(() => {
     setPagination({ ...INITIAL_PAGINATION });
+    setListFailed(false);
     getRemoteList(irType, 1, 200, (response) => {
+      setListFailed(!response.success);
       if (response?.success && response.data?.pagination) {
         applyFreshFirstPage(response.data);
       }
@@ -295,6 +300,7 @@ export default function RemoteList() {
   const handleSearch = useCallback(
     (value) => {
       setSearchTerm(value);
+      setSearchFailed(false);
 
       // If the search term is empty, clear the search results
       if (!value.trim()) {
@@ -307,6 +313,7 @@ export default function RemoteList() {
 
       searchRemoteList(irType, value, (response) => {
         console.log('search finish:', response);
+        setSearchFailed(!response.success);
       });
     },
     [irType, searchRemoteList, clearSearchResults]
@@ -467,9 +474,15 @@ export default function RemoteList() {
 
             {displayData.length === 0 && !isLoading && !isSearching ? (
               <Box sx={{ textAlign: 'center', py: 4 }}>
-                <Typography variant="body2" color="text.secondary">
-                  {searchTerm ? t('pages.ir.remote.noSearchResults') : t('pages.ir.remote.noRemoteData')}
-                </Typography>
+                {(isSearchingMode ? searchFailed : listFailed) ? (
+                  <Button onClick={() => (isSearchingMode ? handleSearch(searchTerm) : fetchFirstPage())}>
+                    {t('bizui.common.retry')}
+                  </Button>
+                ) : (
+                  <Typography variant="body2" color="text.secondary">
+                    {searchTerm ? t('pages.ir.remote.noSearchResults') : t('pages.ir.remote.noRemoteData')}
+                  </Typography>
+                )}
               </Box>
             ) : isSearchingMode ? (
               <List disablePadding sx={{ ...cardSx, mb: '24px' }}>

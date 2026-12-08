@@ -4,12 +4,12 @@ import { useWebSocket } from '@hooks/useWebSocket.ts';
 import { ACTION_TYPES } from '@constants/messageConstants.js';
 import { biz3utils } from '@/utils/biz3utils.js';
 import WebSocketManager from '../websocket/WebSocketManager.ts';
-import { isAppHome } from '@/services/deviceService';
 import { appIotHistoryPrefix } from '@/services/appBridge';
 import { Buffer } from 'buffer';
 import { gConfig } from '@constants/gConfig.js';
 import useOperateIoT from '@/hooks/useOperateIoT';
 import { getEnvId } from '@/utils/envIdentity.js';
+import { reportFailure } from '@/services/operationFailure';
 
 // APP 内 IoT 开关锁的历史标签类型（APP 用户 WIFI 类型，历史记录显示 wifi icon），由宿主决定；PC 不设，沿用 BIZ 类型
 const APP_IOT_HISTORY_PREFIX = appIotHistoryPrefix;
@@ -33,6 +33,8 @@ export const useIotCtrl = (gAuth, gStripe, gManageDevice) => {
             gManageDevice.updateDeviceState(message.data);
           } else if (message.op === PubedUserDeviceChange) {
             gManageDevice.getCompanyDevices();
+          } else if (message.success === false) {
+            reportFailure('api/useIotCtrl.triggerLocker', message);
           }
           break;
         default:
@@ -178,14 +180,12 @@ export const useIotCtrl = (gAuth, gStripe, gManageDevice) => {
 
               // 参数有效性检查
               if (op === undefined || duty === undefined) {
-                console.error('Missing required parameters: op or duty');
-                return;
+                throw new Error('Missing required parameters: op or duty');
               }
 
               // 边界检查确保值在Uint8范围内
               if (op < 0 || op > 255 || duty < 0 || duty > 255) {
-                console.error('Parameters out of range for Uint8Array: op=', op, ', duty=', duty);
-                return;
+                throw new Error(`Parameters out of range for Uint8Array: op=${op}, duty=${duty}`);
               }
 
               const iotPayloadArray = new Uint8Array(2);
@@ -209,8 +209,7 @@ export const useIotCtrl = (gAuth, gStripe, gManageDevice) => {
 
               // 边界检查确保值在Uint8范围内
               if (relayId < 0 || relayId > 255 || action < 0 || action > 255) {
-                console.error('Parameters out of range for Uint8Array: relayId=', relayId, ', action=', action);
-                return;
+                throw new Error(`Parameters out of range for Uint8Array: relayId=${relayId}, action=${action}`);
               }
 
               const tagArray = Buffer.from(iotHistoryTag(gStripe.customerInfo.subUUID), 'base64');
@@ -235,8 +234,7 @@ export const useIotCtrl = (gAuth, gStripe, gManageDevice) => {
               const isSetMode =
                 op >= gConfig.hub3JemaOp.setModeBase && op <= gConfig.hub3JemaOp.setModeBase + gConfig.hub3JemaMode.E;
               if (![1, 2].includes(channel) || !Number.isInteger(op) || ((op < 0 || op > 3) && !isSetMode)) {
-                console.error('Invalid JEM-A command: channel=', channel, ', op=', op);
-                return;
+                throw new Error(`Invalid JEM-A command: channel=${channel}, op=${op}`);
               }
 
               const tagArray = Buffer.from(iotHistoryTag(gStripe.customerInfo.subUUID), 'base64');
@@ -259,8 +257,7 @@ export const useIotCtrl = (gAuth, gStripe, gManageDevice) => {
               // Hub3 Pro 接入方式：payload = [mode(1B)]，0=自动 1=有线LAN 2=WiFi 3=SIM
               const mode = iotPayload.mode;
               if (!Number.isInteger(mode) || mode < 0 || mode > 3) {
-                console.error('Invalid access mode:', mode);
-                return;
+                throw new Error(`Invalid access mode: ${mode}`);
               }
               const newPayloadArray = new Uint8Array(payloadArray.length + 1);
               newPayloadArray.set(payloadArray, 0);
@@ -274,8 +271,7 @@ export const useIotCtrl = (gAuth, gStripe, gManageDevice) => {
               // Hub3 Pro 重启：payload = [kind(1B)]，0=reboot-app 1=reboot-os
               const kind = iotPayload.kind;
               if (!Object.values(gConfig.hub3RebootKind).includes(kind)) {
-                console.error('Invalid reboot kind:', kind);
-                return;
+                throw new Error(`Invalid reboot kind: ${kind}`);
               }
               const newPayloadArray = new Uint8Array(payloadArray.length + 1);
               newPayloadArray.set(payloadArray, 0);
@@ -290,7 +286,7 @@ export const useIotCtrl = (gAuth, gStripe, gManageDevice) => {
         }
       }
       const payload = Buffer.from(payloadArray).toString('base64');
-      await sendCmd({ topic, payload, op: 'cmd' }, !isAppHome);
+      await sendCmd({ topic, payload, op: 'cmd' });
     },
     [sendCmd, handleSesameItemOperation, gStripe.customerInfo.subUUID]
   );

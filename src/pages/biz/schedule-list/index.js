@@ -14,6 +14,7 @@ import CircularProgress from '@mui/material/CircularProgress';
 import { useCallback, useContext, useEffect } from 'react';
 import { ACTION_TYPES } from '@constants/messageConstants';
 import { useWebSocket } from '@hooks/useWebSocket.ts';
+import { useOperationFailed } from '@/hooks/useFailureToast';
 
 const formatActionText = (action = '') => {
   const raw = String(action).trim();
@@ -37,6 +38,7 @@ const actionIcons = {
 const ScheduleList = () => {
   const { gStripe, gSchedule } = useContext(GlobalStateContext);
   const { t } = useTranslation();
+  const operationFailed = useOperationFailed();
 
   useEffect(() => {
     gSchedule.getScheduleList();
@@ -57,7 +59,18 @@ const ScheduleList = () => {
       ...prev,
       Items: prev.Items.map((item) => (item.scheduleId === scheduleId ? { ...item, isCancelling: true } : item)),
     }));
-    gSchedule.cancelSchedule(scheduleId);
+    gSchedule.cancelSchedule(scheduleId, (res) => {
+      const cancelled = res.success && res.data?.ok;
+      gSchedule.setSchedules((prev) => ({
+        ...prev,
+        Items: cancelled
+          ? prev.Items.filter((item) => item.scheduleId !== scheduleId)
+          : prev.Items.map((item) => (item.scheduleId === scheduleId ? { ...item, isCancelling: false } : item)),
+      }));
+      // The backend answers success: true even when the cancel failed; the reason is in data.
+      if (res.success && !cancelled)
+        operationFailed('pages/biz/schedule-list.cancelSchedule', { code: res.data?.reason, message: res.data?.error });
+    });
   };
 
   const items = gSchedule.schedules.Items;

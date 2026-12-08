@@ -26,7 +26,10 @@ export default function RoleAdd({ onAdded }) {
     busy,
     onConfirm: () => {
       setBusy(true);
-      gManageEmployee.postTag({ access: tags, tag: role }, onAdded);
+      gManageEmployee.postTag({ access: tags, tag: role }, (res) => {
+        if (res.success) onAdded(res);
+        else setBusy(false);
+      });
     },
   });
 

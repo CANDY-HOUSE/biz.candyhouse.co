@@ -12,6 +12,7 @@ import { registerIotCallback, unregisterIotCallback, getIotCallbacks } from '@/h
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { gUtils } from '@/utils/gUtils';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
+import { isStaffEmail } from '@/services/staffAccount';
 import { biz3utils } from '@/utils/biz3utils';
 import { useOperationFailed } from '@/hooks/useFailureToast';
 
@@ -32,6 +33,9 @@ const DFU_ABORT_STAGES = {
   storage: 'DFU_ABORTED_STORAGE',
   apply: 'DFU_ABORTED_APPLY',
 };
+// 网关 OTA 这么久没有任何上报，就按没有收到回复处理
+const GATEWAY_SILENCE_MS = 180000;
+const NO_REPLY = { code: 'timeout', local: true };
 
 // 网关 OTA 没有原生会话可查询：页面卸载后仍在模块内接收进度，用于单任务判断和重新进入页面时恢复进度
 let gatewayFirmware = null;
@@ -61,7 +65,7 @@ const UpgradeFirmware = ({ device: currentDevice, Hub3DeviceUUID, bleAvailable =
     isAppHome && (isAppLockModel(currentDevice.deviceModel) || isBotModel(currentDevice.deviceModel) || peripheral);
   const appHub = isAppHome && ['hub_3', 'hub_3_pro'].includes(currentDevice.deviceModel);
   const [nativeUpdating, setNativeUpdating] = useState(false);
-  const { gIot, gManageDevice, gFace3, setSnackbarValue } = useContext(GlobalStateContext);
+  const { gIot, gManageDevice, gManageEmployee, gFace3, setSnackbarValue } = useContext(GlobalStateContext);
   const operationFailed = useOperationFailed();
   /* Face3 在 Biz 网页上走云端 otaStart（Face3#22）：门铃收到后走与本机设置页「开始升级」同一套流程 */
   const face3Remote = !isAppHome && currentDevice.deviceModel === gConfig.sesameDeviceModel.sesame_face_3;
@@ -88,6 +92,7 @@ const UpgradeFirmware = ({ device: currentDevice, Hub3DeviceUUID, bleAvailable =
   const gatewaySession = useRef(false);
   const gatewayTerminal = useRef(false);
   const gatewayCallback = useRef(null);
+  const gatewayWatch = useRef(null);
   const trace = (phase, progress = -1) => {
     if (appLock) deviceService.notify('firmwareTrace', { transport: transport.current || 'ble', phase, progress });
   };
@@ -283,7 +288,14 @@ const UpgradeFirmware = ({ device: currentDevice, Hub3DeviceUUID, bleAvailable =
     if (UUID.toUpperCase() !== currentDevice.deviceUUID?.toUpperCase()) return;
     if (appLock && (!gatewaySession.current || (gatewayTerminal.current && !versionTag))) return;
     gatewayLastEvent.current = Date.now();
+    clearTimeout(gatewayWatch.current);
     setAbortStage(progress === DFU_PROGRESS_ABORTED && DFU_ABORT_STAGES[data.stage] ? data.stage : null);
+    if (progress === DFU_PROGRESS_ABORTED && !versionTag)
+      operationFailed(
+        'components/biz/device/UpgradeFirmware.receiveGatewayProgress',
+        data.stage,
+        t(`pages.sesameAccessControlDevice.index.${DFU_ABORT_STAGES[data.stage] || 'DFU_ABORTED'}`)
+      );
     if (versionTag) {
       const targetDeviceUUID = UUID || currentDevice.deviceUUID;
       gManageDevice.updateDeviceState({
@@ -354,7 +366,16 @@ const UpgradeFirmware = ({ device: currentDevice, Hub3DeviceUUID, bleAvailable =
     if (appLock) {
       gatewayListener = receiveGatewayProgress;
       registerIotCallback(gConfig.cmdCode.ssmOSUpdate, receiveGatewayFirmware);
-    } else registerIotCallback(gConfig.cmdCode.ssmOSUpdate, receiveGatewayProgress);
+    } else {
+      registerIotCallback(gConfig.cmdCode.ssmOSUpdate, receiveGatewayProgress);
+      setReportedProgress(DFU_PROGRESS_CONNECTING);
+      clearTimeout(gatewayWatch.current);
+      // 不经 APP 的网关 OTA 没有别处看着：一直等不到设备的第一次上报，就说没有收到回复
+      gatewayWatch.current = setTimeout(() => {
+        setReportedProgress(null);
+        operationFailed('components/biz/device/UpgradeFirmware.gatewaySilent', NO_REPLY);
+      }, GATEWAY_SILENCE_MS);
+    }
     gIot
       .sendCommandToHub3WithConnectionId({
         device_id: currentDevice.deviceUUID,
@@ -362,7 +383,7 @@ const UpgradeFirmware = ({ device: currentDevice, Hub3DeviceUUID, bleAvailable =
         cmd: gConfig.cmdCode.ssmOSUpdate,
         secretKey: currentDevice.secretKey,
       })
-      .catch(() => {
+      .catch((e) => {
         if (appLock) {
           gatewayTerminal.current = true;
           releaseGatewayFirmware();
@@ -370,14 +391,19 @@ const UpgradeFirmware = ({ device: currentDevice, Hub3DeviceUUID, bleAvailable =
           transport.current = null;
           setNativeUpdating(false);
           setReportedProgress(DFU_PROGRESS_ABORTED);
+        } else {
+          clearTimeout(gatewayWatch.current);
+          setReportedProgress(null);
         }
+        operationFailed('components/biz/device/UpgradeFirmware.handleOSUpdate', e);
       });
   };
 
   useEffect(() => {
     return () => {
       clearProgressInterval();
-      if (gatewayCallback.current && getIotCallbacks(gConfig.cmdCode.ssmOSUpdate) === gatewayCallback.current)
+      clearTimeout(gatewayWatch.current);
+      if (gatewayCallback.current && getIotCallbacks(gConfig.cmdCode.ssmOSUpdate).includes(gatewayCallback.current))
         unregisterIotCallback(gConfig.cmdCode.ssmOSUpdate);
       if (gatewayCallback.current && gatewayListener === gatewayCallback.current) gatewayListener = null;
     };
@@ -413,13 +439,14 @@ const UpgradeFirmware = ({ device: currentDevice, Hub3DeviceUUID, bleAvailable =
       pending = true;
       try {
         if (transport.current === 'gateway') {
-          if (Date.now() - gatewayLastEvent.current > 180000) {
+          if (Date.now() - gatewayLastEvent.current > GATEWAY_SILENCE_MS) {
             gatewayTerminal.current = true;
             releaseGatewayFirmware();
             trace('failed');
             transport.current = null;
             setNativeUpdating(false);
             setReportedProgress(DFU_PROGRESS_ABORTED);
+            operationFailed('components/biz/device/UpgradeFirmware.gatewaySilent', NO_REPLY);
             gManageDevice.getDeviceStatus(currentDevice.deviceUUID);
           }
           return;
@@ -442,7 +469,14 @@ const UpgradeFirmware = ({ device: currentDevice, Hub3DeviceUUID, bleAvailable =
             setReportedProgress(null);
             versionDue.current = true;
             versionAttempts.current = 0;
-          } else if (data.state === 'failed' && transport.current === 'ble') setReportedProgress(DFU_PROGRESS_ABORTED);
+          } else if (data.state === 'failed' && transport.current === 'ble') {
+            setReportedProgress(DFU_PROGRESS_ABORTED);
+            operationFailed(
+              'components/biz/device/UpgradeFirmware.firmwareStatus',
+              undefined,
+              t('pages.sesameAccessControlDevice.index.DFU_ABORTED')
+            );
+          }
           transport.current = null;
           setNativeUpdating(false);
         }
@@ -512,8 +546,14 @@ const UpgradeFirmware = ({ device: currentDevice, Hub3DeviceUUID, bleAvailable =
     setNativeUpdating(true);
     try {
       const { data } = await deviceService.request('firmwareInfo', { deviceUUID: currentDevice.deviceUUID });
-      const firmware = await appOperation('firmwareZip', data, { deviceUUID: currentDevice.deviceUUID });
-      if (firmware?.ok !== true || !firmware.zipUrl) throw new Error('Firmware unavailable');
+      // The download source switched on the internal test sheet (dev / prod) applies to staff accounts only.
+      const firmware = await appOperation(
+        'firmwareZip',
+        isStaffEmail(gManageEmployee.currentUserProfile?.email) ? data : { ...data, firmwareDir: 'prod' },
+        { deviceUUID: currentDevice.deviceUUID }
+      );
+      if (firmware?.ok !== true || !firmware.zipUrl)
+        throw Object.assign(new Error(firmware?.message || 'Firmware unavailable'), { code: firmware?.code });
       await deviceService.request('firmwareStart', { deviceUUID: currentDevice.deviceUUID, url: firmware.zipUrl });
       setReportedProgress(-11);
     } catch (e) {
@@ -540,13 +580,7 @@ const UpgradeFirmware = ({ device: currentDevice, Hub3DeviceUUID, bleAvailable =
       no_permission: 'face3.ota.noPermission',
       not_bound: 'face3.ota.noPermission',
     }[res?.message];
-    setSnackbarValue({
-      logScope: 'components/biz/device/UpgradeFirmware.startFace3Ota',
-      logReason: res?.message || 'unknown',
-      severity: msg ? 'info' : 'error',
-      open: true,
-      msg: t(msg || 'face3.ota.failed'),
-    });
+    operationFailed('components/biz/device/UpgradeFirmware.startFace3Ota', res, t(msg || 'face3.ota.failed'));
   };
 
   const isLatestVer = useMemo(() => {

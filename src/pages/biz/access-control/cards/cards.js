@@ -20,6 +20,8 @@ import { useTranslation } from 'react-i18next';
 import { useSettingsBack, useSettingsLocationState, useSettingsNavigate } from '@/components/settingsSubPage';
 import useSearch from '@/hooks/useSearch';
 import { credentialLabels } from '@/services/peripheralSettings';
+import { useOperationFailed } from '@/hooks/useFailureToast';
+import { cloudCallback } from '@/services/cloudCallback';
 
 export default function VCards() {
   const cfpheaderCardsRef = useRef(null); // 根据刷卡机报告的 录入/验证 状态， 在子组件里 更新UI，
@@ -37,6 +39,7 @@ export default function VCards() {
 
   const { uploadCardBatch, uploadState } = useNfcCardUploader(sendCmd);
   const { isExporting, exportCards } = useStpDeviceCardsExport();
+  const operationFailed = useOperationFailed();
 
   useEffect(() => {
     if (gManageDevice.filteredAccessControlDevices.length > 0) {
@@ -93,8 +96,7 @@ export default function VCards() {
         showMessage(t('csv.export.noUsedCards'));
       }
     } catch (error) {
-      console.error('[cards][handleExportAllCards]', error);
-      showMessage(t('csv.export.fetchCardsFailed'));
+      operationFailed('pages/biz/access-control/cards.exportAll', error, t('csv.export.fetchCardsFailed'));
     }
   };
 
@@ -114,22 +116,29 @@ export default function VCards() {
     // 输入验证
     if (!Array.isArray(list) || list.length === 0) {
       console.warn('[cards][sendDataToSesameTouchPro] Invalid input: list must be a non-empty array');
+      showError();
       return;
     }
     const firmwareDataList = biz3utils.buildNameUUIDMappedDataList(list);
-    const uploadedData = await uploadCardBatch({
-      deviceUUID: state.uuid,
-      list: firmwareDataList,
-    });
-    const serverList = uploadedData.list.map((item) => ({
-      ...item,
-      nameUUID: biz3utils.insertUUIDIsolationCharacter(item.nameUUID.toLowerCase()),
-    }));
-    gManageAuthData.postCards({
-      deviceUUID: uploadedData.deviceUUID,
-      list: serverList,
-      cb: (res) => console.log('Cards saved to database', res),
-    });
+    try {
+      const uploadedData = await uploadCardBatch({
+        deviceUUID: state.uuid,
+        list: firmwareDataList,
+      });
+      const serverList = uploadedData.list.map((item) => ({
+        ...item,
+        nameUUID: biz3utils.insertUUIDIsolationCharacter(item.nameUUID.toLowerCase()),
+      }));
+      await cloudCallback((cb) =>
+        gManageAuthData.postCards({
+          deviceUUID: uploadedData.deviceUUID,
+          list: serverList,
+          cb,
+        })
+      );
+    } catch (error) {
+      operationFailed('pages/biz/access-control/cards.csv', error);
+    }
   };
 
   const processedCardOperations = new Set();
@@ -163,8 +172,11 @@ export default function VCards() {
 
   const refreshCards = () => {
     if (wifiStateTrue) {
-      gManageAuthData.clearCards(state.uuid, (_res) => {
-        gManageAuthData.getAllCards(state.uuid);
+      gManageAuthData.clearCards(state.uuid, (res) => {
+        if (!res.success) return;
+        gManageAuthData
+          .getAllCards(state.uuid)
+          .catch((error) => operationFailed('pages/biz/access-control/cards.refresh', error));
       });
     }
   };
@@ -175,9 +187,14 @@ export default function VCards() {
   }, [state.uuid, gManageDevice.filteredAccessControlDevices]);
 
   const handleCarSetInputMode = async (isChoose) => {
-    await sendCmd(
-      biz3utils.buildPayloadModeSet({ uuid: state.uuid, type: sesameTouchProAuthType.card, insertOn: isChoose })
-    );
+    try {
+      await sendCmd(
+        biz3utils.buildPayloadModeSet({ uuid: state.uuid, type: sesameTouchProAuthType.card, insertOn: isChoose })
+      );
+    } catch (error) {
+      operationFailed('pages/biz/access-control/cards.modeSet', error);
+      if (isChoose) return;
+    }
     setRecentAddedCards([]);
     processedCardOperations.clear();
     if (isChoose) {
@@ -241,12 +258,17 @@ export default function VCards() {
             cardType: d.cardType || '',
             stpDeviceUUID: d.deviceID,
           };
+          // Cfpupload 点「登録」时已把这一行拿掉：没存成就换一个新数组，让它把这一行放回来。
+          const settle = (res) =>
+            setRecentAddedCards((prevState) =>
+              res.success ? prevState.filter((cardID) => cardID !== d.cardID) : [...prevState]
+            );
           gManageAuthData.updateCardName(param, (res) => {
-            setRecentAddedCards((prevState) => prevState.filter((cardID) => cardID !== d.cardID));
-            gManageAuthData.updateCardOwner(param, () => {});
             if (!res.success) {
+              settle(res);
               return;
             }
+            gManageAuthData.updateCardOwner(param, settle);
           });
         }}
       />
@@ -296,7 +318,10 @@ export default function VCards() {
           }}
           callDelData={(items) => {
             console.log('删除数据', items);
-            wifiStateTrue && gManageAuthData.sendDelCardsCmd(state.uuid, items);
+            gManageDevice.getWifiState(state.uuid) &&
+              gManageAuthData
+                .sendDelCardsCmd(state.uuid, items)
+                .catch((error) => operationFailed('pages/biz/access-control/cards.delete', error));
           }}
           callSearch={setQuery}
           searchPlaceholder={t('search.cards')}

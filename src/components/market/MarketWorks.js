@@ -12,8 +12,8 @@ import { pickText, sortByName } from '@/components/vision/Face3UnlockClipSetting
 import { PATHS } from '@/routes/manifest';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import useMarket from '@/api/useMarket';
-import { useFailureToast } from '@/hooks/useFailureToast';
-import { notifyOperationFailure, withFailureReason } from '@/services/operationFailure';
+import { useFailureToast, useOperationFailed } from '@/hooks/useFailureToast';
+import { failureReason, withFailureReason } from '@/services/operationFailure';
 import { ios } from '@/theme/appHomeStyle';
 import ApplyToDoorbellDialog from './ApplyToDoorbellDialog';
 import MarketItemCard, { gridSx } from './MarketItemCard';
@@ -67,13 +67,15 @@ const rowSx = {
 export default function MarketWorks() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
-  const { gFace3, gStripe, gMediaType, setSnackbarValue } = useContext(GlobalStateContext);
+  const { gFace3, gStripe, gMediaType } = useContext(GlobalStateContext);
   const { listFace3Works, shelfFace3Work, deleteFace3Work } = gFace3;
   const { setPrice, getSeller } = useMarket();
   /* null：还没读到 */
   const [list, setList] = useState(null);
   const [failed, setFailed] = useState(false);
   const [canCharge, setCanCharge] = useState(false);
+  /* 收款账户没读到：不当成「还没开通」 */
+  const [sellerFailed, setSellerFailed] = useState(false);
   const [detailId, setDetailId] = useState(null);
   const [scope, setScope] = useState('mine');
   const [state, setState] = useState('all');
@@ -85,6 +87,8 @@ export default function MarketWorks() {
   const [busy, setBusy] = useState(false);
   const abortRef = useRef(null);
   useFailureToast(failed, LOG_SCOPE, t('market.works.loadFailed'));
+  useFailureToast(sellerFailed, `${LOG_SCOPE}.seller`, t('market.earnings.loadFailed'));
+  const operationFailed = useOperationFailed();
 
   const official = scope === 'official';
 
@@ -100,7 +104,7 @@ export default function MarketWorks() {
       const res = await listFace3Works(controller.signal, { official, cursor: page?.nextCursor });
       if (controller.signal.aborted) return;
       if (!res?.success || !Array.isArray(res.data?.items)) {
-        setFailed(res?.message || true);
+        setFailed(failureReason(res));
         return;
       }
       page = res.data;
@@ -119,7 +123,9 @@ export default function MarketWorks() {
   useEffect(() => {
     const controller = new AbortController();
     getSeller(controller.signal).then((res) => {
-      if (!controller.signal.aborted) setCanCharge(!!res?.data?.seller?.chargesEnabled);
+      if (controller.signal.aborted) return;
+      setCanCharge(!!res?.data?.seller?.chargesEnabled);
+      setSellerFailed(res?.success ? false : failureReason(res));
     });
     return () => controller.abort();
   }, [getSeller]);
@@ -157,11 +163,7 @@ export default function MarketWorks() {
     const res = await shelfFace3Work(detail.workId, listed);
     setBusy(false);
     if (!res?.success) {
-      notifyOperationFailure(
-        setSnackbarValue,
-        `${LOG_SCOPE}.shelf`,
-        withFailureReason(t('market.works.shelfFailed'), res?.message)
-      );
+      operationFailed(`${LOG_SCOPE}.shelf`, res, t('market.works.shelfFailed'));
       return;
     }
     replace(res.data.work);
@@ -171,16 +173,11 @@ export default function MarketWorks() {
     setBusy(true);
     const res = await deleteFace3Work(detail.workId);
     setBusy(false);
-    setDeleting(false);
     if (!res?.success) {
-      const refusal = DELETE_REFUSALS[res?.message];
-      notifyOperationFailure(
-        setSnackbarValue,
-        `${LOG_SCOPE}.remove`,
-        refusal ? t(refusal) : withFailureReason(t('market.works.deleteFailed'), res?.message)
-      );
+      operationFailed(`${LOG_SCOPE}.remove`, res, t(DELETE_REFUSALS[res?.message] || 'market.works.deleteFailed'));
       return;
     }
+    setDeleting(false);
     setList((prev) => ({ ...prev, items: prev.items.filter((it) => it.workId !== detail.workId) }));
     setDetailId(null);
   };
@@ -302,7 +299,11 @@ export default function MarketWorks() {
                       />
                     </Box>
                     <ButtonBase
-                      onClick={() => setPricing(true)}
+                      onClick={() => {
+                        if (!official && sellerFailed)
+                          operationFailed(`${LOG_SCOPE}.seller`, sellerFailed, t('market.earnings.loadFailed'));
+                        else setPricing(true);
+                      }}
                       sx={{ ...rowSx, '&:active': { bgcolor: ios.pressed } }}
                     >
                       <Typography sx={{ fontSize: 17, color: ios.label }}>{t('market.price.label')}</Typography>
@@ -323,7 +324,10 @@ export default function MarketWorks() {
               {busyReplacing && <SheetNote>{t('market.works.replacingNote')}</SheetNote>}
               {detail.replacing === 'failed' && (
                 <SheetNote>
-                  {t(REPLACE_FAIL_KEYS[detail.replaceFailCode] || 'market.works.replaceFailedNote')}
+                  {withFailureReason(
+                    t(REPLACE_FAIL_KEYS[detail.replaceFailCode] || 'market.works.replaceFailedNote'),
+                    detail.replaceFailCode
+                  )}
                 </SheetNote>
               )}
             </>
@@ -337,7 +341,9 @@ export default function MarketWorks() {
             </SheetText>
           )}
           {detail.status === 'failed' && (
-            <SheetText>{t(FAIL_KEYS[detail.failCode] || 'market.works.fail.other')}</SheetText>
+            <SheetText>
+              {withFailureReason(t(FAIL_KEYS[detail.failCode] || 'market.works.fail.other'), detail.failCode)}
+            </SheetText>
           )}
           {detail.status !== 'processing' && !isDefault && !busyReplacing && (
             <Box sx={sheetCardSx}>

@@ -1,12 +1,12 @@
 import { ACTION_TYPES } from '@constants/messageConstants';
-import { sendMessage, useWebSocket } from '@hooks/useWebSocket.ts';
+import { useWebSocket } from '@hooks/useWebSocket.ts';
 import { useCallback, useState } from 'react';
 import { useCallbacks } from '../hooks/useCallbacks.js';
 
 const useManageSchedule = (gStripe) => {
   const init = { count: 0, Items: [] };
   const [schedules, setSchedules] = useState(init);
-  const { registerCallback, invokeCallbacks } = useCallbacks();
+  const { request, refuse, settleReply } = useCallbacks();
 
   const getScheduleList = useCallback(
     (cb) => {
@@ -17,15 +17,15 @@ const useManageSchedule = (gStripe) => {
         userId: subUUID,
         op: 'getScheduleList',
       };
-      sendMessage(messageData);
-      registerCallback(ACTION_TYPES.BIZ3_SCHEDULE, messageData.op, cb);
+      request(messageData, cb);
     },
-    [gStripe.customerInfo.subUUID]
+    [gStripe.customerInfo.subUUID, request]
   );
 
   const handleScheduleResponse = useCallback(
     (message) => {
-      invokeCallbacks(message);
+      settleReply(message, `api/useManageSchedule.${message.op}`);
+      if (!message.success) return;
       switch (message.action) {
         case ACTION_TYPES.BIZ3_SCHEDULE:
           switch (message.op) {
@@ -44,23 +44,22 @@ const useManageSchedule = (gStripe) => {
           break;
       }
     },
-    [invokeCallbacks]
+    [settleReply]
   );
 
   const cancelSchedule = useCallback(
     (scheduleId, cb) => {
       const subUUID = gStripe.customerInfo.subUUID;
-      if (!subUUID) return;
       const messageData = {
         action: ACTION_TYPES.BIZ3_SCHEDULE,
         userId: subUUID,
         scheduleId,
         op: 'cancelSchedule',
       };
-      sendMessage(messageData);
-      registerCallback(ACTION_TYPES.BIZ3_SCHEDULE, messageData.op, cb);
+      if (!subUUID) return refuse(messageData, cb, 'no_user');
+      request(messageData, cb);
     },
-    [gStripe.customerInfo.subUUID]
+    [gStripe.customerInfo.subUUID, request, refuse]
   );
 
   useWebSocket(ACTION_TYPES.BIZ3_SCHEDULE, handleScheduleResponse);

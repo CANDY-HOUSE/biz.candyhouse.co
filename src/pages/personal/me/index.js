@@ -58,7 +58,7 @@ const Me = () => {
 
   const fetchCurrentUserInfo = async () => {
     gManageEmployee.getCurrentUserInfo((res) => {
-      setCurrentUserInfo(res.data);
+      if (res.success) setCurrentUserInfo(res.data);
     });
   };
 

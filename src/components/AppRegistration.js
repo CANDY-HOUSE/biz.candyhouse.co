@@ -50,7 +50,7 @@ export default function AppRegistration() {
     active.current = true;
     const unsubscribe = deviceService.onDiscovery((data) => {
       setDiscovery(data);
-      if (data.error) showNotice(data.error);
+      if (data.error) operationFailed('components/AppRegistration.discovery', data.error);
     });
     start();
     return () => {
@@ -132,7 +132,7 @@ export default function AppRegistration() {
           .then((rows) =>
             gManageDevice.updateDeviceState({ deviceUUID: result.data.deviceUUID, stateInfo: { scriptList: rows } })
           )
-          .catch((e) => console.warn('initializeBotScripts failed', e));
+          .catch((e) => operationFailed('components/AppRegistration.initializeBotScripts', e));
       }
       gManageDevice.getCompanyDevices(true);
       if (active.current) {
@@ -156,9 +156,15 @@ export default function AppRegistration() {
       }
     } catch (e) {
       if (active.current) {
-        if (e.message === 'Registration requires network') showNotice(t('appHome.registrationNetworkRequired'));
-        else if (e.message === 'Bluetooth disconnected') showNotice(t('lockSettings.connectBluetooth'));
-        else operationFailed('components/AppRegistration.register', e);
+        operationFailed(
+          'components/AppRegistration.register',
+          e,
+          e.message === 'Registration requires network'
+            ? t('appHome.registrationNetworkRequired')
+            : e.message === 'Bluetooth disconnected'
+              ? t('lockSettings.connectBluetooth')
+              : undefined
+        );
       }
     } finally {
       registering.current = false;

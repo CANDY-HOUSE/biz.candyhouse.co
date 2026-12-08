@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { deviceService } from '@/services/deviceService';
 import { lockSettingsInteraction } from './lockSettingsInteraction';
 import AppRefreshIndicator from './AppRefreshIndicator';
-import { failureReason, logOperationFailure } from '@/services/operationFailure';
+import { failureReason } from '@/services/operationFailure';
 import { Sheet, SheetField, sheetCardSx } from './Sheet';
 import { useFailureToast, useOperationFailed } from '@/hooks/useFailureToast';
 import BleStatusBar from './BleStatusBar';
@@ -45,9 +45,7 @@ export default function AppHubWifi({ deviceUUID, onClose, connectAfterPassword =
       await request('password', { password });
       // WM2 replies only after trying the AP; close now and leave the result to the network status.
       if (connectAfterPassword)
-        request('connectWifi').catch(() =>
-          logOperationFailure('components/AppHubWifi.connectWifi', 'hubWifi.connectFailed')
-        );
+        request('connectWifi').catch((e) => operationFailed('components/AppHubWifi.connectWifi', e));
       onClose();
     } catch (e) {
       operationFailed('components/AppHubWifi.password', e);

@@ -40,7 +40,7 @@ import { gConfig } from '@/constants/gConfig';
 import { HUB3_OUTPUTS, JEMA_MODES, hub3JemaMode, hub3OutputEnableMap } from '@/utils/hub3Outputs';
 import { Sheet, SheetText, sheetCardSx } from '@/components/Sheet';
 import { CheckRow } from '@/components/biz/CheckTable';
-import { registerIotCallback } from '@/hooks/useIotCallbackRegistry';
+import { iotRequest, registerIotCallback } from '@/hooks/useIotCallbackRegistry';
 import { biz3utils } from '@/utils/biz3utils';
 import { deviceModelDisplayName } from '@/constants/sesameDeviceModel';
 import MobileQRCodeDialog from '@/components/MobileQRCodeDialog';
@@ -66,7 +66,7 @@ const MobileWifiModule = () => {
 };
 
 const ExistingWifiModule = () => {
-  const { gManageDevice, setSnackbarValue, gIot, gMediaType, gStripe } = useContext(GlobalStateContext);
+  const { gManageDevice, gIot, gMediaType, gStripe } = useContext(GlobalStateContext);
   const operationFailed = useOperationFailed();
   const [searchParams] = useSearchParams();
   const did = searchParams.get('deviceUUID') || '';
@@ -148,6 +148,9 @@ const ExistingWifiModule = () => {
     return deviceDetailFor(did, gManageDevice.deviceStatus, gManageDevice.companyDevices);
   }, [did, gManageDevice.deviceStatus, gManageDevice.companyDevices]);
 
+  // The home network's name and password are for the people who manage the hub, not for a guest key holder.
+  const wifiCredentialsVisible = Number(currentDevice.keyLevel) < 2;
+
   useEffect(() => {
     gManageDevice.getDeviceStatus(did);
   }, [did, gManageDevice.getDeviceStatus]);
@@ -216,15 +219,21 @@ const ExistingWifiModule = () => {
   const handleSetJemaMode = useCallback(
     (channel, mode) => {
       setModeMenu(null);
+      const previous = jemaModes[channel];
       setJemaModes((prev) => ({ ...prev, [channel]: mode }));
-      gIot.sendCommandToHub3WithConnectionId({
-        device_id: did,
-        secretKey: currentDevice.secretKey,
-        cmd: gConfig.cmdCode.HUB3_ITEM_CODE_JEMA,
-        iotPayload: { channel, op: gConfig.hub3JemaOp.setModeBase + mode },
-      });
+      gIot
+        .sendCommandToHub3WithConnectionId({
+          device_id: did,
+          secretKey: currentDevice.secretKey,
+          cmd: gConfig.cmdCode.HUB3_ITEM_CODE_JEMA,
+          iotPayload: { channel, op: gConfig.hub3JemaOp.setModeBase + mode },
+        })
+        .catch((e) => {
+          setJemaModes((prev) => ({ ...prev, [channel]: previous }));
+          operationFailed('components/MobileWifiModule.handleSetJemaMode', e);
+        });
     },
-    [did, gIot, currentDevice.secretKey]
+    [did, gIot, currentDevice.secretKey, jemaModes]
   );
 
   useEffect(() => {
@@ -239,107 +248,112 @@ const ExistingWifiModule = () => {
   }, [currentDevice.stateInfo?.wm2State, nativeDevice?.bleConnected]);
 
   // 通知Hub3打开配网窗口，成功显示 Matter 码， 失败显示失败信息
-  const handleOpenMatter = useCallback(() => {
+  const handleOpenMatter = useCallback(async () => {
     setIsRequestMatter(true);
-    gIot.sendCommandToHub3WithConnectionId({
-      device_id: did,
-      cmd: gConfig.cmdCode.HUB3_MATTER_PAIRING_CODE,
-      secretKey: currentDevice.secretKey,
-    });
-    const timeout = setTimeout(() => {
+    const ask = (cmd) =>
+      iotRequest(cmd, did, () =>
+        gIot.sendCommandToHub3WithConnectionId({
+          device_id: did,
+          cmd,
+          secretKey: currentDevice.secretKey,
+        })
+      );
+    try {
+      const { manualCode, qrCode } = await ask(gConfig.cmdCode.HUB3_MATTER_PAIRING_CODE);
+      console.log('Fetched Matter QR Code and Manual Code from device:', qrCode, manualCode);
+      const data = await ask(gConfig.cmdCode.HUB3_MATTER_PAIRING_WINDOW);
+      console.log('[HUB3_MATTER_PAIRING_WINDOW]', did, data);
+      // 根据 statusCode 在UI上显示不同内容， 打开配网窗口成功显示二维码， 否则显示失败信息
+      if (data.statusCode === 0) {
+        biz3utils.writeQrcode(qrCode, (ins) => {
+          if (ins) {
+            const url = ins.toDataURL(10, 0);
+            console.log('QR code URL:', url);
+            setMatterInfo({
+              manualCode,
+              qrCode: url,
+            });
+          }
+        });
+      } else {
+        operationFailed(
+          'components/MobileWifiModule.matterPairingWindow',
+          { code: data.statusCode },
+          t('manage.devices.matterPairingFailed')
+        );
+      }
+    } catch (e) {
+      operationFailed('components/MobileWifiModule.handleOpenMatter', e);
+    } finally {
       setIsRequestMatter(false);
-    }, 10000);
-    registerIotCallback(gConfig.cmdCode.HUB3_MATTER_PAIRING_CODE, (iotDeviceUUID, data) => {
-      console.log('[HUB3_MATTER_PAIRING_CODE]', did, iotDeviceUUID, data);
-      if (iotDeviceUUID !== did || !data) return;
-      console.log('Fetched Matter QR Code and Manual Code from device:', data.qrCode, data.manualCode);
-      const { manualCode, qrCode } = data;
-      gIot.sendCommandToHub3WithConnectionId({
-        device_id: did,
-        cmd: gConfig.cmdCode.HUB3_MATTER_PAIRING_WINDOW,
-        secretKey: currentDevice.secretKey,
-      });
-      registerIotCallback(gConfig.cmdCode.HUB3_MATTER_PAIRING_WINDOW, (iotDeviceUUID, data) => {
-        console.log('[HUB3_MATTER_PAIRING_WINDOW]', iotDeviceUUID, data);
-        setIsRequestMatter(false);
-        clearTimeout(timeout);
-        if (iotDeviceUUID !== did) return;
-        // 根据 statusCode 在UI上显示不同内容， 打开配网窗口成功显示二维码， 否则显示失败信息
-        if (data.statusCode === 0) {
-          biz3utils.writeQrcode(qrCode, (ins) => {
-            if (ins) {
-              const url = ins.toDataURL(10, 0);
-              console.log('QR code URL:', url);
-              setMatterInfo({
-                manualCode,
-                qrCode: url,
-              });
-            }
-          });
-        } else {
-          setSnackbarValue({
-            open: true,
-            severity: 'error',
-            logScope: 'MobileWifiModule.matterPairingWindow',
-            msg: t('manage.devices.matterPairingFailed'),
-          });
-        }
-      });
-    });
+    }
   }, [currentDevice, t]);
 
   const handleChangeLEDBrightness = useCallback(
     (newValue) => {
       // 转为 0-255 范围, 传给 Hub3
       const ledDuty = new Uint8ClampedArray([(newValue * 255) / 100.0])[0];
-      gIot.sendCommandToHub3WithConnectionId({
-        device_id: did,
-        cmd: gConfig.cmdCode.HUB3_ITEM_CODE_LED_DUTY,
-        secretKey: currentDevice.secretKey,
-        iotPayload: {
-          op: gConfig.hub3LedDutyOp.set,
-          duty: ledDuty,
-        },
-      });
-      saveHub3LedPercent(did, newValue);
+      gIot
+        .sendCommandToHub3WithConnectionId({
+          device_id: did,
+          cmd: gConfig.cmdCode.HUB3_ITEM_CODE_LED_DUTY,
+          secretKey: currentDevice.secretKey,
+          iotPayload: {
+            op: gConfig.hub3LedDutyOp.set,
+            duty: ledDuty,
+          },
+        })
+        .then(() => saveHub3LedPercent(did, newValue))
+        .catch((e) => {
+          setLEDBrightness(loadHub3LedPercent(did));
+          operationFailed('components/MobileWifiModule.handleChangeLEDBrightness', e);
+        });
     },
     [currentDevice]
   );
 
   const handleClearWiFiSSID = useCallback(() => {
-    gIot.sendCommandToHub3WithConnectionId({
-      device_id: did,
-      cmd: gConfig.cmdCode.HUB3_ITEM_CODE_CLEAR_WIFI_SSID,
-      secretKey: currentDevice.secretKey,
-      iotPayload: {},
-    });
+    gIot
+      .sendCommandToHub3WithConnectionId({
+        device_id: did,
+        cmd: gConfig.cmdCode.HUB3_ITEM_CODE_CLEAR_WIFI_SSID,
+        secretKey: currentDevice.secretKey,
+        iotPayload: {},
+      })
+      .catch((e) => operationFailed('components/MobileWifiModule.handleClearWiFiSSID', e));
   }, [currentDevice, did]);
 
   const getLEDBrightness = () => {
-    gIot.sendCommandToHub3WithConnectionId({
-      device_id: did,
-      cmd: gConfig.cmdCode.HUB3_ITEM_CODE_LED_DUTY,
-      secretKey: currentDevice.secretKey,
-      iotPayload: {
-        op: gConfig.hub3LedDutyOp.get,
-        duty: 100,
+    gIot
+      .sendCommandToHub3WithConnectionId({
+        device_id: did,
+        cmd: gConfig.cmdCode.HUB3_ITEM_CODE_LED_DUTY,
+        secretKey: currentDevice.secretKey,
+        iotPayload: {
+          op: gConfig.hub3LedDutyOp.get,
+          duty: 100,
+        },
+      })
+      .catch((e) => operationFailed('components/MobileWifiModule.getLEDBrightness', e));
+    return registerIotCallback(
+      gConfig.cmdCode.HUB3_ITEM_CODE_LED_DUTY,
+      (iotDeviceUUID, data) => {
+        console.log('[HUB3_ITEM_CODE_LED_DUTY]', iotDeviceUUID, data);
+        if (data.ledDuty != null) {
+          const dutyPercent = Math.round((data.ledDuty / 255) * 100);
+          console.log('Updated LED duty from device:', dutyPercent);
+          setLEDBrightness(dutyPercent);
+          saveHub3LedPercent(did, dutyPercent);
+        }
       },
-    });
-    registerIotCallback(gConfig.cmdCode.HUB3_ITEM_CODE_LED_DUTY, (iotDeviceUUID, data) => {
-      console.log('[HUB3_ITEM_CODE_LED_DUTY]', iotDeviceUUID, data);
-      if (data.ledDuty != null) {
-        const dutyPercent = Math.round((data.ledDuty / 255) * 100);
-        console.log('Updated LED duty from device:', dutyPercent);
-        setLEDBrightness(dutyPercent);
-        saveHub3LedPercent(did, dutyPercent);
-      }
-    });
+      did
+    );
   };
 
   // 刚配网时 Hub3 尚未连上 IoT，此时发出的查询会丢失，需等 IoT 上线后再查
   useEffect(() => {
     if (!currentDevice.secretKey || !internetStatus.isIoTWork) return;
-    getLEDBrightness();
+    return getLEDBrightness();
   }, [currentDevice.secretKey, internetStatus.isIoTWork]);
 
   const requestBLEConnectFromApp = useCallback(({ deviceUUID }) => {
@@ -467,57 +481,61 @@ const ExistingWifiModule = () => {
             <Typography sx={{ color: 'title.other' }}>{deviceModelDisplayName(currentDevice.deviceModel)}</Typography>
           </ListItem>
           <Divider variant="middle" sx={{ opacity: 0.4 }} />
-          {/* 蓝牙没连上时这一行置灰、点了不动：原因由页面顶部的状态条说明 */}
-          <ListItem
-            aria-disabled={isAppHome && !bleAvailable}
-            sx={isAppHome && !bleAvailable ? { opacity: 0.38 } : undefined}
-            onClick={() => {
-              if (isAppHome) {
-                if (!bleAvailable) return;
-                setWifiOpen(true);
-                // The native scan gate reuses an active scan or results less than 30 seconds old.
-                deviceService
-                  .request('hubSettings', { deviceUUID: did, operation: 'scan' })
-                  .catch((e) => operationFailed('components/MobileWifiModule.ExistingWifiModule', e));
-              } else if (isFromApp) requestConfigureInternetFromApp({ deviceUUID: did });
-              else appOnly();
-            }}
-          >
-            <ListItemText
-              primary={
-                <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                  {t('pages.sesameAccessControlDevice.index.WiFiSSID')}
-                  {currentDevice.stateInfo && !currentDevice.stateInfo?.wifiSsid && (
-                    <ListItemIcon sx={{ minWidth: 'auto', color: 'error.main' }}>
-                      <Error />
-                    </ListItemIcon>
-                  )}
-                </Box>
-              }
-            />
-            <Typography sx={{ color: 'title.other' }}>{currentDevice.stateInfo?.wifiSsid}</Typography>
-            {currentDevice.stateInfo?.wifiSsid && isHub3Pro && (
-              <ListItemIcon
-                onClick={handleDeleteWifiClick}
-                sx={{
-                  minWidth: 'auto',
-                  color: 'title.other',
-                  mr: -1,
-                  p: 1,
-                  cursor: 'pointer',
-                  borderRadius: '4px',
+          {wifiCredentialsVisible && (
+            <>
+              {/* 蓝牙没连上时这一行置灰、点了不动：原因由页面顶部的状态条说明 */}
+              <ListItem
+                aria-disabled={isAppHome && !bleAvailable}
+                sx={isAppHome && !bleAvailable ? { opacity: 0.38 } : undefined}
+                onClick={() => {
+                  if (isAppHome) {
+                    if (!bleAvailable) return;
+                    setWifiOpen(true);
+                    // The native scan gate reuses an active scan or results less than 30 seconds old.
+                    deviceService
+                      .request('hubSettings', { deviceUUID: did, operation: 'scan' })
+                      .catch((e) => operationFailed('components/MobileWifiModule.ExistingWifiModule', e));
+                  } else if (isFromApp) requestConfigureInternetFromApp({ deviceUUID: did });
+                  else appOnly();
                 }}
               >
-                <ClearOutlinedIcon fontSize="medium" />
-              </ListItemIcon>
-            )}
-          </ListItem>
-          <Divider variant="middle" sx={{ opacity: 0.4 }} />
-          <ListItem>
-            <ListItemText primary={t('pages.sesameAccessControlDevice.index.WiFiPWD')} />
-            <Typography sx={{ color: 'title.other' }}>{currentDevice.stateInfo?.wifiPwd}</Typography>
-          </ListItem>
-          <Divider variant="middle" sx={{ opacity: 0.4 }} />
+                <ListItemText
+                  primary={
+                    <Box sx={{ display: 'flex', alignItems: 'center' }}>
+                      {t('pages.sesameAccessControlDevice.index.WiFiSSID')}
+                      {currentDevice.stateInfo && !currentDevice.stateInfo?.wifiSsid && (
+                        <ListItemIcon sx={{ minWidth: 'auto', color: 'error.main' }}>
+                          <Error />
+                        </ListItemIcon>
+                      )}
+                    </Box>
+                  }
+                />
+                <Typography sx={{ color: 'title.other' }}>{currentDevice.stateInfo?.wifiSsid}</Typography>
+                {currentDevice.stateInfo?.wifiSsid && isHub3Pro && (
+                  <ListItemIcon
+                    onClick={handleDeleteWifiClick}
+                    sx={{
+                      minWidth: 'auto',
+                      color: 'title.other',
+                      mr: -1,
+                      p: 1,
+                      cursor: 'pointer',
+                      borderRadius: '4px',
+                    }}
+                  >
+                    <ClearOutlinedIcon fontSize="medium" />
+                  </ListItemIcon>
+                )}
+              </ListItem>
+              <Divider variant="middle" sx={{ opacity: 0.4 }} />
+              <ListItem>
+                <ListItemText primary={t('pages.sesameAccessControlDevice.index.WiFiPWD')} />
+                <Typography sx={{ color: 'title.other' }}>{currentDevice.stateInfo?.wifiPwd}</Typography>
+              </ListItem>
+              <Divider variant="middle" sx={{ opacity: 0.4 }} />
+            </>
+          )}
           <ListItem>
             <ListItemText primary={t('pages.sesameAccessControlDevice.index.InternetStatus')} />
             <WifiNetworkStatus

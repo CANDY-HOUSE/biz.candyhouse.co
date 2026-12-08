@@ -67,7 +67,7 @@ import SettingsGroup, {
 import { useOperationFailed } from '@/hooks/useFailureToast';
 
 export default function PeripheralDeviceSetting({ showBack = true }) {
-  const { gManageDevice, gStripe, setSnackbarValue } = useContext(GlobalStateContext);
+  const { gManageDevice, gStripe } = useContext(GlobalStateContext);
   const operationFailed = useOperationFailed();
   const { t } = useTranslation();
   const [params, setParams] = useSearchParams();
@@ -94,6 +94,8 @@ export default function PeripheralDeviceSetting({ showBack = true }) {
       ? native.peripheral
       : { ...cloud?.peripheral, ...native?.peripheral };
   if (native?.batteryPercentage != null) device.stateInfo.batteryPercentage = native.batteryPercentage;
+  // The home network's name and password are for the people who manage the hub, not for a guest key holder.
+  const wifiCredentialsVisible = Number(device.keyLevel) < 2;
   const sleeping = isAppHome && isSleepy(model) && !native?.peripheral?.setup;
   const offline = isAppHome && !native?.bleConnected;
   useEffect(() => {
@@ -148,8 +150,8 @@ export default function PeripheralDeviceSetting({ showBack = true }) {
     try {
       await request(op, body);
       return true;
-    } catch (_) {
-      fail();
+    } catch (e) {
+      fail(e);
       return false;
     } finally {
       setBusy(false);
@@ -164,7 +166,11 @@ export default function PeripheralDeviceSetting({ showBack = true }) {
     const warning = native?.peripheral?.bindingWarning;
     if (!warning || lastBindingWarning.current === warning.revision) return;
     lastBindingWarning.current = warning.revision;
-    setSnackbarValue({ open: true, msg: t(`peripheral.${warning.code}`), severity: 'warning' });
+    operationFailed(
+      'components/PeripheralDeviceSetting.bindingWarning',
+      warning.code,
+      t(`peripheral.${warning.code}`, { defaultValue: t('lockSettings.failed') })
+    );
   }, [native?.peripheral?.bindingWarning?.revision]);
   useEffect(() => {
     const value = peripheral?.radar;
@@ -266,7 +272,9 @@ export default function PeripheralDeviceSetting({ showBack = true }) {
       }}
       onChangeCommitted={(_, value) => {
         trackingRadar.current = false;
-        run('radar', { value: radarValue(model, value), command: radarCommand(model) });
+        run('radar', { value: radarValue(model, value), command: radarCommand(model) }).then((sent) => {
+          if (!sent && peripheral?.radar !== undefined) setDistance(radarDistance(model, peripheral.radar));
+        });
       }}
     />
   );
@@ -326,24 +334,26 @@ export default function PeripheralDeviceSetting({ showBack = true }) {
           )}
           {wifi && (
             <>
-              {row(
-                'SSID',
-                native?.hub?.wifiSsid || '',
-                offline
-                  ? undefined
-                  : () => {
-                      if (available()) setWifiOpen(true);
-                    }
-              )}
-              {row(
-                t('peripheral.password'),
-                native?.hub?.wifiPwd || '',
-                offline
-                  ? undefined
-                  : () => {
-                      if (available()) setWifiOpen(true);
-                    }
-              )}
+              {wifiCredentialsVisible &&
+                row(
+                  'SSID',
+                  native?.hub?.wifiSsid || '',
+                  offline
+                    ? undefined
+                    : () => {
+                        if (available()) setWifiOpen(true);
+                      }
+                )}
+              {wifiCredentialsVisible &&
+                row(
+                  t('peripheral.password'),
+                  native?.hub?.wifiPwd || '',
+                  offline
+                    ? undefined
+                    : () => {
+                        if (available()) setWifiOpen(true);
+                      }
+                )}
               {row(
                 t('peripheral.network'),
                 <WifiNetworkStatus
@@ -420,7 +430,7 @@ export default function PeripheralDeviceSetting({ showBack = true }) {
                   }
                 />
                 <IconButton
-                  disabled={offline || unbindingTarget === target}
+                  disabled={offline || busy || unbindingTarget === target}
                   aria-label={t('peripheral.removeBinding')}
                   onClick={async () => {
                     if (busy) return;

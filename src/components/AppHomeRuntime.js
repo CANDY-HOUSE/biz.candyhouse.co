@@ -29,7 +29,7 @@ import {
   rememberAppTab,
 } from '@/services/appNavigation';
 import { PATHS } from '@/routes/manifest';
-import { failureMessage, notifyOperationFailure } from '@/services/operationFailure';
+import { failureMessage, failureReason, notifyOperationFailure } from '@/services/operationFailure';
 
 export default function AppHomeRuntime() {
   const navigate = useNavigate();
@@ -71,6 +71,8 @@ export default function AppHomeRuntime() {
   }, [context.gStripe.customerInfo.subUUID]);
   const tabIndex = useRef(null);
   const orderMigrationRefreshed = useRef(new Set());
+  const devicesFailure = useRef(null);
+  const guestKeyFailures = useRef(new Set());
   const loadingAccount = useRef(false);
   useEffect(() => {
     if (!isAppHome) return;
@@ -115,6 +117,20 @@ export default function AppHomeRuntime() {
         'components/AppHomeRuntime.showError',
         failureMessage(t, error, msg)
       );
+    // The shell asks again on every reconnect: one device's same reason is told once, an offline reason once for all.
+    const showGuestKeyFailure = (deviceUUID, error) => {
+      // The page's own socket is being re-established while the phone is online; the shell asks again right after.
+      if (error?.code === 'offline' && navigator.onLine) return;
+      const reason = failureReason(error);
+      const key = `${error?.local ? '' : deviceUUID}:${reason}`;
+      if (guestKeyFailures.current.has(key)) return;
+      guestKeyFailures.current.add(key);
+      const device = current.current.context.gManageDevice.companyDevices.find(
+        (item) => item.deviceUUID.toUpperCase() === deviceUUID?.toUpperCase()
+      );
+      const sentence = error?.code === 404 ? 'appHome.guestKeyRejected' : 'appHome.guestKeyUnverified';
+      showError(error, t(sentence, { name: device?.deviceName || '' }));
+    };
     const showNotice = (msg) => current.current.context.setSnackbarValue({ open: true, msg, severity: 'warning' });
     const refresh = async () => {
       const ctx = current.current.context;
@@ -178,7 +194,7 @@ export default function AppHomeRuntime() {
       }
       ctx.gManageGroup.redeemQRToken(value, (response) => {
         if (!response.success) {
-          showError(response.message, t('appHome.qrRedeemFailed'));
+          showError(response, t('appHome.qrRedeemFailed'));
           return;
         }
         // Redemption now binds the device on the server; only inspect the model for navigation.
@@ -187,8 +203,10 @@ export default function AppHomeRuntime() {
           const redeemed = new URL(response.data);
           const payload = redeemed.searchParams.get('sk')?.replace(/ /g, '+');
           model = modelNameByProductType[atob(payload).charCodeAt(0)];
-        } catch (_) {
+        } catch (error) {
           // Invalid responses must not trigger a second client-side binding request.
+          showError(error);
+          return;
         }
         if (!model) {
           showNotice(t('appHome.unsupportedQr'));
@@ -203,15 +221,25 @@ export default function AppHomeRuntime() {
     const unsubscribe = onNativeEvent(({ type, data }) => {
       if (type === 'cloudRequest') {
         // The shell hands this reason on to whoever asked, so the cloud's own words reach the screen.
-        const fail = (error) =>
-          notifyNative('cloudResponse', { requestId: data.requestId, success: false, error: error?.message });
+        const fail = (error) => {
+          const reason = failureReason(error);
+          notifyNative('cloudResponse', {
+            requestId: data.requestId,
+            success: false,
+            error: reason === true ? 'failed' : reason,
+          });
+        };
         if (data.op === 'widgetCommand') {
           const device = current.current.context.gManageDevice.companyDevices.find(
             (item) => item.deviceUUID.toUpperCase() === data.deviceUUID?.toUpperCase()
           );
           const operation = data.body?.operation;
-          if (!device || !['toggle', 'lock', 'unlock'].includes(operation)) {
-            fail();
+          if (!device) {
+            fail('no_device');
+            return;
+          }
+          if (!['toggle', 'lock', 'unlock'].includes(operation)) {
+            fail('unsupported_operation');
             return;
           }
           current.current.context.gIot
@@ -234,12 +262,15 @@ export default function AppHomeRuntime() {
         }
         const allowed = ['registerOs2', 'registerOs3', 'signGuestKey', 'history', 'firmware', 'battery'];
         if (!allowed.includes(data.op)) {
-          fail();
+          fail('unsupported_op');
           return;
         }
         appOperation(data.op, data.body, { deviceUUID: data.deviceUUID })
           .then((result) => notifyNative('cloudResponse', { requestId: data.requestId, success: true, data: result }))
-          .catch(fail);
+          .catch((error) => {
+            fail(error);
+            if (data.op === 'signGuestKey') showGuestKeyFailure(data.body?.deviceId, error);
+          });
       } else if (type === 'snapshot') {
         deviceService.receiveSnapshot(data);
         rememberBleSnapshotRows(data);
@@ -397,17 +428,15 @@ export default function AppHomeRuntime() {
           previous.subUUID === account ? { ...previous, envId: result.envId } : previous
         );
         attempts = 0;
-      } catch (_) {
+      } catch (error) {
         if (sameAccount()) {
           if (++attempts < 3) retry = setTimeout(syncPush, attempts * 5000);
           else
-            current.current.context.setSnackbarValue({
-              logScope: 'components/AppHomeRuntime.syncPush',
-              logReason: 'appHome.networkError',
-              severity: 'error',
-              open: true,
-              msg: t('appHome.networkError'),
-            });
+            notifyOperationFailure(
+              current.current.context.setSnackbarValue,
+              'components/AppHomeRuntime.syncPush',
+              failureMessage(t, error)
+            );
         }
       } finally {
         running = false;
@@ -482,13 +511,11 @@ export default function AppHomeRuntime() {
         }
       } catch (error) {
         if (sameAccount())
-          current.current.context.setSnackbarValue({
-            logScope: 'components/AppHomeRuntime.sync',
-            logReason: 'appHome.networkError',
-            severity: 'error',
-            open: true,
-            msg: t('appHome.networkError'),
-          });
+          notifyOperationFailure(
+            current.current.context.setSnackbarValue,
+            'components/AppHomeRuntime.sync',
+            failureMessage(t, error)
+          );
       } finally {
         uploading.current = false;
         if (!active) window.dispatchEvent(new Event('app-keys-sync'));
@@ -554,6 +581,7 @@ export default function AppHomeRuntime() {
         return false;
       })
       .then((migrated) => {
+        devicesFailure.current = null;
         if (
           migrated &&
           current.current.context.gStripe.customerInfo.subUUID === account &&
@@ -563,8 +591,17 @@ export default function AppHomeRuntime() {
           current.current.context.gManageDevice.getCompanyDevices(true);
         }
       })
-      .catch(() => {
+      .catch((error) => {
         /* Retry on the next successfully received list; do not mark a failed migration. */
+        const reason = failureReason(error);
+        // Runs on every list change: the same failure is reported once, not on each retry.
+        if (devicesFailure.current === reason) return;
+        devicesFailure.current = reason;
+        notifyOperationFailure(
+          current.current.context.setSnackbarValue,
+          'components/AppHomeRuntime.devices',
+          failureMessage(t, error)
+        );
       });
     return () => {
       active = false;

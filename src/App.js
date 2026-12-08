@@ -93,14 +93,10 @@ const AppContent = () => {
     return (
       <AppOfflineDevices
         retry={async () => {
-          try {
-            const token = await currentAppToken();
-            gAuth.autoLogin(token);
-            gStripe.getCustomerInfo('ch_CandyhouseMobile');
-            if (gStripe.customerInfo.companyID) gManageDevice.getCompanyDevices(true);
-          } catch (_) {
-            /* Local BLE remains available when authentication cannot refresh. */
-          }
+          const token = await currentAppToken();
+          gAuth.autoLogin(token);
+          gStripe.getCustomerInfo('ch_CandyhouseMobile');
+          if (gStripe.customerInfo.companyID) gManageDevice.getCompanyDevices(true);
         }}
       />
     );

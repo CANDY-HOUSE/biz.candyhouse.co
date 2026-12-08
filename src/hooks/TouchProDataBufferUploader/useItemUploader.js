@@ -10,19 +10,29 @@ const useItemUploader = (sendCmd, config) => {
   const callbackRefRef = useRef(null);
   const resolvePromiseRef = useRef(null);
   const rejectPromiseRef = useRef(null);
+  const silenceTimerRef = useRef(null);
   const MAX_PACKET_SIZE = 4910;
+  const SILENCE_TIMEOUT_MS = 60000;
+
+  // 上传靠设备回报的进度一包一包往下走：这么久没有任何回报就按「没有收到回复」结束，不让画面一直转。
+  const watchSilence = () => {
+    clearTimeout(silenceTimerRef.current);
+    silenceTimerRef.current = setTimeout(() => {
+      if (rejectPromiseRef.current) {
+        rejectPromiseRef.current(Object.assign(new Error(''), { code: 'timeout', local: true }));
+      }
+      cleanup();
+    }, SILENCE_TIMEOUT_MS);
+  };
 
   const cleanup = () => {
+    clearTimeout(silenceTimerRef.current);
     itemsToPostRef.current = null;
     itemsDataRef.current = null;
     currentDataIndexRef.current = 0;
     resolvePromiseRef.current = null;
     rejectPromiseRef.current = null;
     setUploadState('Idle');
-    if (callbackRefRef.current) {
-      callbackRefRef.current();
-      callbackRefRef.current = null;
-    }
   };
 
   const sendDataPacket = async () => {
@@ -69,7 +79,10 @@ const useItemUploader = (sendCmd, config) => {
   useEffect(() => {
     const itemsAddCallback = async (deviceUUID, data) => {
       if (!data || typeof data.status !== 'string') return;
+      const uploadingTo = itemsToPostRef.current?.deviceUUID;
+      if (data.stpUUID && uploadingTo && String(data.stpUUID).toUpperCase() !== uploadingTo.toUpperCase()) return;
 
+      if (uploadingTo) watchSilence();
       setUploadState(data.status);
 
       if (data.status === 'Ok') {
@@ -124,6 +137,7 @@ const useItemUploader = (sendCmd, config) => {
 
         currentDataIndexRef.current = 0;
         setUploadState('Processing');
+        watchSilence();
 
         await sendDataPacket();
       } catch (error) {

@@ -41,14 +41,13 @@ const Hub3ProOps = () => {
 
   // 接入方式：下发后设备经 shadow 上报 net_switch_info.mode，页面据此确认
   const handleSetAccessMode = useCallback(
-    (mode) => {
+    (mode) =>
       gIot.sendCommandToHub3WithConnectionId({
         device_id: did,
         cmd: gConfig.cmdCode.HUB3_ITEM_CODE_ACCESS_MODE,
         secretKey: currentDevice.secretKey,
         iotPayload: { mode: gConfig.hub3AccessMode[mode] },
-      });
-    },
+      }),
     [currentDevice, did, gIot]
   );
 

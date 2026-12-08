@@ -1,9 +1,19 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
+import i18n from '@/i18n';
 import { isAppShell } from '@/services/appBridge';
 import { prepareAppSession } from '@/services/appSession';
+import {
+  createSnackbarNotifier,
+  failureMessage,
+  failureReason,
+  notifyOperationFailure,
+  reportFailure,
+  setFailureReporter,
+} from '@/services/operationFailure';
 import AppOfflineDevices, { AppOfflineStateContext } from './AppOfflineDevices';
 import { PageLoading } from './deferredComponent';
+import GSnackbar from './SnackBar';
 
 export default function AppBootstrap({ children }) {
   const location = useLocation();
@@ -12,6 +22,17 @@ export default function AppBootstrap({ children }) {
   const localState = useMemo(() => ({ devices, setDevices }), [devices]);
   const [connecting, setConnecting] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [toast, showToast] = useState({ open: false, msg: '' });
+  const sessionFailure = useRef(null);
+  // GlobalContextProvider, which toasts failures, only mounts once the session is ready: until then this does.
+  useEffect(() => {
+    if (ready) return;
+    const notify = createSnackbarNotifier(showToast);
+    setFailureReporter((logScope, error, msg) =>
+      notifyOperationFailure(notify, logScope, failureMessage(i18n.t, error, msg))
+    );
+    return () => setFailureReporter(null);
+  }, [ready]);
   useEffect(() => {
     if (ready || !navigator.onLine) return;
     let active = true;
@@ -20,7 +41,13 @@ export default function AppBootstrap({ children }) {
       .then(() => {
         if (active) setReady(true);
       })
-      .catch(() => {})
+      .catch((error) => {
+        const reason = failureReason(error);
+        // Retried every 15 seconds while it keeps failing: the same failure is reported once.
+        if (sessionFailure.current === reason) return;
+        sessionFailure.current = reason;
+        reportFailure('components/AppBootstrap.prepareAppSession', error);
+      })
       .finally(() => {
         if (active) setConnecting(false);
       });
@@ -52,6 +79,7 @@ export default function AppBootstrap({ children }) {
       ) : connecting ? (
         <PageLoading />
       ) : null}
+      {!ready && <GSnackbar value={toast} />}
     </AppOfflineStateContext.Provider>
   );
 }

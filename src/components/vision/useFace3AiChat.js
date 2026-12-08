@@ -73,7 +73,7 @@ export function useFace3AiChat(viewerRef, onAvailableChange, history = NO_HISTOR
   /* 重发用同一个 clientId：上一次其实已受理（只是回包丢了）时，Worker 落库写到同一条，不会多出一句 */
   const deliver = useCallback(
     async (id, text, clientId) => {
-      update(id, { status: 'sending', reason: null });
+      update(id, { status: 'sending', reason: null, detail: null });
       const viewer = viewerRef.current;
       if (!viewer?.aiSay) {
         update(id, { status: 'failed', reason: 'NOT_READY' });
@@ -83,7 +83,7 @@ export function useFace3AiChat(viewerRef, onAvailableChange, history = NO_HISTOR
         await viewer.aiSay(text, clientId);
         update(id, { status: 'sent' });
       } catch (err) {
-        update(id, { status: 'failed', reason: err?.reason || 'failed' });
+        update(id, { status: 'failed', reason: err?.reason || 'failed', detail: err?.detail });
       }
     },
     [update, viewerRef]

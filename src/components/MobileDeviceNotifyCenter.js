@@ -12,7 +12,7 @@ import { ios } from '@/theme/appHomeStyle';
 import SettingsGroup, { settingsPageSx } from './SettingsGroup';
 
 const MobileDeviceNotifyCenter = () => {
-  const { gManageDevice, setSnackbarValue } = useContext(GlobalStateContext);
+  const { gManageDevice } = useContext(GlobalStateContext);
   const { t } = useTranslation();
   const operationFailed = useOperationFailed();
   const [searchParams] = useSearchParams();
@@ -37,32 +37,14 @@ const MobileDeviceNotifyCenter = () => {
     setLoading(true);
     gManageDevice.getDevicesNotifyStatus({ pushToken }, (res) => {
       setLoading(false);
-      if (!res.success) {
-        setSnackbarValue({
-          logScope: 'components/MobileDeviceNotifyCenter.MobileDeviceNotifyCenter',
-          logReason: 'appHome.networkError',
-          severity: 'error',
-          open: true,
-          msg: res.message || t('appHome.networkError'),
-        });
-        return;
-      }
+      if (!res.success) return;
       setDevices(res.data);
     });
   }, [pushToken]);
 
   const handleEnablePush = useCallback(({ pushToken, deviceUUID, enablePush }) => {
     gManageDevice.switchDeviceNotify({ pushToken, deviceUUID, enablePush }, (res) => {
-      if (!res.success) {
-        setSnackbarValue({
-          logScope: 'components/MobileDeviceNotifyCenter.handleEnablePush',
-          logReason: 'appHome.networkError',
-          severity: 'error',
-          open: true,
-          msg: res.message || t('appHome.networkError'),
-        });
-        return;
-      }
+      if (!res.success) return;
       setDevices((preState) => {
         return preState.map((device) =>
           device.deviceUUID === deviceUUID ? { ...device, enablePush: enablePush } : device

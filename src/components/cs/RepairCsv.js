@@ -16,6 +16,7 @@ import {
 } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { downloadCsv, fetchRepairData, initialRepairTableData, yamatoHeaders } from './CsUtils';
+import { useOperationFailed } from '@/hooks/useFailureToast';
 
 const RepairTable = ({ tableData }) => {
   const { t } = useTranslation();
@@ -66,8 +67,9 @@ const RepairTable = ({ tableData }) => {
   );
 };
 
-const RepairCsv = ({ gManageEmployee, setSnackbarValue }) => {
+const RepairCsv = ({ gManageEmployee }) => {
   const { t } = useTranslation();
+  const operationFailed = useOperationFailed();
   const [ticket, setTicket] = useState('');
   const [csvData, setCsvData] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -79,12 +81,7 @@ const RepairCsv = ({ gManageEmployee, setSnackbarValue }) => {
     gManageEmployee.getRepairAuthKey(async (res) => {
       if (res?.success === false) {
         setLoading(false);
-        setSnackbarValue?.({
-          logScope: 'components/cs/RepairCsv.handleCreateRepairCsv',
-          severity: 'error',
-          open: true,
-          msg: res.message,
-        });
+        operationFailed('components/cs/RepairCsv.handleCreateRepairCsv', res);
         return;
       }
       try {
@@ -93,12 +90,7 @@ const RepairCsv = ({ gManageEmployee, setSnackbarValue }) => {
         setCsvData([row]);
         setTableData(nextTableData);
       } catch (error) {
-        setSnackbarValue?.({
-          logScope: 'components/cs/RepairCsv.handleCreateRepairCsv',
-          severity: 'error',
-          open: true,
-          msg: String(error?.message ?? error),
-        });
+        operationFailed('components/cs/RepairCsv.handleCreateRepairCsv', error, error?.sentence);
       } finally {
         setLoading(false);
       }

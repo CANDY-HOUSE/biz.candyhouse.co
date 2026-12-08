@@ -130,7 +130,7 @@ export function getFace3ViewerEnvironmentError() {
  * @param {object} handlers
  * @param {(stream: MediaStream) => void} handlers.onStream  拿到远端流
  * @param {(stream: MediaStream|null) => void} [handlers.onLocalStream] 拿到本地摄像头流，用于画中画预览
- * @param {(reasonKey: string) => void} handlers.onError     出错，参数是 i18n key 后缀
+ * @param {(reasonKey: string, detail?: any) => void} handlers.onError     出错，参数是 i18n key 后缀和底层的错误（没有时不给）
  * @param {(state: string) => void} [handlers.onState]       连接状态变化，用于 UI 提示
  * @param {({kind: string, reason: string}) => void} [handlers.onLocalMediaError] 本地媒体不可用，不中断仍可用的通话
  * @param {() => void} [handlers.onEnded] 已建立的通话中断，关闭本地媒体后通知UI
@@ -262,7 +262,7 @@ export function startFace3Viewer(
     signalingClient = null;
   };
 
-  /* detail 只进 console，不进 UI —— 用户看不懂 SDK 的内部错误，但排查时非它不可。
+  /* detail 进 console，也交给 UI 附在提示后面 —— SDK 的内部错误排查时非它不可。
      早先这里把错误整个吞掉了，结果只能看到"信令连接失败"四个字，无从下手。 */
   const fail = (key, detail) => {
     if (closed) return;
@@ -270,7 +270,7 @@ export function startFace3Viewer(
     console.error('[face3Viewer] ' + key + ' ' + brief(detail));
     const cb = onError;
     close();
-    cb?.(key);
+    cb?.(key, detail);
   };
 
   const ended = () => {
@@ -390,7 +390,7 @@ export function startFace3Viewer(
     else if (['NotFoundError', 'DevicesNotFoundError'].includes(name)) reason = 'not_found';
     else if (name === 'TimeoutError') reason = 'timeout';
     else if (!navigator.mediaDevices?.getUserMedia || name === 'NotSupportedError') reason = 'unsupported';
-    onLocalMediaError?.({ kind, reason });
+    onLocalMediaError?.({ kind, reason, error });
   };
   const observationUnsupported = () => {
     if (!closed && !controlReady) say('observation_unsupported');

@@ -48,7 +48,8 @@
     },
     "payment": {
       "addMethod": "新增付款方式",
-      "default": "預設"
+      "default": "預設",
+      "setDefaultFailed": "卡片已新增，但未能設為預設付款方式"
     },
     "developer": {
       "qrReadFailed": "讀取失敗，請確認 QR 碼是否正確。",
@@ -74,8 +75,7 @@
       "operateDevice": "操作裝置"
     },
     "webhook": {
-      "saveFailed": "儲存失敗：{{message}}",
-      "unknownError": "發生錯誤",
+      "saveFailed": "儲存失敗",
       "saved": "已儲存",
       "notifyUrl": "通知 URL",
       "hintStateChange": "裝置狀態（上鎖、解鎖、上線、電量等）變化時，會以 POST 方式通知指定的 URL。",

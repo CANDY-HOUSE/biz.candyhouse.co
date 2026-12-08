@@ -4,7 +4,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
 import { deviceService, isAppHome } from '@/services/deviceService';
-import { useFailureToast } from '@/hooks/useFailureToast';
+import { useOperationFailed } from '@/hooks/useFailureToast';
 import { useAppLockSettings } from '@/hooks/useAppLockSettings';
 import LockSettingWheel from './LockSettingWheel';
 import LockCalibrationGraphic from './LockCalibrationGraphic';
@@ -15,7 +15,7 @@ import locked from '@/assets/lock-settings/locked.svg';
 import unlocked from '@/assets/lock-settings/unlocked.svg';
 import { ios, hairline } from '@/theme/appHomeStyle';
 import { groupCardSx, groupLabelSx, settingsHeaderSx } from './SettingsGroup';
-import { failureReason } from '@/services/operationFailure';
+import { cloudCallback } from '@/services/cloudCallback';
 
 const rowSx = {
   width: '100%',
@@ -54,7 +54,7 @@ export function LockAngle({ deviceUUID, onBack, embedded = false }) {
   const [frequencyOpen, setFrequencyOpen] = useState(false);
   const [pendingModel, setPendingModel] = useState(null);
   const [syncFailed, setSyncFailed] = useState(false);
-  useFailureToast(syncFailed, 'components/AppLockAngle.syncModel');
+  const operationFailed = useOperationFailed();
   const [syncing, setSyncing] = useState(false);
   const hold = useRef(null);
   const longPressed = useRef(false);
@@ -78,16 +78,13 @@ export function LockAngle({ deviceUUID, onBack, embedded = false }) {
       const device = gManageDevice.companyDevices.find((d) => d.deviceUUID?.toUpperCase() === deviceUUID.toUpperCase());
       if (!device) throw new Error('Device unavailable');
       const updated = { ...device, deviceModel: model };
-      await new Promise((resolve, reject) =>
-        gManageDevice.addSesameDevicesToBiz3([updated], (res) =>
-          res.success ? resolve() : reject(new Error('Sync failed'))
-        )
-      );
+      await cloudCallback((cb) => gManageDevice.addSesameDevicesToBiz3([updated], cb));
       gManageDevice.updateDeviceState(updated);
       setPendingModel(null);
       setSyncFailed(false);
     } catch (e) {
-      setSyncFailed(failureReason(e));
+      setSyncFailed(true);
+      operationFailed('components/AppLockAngle.syncModel', e);
     } finally {
       setSyncing(false);
     }

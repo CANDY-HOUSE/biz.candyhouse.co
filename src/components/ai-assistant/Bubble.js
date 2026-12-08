@@ -140,6 +140,12 @@ function MediaView({ message, labels, onExpired, onFailed }) {
  * 对话记录里居中的一行小字：日期分隔、「更早的消息」分隔
  * @param {{ children: React.ReactNode }} props
  */
+/* 失败的一句：句子在前，错误码与底层给的原因（detail）原样附在括号里 */
+export const withReason = (sentence, error) => {
+  const reason = [error?.code, error?.detail].filter(Boolean).join(' ') || error?.message;
+  return reason ? `${sentence} (${reason})` : sentence;
+};
+
 export function CenterNote({ children }) {
   return (
     <Typography
@@ -200,7 +206,7 @@ export default function Bubble({ message, labels, channel, onMediaExpired }) {
   if (message.role === 'error') {
     return (
       <Typography sx={{ alignSelf: 'center', maxWidth: '90%', fontSize: 13, color: 'error.main', textAlign: 'center' }}>
-        {labels.errors?.[message.code] ?? labels.errors?.INTERNAL_ERROR}
+        {withReason(labels.errors?.[message.code] ?? labels.errors?.INTERNAL_ERROR, message)}
       </Typography>
     );
   }

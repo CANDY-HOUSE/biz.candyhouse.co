@@ -3,14 +3,14 @@ import { useTranslation } from 'react-i18next';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { gConfig } from '@constants/gConfig';
 import { ACTION_TYPES } from '@constants/messageConstants';
-import { useWebSocket, sendMessage } from '@hooks/useWebSocket.ts';
+import { useWebSocket } from '@hooks/useWebSocket.ts';
 import { useCallbacks } from '../hooks/useCallbacks.js';
 import WebSocketManager from '@/websocket/WebSocketManager.ts';
 import { isAppHome } from '@/services/deviceService';
 import { setEnvId } from '@/utils/envIdentity.js';
 
 const PubedEmployees = 'pubEmployees';
-export const useManageEmployee = (gAuth, gStripe, setSnackbarValue) => {
+export const useManageEmployee = (gAuth, gStripe) => {
   const { t } = useTranslation();
   const init = { count: 0, Items: [] };
   const [employees, setEmployees] = useState(init);
@@ -26,7 +26,8 @@ export const useManageEmployee = (gAuth, gStripe, setSnackbarValue) => {
   const [employeeGroups, setEmployeeGroups] = useState(null);
   const [tags, setTags] = useState([]);
   const [tagsLoaded, setTagsLoaded] = useState(false);
-  const { registerCallback, invokeCallbacks } = useCallbacks();
+  const { request, refuse, settleReply } = useCallbacks();
+  const csChunk = useRef(null);
   // A completed save may arrive after sign-out, an account switch, or unmount.
   const orderScope = useRef({ key: null, revision: 0 });
   const orderScopeKey = JSON.stringify([
@@ -49,57 +50,67 @@ export const useManageEmployee = (gAuth, gStripe, setSnackbarValue) => {
   const getEmployees = useCallback(() => {
     let companyID = gStripe.customerInfo.companyID;
     if (!companyID) return;
-    sendMessage({
-      action: ACTION_TYPES.BIZ3_MANAGE_EMPLOYEE,
-      companyID,
-      op: 'get',
-    });
-  }, [gStripe.customerInfo.companyID]);
+    request(
+      {
+        action: ACTION_TYPES.BIZ3_MANAGE_EMPLOYEE,
+        companyID,
+        op: 'get',
+      },
+      () => setEmployeesLoaded(true)
+    );
+  }, [gStripe.customerInfo.companyID, request]);
 
   const getEmployeeGroups = useCallback(() => {
     let companyID = gStripe.customerInfo.companyID;
     if (!companyID) return;
-    sendMessage({
-      action: ACTION_TYPES.BIZ3_MANAGE_EMPLOYEE_GROUP,
-      cid: companyID,
-      op: 'getGroups',
-    });
-  }, [gStripe.customerInfo.companyID]);
+    request(
+      {
+        action: ACTION_TYPES.BIZ3_MANAGE_EMPLOYEE_GROUP,
+        cid: companyID,
+        op: 'getGroups',
+      },
+      (res) => setEmployeeGroups((prevState) => (res.success ? res.data : (prevState ?? [])))
+    );
+  }, [gStripe.customerInfo.companyID, request]);
 
   const getTags = useCallback(() => {
     let companyID = gStripe.customerInfo.companyID;
     if (!companyID) return;
-    sendMessage({
-      action: ACTION_TYPES.BIZ3_MANAGE_ROLE,
-      companyID,
-      op: 'get',
-    });
-  }, [gStripe.customerInfo.companyID]);
-
-  const handleEmployeeGroup = useCallback(
-    (message) => {
-      switch (message.op) {
-        case 'getGroups':
-          setEmployeeGroups(message.data);
-          break;
-        case 'add':
-          setEmployeeGroups((prevState) => [...prevState, { ...message.data }]);
-          break;
-        case 'deleteGroups':
-          getEmployeeGroups();
-          break;
-        default:
-          break;
+    request(
+      {
+        action: ACTION_TYPES.BIZ3_MANAGE_ROLE,
+        companyID,
+        op: 'get',
+      },
+      (res) => {
+        if (res.success) setTags(res.data);
+        setTagsLoaded(true);
       }
-    },
-    [getEmployeeGroups]
-  );
+    );
+  }, [gStripe.customerInfo.companyID, request]);
+
+  const handleEmployeeGroup = useCallback((message) => {
+    switch (message.op) {
+      case 'add':
+        setEmployeeGroups((prevState) => [...prevState, { ...message.data }]);
+        break;
+      default:
+        break;
+    }
+  }, []);
 
   const employeeError = useCallback(
-    (message, fallback) => {
-      if (message === 'ユーザーは存在しません') return t('contacts.userNotFound');
-      if (message === '必ず【メールアドレス】と【ユーザー名】を含めてください。') return t('contacts.invalidProfile');
-      return gStripe.customerInfo.isSesameApp ? t(fallback) : message;
+    (reply) => {
+      if (reply.success !== false || reply.local || reply.action !== ACTION_TYPES.BIZ3_MANAGE_EMPLOYEE)
+        return undefined;
+      if (reply.message === 'Limit Exceeded') return t('contacts.limitExceeded');
+      if (reply.message === 'ユーザーは存在しません') return t('contacts.userNotFound');
+      if (reply.message === '必ず【メールアドレス】と【ユーザー名】を含めてください。')
+        return t('contacts.invalidProfile');
+      if (!gStripe.customerInfo.isSesameApp) return undefined;
+      if (reply.op === 'add') return t('contacts.addFailed');
+      if (reply.op === 'delete') return t('contacts.deleteFailed');
+      return undefined;
     },
     [gStripe.customerInfo.isSesameApp, t]
   );
@@ -107,13 +118,13 @@ export const useManageEmployee = (gAuth, gStripe, setSnackbarValue) => {
   const handleEmployee = useCallback(
     (message) => {
       switch (message.op) {
-        case 'get':
-          setEmployeesLoaded(true);
-          break;
         case 'reportEnv':
-          if (message.success && message.data?.environmentId) {
+          if (message.data?.environmentId) {
             setEnvId(message.data.environmentId);
           }
+          break;
+        case 'pubQueryByCS':
+          csChunk.current?.(message);
           break;
         case PubedEmployees:
           const {
@@ -138,64 +149,24 @@ export const useManageEmployee = (gAuth, gStripe, setSnackbarValue) => {
           });
           break;
         case 'add':
-          if (!message.success) {
-            if (message.message === 'Limit Exceeded') {
-              setSnackbarValue({
-                open: true,
-                msg: t('contacts.limitExceeded'),
-              });
-            } else {
-              setSnackbarValue({
-                logScope: 'api/useManageEmployee.handleEmployee',
-                severity: 'error',
-                open: true,
-                msg: employeeError(message.message, 'contacts.addFailed'),
-              });
-            }
-            return;
-          }
           getEmployees();
           break;
         case 'update':
           getEmployees();
           break;
         case 'delete':
-          if (!message.success) {
-            setSnackbarValue({
-              logScope: 'api/useManageEmployee.handleEmployee',
-              severity: 'error',
-              open: true,
-              msg: employeeError(message.message, 'contacts.deleteFailed'),
-            });
-            return;
-          }
           getEmployees();
           break;
         default:
           break;
       }
     },
-    [setSnackbarValue, getEmployees, employeeError, t]
+    [getEmployees]
   );
 
   const handleRoleResponse = useCallback(
     (message) => {
-      if (message.action !== ACTION_TYPES.BIZ3_MANAGE_ROLE) return;
-      invokeCallbacks(message);
-      if (!message.success) {
-        setSnackbarValue({
-          logScope: 'api/useManageEmployee.handleRoleResponse',
-          severity: 'error',
-          open: true,
-          msg: message.message,
-        });
-        return;
-      }
       switch (message.op) {
-        case 'get':
-          setTags(message.data);
-          setTagsLoaded(true);
-          break;
         case 'delete':
           getTags();
           break;
@@ -206,12 +177,15 @@ export const useManageEmployee = (gAuth, gStripe, setSnackbarValue) => {
           break;
       }
     },
-    [invokeCallbacks, setSnackbarValue, getTags]
+    [getTags]
   );
 
   const handleEmployeesResponse = useCallback(
     (message) => {
-      invokeCallbacks(message);
+      // reportEnv is background telemetry sent by useStripeInfo, not an operation of the user's: its failure is not toasted.
+      if (message.op !== 'reportEnv')
+        settleReply(message, `api/useManageEmployee.${message.op}`, employeeError(message));
+      if (!message.success) return;
       switch (message.action) {
         case ACTION_TYPES.BIZ3_MANAGE_EMPLOYEE:
           handleEmployee(message);
@@ -226,7 +200,7 @@ export const useManageEmployee = (gAuth, gStripe, setSnackbarValue) => {
           break;
       }
     },
-    [invokeCallbacks, handleEmployee, handleEmployeeGroup, handleRoleResponse]
+    [settleReply, employeeError, handleEmployee, handleEmployeeGroup, handleRoleResponse]
   );
 
   const findEmployeeById = useCallback(
@@ -240,7 +214,6 @@ export const useManageEmployee = (gAuth, gStripe, setSnackbarValue) => {
   const postEmployeeInfo = useCallback(
     (data, cb) => {
       let companyID = gStripe.customerInfo.companyID;
-      if (!companyID) return;
       const msgData = {
         action: ACTION_TYPES.BIZ3_MANAGE_EMPLOYEE,
         obj: {
@@ -249,10 +222,10 @@ export const useManageEmployee = (gAuth, gStripe, setSnackbarValue) => {
         },
         op: 'update',
       };
-      sendMessage(msgData);
-      registerCallback(msgData.action, msgData.op, cb);
+      if (!companyID) return refuse(msgData, cb, 'no_company');
+      request(msgData, cb);
     },
-    [gStripe.customerInfo.companyID, registerCallback]
+    [gStripe.customerInfo.companyID, request, refuse]
   );
 
   // Keep only the current session's display profile across route unmounts.
@@ -274,7 +247,7 @@ export const useManageEmployee = (gAuth, gStripe, setSnackbarValue) => {
         op: 'currentInfo',
         ...(excludeLogins ? { excludeLogins: true } : {}),
       };
-      registerCallback(msgData.action, msgData.op, (response) => {
+      request(msgData, (response) => {
         if (revision !== orderScope.current.revision || session !== appSessionRevision()) return;
         if (response.success && response.data && version === profileVersion.current) {
           const { name, email } = response.data;
@@ -282,9 +255,8 @@ export const useManageEmployee = (gAuth, gStripe, setSnackbarValue) => {
         }
         cb?.(response);
       });
-      sendMessage(msgData);
     },
-    [registerCallback]
+    [request]
   );
 
   const updateCurrentUserName = useCallback(
@@ -314,8 +286,7 @@ export const useManageEmployee = (gAuth, gStripe, setSnackbarValue) => {
         items,
         op: 'delete',
       };
-      sendMessage(msgData);
-      registerCallback(msgData.action, msgData.op, (res) => {
+      request(msgData, (res) => {
         if (res?.success) {
           const ids = new Set(items.map((item) => item.subUUID).filter(Boolean));
           const until = Date.now() + 10000;
@@ -332,13 +303,12 @@ export const useManageEmployee = (gAuth, gStripe, setSnackbarValue) => {
         cb && cb(res);
       });
     },
-    [registerCallback]
+    [request]
   );
 
   const addEmployeeGroup = useCallback(
     (item, cb) => {
       let companyID = gStripe.customerInfo.companyID;
-      if (!companyID) return;
       const messageData = {
         action: ACTION_TYPES.BIZ3_MANAGE_EMPLOYEE_GROUP,
         obj: {
@@ -347,16 +317,15 @@ export const useManageEmployee = (gAuth, gStripe, setSnackbarValue) => {
         },
         op: 'add',
       };
-      sendMessage(messageData);
-      registerCallback(ACTION_TYPES.BIZ3_MANAGE_EMPLOYEE_GROUP, messageData.op, cb);
+      if (!companyID) return refuse(messageData, cb, 'no_company');
+      request(messageData, cb);
     },
-    [gStripe.customerInfo.companyID, registerCallback]
+    [gStripe.customerInfo.companyID, request, refuse]
   );
 
   const postEmployeeGroupInfo = useCallback(
     (item, cb) => {
       let companyID = gStripe.customerInfo.companyID;
-      if (!companyID) return;
       const messageData = {
         action: ACTION_TYPES.BIZ3_MANAGE_EMPLOYEE_GROUP,
         obj: {
@@ -365,25 +334,28 @@ export const useManageEmployee = (gAuth, gStripe, setSnackbarValue) => {
         },
         op: 'update',
       };
-      sendMessage(messageData);
-      registerCallback(messageData.action, messageData.op, cb);
+      if (!companyID) return refuse(messageData, cb, 'no_company');
+      request(messageData, cb);
     },
-    [gStripe.customerInfo.companyID, registerCallback]
+    [gStripe.customerInfo.companyID, request, refuse]
   );
 
   const removeEmployeeGroups = useCallback(
     (gids) => {
       let companyID = gStripe.customerInfo.companyID;
-      if (!companyID) return;
       const messageData = {
         action: ACTION_TYPES.BIZ3_MANAGE_EMPLOYEE_GROUP,
         objs: gids,
         cid: companyID,
         op: 'deleteGroups',
       };
-      sendMessage(messageData);
+      const done = (res) => {
+        if (res.success) getEmployeeGroups();
+      };
+      if (!companyID) return refuse(messageData, done, 'no_company');
+      request(messageData, done);
     },
-    [gStripe.customerInfo.companyID]
+    [gStripe.customerInfo.companyID, request, refuse, getEmployeeGroups]
   );
 
   const addEmployee = useCallback(
@@ -393,10 +365,9 @@ export const useManageEmployee = (gAuth, gStripe, setSnackbarValue) => {
         items,
         op: 'add',
       };
-      sendMessage(messageData);
-      registerCallback(messageData.action, messageData.op, cb);
+      request(messageData, cb);
     },
-    [registerCallback]
+    [request]
   );
 
   const reorderEmployees = useCallback(
@@ -408,8 +379,7 @@ export const useManageEmployee = (gAuth, gStripe, setSnackbarValue) => {
         items,
         op: 'order',
       };
-      sendMessage(messageData);
-      registerCallback(messageData.action, messageData.op, (response) => {
+      request(messageData, (response) => {
         if (revision !== orderScope.current.revision || sessionRevision !== appSessionRevision()) return;
         if (response.success) {
           const positions = new Map(items.map((item, index) => [item.friendUUID, index]));
@@ -427,60 +397,56 @@ export const useManageEmployee = (gAuth, gStripe, setSnackbarValue) => {
         cb?.(response);
       });
     },
-    [registerCallback]
+    [request]
   );
 
   const postTag = useCallback(
     (data, cb) => {
       let companyID = gStripe.customerInfo.companyID;
-      if (!companyID) return;
       const messageData = {
         action: ACTION_TYPES.BIZ3_MANAGE_ROLE,
         companyID,
         ...data,
         op: 'post',
       };
-      sendMessage(messageData);
-      registerCallback(messageData.action, messageData.op, cb);
+      if (!companyID) return refuse(messageData, cb, 'no_company');
+      request(messageData, cb);
     },
-    [gStripe.customerInfo.companyID, registerCallback]
+    [gStripe.customerInfo.companyID, request, refuse]
   );
 
   const removeTag = useCallback(
     (data, cb) => {
       let companyID = gStripe.customerInfo.companyID;
-      if (!companyID) return;
       const messageData = {
         action: ACTION_TYPES.BIZ3_MANAGE_ROLE,
         companyID,
         ...data,
         op: 'delete',
       };
-      sendMessage(messageData);
-      registerCallback(messageData.action, messageData.op, cb);
+      if (!companyID) return refuse(messageData, cb, 'no_company');
+      request(messageData, cb);
     },
-    [gStripe.customerInfo.companyID, registerCallback]
+    [gStripe.customerInfo.companyID, request, refuse]
   );
 
   const getDeviceGroup = useCallback(
     (gid, cb) => {
       let companyID = gStripe.customerInfo.companyID;
-      if (!companyID) return;
       const messageData = {
         action: ACTION_TYPES.BIZ3_MANAGE_EMPLOYEE_GROUP,
         gid,
         op: 'getBindDeviceGroup',
       };
-      sendMessage(messageData);
-      registerCallback(messageData.action, messageData.op, cb);
+      if (!companyID) return refuse(messageData, cb, 'no_company');
+      request(messageData, cb);
     },
-    [gStripe.customerInfo.companyID, registerCallback]
+    [gStripe.customerInfo.companyID, request, refuse]
   );
 
   const addEmployeeInGroup = useCallback(
     (gid, uuids, items, cb) => {
       let companyID = gStripe.customerInfo.companyID;
-      if (!companyID) return;
       const messageData = {
         action: ACTION_TYPES.BIZ3_MANAGE_EMPLOYEE_GROUP,
         cid: companyID,
@@ -489,16 +455,15 @@ export const useManageEmployee = (gAuth, gStripe, setSnackbarValue) => {
         items,
         op: 'addBindUser',
       };
-      sendMessage(messageData);
-      registerCallback(messageData.action, messageData.op, cb);
+      if (!companyID) return refuse(messageData, cb, 'no_company');
+      request(messageData, cb);
     },
-    [gStripe.customerInfo.companyID, registerCallback]
+    [gStripe.customerInfo.companyID, request, refuse]
   );
 
   const removeEmployeeInGroup = useCallback(
     (gid, uuids, items, cb) => {
       let companyID = gStripe.customerInfo.companyID;
-      if (!companyID) return;
       const params = items.map((item) => ({
         subUUID: item.subUUID,
       }));
@@ -510,26 +475,25 @@ export const useManageEmployee = (gAuth, gStripe, setSnackbarValue) => {
         items: params,
         op: 'removeBindUser',
       };
-      sendMessage(messageData);
-      registerCallback(messageData.action, messageData.op, cb);
+      if (!companyID) return refuse(messageData, cb, 'no_company');
+      request(messageData, cb);
     },
-    [gStripe.customerInfo.companyID, registerCallback]
+    [gStripe.customerInfo.companyID, request, refuse]
   );
 
   const removeDeviceGroup = useCallback(
     (data, cb) => {
       let companyID = gStripe.customerInfo.companyID;
-      if (!companyID) return;
       const messageData = {
         action: ACTION_TYPES.BIZ3_MANAGE_EMPLOYEE_GROUP,
         cid: companyID,
         ...data,
         op: 'removeBindDeviceGroup',
       };
-      sendMessage(messageData);
-      registerCallback(messageData.action, messageData.op, cb);
+      if (!companyID) return refuse(messageData, cb, 'no_company');
+      request(messageData, cb);
     },
-    [gStripe.customerInfo.companyID, registerCallback]
+    [gStripe.customerInfo.companyID, request, refuse]
   );
 
   const queryByCS = useCallback(
@@ -541,25 +505,19 @@ export const useManageEmployee = (gAuth, gStripe, setSnackbarValue) => {
         op: 'queryByCS',
       };
       let rowDatas = [];
-      const handleChunk = (res) => {
-        if (res?.success === false) {
-          cb?.(res);
-          return;
-        }
+      csChunk.current = (res) => {
         const { data = {}, totalPage } = res.data ?? {};
         const { totalCount = 0 } = res.data ?? {};
         const { list = [], page = 1 } = data;
         rowDatas = [...rowDatas, ...list];
         const isDone = page === totalPage;
         cb?.({ ...res, data: rowDatas, page, totalPage, totalCount, done: isDone });
-        if (!isDone) {
-          registerCallback(messageData.action, 'pubQueryByCS', handleChunk);
-        }
       };
-      sendMessage(messageData);
-      registerCallback(messageData.action, 'pubQueryByCS', handleChunk);
+      request(messageData, (res) => {
+        if (!res.success) cb?.(res);
+      });
     },
-    [sendMessage, registerCallback]
+    [request]
   );
 
   const confirmQueryByCS = useCallback(
@@ -570,10 +528,9 @@ export const useManageEmployee = (gAuth, gStripe, setSnackbarValue) => {
         email,
         op: 'confirmQueryByCS',
       };
-      sendMessage(messageData);
-      registerCallback(messageData.action, messageData.op, cb);
+      request(messageData, cb);
     },
-    [sendMessage, registerCallback]
+    [request]
   );
 
   const getRepairAuthKey = useCallback(
@@ -582,10 +539,9 @@ export const useManageEmployee = (gAuth, gStripe, setSnackbarValue) => {
         action: ACTION_TYPES.BIZ3_MANAGE_EMPLOYEE,
         op: 'getRepairAuthKey',
       };
-      sendMessage(messageData);
-      registerCallback(messageData.action, messageData.op, cb);
+      request(messageData, cb);
     },
-    [sendMessage, registerCallback]
+    [request]
   );
 
   useEffect(() => {

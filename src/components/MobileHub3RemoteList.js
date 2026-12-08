@@ -11,6 +11,7 @@ import { useRemoteCtrl } from '../api/useRemoteCtrl.js';
 import { buildMatterPowerCommands } from '@/pages/personal/devices/wifi-module/ir/utils/irMatterCommands.js';
 import { AirStatusInline } from '@/pages/personal/devices/wifi-module/ir/components/AirRemoteStatus.js';
 import { PATHS } from '@/routes/manifest';
+import { useOperationFailed } from '@/hooks/useFailureToast';
 
 export default function MobileHub3RemoteList({ deviceUUID, editable = true, device: listDevice }) {
   const { gManageDevice } = useContext(GlobalStateContext);
@@ -33,6 +34,7 @@ export default function MobileHub3RemoteList({ deviceUUID, editable = true, devi
     setSnackbarValue
   );
   const [isDuplicating, setIsDuplicating] = useState(false);
+  const operationFailed = useOperationFailed();
   const singleLineTextSx = {
     overflow: 'hidden',
     textOverflow: 'ellipsis',
@@ -86,13 +88,11 @@ export default function MobileHub3RemoteList({ deviceUUID, editable = true, devi
         updateLocalRemoteList(device.deviceUUID, remote, true);
       } else {
         console.error('delete failed:', response.message);
-        setSnackbarValue({
-          logScope: 'components/MobileHub3RemoteList.deleteRemote',
-          logReason: 'pages.ir.remoteList.deleteFailed',
-          open: true,
-          msg: t('pages.ir.remoteList.deleteFailed'),
-          severity: 'error',
-        });
+        operationFailed(
+          'components/MobileHub3RemoteList.deleteRemote',
+          response,
+          t('pages.ir.remoteList.deleteFailed')
+        );
       }
     });
     setDrawerOpen(false);
@@ -108,11 +108,11 @@ export default function MobileHub3RemoteList({ deviceUUID, editable = true, devi
       setIsDuplicating(false);
       if (!response.success || !response.data?.uuid) {
         console.error('duplicateIRRemote failed:', response.message);
-        setSnackbarValue({
-          open: true,
-          msg: t('pages.ir.remote.duplicateFail'),
-          severity: 'error',
-        });
+        operationFailed(
+          'components/MobileHub3RemoteList.duplicateRemote',
+          response,
+          t('pages.ir.remote.duplicateFail')
+        );
         return;
       }
       const { skippedKeys } = response.data;

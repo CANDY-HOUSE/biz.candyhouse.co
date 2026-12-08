@@ -1,5 +1,5 @@
 // src/components/AirConditionerRemote.js
-import React, { useContext, useState, useMemo, useEffect, useCallback } from 'react';
+import React, { useContext, useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { Card, CardContent, Box, Typography } from '@mui/material';
 import { createSearchParams } from 'react-router-dom';
 import { useSettingsNavigate, useSettingsSearchParams } from '@/components/settingsSubPage';
@@ -29,6 +29,7 @@ import RemoteFooter from '../components/RemoteFooter.js';
 import KeyHints from '../components/KeyHints.js';
 import { KEY_KIND, mergeRemoteKeys, mapKeyIds } from '../utils/remoteKeys.js';
 import { PATHS } from '@/routes/manifest';
+import { useOperationFailed } from '@/hooks/useFailureToast';
 
 // 可以改名的空调控件：开机、关机。其余是组合控件（标题随状态变化，如温度、模式、风速），只能删除、不能改名
 const AIR_RENAMABLE_IDS = ['power_on', 'power_off'];
@@ -83,6 +84,12 @@ const RemoteAir = () => {
   const { t } = useTranslation();
   const { showBack, goBack, frameSx, scrollSx } = useRemotePageFrame();
 
+  const operationFailed = useOperationFailed();
+  const showError = useCallback(
+    (key, error) => operationFailed('pages/personal/devices/wifi-module/ir/remote-air/index.showError', error, t(key)),
+    [operationFailed, t]
+  );
+
   useEffect(() => {
     const initializeRemote = () => {
       const storedMatchResult = sessionStorage.getItem('autoMatchResult');
@@ -116,6 +123,7 @@ const RemoteAir = () => {
           console.log('use default remote param', JSON.parse(defaultRemote));
         } catch (error) {
           console.error('parse default remote param error:', error);
+          showError('pages.ir.remote.invalidRemoteParam', error);
         }
       } else {
         console.warn('no remote param found in url');
@@ -146,6 +154,7 @@ const RemoteAir = () => {
   }, [remote?.code]);
 
   // 构建命令的函数
+  const buildFailure = useRef(null);
   const buildCommand = useCallback(
     (keyType, remoteDevice, newState) => {
       try {
@@ -165,6 +174,7 @@ const RemoteAir = () => {
         return commandProcessor.toHexString(command);
       } catch (error) {
         console.error('buildCommand error:', error);
+        buildFailure.current = error;
         return '';
       }
     },
@@ -279,11 +289,6 @@ const RemoteAir = () => {
     [currentState]
   );
 
-  const showError = useCallback(
-    (key) => setSnackbarValue({ open: true, msg: t(key), severity: 'error', logReason: key }),
-    [setSnackbarValue, t]
-  );
-
   // 按键 = 空调控件（全量存储后以后台为准，之前是全部 9 个；开关机可改名）+ 学习按键；未保存的遥控器只能改空调控件，先存草稿
   const savedUuid = hasRemoteSave ? remote.uuid : '';
   const remoteKeys = useRemoteKeys({
@@ -326,7 +331,7 @@ const RemoteAir = () => {
       remote,
       savedUuid: hasRemoteSave ? remote.uuid : '',
       defaultIds: defaultKeyIds,
-      persist: (uuid, keyOrder) => setRemoteKeyOrder(hub3DeviceId, uuid, keyOrder),
+      persist: (uuid, keyOrder, cb) => setRemoteKeyOrder(hub3DeviceId, uuid, keyOrder, cb),
       onPersisted: (keyOrder) => updateLocalRemoteList(hub3DeviceId, { ...remote, keyOrder }),
     }
   );
@@ -392,14 +397,15 @@ const RemoteAir = () => {
     getName: (item) => item.customName || item.title || '',
     isNameTaken: (item, name) =>
       orderedItems.some((other) => other.id !== item.id && (other.customName || other.title) === name),
-    onRename: (item, name) =>
-      remoteKeys.renameKey(item, name, (success) => {
-        if (!success) showError('pages.ir.remote.updateIRCodeFail');
+    onRename: (item, name, done) =>
+      remoteKeys.renameKey(item, name, (success, response) => {
+        done(success);
+        if (!success) showError('pages.ir.remote.updateIRCodeFail', response);
       }),
     onDelete: (item) =>
-      remoteKeys.deleteKey(item, (success, keyId) => {
+      remoteKeys.deleteKey(item, (success, keyId, response) => {
         if (success) removeKey(keyId);
-        else showError('pages.ir.remote.deleteIRCodeFail');
+        else showError('pages.ir.remote.deleteIRCodeFail', response);
       }),
   });
 
@@ -416,7 +422,7 @@ const RemoteAir = () => {
     // 学习按键：发学到的码（learnEmit），不改空调的状态
     if (item.kind === KEY_KIND.LEARNED) {
       sendIR(hub3DeviceId, remote.uuid, item.id, 'learnEmit', remote.type, (response) => {
-        if (!response.success) console.error('learned IR code send failed:', response.message);
+        if (!response.success) showError('pages.ir.remote.sendFail', response);
       });
       setTimeout(() => setClickedItem(null), 1000);
       return;
@@ -465,13 +471,7 @@ const RemoteAir = () => {
       setCommand(cmd);
       if (!cmd) {
         console.error('handleItemClick buildCommand is empty!');
-        setSnackbarValue({
-          logScope: 'pages/personal/devices/wifi-module/ir/remote-air/index.handleItemClick',
-          logReason: 'pages.ir.remote.operationFailed',
-          open: true,
-          msg: t('pages.ir.remote.operationFailed'),
-          severity: 'error',
-        });
+        showError('pages.ir.remote.operationFailed', buildFailure.current);
         return;
       }
 
@@ -485,28 +485,27 @@ const RemoteAir = () => {
 
           if (remote.uuid) {
             updateRemoteState(hub3DeviceId, remote.uuid, cmd, (updateResponse) => {
-              if (updateResponse.success) {
-                console.log('update device state success:', remote.uuid, cmd);
-              } else {
+              if (!updateResponse.success) {
                 console.error('update device state failed:', updateResponse.message);
+                return;
               }
+              console.log('update device state success:', remote.uuid, cmd);
               setRemote((preRemote) => ({ ...preRemote, state: cmd }));
               updateLocalRemoteList(hub3DeviceId, { ...remote, state: cmd });
             });
           }
         } else {
           console.error('send IR failed:', response.message);
+          showError('pages.ir.remote.sendFail', response);
+          // 406 = 这台遥控器的码库没有这个状态的码：画面留在选到的状态，再按一次才能越过它（退回去会一直卡在前一个状态）
+          if (response.code === 406) return;
+          setCurrentState((state) => (state === newState ? currentState : state));
+          setCommand((latest) => (latest === cmd ? command : latest));
         }
       });
     } catch (error) {
       console.error('handleItemClick error:', error);
-      setSnackbarValue({
-        logScope: 'pages/personal/devices/wifi-module/ir/remote-air/index.handleItemClick',
-        logReason: 'pages.ir.remote.handleFailed',
-        open: true,
-        msg: t('pages.ir.remote.handleFailed'),
-        severity: 'error',
-      });
+      showError('pages.ir.remote.handleFailed', error);
     } finally {
       setTimeout(() => {
         setClickedItem(null);
@@ -579,24 +578,13 @@ const RemoteAir = () => {
         } else {
           onComplete(false);
           console.error('modify IR remote failed:', response.message);
-          setSnackbarValue({
-            logScope: 'pages/personal/devices/wifi-module/ir/remote-air/index.handleModify',
-            logReason: 'pages.ir.remote.updateIRRemoteFail',
-            open: true,
-            msg: t('pages.ir.remote.updateIRRemoteFail'),
-            severity: 'error',
-          });
+          showError('pages.ir.remote.updateIRRemoteFail', response);
         }
       });
     } catch (error) {
       console.error('handleModify error:', error);
-      setSnackbarValue({
-        logScope: 'pages/personal/devices/wifi-module/ir/remote-air/index.handleModify',
-        logReason: 'pages.ir.remote.handleFailed',
-        open: true,
-        msg: t('pages.ir.remote.handleFailed'),
-        severity: 'error',
-      });
+      onComplete(false);
+      showError('pages.ir.remote.handleFailed', error);
     }
   };
 
@@ -643,33 +631,22 @@ const RemoteAir = () => {
           remote.uuid = remoteToSave.uuid;
           // 拖过的顺序随按键全量写入一起交给后台，后台换成 keyUUID 后写入
           const keyOrder = takeOrderForSave();
-          remoteKeys.persistAfterSave(remoteToSave.uuid, keyOrder, (success) => {
-            if (!success) showError('pages.ir.remote.updateIRCodeFail');
+          remoteKeys.persistAfterSave(remoteToSave.uuid, keyOrder, (success, _data, storeResponse) => {
+            if (!success) showError('pages.ir.remote.updateIRCodeFail', storeResponse);
           });
           setHasRemoteSave(true);
           updateLocalRemoteList(hub3DeviceId, keyOrder ? { ...remoteToSave, keyOrder } : remoteToSave);
           addIRRemoteToMatter(remoteToSave);
         } else {
           console.error('add IR remote failed:', response.message);
-          setSnackbarValue({
-            logScope: 'pages/personal/devices/wifi-module/ir/remote-air/index.handleSave',
-            open: true,
-            msg: t(response.message || 'pages.ir.remote.addIRRemoteFail'),
-            severity: 'error',
-          });
+          showError('pages.ir.remote.addIRRemoteFail', response);
           setIsSaving(false);
         }
       });
     } catch (error) {
       setIsSaving(false);
       console.error('handleSave error:', error);
-      setSnackbarValue({
-        logScope: 'pages/personal/devices/wifi-module/ir/remote-air/index.handleSave',
-        logReason: 'pages.ir.remote.handleFailed',
-        open: true,
-        msg: t('pages.ir.remote.handleFailed'),
-        severity: 'error',
-      });
+      showError('pages.ir.remote.handleFailed', error);
     }
   };
 

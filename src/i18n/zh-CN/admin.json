@@ -48,7 +48,8 @@
     },
     "payment": {
       "addMethod": "添加付款方式",
-      "default": "默认"
+      "default": "默认",
+      "setDefaultFailed": "卡片已添加，但未能设为默认付款方式"
     },
     "developer": {
       "qrReadFailed": "读取失败，请确认二维码是否正确。",
@@ -74,8 +75,7 @@
       "operateDevice": "操作设备"
     },
     "webhook": {
-      "saveFailed": "保存失败：{{message}}",
-      "unknownError": "发生错误",
+      "saveFailed": "保存失败",
       "saved": "已保存",
       "notifyUrl": "通知 URL",
       "hintStateChange": "设备状态（上锁、解锁、在线、电量等）发生变化时，会以 POST 方式通知指定的 URL。",

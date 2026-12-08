@@ -5,8 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import getStripe from '@/utils/stripe';
 import { Sheet, SheetNote, sheetCardSx } from '@/components/Sheet';
-import { stripeAppearance, stripeLocales } from '@/components/biz/payment/CmPay';
-import { notifyOperationFailure, withFailureReason } from '@/services/operationFailure';
+import { stripeAppearance, stripeFailure, stripeLocales } from '@/components/biz/payment/CmPay';
+import { useOperationFailed } from '@/hooks/useFailureToast';
 import { ios } from '@/theme/appHomeStyle';
 import { formatYen } from './price';
 
@@ -16,14 +16,14 @@ const LOG_SCOPE = 'components/market/PurchaseDialog';
 const PAY_FORM_OPTIONS = { defaultValues: { billingDetails: { address: { country: 'JP' } } } };
 
 /* Stripe 的付款表单。弹窗右上角的按钮在表单外面，付款动作经 ref 交出去 */
-const PayForm = forwardRef(function PayForm({ onReady }, ref) {
+const PayForm = forwardRef(function PayForm({ onReady, onLoadError }, ref) {
   const stripe = useStripe();
   const elements = useElements();
   useImperativeHandle(ref, () => ({ pay: () => stripe.confirmPayment({ elements, redirect: 'if_required' }) }), [
     stripe,
     elements,
   ]);
-  return <PaymentElement options={PAY_FORM_OPTIONS} onReady={onReady} />;
+  return <PaymentElement options={PAY_FORM_OPTIONS} onReady={onReady} onLoadError={onLoadError} />;
 });
 
 /**
@@ -34,6 +34,7 @@ export default function PurchaseDialog({ item, name, createOrder, confirmOrder, 
   const { t, i18n } = useTranslation();
   const theme = useTheme();
   const { setSnackbarValue } = useContext(GlobalStateContext);
+  const operationFailed = useOperationFailed();
   const [order, setOrder] = useState(null);
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -54,12 +55,7 @@ export default function PurchaseDialog({ item, name, createOrder, confirmOrder, 
         return;
       }
       if (res?.success) setSnackbarValue({ open: true, msg: t('market.purchase.processing') });
-      else
-        notifyOperationFailure(
-          setSnackbarValue,
-          LOG_SCOPE,
-          withFailureReason(t('market.purchase.failed'), res?.message)
-        );
+      else operationFailed(LOG_SCOPE, res, t('market.purchase.failed'));
       onClose();
     });
     return () => controller.abort();
@@ -68,14 +64,17 @@ export default function PurchaseDialog({ item, name, createOrder, confirmOrder, 
   const submit = async () => {
     setBusy(true);
     if (!charged) {
-      const result = await formRef.current.pay();
+      let result;
+      try {
+        result = await formRef.current.pay();
+      } catch (error) {
+        setBusy(false);
+        operationFailed(LOG_SCOPE, error, t('market.purchase.failed'));
+        return;
+      }
       if (result.error) {
         setBusy(false);
-        notifyOperationFailure(
-          setSnackbarValue,
-          LOG_SCOPE,
-          withFailureReason(t('market.purchase.failed'), result.error.message)
-        );
+        operationFailed(LOG_SCOPE, stripeFailure(result.error), t('market.purchase.failed'));
         return;
       }
       setCharged(true);
@@ -90,11 +89,7 @@ export default function PurchaseDialog({ item, name, createOrder, confirmOrder, 
       setSnackbarValue({ open: true, msg: t('market.purchase.processing') });
       return;
     }
-    notifyOperationFailure(
-      setSnackbarValue,
-      LOG_SCOPE,
-      withFailureReason(t('market.purchase.unconfirmed'), res?.message)
-    );
+    operationFailed(LOG_SCOPE, res, t('market.purchase.unconfirmed'));
   };
 
   const rows = [
@@ -138,7 +133,11 @@ export default function PurchaseDialog({ item, name, createOrder, confirmOrder, 
               locale: stripeLocales[i18n.language] || 'auto',
             }}
           >
-            <PayForm ref={formRef} onReady={() => setReady(true)} />
+            <PayForm
+              ref={formRef}
+              onReady={() => setReady(true)}
+              onLoadError={({ error }) => operationFailed(LOG_SCOPE, stripeFailure(error), t('market.purchase.failed'))}
+            />
           </Elements>
         </Box>
       )}

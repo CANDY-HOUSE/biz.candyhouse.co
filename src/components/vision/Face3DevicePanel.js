@@ -3,7 +3,7 @@ import { Sheet, SheetText } from '@/components/Sheet';
 import { Box, Button, CircularProgress, Typography, useMediaQuery } from '@mui/material';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import { useTranslation } from 'react-i18next';
-import { notifyOperationFailure, withFailureReason } from '@/services/operationFailure';
+import { failureReason, notifyOperationFailure, withFailureReason } from '@/services/operationFailure';
 import Face3Frame from './Face3Frame';
 import Face3RecordingPlayer from './Face3RecordingPlayer';
 import { Face3FrameClose, Face3RecordingTools } from './Face3Toolbar';
@@ -40,7 +40,11 @@ function useRecordingPlayback(deviceId, playFace3Recording) {
     const response = await playFace3Recording(deviceId, item.recId, request.abort.signal);
     if (generation !== request.generation) return;
     if (!response.success || !response.data?.mp4 || response.data.recId !== item.recId) {
-      setPlayback((current) => ({ ...current, playError: recordingErrorKey(response.message, true) }));
+      setPlayback((current) => ({
+        ...current,
+        playError: recordingErrorKey(response, true),
+        playReason: !response.success && failureReason(response),
+      }));
       return;
     }
     setPlayback((current) => ({ ...current, media: response.data }));
@@ -138,8 +142,7 @@ function Face3DevicePanel({ deviceUUID: rawDeviceUUID, deviceName = '', keyLevel
       if (result !== 'shared')
         notify('success', result === 'downloaded' ? 'face3.recordDownloaded' : 'face3.recordSaved');
     } catch (err) {
-      if (err?.name !== 'AbortError')
-        notifyFailure('download', err?.name || err?.message, 'face3.recordings.downloadFailed');
+      if (err?.name !== 'AbortError') notifyFailure('download', failureReason(err), 'face3.recordings.downloadFailed');
     } finally {
       setDownloading(false);
     }
@@ -153,8 +156,11 @@ function Face3DevicePanel({ deviceUUID: rawDeviceUUID, deviceName = '', keyLevel
     const response = await face3.deleteFace3Recording(deviceUUID, item.recId);
     setDeleteStep(null);
     if (!response.success) {
-      if (response.message === 'no_permission') notify('warning', 'face3.recordings.deleteNoPermission');
-      else notifyFailure('delete', response.message, 'face3.recordings.deleteFailed');
+      notifyFailure(
+        'delete',
+        failureReason(response),
+        response.message === 'no_permission' ? 'face3.recordings.deleteNoPermission' : 'face3.recordings.deleteFailed'
+      );
       return;
     }
     setRemovedRecIds((old) => new Set(old).add(item.recId));
@@ -202,7 +208,7 @@ function Face3DevicePanel({ deviceUUID: rawDeviceUUID, deviceName = '', keyLevel
           {playback.playError ? (
             <>
               <Typography variant="body2" sx={{ color: 'rgba(255,255,255,0.85)' }}>
-                {t(playback.playError)}
+                {withFailureReason(t(playback.playError), playback.playReason)}
               </Typography>
               <Button
                 variant="outlined"

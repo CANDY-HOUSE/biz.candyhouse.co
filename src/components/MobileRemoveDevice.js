@@ -85,7 +85,7 @@ const MobileRemoveDevice = ({ deviceUUID, subUUID, deviceName, showHint = true, 
                             )
                           )
                         )
-                        .catch(() => {});
+                        .catch((e) => operationFailed('components/MobileRemoveDevice.pushOff', e));
                       guestDevices()
                         .filter(
                           (item) =>

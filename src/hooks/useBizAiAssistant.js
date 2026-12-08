@@ -23,7 +23,7 @@ const browserTimeZone = () => {
   }
 };
 
-const requestError = (code) => Object.assign(new Error(code), { code });
+const requestError = (code, detail) => Object.assign(new Error(code), { code, detail });
 
 /* 对话记录的一次请求：按 requestId 等对应的回推（op 为 channels / history / error），超时或发不出去就 reject。
    参数原样发给服务端（history 的 key / all / cursor） */
@@ -48,9 +48,9 @@ const request = ({ op, ...params }) =>
     }, REQUEST_TIMEOUT_MS);
     Promise.resolve()
       .then(() => sendMessage({ action: ACTION_TYPES.BIZ3_AI_CHAT, op, requestId, ...params }, false))
-      .catch(() => {
+      .catch((error) => {
         done();
-        reject(requestError('SEND_FAILED'));
+        reject(requestError('SEND_FAILED', error?.message));
       });
   });
 

@@ -10,6 +10,7 @@ import { AI_SAY_MAX_CHARS, countChars } from './useFace3AiChat';
 import { AiBotLineIcon } from './Face3Toolbar';
 import { useFace3Settings } from './face3Pro';
 import { ios } from '@/theme/appHomeStyle';
+import { withFailureReason } from '@/services/operationFailure';
 
 /* 发送失败的原因 → 文案。没列出的（网络、超时等）一律按发送失败 */
 const SAY_ERROR_TEXT = {
@@ -162,7 +163,7 @@ function Bubble({ message, ownerInitial, onResend }) {
         /* 右边让出头像的宽度，与气泡对齐 */
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mt: 0.25, mr: '28px' }}>
           <Typography sx={{ fontSize: 12, color: 'error.main' }}>
-            {t(SAY_ERROR_TEXT[message.reason] || 'face3.aiChat.errFailed')}
+            {withFailureReason(t(SAY_ERROR_TEXT[message.reason] || 'face3.aiChat.errFailed'), message.detail)}
           </Typography>
           <Button size="small" onClick={() => onResend(message)} sx={{ minWidth: 0, px: 0.5, py: 0, fontSize: 12 }}>
             {t('face3.aiChat.resend')}
@@ -426,9 +427,14 @@ export default function Face3AiChat({
               {t('face3.aiChat.loadEarlier')}
             </Button>
           )}
+          {history?.earlierFailed && (
+            <Box sx={{ flexShrink: 0 }}>
+              {withFailureReason(t('face3.aiChat.historyFailed'), history.earlierFailed)}
+            </Box>
+          )}
           {history?.status === 'failed' && (
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexShrink: 0 }}>
-              {t('face3.aiChat.historyFailed')}
+              {withFailureReason(t('face3.aiChat.historyFailed'), history.reason)}
               <Button size="small" onClick={history.retry} sx={{ minWidth: 0, px: 0.5, py: 0, fontSize: 12 }}>
                 {t('bizui.common.retry')}
               </Button>

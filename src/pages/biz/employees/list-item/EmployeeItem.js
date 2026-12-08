@@ -154,9 +154,10 @@ const EmployeeItem = () => {
             };
           });
           gManageGroup.shareDeviceKeysToEmployees(allItems, (res) => {
-            setCustomModalOpen(false);
-            res.success && fetchEmployeeDeviceKeys();
             cb && cb();
+            if (!res.success) return;
+            setCustomModalOpen(false);
+            fetchEmployeeDeviceKeys();
           });
         }}
         onCancel={() => {
@@ -266,8 +267,8 @@ const EmployeeItem = () => {
                     },
                   ],
                   (res) => {
+                    cb && cb();
                     if (res.success) {
-                      cb && cb();
                       if (gStripe.isFromApp) {
                         // 在 App 端内调用通知
                         const scheme = `ssm://UI/webview/notify?${new URLSearchParams({

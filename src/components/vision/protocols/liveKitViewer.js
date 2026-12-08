@@ -1,5 +1,6 @@
-import { Room, RoomEvent, RpcError, Track, ConnectionState } from 'livekit-client';
+import { Room, RoomEvent, RpcError, Track, ConnectionState, DisconnectReason } from 'livekit-client';
 import { CAMERA_DEGRADATION_PREFERENCES, startFrameTicker } from './kvsViewer';
+import { failureReason } from '@/services/operationFailure';
 
 /**
  * Face3 多人观看 / 多方通话观看端（LiveKit）。
@@ -58,8 +59,8 @@ const aiFeaturesOf = (participant) => {
     .map((item) => item.trim());
   return { say: list.includes('say'), transcript: list.includes('transcript') };
 };
-/** aiSay 的失败：reason 为服务端的错误名（AI_SAY_ERRORS）或 'failed' */
-const aiSayError = (reason) => Object.assign(new Error(reason), { reason });
+/** aiSay 的失败：reason 为服务端的错误名（AI_SAY_ERRORS）或 'failed'，detail 为底层错误的原文 */
+const aiSayError = (reason, detail) => Object.assign(new Error(reason), { reason, detail });
 
 const logi = (...args) => {
   // eslint-disable-next-line no-console
@@ -138,7 +139,7 @@ export function startFace3LiveKitViewer(
     else if (['NotFoundError', 'DevicesNotFoundError'].includes(name)) reason = 'not_found';
     else if (name === 'TimeoutError') reason = 'timeout';
     else if (!navigator.mediaDevices?.getUserMedia || name === 'NotSupportedError') reason = 'unsupported';
-    onLocalMediaError?.({ kind, reason });
+    onLocalMediaError?.({ kind, reason, error });
   };
 
   const setMediaState = (kind, state) => {
@@ -299,12 +300,12 @@ export function startFace3LiveKitViewer(
 
   /* ---- 远端 ---- */
 
-  const fail = (key) => {
+  const fail = (key, detail) => {
     if (closed || ended) return;
     ended = true;
     logi('fail', key);
     close();
-    onError?.(key);
+    onError?.(key, detail);
   };
 
   const endCall = (why) => {
@@ -432,7 +433,7 @@ export function startFace3LiveKitViewer(
     } catch (err) {
       const reason = err instanceof RpcError && AI_SAY_ERRORS.has(err.message) ? err.message : 'failed';
       logi('ai say failed', reason, err?.code);
-      throw aiSayError(reason);
+      throw aiSayError(reason, failureReason(err));
     }
     try {
       return { speechId: JSON.parse(reply)?.speechId };
@@ -512,7 +513,7 @@ export function startFace3LiveKitViewer(
       if (closed) return;
       logi('disconnected', reason);
       if (connectedOnce) endCall('room disconnected');
-      else fail('errSignalingClosed');
+      else fail('errSignalingClosed', { code: DisconnectReason[reason] ?? reason });
     });
 
   if (!url || !token) {
@@ -539,7 +540,7 @@ export function startFace3LiveKitViewer(
       })
       .catch((err) => {
         logi('connect failed', err?.name, err?.message);
-        fail('errSignaling');
+        fail('errSignaling', err);
       });
   }
 

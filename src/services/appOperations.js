@@ -3,16 +3,17 @@ import { appRequestContext } from './appSession';
 
 const action = 'biz3AppOperations';
 let sequence = 0;
+const localError = (message, code) => Object.assign(new Error(message), { code, local: true });
 
 function send(message, isCurrent, queue = false) {
   const requestId = `app_${Date.now()}_${++sequence}`;
   return new Promise((resolve, reject) => {
-    let offStatus;
+    let offLost;
     let timer;
     const finish = (error, data) => {
       clearTimeout(timer);
       WebSocketManager.unsubscribe(action, receive);
-      offStatus?.();
+      offLost?.();
       error ? reject(error) : resolve(data);
     };
     const receive = (message) => {
@@ -20,16 +21,15 @@ function send(message, isCurrent, queue = false) {
       if (!isCurrent()) finish(new Error('Session changed'));
       // Pass on what the backend said (code and message) instead of a generic sentence.
       else if (!message.success)
-        finish(new Error([message.code, message.message].filter(Boolean).join(' ') || 'App operation failed'));
+        finish(Object.assign(new Error(message.message || 'App operation failed'), { code: message.code }));
       else finish(null, message.data);
     };
     WebSocketManager.subscribe(action, receive);
-    if (!queue)
-      offStatus = WebSocketManager.onStatusChange((status) => {
-        if (status !== WS_STATUS.CONNECTED) finish(new Error('Connection changed'));
-      });
-    timer = setTimeout(() => finish(new Error('App operation timed out')), 28000);
-    WebSocketManager.sendMessage({ action, requestId, ...message }, queue).catch((error) => finish(error));
+    if (!queue) offLost = WebSocketManager.onSocketLost(() => finish(localError('Connection changed', 'offline')));
+    timer = setTimeout(() => finish(localError('App operation timed out', 'timeout')), 28000);
+    WebSocketManager.sendMessage({ action, requestId, ...message }, queue).catch((error) =>
+      finish(localError(error.message, 'offline'))
+    );
   });
 }
 
@@ -40,7 +40,7 @@ export async function appOperation(op, body, { account, guestIdentityId, languag
   const region = locale?.region || (locale?.script === 'Hant' ? 'TW' : locale?.script === 'Hans' ? 'CN' : '');
   const requestLanguage = locale ? `${locale.language}${region ? `-${region}` : ''}` : undefined;
   const session = await appRequestContext(account);
-  if (WebSocketManager.getStatus() !== WS_STATUS.CONNECTED) throw new Error('Connection unavailable');
+  if (WebSocketManager.getStatus() !== WS_STATUS.CONNECTED) throw localError('Connection unavailable', 'offline');
   return send(
     {
       op,

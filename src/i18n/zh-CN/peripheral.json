@@ -40,7 +40,7 @@
     "manualCardIdHint": "0-9、A-F、a-f",
     "importOverLimit": "超出容量：导入 {{incoming}} 条，超过上限 {{limit}} 条",
     "importSelectJson": "请选择 JSON 文件",
-    "importReadFailed": "读取文件失败：{{message}}",
-    "importFailed": "导入失败：{{message}}"
+    "importReadFailed": "读取文件失败",
+    "importFailed": "导入失败"
   }
 }

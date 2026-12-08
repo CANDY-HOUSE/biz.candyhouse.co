@@ -11,6 +11,7 @@ import MobileQRCodeDialog from './MobileQRCodeDialog';
 import { biz3utils } from '@/utils/biz3utils';
 import BlurOverlay from './BlurOverlay';
 import { useSettingsSearchParams } from '@/components/settingsSubPage';
+import { useOperationFailed } from '@/hooks/useFailureToast';
 
 // Modal content lives in global state; read employees here so async results remain reactive.
 function DeviceUserSelection({ users, ...props }) {
@@ -28,11 +29,13 @@ export default function DeviceUserList({ deviceUUID: propDeviceUUID, defaultMana
   const deviceUUID = propDeviceUUID || searchDeviceUUID;
   const keyLevel = searchParams.get('keyLevel');
   const { t } = useTranslation();
+  const operationFailed = useOperationFailed();
   const [qrDialog, setQrDialog] = useState({ open: false, url: '', user: null });
   const [hasMore, setHasMore] = useState(false);
 
   const getDeviceUser = (deviceUUID, limit) => {
     gManageGroup.getDeviceEmployeeKeys({ deviceUUID, limit }, (resp) => {
+      if (!resp.success) return;
       setHasMore(resp.hasMore);
       let userList = resp.data.map((item) => {
         let data = t('bizui.deviceUser.alwaysAvailable');
@@ -91,8 +94,9 @@ export default function DeviceUserList({ deviceUUID: propDeviceUUID, defaultMana
           });
           gManageGroup.shareDeviceKeysToEmployees(allItems, (res) => {
             cb && cb();
+            if (!res.success) return;
             setCustomModalOpen(false);
-            res.success && getDeviceUser(deviceUUID);
+            getDeviceUser(deviceUUID);
           });
         }}
         onCancel={() => {
@@ -119,7 +123,13 @@ export default function DeviceUserList({ deviceUUID: propDeviceUUID, defaultMana
     let data = {};
     if (user.guestKeyId?.length > 0) {
       const device = currentDevice;
-      const randomTag = await Cmac.cmacTime(device.secretKey);
+      let randomTag;
+      try {
+        randomTag = await Cmac.cmacTime(device.secretKey);
+      } catch (error) {
+        operationFailed('components/DeviceUserList.onRemoveUser', error);
+        return;
+      }
       data = {
         guestKeyId: user.guestKeyId,
         randomTag,
@@ -151,14 +161,13 @@ export default function DeviceUserList({ deviceUUID: propDeviceUUID, defaultMana
               keyName: val,
             },
             (res) => {
-              if (res.success) {
-                setUsers((preState) => {
-                  return preState.map((user) =>
-                    selectedUser.guestKeyId === user.guestKeyId ? { ...user, employeeName: val } : user
-                  );
-                });
-              }
               cb && cb();
+              if (!res.success) return;
+              setUsers((preState) => {
+                return preState.map((user) =>
+                  selectedUser.guestKeyId === user.guestKeyId ? { ...user, employeeName: val } : user
+                );
+              });
               setCustomModalOpen(false);
             }
           );

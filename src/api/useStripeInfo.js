@@ -1,6 +1,6 @@
 import { isAppHome } from '@/services/deviceService';
 import { useEffect, useState, useCallback, useMemo } from 'react';
-import { useWebSocket, sendMessage } from '@hooks/useWebSocket.ts';
+import { useWebSocket } from '@hooks/useWebSocket.ts';
 import { ACTION_TYPES } from '@constants/messageConstants.js';
 import { useCallbacks } from '../hooks/useCallbacks.js';
 import { gUtils } from '@/utils/gUtils.js';
@@ -24,7 +24,7 @@ export const useStripeInfo = (gAuth) => {
   const [cardList, setCardList] = useState([]);
   const [quotas, setQuotasInfo] = useState({});
   const [companies, setCompanies] = useState([]);
-  const { registerCallback, invokeCallbacks } = useCallbacks();
+  const { request, refuse, settleReply } = useCallbacks();
 
   // Helper function to process tags and set access permissions
   const newTags = useCallback((res) => {
@@ -80,24 +80,30 @@ export const useStripeInfo = (gAuth) => {
       action: ACTION_TYPES.BIZ3_MANAGE_COMPANY,
       op: 'get',
     };
-    sendMessage(message);
-  }, [isFromApp]);
+    request(message);
+  }, [isFromApp, request]);
 
   // 上报 web 环境信息，后端据此维护账户的 envId 与最近登录列表（仅正式域名）
   const reportEnv = useCallback(async () => {
     if (isFromApp || !isEnvReportEnabled()) return;
-    sendMessage({
+    request({
       action: ACTION_TYPES.BIZ3_MANAGE_EMPLOYEE,
       op: 'reportEnv',
       appIdentifyId: await ensureIdentifyId(),
       env: collectEnvInfo(),
     });
-  }, [isFromApp]);
+  }, [isFromApp, request]);
 
   // 处理从 AWS API Gateway Hub3WebSocketAPI 响应的消息
   const handleBiz3GetCustomerInfoResponse = useCallback(
     (message) => {
       if (message.action === ACTION_TYPES.BIZ3_GET_LOGIN_INFO) {
+        settleReply(message, 'api/useStripeInfo.getCustomerInfo');
+        if (!message.success) {
+          // 已有账号资料时（切换组织、刷新失败）回到原来的画面；首次读取失败时没有可显示的内容。
+          if (customerInfo.companyID) setIsPending(false);
+          return;
+        }
         setIsPending(false);
         let customerInfoData = message.data.customerInfo;
         customerInfoData = newTags(customerInfoData);
@@ -108,7 +114,7 @@ export const useStripeInfo = (gAuth) => {
         reportEnv(); // 拿到用户信息后再上报环境信息
       }
     },
-    [newTags, getCompanies, reportEnv]
+    [newTags, getCompanies, reportEnv, settleReply, customerInfo.companyID]
   );
 
   const getCardList = useCallback(() => {
@@ -119,21 +125,21 @@ export const useStripeInfo = (gAuth) => {
       customerId,
       op: 'getPaymentMethods',
     };
-    sendMessage(msgData);
-  }, [priorityCompanyId]);
+    request(msgData);
+  }, [priorityCompanyId, request]);
 
   const handlePaymentResponse = useCallback(
     (message) => {
-      invokeCallbacks(message);
-      if (message.action === ACTION_TYPES.BIZ3_MANAGE_PAYMENT) {
+      // 带 requestId 的回包属于 useMarket 的请求，由它自己处理。
+      if (message.action === ACTION_TYPES.BIZ3_MANAGE_PAYMENT && message.requestId === undefined) {
+        settleReply(message, `api/useStripeInfo.${message.op}`);
+        if (!message.success) return;
         switch (message.op) {
           case 'getDevApiInfo':
-            if (!message.success) return;
             const { apiKeyValue, apiKeyId, usedCount, webhook } = message.data;
             setApiKey({ apiKeyValue, apiKeyId, usedCount, webhook: webhook || null });
             break;
           case 'updateWebhook':
-            if (!message.success) return;
             setApiKey((prev) => ({ ...prev, webhook: message.data?.webhook || null }));
             break;
           case 'getClientSecret':
@@ -156,9 +162,6 @@ export const useStripeInfo = (gAuth) => {
             setCardList(message.data);
             break;
           case 'payUpdateLevel':
-            if (!message.success) {
-              return;
-            }
             setTimeout(() => {
               window.location.reload();
             }, 200);
@@ -168,13 +171,13 @@ export const useStripeInfo = (gAuth) => {
         }
       }
     },
-    [cardList, getCardList, invokeCallbacks]
+    [cardList, getCardList, settleReply]
   );
 
   const handleCompaniesResponse = useCallback(
     (message) => {
       if (message.action !== ACTION_TYPES.BIZ3_MANAGE_COMPANY) return;
-      invokeCallbacks(message);
+      settleReply(message, `api/useStripeInfo.${message.op}`);
       switch (message.op) {
         case 'get':
           if (message.success) {
@@ -209,28 +212,30 @@ export const useStripeInfo = (gAuth) => {
           break;
       }
     },
-    [invokeCallbacks]
+    [settleReply]
   );
 
   useWebSocket(ACTION_TYPES.BIZ3_GET_LOGIN_INFO, handleBiz3GetCustomerInfoResponse);
   useWebSocket(ACTION_TYPES.BIZ3_MANAGE_PAYMENT, handlePaymentResponse);
   useWebSocket(ACTION_TYPES.BIZ3_MANAGE_COMPANY, handleCompaniesResponse);
 
-  const biz3GetCustomerInfo = useCallback((email) => {
-    const message = {
-      action: ACTION_TYPES.BIZ3_GET_LOGIN_INFO,
-      email,
-    };
-    sendMessage(message);
-    setIsPending(true);
-  }, []);
+  const biz3GetCustomerInfo = useCallback(
+    (email) => {
+      const message = {
+        action: ACTION_TYPES.BIZ3_GET_LOGIN_INFO,
+        email,
+      };
+      request(message);
+      setIsPending(true);
+    },
+    [request]
+  );
 
   const updateLevel = useCallback(
     ({ level, isUpgrade, isCancel = false, cb }) => {
       const customerInfo = priorityCompany;
       const subId = customerInfo.subscriptionId;
       const customerId = customerInfo.companyID;
-      if (!customerId) return;
       const msgData = {
         action: ACTION_TYPES.BIZ3_MANAGE_PAYMENT,
         subId,
@@ -240,26 +245,25 @@ export const useStripeInfo = (gAuth) => {
         customerId,
         op: 'payUpdateLevel',
       };
-      sendMessage(msgData);
-      registerCallback(msgData.action, msgData.op, cb);
+      if (!customerId) return refuse(msgData, cb, 'no_company');
+      request(msgData, cb);
     },
-    [priorityCompany, registerCallback]
+    [priorityCompany, request, refuse]
   );
 
   const getClientSecret = useCallback(
     (cb) => {
       const customerInfo = priorityCompany;
       const customerId = customerInfo.companyID;
-      if (!customerId) return;
       const msgData = {
         action: ACTION_TYPES.BIZ3_MANAGE_PAYMENT,
         customerId,
         op: 'getClientSecret',
       };
-      sendMessage(msgData);
-      registerCallback(msgData.action, msgData.op, cb);
+      if (!customerId) return refuse(msgData, cb, 'no_company');
+      request(msgData, cb);
     },
-    [priorityCompany, registerCallback]
+    [priorityCompany, request, refuse]
   );
 
   const changeDefaultPay = useCallback(
@@ -271,14 +275,14 @@ export const useStripeInfo = (gAuth) => {
         defaultPaymentMethod,
         op: 'changeDefaultPayment',
       };
-      sendMessage(msgData);
-      registerCallback(msgData.action, msgData.op, cb);
+      if (!customerId) return refuse(msgData, cb, 'no_company');
+      request(msgData, cb);
     },
-    [priorityCompany, registerCallback]
+    [priorityCompany, request, refuse]
   );
 
   const delCard = useCallback(
-    (paymentId) => {
+    (paymentId, cb) => {
       const customerId = priorityCompany.companyID;
       const msgData = {
         action: ACTION_TYPES.BIZ3_MANAGE_PAYMENT,
@@ -286,9 +290,10 @@ export const useStripeInfo = (gAuth) => {
         customerId,
         op: 'removePayment',
       };
-      sendMessage(msgData);
+      if (!customerId) return refuse(msgData, cb, 'no_company');
+      request(msgData, cb);
     },
-    [priorityCompany]
+    [priorityCompany, request, refuse]
   );
 
   const getCustomerInfo = useCallback(
@@ -299,11 +304,9 @@ export const useStripeInfo = (gAuth) => {
   );
 
   const getDevApiInfo = useCallback(
-    (isUpdate = null) => {
+    (isUpdate = null, cb) => {
       const customerId = priorityCompanyId;
-      if (!customerId) return;
       const email = priorityCompany.employeeEmail;
-      if (!email) return;
       let msgData = {
         action: ACTION_TYPES.BIZ3_MANAGE_PAYMENT,
         customerId,
@@ -313,26 +316,29 @@ export const useStripeInfo = (gAuth) => {
       if (isUpdate !== null) {
         msgData = { ...msgData, update: isUpdate };
       }
-      sendMessage(msgData);
+      if (!customerId || !email) {
+        if (cb) refuse(msgData, cb, customerId ? 'no_email' : 'no_company');
+        return;
+      }
+      request(msgData, cb);
     },
-    [priorityCompanyId, customerInfo.employeeEmail]
+    [priorityCompanyId, customerInfo.employeeEmail, request, refuse]
   );
 
   // 编辑 webhook URL（仅オーナー），url 为空即删除配置
   const updateWebhook = useCallback(
     (url, cb) => {
       const customerId = priorityCompanyId;
-      if (!customerId) return;
       const msgData = {
         action: ACTION_TYPES.BIZ3_MANAGE_PAYMENT,
         customerId,
         url,
         op: 'updateWebhook',
       };
-      sendMessage(msgData);
-      registerCallback(msgData.action, msgData.op, cb);
+      if (!customerId) return refuse(msgData, cb, 'no_company');
+      request(msgData, cb);
     },
-    [priorityCompanyId, registerCallback]
+    [priorityCompanyId, request, refuse]
   );
 
   const updateCompanyName = useCallback(
@@ -343,10 +349,9 @@ export const useStripeInfo = (gAuth) => {
         obj: { companyID, name },
         op: 'updateName',
       };
-      sendMessage(message);
-      registerCallback(message.action, message.op, cb);
+      request(message, cb);
     },
-    [registerCallback, priorityCompanyId]
+    [request, priorityCompanyId]
   );
 
   const addCompany = useCallback(
@@ -358,10 +363,9 @@ export const useStripeInfo = (gAuth) => {
         subUUID,
         op: 'add',
       };
-      sendMessage(message);
-      registerCallback(message.action, message.op, cb);
+      request(message, cb);
     },
-    [registerCallback]
+    [request]
   );
 
   const deleteCompany = useCallback(
@@ -371,10 +375,9 @@ export const useStripeInfo = (gAuth) => {
         companyID: priorityCompanyId,
         op: 'delete',
       };
-      sendMessage(message);
-      registerCallback(message.action, message.op, cb);
+      request(message, cb);
     },
-    [registerCallback, priorityCompanyId]
+    [request, priorityCompanyId]
   );
 
   const getLevelConfig = useCallback(
@@ -385,10 +388,9 @@ export const useStripeInfo = (gAuth) => {
         companyID: customerId,
         op: 'getPaymentConfig',
       };
-      sendMessage(message);
-      registerCallback(message.action, message.op, cb);
+      request(message, cb);
     },
-    [priorityCompanyId, registerCallback]
+    [priorityCompanyId, request]
   );
 
   const reset = () => {

@@ -1,4 +1,4 @@
-import { logOperationFailure } from '@/services/operationFailure';
+import { useOperationFailed } from '@/hooks/useFailureToast';
 import React from 'react';
 import ExportMenu from '@/components/ExportMenu';
 import { downloadCredentials } from '@/utils/credentialExport';
@@ -9,6 +9,7 @@ const formatName = (format) => (format === 'excel' ? 'Excel' : format.toUpperCas
 
 export default function CredentialExportMenu({ data, type, onExportAll, isExporting = false }) {
   const { t } = useTranslation();
+  const operationFailed = useOperationFailed();
 
   const exportAs = (format, all) => async () => {
     try {
@@ -17,8 +18,8 @@ export default function CredentialExportMenu({ data, type, onExportAll, isExport
       } else {
         downloadCredentials(data, type, format);
       }
-    } catch {
-      logOperationFailure('CredentialExportMenu.export');
+    } catch (error) {
+      operationFailed('CredentialExportMenu.export', error);
     }
   };
   const scopes = onExportAll ? [t('csv.export.currentData'), t('csv.export.allUsedCards')] : [null];

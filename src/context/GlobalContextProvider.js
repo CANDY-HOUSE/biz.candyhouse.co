@@ -1,5 +1,11 @@
-import { createSnackbarNotifier } from '@/services/operationFailure';
-import React, { useMemo, useState } from 'react';
+import {
+  createSnackbarNotifier,
+  failureMessage,
+  notifyOperationFailure,
+  setFailureReporter,
+} from '@/services/operationFailure';
+import i18n from '@/i18n';
+import React, { useEffect, useMemo, useState } from 'react';
 
 import GSnackbar from '@/components/SnackBar';
 import CustomModal from '@/components/biz/CustomModal';
@@ -25,6 +31,12 @@ const GlobalContextProvider = ({ children, location }) => {
   const appearance = useAppearance();
   const [gSnackbarValue, showSnackbar] = useState({ open: false, msg: '' });
   const setSnackbarValue = useMemo(() => createSnackbarNotifier(showSnackbar), []);
+  useEffect(() => {
+    setFailureReporter((logScope, error, msg) =>
+      notifyOperationFailure(setSnackbarValue, logScope, failureMessage(i18n.t, error, msg))
+    );
+    return () => setFailureReporter(null);
+  }, [setSnackbarValue]);
   const [customModalOpen, setCustomModalOpen] = useState(false);
   const [customModalKeep, setCustomModalKeep] = useState(false);
   const [modalContent, setModalContent] = useState(null);
@@ -32,7 +44,7 @@ const GlobalContextProvider = ({ children, location }) => {
   const gStripe = useStripeInfo(gAuth);
   const gManageDevice = useManageDevice(gAuth, gStripe, setSnackbarValue);
   const gManageAuthData = useManageAuthData(gManageDevice, gStripe);
-  const gManageEmployee = useManageEmployee(gAuth, gStripe, setSnackbarValue);
+  const gManageEmployee = useManageEmployee(gAuth, gStripe);
   const gManageGroup = useManageGroup(gStripe);
   const gDeveloper = useDeveloper(gStripe, gAuth);
   const gIot = useIotCtrl(gAuth, gStripe, gManageDevice);

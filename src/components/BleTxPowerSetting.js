@@ -47,7 +47,11 @@ export default function BleTxPowerSetting({ deviceUUID, settingsAction = 'lockSe
         onChangeCommitted={(_, value) => {
           if (!isAppHome) appOnly();
           else if (unsupported) setSnackbarValue({ open: true, msg: t('peripheral.unsupported') });
-          else deviceService.request(settingsAction, { deviceUUID, operation: 'txPower', value }).catch(error);
+          else
+            deviceService.request(settingsAction, { deviceUUID, operation: 'txPower', value }).catch((e) => {
+              error(e);
+              setPower(txPower ?? MIN_DBM);
+            });
         }}
       />
     </SettingsGroup>

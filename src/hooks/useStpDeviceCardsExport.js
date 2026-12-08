@@ -1,12 +1,12 @@
 import { useCallback, useContext, useState } from 'react';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { downloadCredentials } from '@/utils/credentialExport';
+import { cloudCallback } from '@/services/cloudCallback';
 
 // 后端已按 cardID 去重，一页 500 张卡约 46KB，远低于 API Gateway 单条消息 128KB 的上限
 const PAGE_SIZE = 500;
 // 兜底：后端 lastKey 万一不收敛，也不要无限翻页
 const MAX_PAGES = 100;
-const RESPONSE_TIMEOUT_MS = 30000;
 
 // 与「当前数据」导出区分开：文件名带 all-history 标志 + 设备 UUID + 导出时刻
 const buildFileName = (stpDeviceUUID) => {
@@ -52,15 +52,7 @@ export default function useStpDeviceCardsExport() {
 
   const fetchPage = useCallback(
     (stpDeviceUUID, lastKey) =>
-      new Promise((resolve, reject) => {
-        const timer = setTimeout(() => {
-          reject(new Error('getCardsByStpDevice timeout'));
-        }, RESPONSE_TIMEOUT_MS);
-        gManageAuthData.getCardsByStpDevice({ stpDeviceUUID, lastKey, pageSize: PAGE_SIZE }, (resp) => {
-          clearTimeout(timer);
-          resolve(resp);
-        });
-      }),
+      cloudCallback((cb) => gManageAuthData.getCardsByStpDevice({ stpDeviceUUID, lastKey, pageSize: PAGE_SIZE }, cb)),
     [gManageAuthData]
   );
 
@@ -69,14 +61,10 @@ export default function useStpDeviceCardsExport() {
       const rows = [];
       let lastKey = null;
       for (let page = 0; page < MAX_PAGES; page += 1) {
-        const resp = await fetchPage(stpDeviceUUID, lastKey);
-        // 后端统一用 tx() 回包：{ action, op, code, data, message, success, reqContext }
-        if (resp?.success === false) {
-          throw new Error(resp.message || 'getCardsByStpDevice failed');
-        }
-        const list = resp?.data?.list || [];
+        const data = await fetchPage(stpDeviceUUID, lastKey);
+        const list = data?.list || [];
         rows.push(...list);
-        lastKey = resp?.data?.lastKey || null;
+        lastKey = data?.lastKey || null;
         if (!lastKey) {
           break;
         }

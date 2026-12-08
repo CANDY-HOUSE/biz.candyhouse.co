@@ -74,7 +74,7 @@ export const useRemoteKeys = ({ remote, hub3DeviceId, savedUuid, panelItems, api
   }, [autoLoad, savedUuid, hub3DeviceId, reload]);
 
   // 全量写入：draftRows 是未保存时的草稿；keyOrder 是要一起转换写入的顺序（面板 id），不传就由后台转换线上已有的顺序。
-  // done(success, data)：data = { idMap（面板 id → keyUUID）, keyOrder（转换后的顺序）, stored }
+  // done(success, data, response)：data = { idMap（面板 id → keyUUID）, keyOrder（转换后的顺序）, stored }；response 是回包，失败时带 code、message
   const store = useCallback((uuid, draftRows, keyOrder, done) => {
     const { api: a, hub3DeviceId: hub, panelItems: panel, onStored: notify } = latest.current;
     if (storing.current) {
@@ -99,13 +99,13 @@ export const useRemoteKeys = ({ remote, hub3DeviceId, savedUuid, panelItems, api
         setStoredFromServer(true);
         notify?.(response.data);
       }
-      waiting.forEach((cb) => cb?.(response.success, response.success ? response.data : null));
+      waiting.forEach((cb) => cb?.(response.success, response.success ? response.data : null, response));
     });
   }, []);
 
   /**
    * 已保存、还没全量存储的遥控器：先全量写入；已经全量存储（或未保存）时直接回调 done(true, null)。
-   * done(success, data) 可选，data.idMap = 面板 id → keyUUID。keyOrder 可选：第一次拖拽时把拖完的顺序一起交给后台转换。
+   * done(success, data, response) 可选，data.idMap = 面板 id → keyUUID。keyOrder 可选：第一次拖拽时把拖完的顺序一起交给后台转换。
    * 拖拽、改名、删除、学到新按键之前调用。
    */
   const ensureStored = useCallback(
@@ -126,7 +126,7 @@ export const useRemoteKeys = ({ remote, hub3DeviceId, savedUuid, panelItems, api
   }, []);
 
   /**
-   * 改名。item 是 mergeRemoteKeys 合并出来的按键（有 id、kind）。done(success) 可选。
+   * 改名。item 是 mergeRemoteKeys 合并出来的按键（有 id、kind）。done(success, response) 可选，response 是失败的那一步的回包。
    */
   const renameKey = useCallback(
     (item, name, done) => {
@@ -136,14 +136,14 @@ export const useRemoteKeys = ({ remote, hub3DeviceId, savedUuid, panelItems, api
         updateDraft(upsertRow(current, { keyUUID: item.id, kind: KEY_KIND.PRESET, name }));
         return done?.(true);
       }
-      ensureStored((ok, data) => {
-        if (!ok) return done?.(false);
+      ensureStored((ok, data, storeResponse) => {
+        if (!ok) return done?.(false, storeResponse);
         const { api: a, hub3DeviceId: hub } = latest.current;
         a.renameRemoteKey(hub, uuid, resolveKeyId(item, data), item.kind, name, (response) => {
           if (response.success && response.data?.key) {
             setRows((prev) => upsertRow(prev, response.data.key));
           }
-          done?.(response.success);
+          done?.(response.success, response);
         });
       });
     },
@@ -151,7 +151,8 @@ export const useRemoteKeys = ({ remote, hub3DeviceId, savedUuid, panelItems, api
   );
 
   /**
-   * 删除：预置按键删掉这一行；学习按键连同学到的码一起删掉。done(success, keyId) 可选，keyId 是实际删掉的按键 id。
+   * 删除：预置按键删掉这一行；学习按键连同学到的码一起删掉。done(success, keyId, response) 可选，keyId 是实际删掉的按键 id，
+   * response 是失败的那一步的回包。
    */
   const deleteKey = useCallback(
     (item, done) => {
@@ -161,15 +162,15 @@ export const useRemoteKeys = ({ remote, hub3DeviceId, savedUuid, panelItems, api
         updateDraft(upsertRow(current, { keyUUID: item.id, kind: KEY_KIND.PRESET, hidden: true }));
         return done?.(true);
       }
-      ensureStored((ok, data) => {
-        if (!ok) return done?.(false);
+      ensureStored((ok, data, storeResponse) => {
+        if (!ok) return done?.(false, undefined, storeResponse);
         const { api: a, hub3DeviceId: hub } = latest.current;
         const keyId = resolveKeyId(item, data);
         a.deleteRemoteKey(hub, uuid, keyId, item.kind, (response) => {
           if (response.success) {
             setRows((prev) => prev.filter((row) => row.keyUUID !== keyId));
           }
-          done?.(response.success, keyId);
+          done?.(response.success, keyId, response);
         });
       });
     },
@@ -186,7 +187,7 @@ export const useRemoteKeys = ({ remote, hub3DeviceId, savedUuid, panelItems, api
   );
 
   // 保存遥控器成功后调用：把面板按键（套用草稿里的改名 / 删除）全量写到后台，并清掉草稿。
-  // keyOrder：未保存时拖拽的顺序（面板 id），由后台一起转换成 keyUUID 写入；没拖过传 null。done(success, data)
+  // keyOrder：未保存时拖拽的顺序（面板 id），由后台一起转换成 keyUUID 写入；没拖过传 null。done(success, data, response)
   const persistAfterSave = useCallback(
     (uuid, keyOrder, done) => {
       const { rows: current } = latest.current;

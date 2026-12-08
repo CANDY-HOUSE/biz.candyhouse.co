@@ -20,7 +20,12 @@ import {
   saveMedia,
 } from './face3Utils';
 import { Face3FrameClose, Face3LiveTools, RecordingClock, frameButtonSx, guardPress } from './Face3Toolbar';
-import { logOperationFailure, notifyOperationFailure, withFailureReason } from '@/services/operationFailure';
+import {
+  failureReason,
+  logOperationFailure,
+  notifyOperationFailure,
+  withFailureReason,
+} from '@/services/operationFailure';
 import { Face3AiChatPortal } from './Face3AiChat';
 import { FRAME_ROW } from './face3Pro';
 import { useFace3AiChat } from './useFace3AiChat';
@@ -188,7 +193,7 @@ function Face3LiveView({
         notify('success', result === 'downloaded' ? 'face3.snapshotDownloaded' : 'face3.snapshotSaved');
     } catch (err) {
       if (err?.name === 'AbortError') return; // 用户在分享面板里取消
-      notifyFailure('snapshot', err?.name || err?.message, 'face3.snapshotFailed');
+      notifyFailure('snapshot', failureReason(err), 'face3.snapshotFailed');
     } finally {
       setSnapshotBusy(false);
     }
@@ -248,6 +253,7 @@ function Face3LiveView({
      * 每种录制流（见 recordingSources：先重采样声音，再原样，最后只录画面）都按上面的格式各试一轮。 */
     const { sources, close: closeSources } = recordingSources(stream);
     const attempts = sources.flatMap((source) => mimeTypes.map((mimeType) => ({ source, mimeType })));
+    let launchError;
     const launch = (from) => {
       for (let i = from; i < attempts.length; i += 1) {
         const { mimeType } = attempts[i];
@@ -259,6 +265,7 @@ function Face3LiveView({
           recorder.start(1000);
         } catch (err) {
           logOperationFailure(RECORD_LOG_SCOPE, err?.name);
+          launchError = err;
           continue;
         }
         const chunks = [];
@@ -276,7 +283,7 @@ function Face3LiveView({
             if (!recorderRef.current) {
               closeSources();
               setRecord((r) => ({ ...r, startedAt: 0 }));
-              notify('warning', 'face3.recordFailed');
+              notifyFailure('record', failureReason(event.error), 'face3.recordFailed');
             }
           }
           if (recorder.state !== 'inactive') recorder.stop();
@@ -300,7 +307,7 @@ function Face3LiveView({
             if (result !== 'shared')
               notify('success', result === 'downloaded' ? 'face3.recordDownloaded' : 'face3.recordSaved');
           } catch (err) {
-            if (err?.name !== 'AbortError') notifyFailure('record', err?.name || err?.message, 'face3.recordFailed');
+            if (err?.name !== 'AbortError') notifyFailure('record', failureReason(err), 'face3.recordFailed');
           } finally {
             setRecord((r) => ({ ...r, saving: false }));
           }
@@ -313,7 +320,7 @@ function Face3LiveView({
     const recorder = launch(0);
     if (!recorder) {
       closeSources();
-      notify('warning', 'face3.recordFailed');
+      notifyFailure('record', failureReason(launchError), 'face3.recordFailed');
       return;
     }
     recorderRef.current = recorder;
@@ -349,6 +356,7 @@ function Face3LiveView({
   }, [isPlaying]);
   const showQuality = isPlaying && Boolean(quality);
   const [errorKey, setErrorKey] = useState('');
+  const [errorReason, setErrorReason] = useState();
   const [localMediaIssues, setLocalMediaIssues] = useState({});
   const [attempt, setAttempt] = useState(0);
   const [hasLocalVideo, setHasLocalVideo] = useState(false);
@@ -439,7 +447,7 @@ function Face3LiveView({
   }, [setAutoReconnectingNow]);
 
   const endPlayback = useCallback(
-    (key) => {
+    (key, reason) => {
       resetAutoReconnect();
       cancelAttemptRef.current?.();
       clearPlayback();
@@ -448,6 +456,7 @@ function Face3LiveView({
       setLocalMediaIssues({});
       setAiFeatures(null);
       setErrorKey(key);
+      setErrorReason(reason);
       setPhase('ended');
     },
     [clearPlayback, resetAutoReconnect, setAiFeatures]
@@ -529,7 +538,7 @@ function Face3LiveView({
       return true;
     };
 
-    const fail = (key) => {
+    const fail = (key, reason) => {
       if (cancelled) return;
       if (autoModeRef.current) {
         /* 自动重连这一轮没成（新网络可能还没就绪）：还有次数就再试，用完才提示中断；
@@ -537,13 +546,14 @@ function Face3LiveView({
         cancelled = true;
         [wakeTimer, credentialTimer, retryTimer, deadlineTimer].forEach(clearTimeout);
         clearPlayback();
-        if (!scheduleAutoReconnect()) endPlayback('face3.liveInterrupted');
+        if (!scheduleAutoReconnect()) endPlayback('face3.liveInterrupted', reason);
         return;
       }
       cancel();
       setHasLocalVideo(false);
       setNeedsTap(false);
       setErrorKey(key);
+      setErrorReason(reason);
       setPhase('error');
     };
     const markPictureReady = () => {
@@ -589,12 +599,15 @@ function Face3LiveView({
               });
             }
           },
-          onLocalMediaError: ({ kind, reason }) => {
+          onLocalMediaError: ({ kind, reason, error }) => {
             if (cancelled || !LOCAL_MEDIA_ERROR_TEXT[kind]) return;
             if (kind === 'camera') setLocalIsMain(false);
             setLocalMediaIssues((issues) => ({
               ...issues,
-              [kind]: LOCAL_MEDIA_ERROR_TEXT[kind][reason] || LOCAL_MEDIA_ERROR_TEXT[kind].unavailable,
+              [kind]: {
+                key: LOCAL_MEDIA_ERROR_TEXT[kind][reason] || LOCAL_MEDIA_ERROR_TEXT[kind].unavailable,
+                reason: error && failureReason(error),
+              },
             }));
           },
           onLocalStream: (stream) => {
@@ -609,9 +622,12 @@ function Face3LiveView({
             }
             // 本机预览保持静音；发送方向由Viewer转换，不受本机镜像影响。
             el.muted = true;
-            el.play().catch(() => {
+            el.play().catch((error) => {
               if (cancelled || el.srcObject !== stream) return;
-              setLocalMediaIssues((issues) => ({ ...issues, camera: 'face3.cameraPreviewUnavailable' }));
+              setLocalMediaIssues((issues) => ({
+                ...issues,
+                camera: { key: 'face3.cameraPreviewUnavailable', reason: failureReason(error) },
+              }));
             });
           },
           onStream: (stream) => {
@@ -641,7 +657,7 @@ function Face3LiveView({
           },
           /* onAiChat / onTranscript：只有 LiveKit 观看端在 AI 会话期间会回调 */
           ...aiChatHandlers(() => cancelled),
-          onError: (key) => fail(VIEWER_ERROR_TEXT[key] || 'face3.errLiveUnknown'),
+          onError: (key, detail) => fail(VIEWER_ERROR_TEXT[key] || 'face3.errLiveUnknown', failureReason(detail)),
           onEnded: () => {
             if (cancelled) return;
             /* 已接通的通话断了：先自动重新发起一次，而不是直接让用户点重试。
@@ -660,8 +676,8 @@ function Face3LiveView({
           viewerRef.current = viewer;
           viewerMode.current = data.mode || 'kvs';
         }
-      } catch {
-        fail('face3.errLiveUnknown');
+      } catch (error) {
+        fail('face3.errLiveUnknown', failureReason(error));
       }
     };
     /* 带着想要的协议（wanted.mode）取凭证，按云端返回的 data.mode 选 SDK 启动观看端。
@@ -684,13 +700,16 @@ function Face3LiveView({
             if (message?.message === 'channel_not_ready') {
               retryTimer = setTimeout(() => requestSession(wanted), CRED_RETRY_MS);
             } else {
-              fail(CRED_ERROR_TEXT[message?.message] || 'face3.errLiveUnknown');
+              fail(
+                message?.local ? 'appHome.networkError' : CRED_ERROR_TEXT[message?.message] || 'face3.errLiveUnknown',
+                failureReason(message)
+              );
             }
             return;
           }
           const granted = protocolForMode(message.data?.mode);
           if (requireLiveKit && granted.mode !== 'livekit') {
-            fail('face3.errLiveUnknown');
+            fail('face3.errLiveUnknown', granted.mode);
             return;
           }
           // eslint-disable-next-line no-console
@@ -700,10 +719,10 @@ function Face3LiveView({
             .then((start) => {
               if (!cancelled) startViewer(message.data, start);
             })
-            .catch(() => {
+            .catch((error) => {
               if (cancelled) return;
               if (!granted.fallback || sharedRoom || granted.fallback === wanted) {
-                fail('face3.errLiveUnknown');
+                fail('face3.errLiveUnknown', failureReason(error));
                 return;
               }
               // eslint-disable-next-line no-console
@@ -711,8 +730,8 @@ function Face3LiveView({
               requestSession(granted.fallback);
             });
         });
-      } catch {
-        fail('face3.errLiveUnknown');
+      } catch (error) {
+        fail('face3.errLiveUnknown', failureReason(error));
       }
     };
 
@@ -731,13 +750,16 @@ function Face3LiveView({
           wakeSettled = true;
           clearTimeout(wakeTimer);
           if (!message?.success) {
-            fail(WAKE_ERROR_TEXT[message?.message] || 'face3.wakeFailed');
+            fail(
+              message?.local ? 'appHome.networkError' : WAKE_ERROR_TEXT[message?.message] || 'face3.wakeFailed',
+              failureReason(message)
+            );
             return;
           }
           requestSession(protocol);
         });
-      } catch {
-        fail('face3.wakeFailed');
+      } catch (error) {
+        fail('face3.wakeFailed', failureReason(error));
       }
     }
 
@@ -1130,9 +1152,9 @@ function Face3LiveView({
                 {t('face3.observationUnsupported')}
               </Alert>
             )}
-            {Object.entries(localMediaIssues).map(([kind, key]) => (
+            {Object.entries(localMediaIssues).map(([kind, issue]) => (
               <Alert key={kind} severity="warning" sx={{ mb: 0.5, py: 0, fontSize: '0.75rem' }}>
-                {t(key)}
+                {withFailureReason(t(issue.key), issue.reason)}
               </Alert>
             ))}
           </Box>
@@ -1254,7 +1276,7 @@ function Face3LiveView({
           {phase === 'ended' ? (
             <>
               <Typography role="status" variant="body2" sx={{ color: 'rgba(255,255,255,0.85)' }}>
-                {t(errorKey)}
+                {withFailureReason(t(errorKey), errorReason)}
               </Typography>
               <Button variant="outlined" size="small" onClick={onClose} sx={{ color: 'white' }}>
                 {t('face3.liveClose')}
@@ -1263,7 +1285,7 @@ function Face3LiveView({
           ) : phase === 'error' ? (
             <>
               <Typography variant="body2" sx={{ color: 'rgba(255,255,255,0.85)' }}>
-                {t(errorKey)}
+                {withFailureReason(t(errorKey), errorReason)}
               </Typography>
               <Button
                 variant="outlined"

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { Box, ButtonBase, CircularProgress, Typography, alpha, useTheme } from '@mui/material';
 import AllInboxRoundedIcon from '@mui/icons-material/AllInboxRounded';
 import ChevronRightRoundedIcon from '@mui/icons-material/ChevronRightRounded';
-import Bubble, { CenterNote } from './Bubble';
+import Bubble, { CenterNote, withReason } from './Bubble';
 import { platformOf } from './platforms';
 
 /* 对话记录的两层只读视图：渠道列表 → 单个渠道或「全部」的消息。数据经 transport.request 取（见 README「transport 契约」），
@@ -19,7 +19,7 @@ function useLoad(load) {
       .then(load)
       .then(
         (data) => alive && setState({ status: 'done', data }),
-        () => alive && setState({ status: 'error' })
+        (error) => alive && setState({ status: 'error', error })
       );
     return () => {
       alive = false;
@@ -41,7 +41,7 @@ function Status({ state, labels, onRetry }) {
   return (
     <Box sx={{ m: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px', py: '12px' }}>
       <Typography sx={{ maxWidth: 300, fontSize: 15, lineHeight: 1.45, color: 'text.secondary', textAlign: 'center' }}>
-        {failed ? labels.loadFailed : labels.empty}
+        {failed ? withReason(labels.loadFailed, state.error) : labels.empty}
       </Typography>
       {failed && (
         <ButtonBase
@@ -273,7 +273,7 @@ export function ChannelDetail({ request, channel, labels }) {
     setState({ status: 'loading', messages: [], nextCursor: null, more: 'idle' });
     fetchPage(null).then(
       (page) => generationRef.current === generation && setState({ status: 'done', more: 'idle', ...page }),
-      () => generationRef.current === generation && setState((s) => ({ ...s, status: 'error' }))
+      (error) => generationRef.current === generation && setState((s) => ({ ...s, status: 'error', error }))
     );
     return () => {
       generationRef.current += 1;
@@ -298,10 +298,10 @@ export function ChannelDetail({ request, channel, labels }) {
           more: 'idle',
         }));
       },
-      () => {
+      (error) => {
         if (generationRef.current !== generation) return;
         busyRef.current = false;
-        setState((s) => ({ ...s, more: 'error' }));
+        setState((s) => ({ ...s, more: 'error', moreError: error }));
       }
     );
   }, [fetchPage, state.status, state.nextCursor]);
@@ -374,7 +374,9 @@ export function ChannelDetail({ request, channel, labels }) {
             )}
             {state.more === 'error' && (
               <Box sx={{ alignSelf: 'center', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>{labels.loadFailed}</Typography>
+                <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
+                  {withReason(labels.loadFailed, state.moreError)}
+                </Typography>
                 <ButtonBase
                   onClick={loadMore}
                   sx={{

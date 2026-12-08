@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useWebSocket, sendMessage } from '@hooks/useWebSocket.ts';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useWebSocket } from '@hooks/useWebSocket.ts';
 import { ACTION_TYPES } from '@constants/messageConstants';
 import { useCallbacks } from '../hooks/useCallbacks.js';
-import { registerIotCallback, unregisterIotCallback } from '@hooks/useIotCallbackRegistry';
+import { iotRequest, registerIotCallback } from '@hooks/useIotCallbackRegistry';
+import { cloudCallback } from '@/services/cloudCallback';
 import { biz3utils } from '@/utils/biz3utils.js';
 import useOperateIoT from '@hooks/useOperateIoT.js';
 import { gConfig } from '@constants/gConfig.js';
@@ -26,7 +27,7 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
   const [deviceCards, setDeviceCards] = useState({});
   const [devicePasscodes, setDevicePasscodes] = useState({});
   const { sendCmd } = useOperateIoT();
-  const { registerCallback, invokeCallbacks } = useCallbacks();
+  const { request, refuse, settleReply } = useCallbacks();
   const [nfcCardFetchState, setNfcCardFetchState] = useState({ start: false, done: false });
   const [passcodeFetchState, setPasscodeFetchState] = useState({ start: false, done: false });
   // 最近一次收到的 pubOtpChanged：{ deviceUUID, at }。OtpPanel 看到自己那台设备就重新取列表
@@ -68,7 +69,8 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
       },
       op,
     };
-    sendMessage(message);
+    // 带回调才会计时：30 秒没有回包按失败处理。
+    request(message, () => {});
   }, []);
 
   const fetchNfcCards = useCallback(
@@ -185,18 +187,30 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
   const handleAuthDataResponse = useCallback(
     (message) => {
       if (message.action !== ACTION_TYPES.BIZ3_MANAGE_AC_AUTHDATA) return;
+      // 后端删记录失败时回的仍是 code 200，原因在 data 里。
+      const reply =
+        (message.op === 'delCards' || message.op === 'delPasscodes') && message.data?.success === false
+          ? { ...message, success: false, code: undefined, message: message.data.message }
+          : message;
+      settleReply(
+        reply,
+        `api/useManageAuthData.${message.op}`,
+        reply.code === 'device_timeout' ? i18n.t('admin.authData.checkHubConnection') : undefined
+      );
+      if (!reply.success) {
+        // 没读到就不算读过：留着「未读到」，下次进页面再读。
+        if (message.op === AuthDataOpType.getPasscodes)
+          setPasscodeFetchState((prev) => (prev.done ? prev : { start: false, done: false }));
+        if (message.op === AuthDataOpType.getCards)
+          setNfcCardFetchState((prev) => (prev.done ? prev : { start: false, done: false }));
+        return;
+      }
       switch (message.op) {
         case AuthDataOpType.getPasscodes:
           setPasscodeFetchState((prev) => ({ ...prev, done: true }));
           break;
         case AuthDataOpType.getCards:
           setNfcCardFetchState((prev) => ({ ...prev, done: true }));
-          break;
-        case AuthDataOpType.getCardsByStpDevice:
-        case AuthDataOpType.issueOtp:
-        case AuthDataOpType.getOtps:
-        case AuthDataOpType.renameOtp:
-          invokeCallbacks(message);
           break;
         case PubedCardLinkedDeviceIDs:
           handleDeviceCardData(message.data, PubedCardLinkedDeviceIDs);
@@ -220,7 +234,6 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
               function: setDevicePasscodes,
             },
           };
-          invokeCallbacks(message);
           const { function: updateFunction, listIdKey, contextIdKey, nameUUIDKey } = stateMap[message.op] || {};
           const { name, stpDeviceUUID } = message.reqContext;
           updateFunction((prevDeviceCards) => {
@@ -248,7 +261,6 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
           });
           break;
         case 'updateCardOwner':
-          invokeCallbacks(message);
           const { cardID, ownerSubUUID } = message.reqContext;
           if ('ownerSubUUID' in message.reqContext) {
             setDeviceCards((prevDeviceCards) => {
@@ -277,21 +289,16 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
           break;
         case 'postCards':
         case 'postPasscodes':
-          invokeCallbacks(message);
           // fetchNfcCards();
           break;
         case 'delCards':
           // fetchNfcCards();
           break;
-        case 'clearCards':
-        case 'clearPasscodes':
-          invokeCallbacks(message);
-          break;
         default:
           break;
       }
     },
-    [handleDeviceCardData, invokeCallbacks]
+    [handleDeviceCardData, settleReply]
   );
 
   const findCardsByCardID = useCallback(
@@ -312,9 +319,6 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
 
   const clearCards = useCallback(
     (deviceUUID, cb) => {
-      if (!deviceUUID) {
-        return;
-      }
       let message = {
         action: ACTION_TYPES.BIZ3_MANAGE_AC_AUTHDATA,
         obj: {
@@ -322,17 +326,17 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
         },
         op: 'clearCards',
       };
-      sendMessage(message);
-      registerCallback(message.action, message.op, cb);
+      if (!deviceUUID) {
+        refuse(message, cb, 'no_device');
+        return;
+      }
+      request(message, cb);
     },
-    [registerCallback]
+    [request, refuse]
   );
 
   const clearPasswords = useCallback(
     (deviceUUID, cb) => {
-      if (!deviceUUID) {
-        return;
-      }
       let message = {
         action: ACTION_TYPES.BIZ3_MANAGE_AC_AUTHDATA,
         obj: {
@@ -340,10 +344,13 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
         },
         op: 'clearPasscodes',
       };
-      sendMessage(message);
-      registerCallback(message.action, message.op, cb);
+      if (!deviceUUID) {
+        refuse(message, cb, 'no_device');
+        return;
+      }
+      request(message, cb);
     },
-    [registerCallback]
+    [request, refuse]
   );
 
   const handlePutCardName = useCallback(
@@ -355,10 +362,9 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
         },
         op,
       };
-      sendMessage(message);
-      registerCallback(message.action, message.op, cb);
+      request(message, cb);
     },
-    [registerCallback]
+    [request]
   );
 
   const updateCardOwner = useCallback(
@@ -379,10 +385,10 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
       items,
       op: 'delCards',
     };
-    sendMessage(message);
+    await cloudCallback((cb) => request(message, cb));
   }, []);
 
-  const deletePasscodes = useCallback((items) => {
+  const deletePasscodes = useCallback(async (items) => {
     if (!items || !items.length) {
       return;
     }
@@ -391,41 +397,41 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
       items,
       op: 'delPasscodes',
     };
-    sendMessage(message);
+    await cloudCallback((cb) => request(message, cb));
   }, []);
 
   const postCards = useCallback(
     ({ deviceUUID, list, cb }) => {
-      if (list.length < 1) {
-        return;
-      }
       let message = {
         action: ACTION_TYPES.BIZ3_MANAGE_AC_AUTHDATA,
         deviceUUID,
         list,
         op: 'postCards',
       };
-      sendMessage(message);
-      registerCallback(message.action, message.op, cb);
+      if (list.length < 1) {
+        refuse(message, cb, 'empty_list');
+        return;
+      }
+      request(message, cb);
     },
-    [registerCallback]
+    [request, refuse]
   );
 
   const postPasscodes = useCallback(
     ({ deviceUUID, list, cb }) => {
-      if (list.length < 1) {
-        return;
-      }
       let message = {
         action: ACTION_TYPES.BIZ3_MANAGE_AC_AUTHDATA,
         deviceUUID,
         list,
         op: 'postPasscodes',
       };
-      sendMessage(message);
-      registerCallback(message.action, message.op, cb);
+      if (list.length < 1) {
+        refuse(message, cb, 'empty_list');
+        return;
+      }
+      request(message, cb);
     },
-    [registerCallback]
+    [request, refuse]
   );
 
   // 配置对象
@@ -467,34 +473,69 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
         payloadU8A.set(idBuff, 2);
         payloadU8A.set(nameUUIDBuff, 2 + idBuff.length);
         let payload = Buffer.from(payloadU8A).toString('base64');
-        const timeoutId = setTimeout(() => {
-          unregisterIotCallback(cmdCode);
-          cb({ errMsg: i18n.t('admin.authData.checkHubConnection') });
-        }, 15000);
-        registerIotCallback(cmdCode, async (deviceUUID, _data) => {
-          if (deviceUUID !== stpDeviceUUID) return;
-          clearTimeout(timeoutId);
-          const senParam = {
-            ...item,
-            [newUuidKey]: uuid,
-          };
-          handlePutCardName(opType, senParam, cb);
-          unregisterIotCallback(cmdCode);
-        });
-        sendCmd({
-          topic: `stp${stpDeviceUUID}cmd`,
-          payload,
-          op: cmdCode,
-        });
+        iotRequest(
+          cmdCode,
+          stpDeviceUUID,
+          () =>
+            sendCmd({
+              topic: `stp${stpDeviceUUID}cmd`,
+              payload,
+              op: cmdCode,
+            }),
+          15000
+        ).then(
+          () => {
+            const senParam = {
+              ...item,
+              [newUuidKey]: uuid,
+            };
+            handlePutCardName(opType, senParam, cb);
+          },
+          (error) =>
+            refuse(
+              { action: ACTION_TYPES.BIZ3_MANAGE_AC_AUTHDATA, op: opType },
+              cb,
+              error.local ? `device_${error.code}` : 'offline'
+            )
+        );
       }
     },
-    [handlePutCardName, sendCmd]
+    [handlePutCardName, sendCmd, refuse]
   );
 
   const updateCardName = useCallback((item, cb) => updateItemName(UPDATE_CONFIGS.card, item, cb), [updateItemName]);
   const updatePasswordName = useCallback(
     (item, cb) => updateItemName(UPDATE_CONFIGS.password, item, cb),
     [updateItemName]
+  );
+
+  // 发指令（加卡 / 加密码）并等这台设备回报这一条的变更，返回解析出的条目。它回报的是别的条目就接着等；
+  // 发不出去、10 秒内等不到，都 reject。
+  const waitItemChange = useCallback(async (cmdCode, deviceUUID, send, parse) => {
+    const until = Date.now() + 10000;
+    let item = parse(await iotRequest(cmdCode, deviceUUID, send, 10000));
+    while (!item) {
+      item = parse(await iotRequest(cmdCode, deviceUUID, () => {}, until - Date.now()));
+    }
+    return item;
+  }, []);
+
+  const waitCardChange = useCallback(
+    (deviceUUID, cardID, send) =>
+      waitItemChange(gConfig.cmdCode.SSM_OS3_CARD_CHANGE, deviceUUID, send, (data) => {
+        const card = biz3utils.parseHexStrToCardInfo(data.c);
+        return card?.cardID === cardID ? card : null;
+      }),
+    [waitItemChange]
+  );
+
+  const waitPasscodeChange = useCallback(
+    (deviceUUID, passwordID, send) =>
+      waitItemChange(gConfig.cmdCode.SSM_OS3_PASSCODE_CHANGE, deviceUUID, send, (data) => {
+        const passcode = biz3utils.parseHexStrToPasscodeInfo(data.p);
+        return passcode?.passwordID === passwordID ? passcode : null;
+      }),
+    [waitItemChange]
   );
 
   const debouncedFetchNfcCards = debounce(
@@ -526,19 +567,6 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
   });
   registerIotCallback(gConfig.cmdCode.SSM_OS3_PASSCODE_NOTIFY, (deviceUUID, data) => {
     debouncedFetchPasscodes([data.stpUUID]);
-  });
-  registerIotCallback(gConfig.cmdCode.STP_ITEM_CODE_PASSCODES_DELETE, (deviceUUID, data) => {
-    const payload = data.reqContext.payload;
-    const topic = data.reqContext.topic;
-    const deviceID = topic.substring(3, topic.length - 3);
-    const passcodeIds = biz3utils.extractCardIDsFromBase64(payload);
-    const items = passcodeIds.map((passwordID) => {
-      return {
-        deviceID,
-        passwordID,
-      };
-    });
-    deletePasscodes(items);
   });
   registerIotCallback(gConfig.cmdCode.SSM2_ITEM_CODE_MECH_STATUS, (deviceUUID, data) => {
     console.log('updateMechStatus', deviceUUID, data);
@@ -624,6 +652,36 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
     }, 0);
   }, []);
 
+  // 批量删除：云端转发指令后的回执只带发出去的内容，不带设备的执行结果；收到回执就按发出去的内容删云端记录。
+  // 转发被拒、10 秒没有回执、云端记录没删掉，都 reject。
+  const sendDeleteCmd = useCallback(
+    (cmd, deleteRecords) =>
+      new Promise((resolve, reject) => {
+        let timer;
+        const off = registerIotCallback(cmd.op, (_deviceUUID, data) => {
+          if (data.success !== false && data.reqContext?.topic !== cmd.topic) return;
+          clearTimeout(timer);
+          off();
+          if (data.success === false) {
+            reject(Object.assign(new Error(data.message || ''), { code: data.code }));
+            return;
+          }
+          const payload = data.reqContext.payload;
+          const topic = data.reqContext.topic;
+          const deviceID = topic.substring(3, topic.length - 3);
+          deleteRecords(deviceID, biz3utils.extractCardIDsFromBase64(payload)).then(resolve, reject);
+        });
+        const fail = (error) => {
+          clearTimeout(timer);
+          off();
+          reject(error);
+        };
+        timer = setTimeout(() => fail(Object.assign(new Error(''), { code: 'timeout', local: true })), 10000);
+        sendCmd(cmd).catch(fail);
+      }),
+    [sendCmd]
+  );
+
   const sendDelCardsCmd = useCallback(
     async (uuid, items) => {
       console.log('删除卡片', uuid, items);
@@ -634,53 +692,39 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
       if (!uuid) {
         return;
       }
-      return new Promise((resolve, _reject) => {
-        const deleteCallback = async (_deviceUUID, data) => {
-          const payload = data.reqContext.payload;
-          const topic = data.reqContext.topic;
-          const deviceID = topic.substring(3, topic.length - 3);
-          const cardIds = biz3utils.extractCardIDsFromBase64(payload);
-          const deleteItems = cardIds.map((item) => {
+      // 发送指令
+      let cardsDataSize = getCardsDataSize(items);
+      let payload = new Uint8Array(1 + cardsDataSize);
+      payload[0] = gConfig.cmdCode.STP_ITEM_CODE_CARDS_DELETE;
+      let offset = 1;
+      for (let i = 0; i < items.length; i++) {
+        let cardID = items[i].cardID.replace(/-/g, '');
+        let cardIDArray = biz3utils.hexStringToUint8Array(cardID);
+        let cardIdLen = cardIDArray.length;
+        payload[offset] = cardIdLen;
+        offset += 1;
+        payload.set(cardIDArray, offset);
+        offset += cardIDArray.length;
+      }
+      console.log('[sendDelCardsCmd][payload]', payload);
+      let base64 = Buffer.from(payload).toString('base64');
+      let cmd = {
+        topic: `stp${uuid}cmd`,
+        payload: base64,
+        op: gConfig.cmdCode.STP_ITEM_CODE_CARDS_DELETE,
+      };
+      await sendDeleteCmd(cmd, (deviceID, cardIds) =>
+        deleteCards(
+          cardIds.map((item) => {
             return {
               deviceID: deviceID,
               cardID: item,
             };
-          });
-          try {
-            await deleteCards(deleteItems);
-            unregisterIotCallback(gConfig.cmdCode.STP_ITEM_CODE_CARDS_DELETE);
-            resolve();
-          } catch (error) {
-            console.log('deleteCallback error', error);
-            resolve();
-          }
-        };
-        registerIotCallback(gConfig.cmdCode.STP_ITEM_CODE_CARDS_DELETE, deleteCallback);
-        // 发送指令
-        let cardsDataSize = getCardsDataSize(items);
-        let payload = new Uint8Array(1 + cardsDataSize);
-        payload[0] = gConfig.cmdCode.STP_ITEM_CODE_CARDS_DELETE;
-        let offset = 1;
-        for (let i = 0; i < items.length; i++) {
-          let cardID = items[i].cardID.replace(/-/g, '');
-          let cardIDArray = biz3utils.hexStringToUint8Array(cardID);
-          let cardIdLen = cardIDArray.length;
-          payload[offset] = cardIdLen;
-          offset += 1;
-          payload.set(cardIDArray, offset);
-          offset += cardIDArray.length;
-        }
-        console.log('[sendDelCardsCmd][payload]', payload);
-        let base64 = Buffer.from(payload).toString('base64');
-        let cmd = {
-          topic: `stp${uuid}cmd`,
-          payload: base64,
-          op: gConfig.cmdCode.STP_ITEM_CODE_CARDS_DELETE,
-        };
-        sendCmd(cmd);
-      });
+          })
+        )
+      );
     },
-    [deleteCards, getCardsDataSize, sendCmd]
+    [deleteCards, getCardsDataSize, sendDeleteCmd]
   );
 
   const sendDelPasswordsCmd = useCallback(
@@ -715,9 +759,18 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
         op: gConfig.cmdCode.STP_ITEM_CODE_PASSCODES_DELETE,
       };
       console.log('[sendDelPasswordsCmd][message]', cmd);
-      await sendCmd(cmd);
+      await sendDeleteCmd(cmd, (deviceID, passcodeIds) =>
+        deletePasscodes(
+          passcodeIds.map((passwordID) => {
+            return {
+              deviceID,
+              passwordID,
+            };
+          })
+        )
+      );
     },
-    [getPasswordsDataSize, sendCmd]
+    [deletePasscodes, getPasswordsDataSize, sendDeleteCmd]
   );
 
   /**
@@ -735,10 +788,6 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
    */
   const getCardsByStpDevice = useCallback(
     ({ stpDeviceUUID, lastKey = null, pageSize = 500 }, cb) => {
-      if (!stpDeviceUUID) {
-        console.log('getCardsByStpDevice stpDeviceUUID is empty');
-        return;
-      }
       let message = {
         action: ACTION_TYPES.BIZ3_MANAGE_AC_AUTHDATA,
         obj: {
@@ -748,23 +797,28 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
         },
         op: AuthDataOpType.getCardsByStpDevice,
       };
-      sendMessage(message);
-      registerCallback(message.action, message.op, cb);
+      if (!stpDeviceUUID) {
+        console.log('getCardsByStpDevice stpDeviceUUID is empty');
+        refuse(message, cb, 'no_device');
+        return;
+      }
+      request(message, cb);
     },
-    [registerCallback]
+    [request, refuse]
   );
 
   // 一次性按键密码（OTP）：签发与签发记录都只走云端，不经过蓝牙或 Hub。
-  // 回包的 reqContext 是请求的 obj 原样回传；同一 op 的回调调用一次就清空，
-  // 所以回包不属于这次请求（别的设备或别的分页）时把回调重新挂回去，等属于自己的那条。
+  // 回包的 reqContext 是请求的 obj 原样回传；同一 op 的回包按发出的先后交回来，未必就是这一次请求的
+  // （别的设备或别的分页的回包先到），所以等着的请求各自按 reqContext 认领属于自己的那条。
+  const otpWaiting = useRef([]);
   const sendOtpRequest = useCallback(
     (op, obj, cb) => {
       const companyID = gStripe.customerInfo.companyID;
+      const message = { action: ACTION_TYPES.BIZ3_MANAGE_AC_AUTHDATA, op, obj: { companyID, ...obj } };
       if (!companyID || !obj.deviceUUID) {
-        cb?.({ action: ACTION_TYPES.BIZ3_MANAGE_AC_AUTHDATA, op, code: 0, success: false, data: {} });
+        refuse(message, cb, companyID ? 'no_device' : 'no_company');
         return;
       }
-      const message = { action: ACTION_TYPES.BIZ3_MANAGE_AC_AUTHDATA, op, obj: { companyID, ...obj } };
       const sameDevice = (value) => String(value || '').toUpperCase() === obj.deviceUUID.toUpperCase();
       const isMine = (response) => {
         const req = response.reqContext;
@@ -775,17 +829,20 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
           (op !== AuthDataOpType.getOtps || (req.lastKey ?? null) === (obj.lastKey ?? null))
         );
       };
-      const handle = (response) => {
-        if (!isMine(response)) {
-          registerCallback(message.action, op, handle);
-          return;
-        }
-        cb?.(response);
+      const claim = (match) => {
+        const index = otpWaiting.current.findIndex(match);
+        return index === -1 ? null : otpWaiting.current.splice(index, 1)[0];
       };
-      registerCallback(message.action, op, handle);
-      sendMessage(message);
+      otpWaiting.current.push({ message, isMine, cb });
+      request(message, (response) => {
+        // 本地合成的失败（发不出去、超时）认请求本身；它的回包已被别的请求交走时，失败归同一 op 里等得最久的。
+        const waiter = response.local
+          ? claim((it) => it.message === response.request) || claim((it) => it.message.op === op)
+          : claim((it) => it.message.op === op && it.isMine(response));
+        waiter?.cb?.(response);
+      });
     },
-    [gStripe.customerInfo.companyID, registerCallback]
+    [gStripe.customerInfo.companyID, request, refuse]
   );
 
   // 签发下一个 OTP：label 名称（≤64 字符，可空）。一次一个。
@@ -822,6 +879,8 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
     getCardsByStpDevice,
     updateCardName,
     updateCardOwner,
+    waitCardChange,
+    waitPasscodeChange,
     postCards,
     clearCards,
     fetchNfcCards,

@@ -10,6 +10,7 @@ import { LoadingButton } from '@mui/lab';
 import { capsuleButtonSx } from './tableSkin';
 import { SheetAction, SheetLabel, SheetNote, sheetCardSx, useModalBar } from '@/components/Sheet';
 import { useTranslation } from 'react-i18next';
+import { useOperationFailed } from '@/hooks/useFailureToast';
 
 // 卡片管理頁的CSV登錄功能
 
@@ -33,22 +34,29 @@ const transformExcelData = (excelData) => {
   return csvData;
 };
 
-const uploadCsv = async (e, set) => {
+// failed(error)：文件读不出来时调用，带着原因。
+const uploadCsv = async (e, set, failed) => {
   e.preventDefault();
-  const file = e.target.files[0];
+  const input = e.target;
+  const file = input.files[0];
   if (!file) return;
 
   const fileExtension = file.name.split('.').pop().toLowerCase();
   console.log('获取当前文件名', fileExtension);
-  if (fileExtension === 'csv') {
-    const text = await file.text();
-    let data = parse(text, { header: true, skipEmptyLines: true }).data;
-    console.log('获取到的CSV数据', data);
-    set(data);
-  } else if (fileExtension === 'xlsx' || fileExtension === 'xls') {
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const data = new Uint8Array(e.target.result);
+  let rows;
+  try {
+    if (fileExtension === 'csv') {
+      const text = await file.text();
+      const { data, errors } = parse(text, { header: true, skipEmptyLines: true });
+      // 只有一列猜不出分隔符、某行少了后面的列，都照常读；引号不成对、某行多出列时内容已经错位，不能用。
+      const error = errors.find((it) => it.type === 'Quotes' || it.code === 'TooManyFields');
+      if (error) {
+        throw Object.assign(new Error(`${error.message} (line ${error.row + 2})`), { code: error.code });
+      }
+      console.log('获取到的CSV数据', data);
+      rows = data;
+    } else if (fileExtension === 'xlsx' || fileExtension === 'xls') {
+      const data = new Uint8Array(await file.arrayBuffer());
       const workbook = XLSX.read(data, { type: 'array' });
       const firstSheetName = workbook.SheetNames[0];
       const worksheet = workbook.Sheets[firstSheetName];
@@ -57,21 +65,23 @@ const uploadCsv = async (e, set) => {
         blankrows: false,
       });
       console.log('获取到的XLS数据', jsonData);
-      let csvData = transformExcelData(jsonData);
-      console.log('获取到的csvData数据', csvData);
-      set(csvData);
-    };
-    reader.readAsArrayBuffer(file);
-  } else {
-    console.error('不支持的文件类型');
+      rows = transformExcelData(jsonData);
+      console.log('获取到的csvData数据', rows);
+    } else {
+      throw new Error(`Unsupported file type: .${fileExtension}`);
+    }
+  } catch (error) {
+    failed(error);
   }
 
-  e.target.value = null;
+  input.value = null;
+  if (rows) set(rows);
 };
 
 // The popup behind 「一括登録・更新」: the templates to fill in, then the file to send. hint: what sending replaces.
 function CsvUpload({ hint, setData }) {
   const { t } = useTranslation();
+  const operationFailed = useOperationFailed();
   const fileRef = useRef(null);
   useModalBar({ title: t('csv.upload.bulkRegister') });
   return (
@@ -89,7 +99,17 @@ function CsvUpload({ hint, setData }) {
         </Box>
         <SheetNote>{hint && `${t('csv.upload.notice')}\n${hint}`}</SheetNote>
       </Box>
-      <input ref={fileRef} type="file" accept=".csv, .xlsx, .xls" hidden onChange={(e) => uploadCsv(e, setData)} />
+      <input
+        ref={fileRef}
+        type="file"
+        accept=".csv, .xlsx, .xls"
+        hidden
+        onChange={(e) =>
+          uploadCsv(e, setData, (error) =>
+            operationFailed('components/CSVHandler.read', error, t('peripheral.importReadFailed'))
+          )
+        }
+      />
     </>
   );
 }

@@ -22,6 +22,7 @@ import KeyHints from '../components/KeyHints.js';
 import { mergeRemoteKeys } from '../utils/remoteKeys.js';
 import { illustrationSx } from '@/theme/appHomeStyle';
 import StatusBar from '@/components/StatusBar';
+import { useOperationFailed } from '@/hooks/useFailureToast';
 
 const RemoteLearn = () => {
   const back = useSettingsBack();
@@ -44,9 +45,10 @@ const RemoteLearn = () => {
 
   const { showBack, goBack, frameSx, scrollSx } = useRemotePageFrame();
 
+  const operationFailed = useOperationFailed();
   const showError = useCallback(
-    (key) => setSnackbarValue({ open: true, msg: t(key), severity: 'error', logReason: key }),
-    [setSnackbarValue, t]
+    (key, error) => operationFailed('pages/personal/devices/wifi-module/ir/learn/index.showError', error, t(key)),
+    [operationFailed, t]
   );
 
   // 按键记录（自学习遥控器全是学习按键，本来就是全量的，没有面板），由 ir_device_key 读写；进入页面时和顺序一起取（handleRefresh）
@@ -80,7 +82,7 @@ const RemoteLearn = () => {
     savedUuid: isRemoteSaved && remote?.uuid ? remote.uuid : '',
     defaultIds: defaultKeyIds,
     serverOrder: serverKeyOrder,
-    persist: (uuid, keyOrder) => setRemoteKeyOrder(hub3DeviceId, uuid, keyOrder),
+    persist: (uuid, keyOrder, cb) => setRemoteKeyOrder(hub3DeviceId, uuid, keyOrder, cb),
     onPersisted: (keyOrder) => updateLocalRemoteList(hub3DeviceId, { ...remote, keyOrder }),
   });
   // 能学习（自学习页隐藏学习入口时不显示学习格）
@@ -124,13 +126,7 @@ const RemoteLearn = () => {
         setIsRemoteSaved(true);
       } catch (error) {
         console.error('get remote error!', error);
-        setSnackbarValue({
-          logScope: 'pages/personal/devices/wifi-module/ir/learn/index.RemoteLearn',
-          logReason: 'pages.ir.remote.invalidRemoteParam',
-          open: true,
-          msg: t('pages.ir.remote.invalidRemoteParam'),
-          severity: 'error',
-        });
+        showError('pages.ir.remote.invalidRemoteParam', error);
       }
     }
 
@@ -179,12 +175,9 @@ const RemoteLearn = () => {
         updateLocalRemoteList(hub3DeviceId, remoteToSave);
       } else {
         console.error('save remote to server failed:', response.message);
-        setSnackbarValue({
-          logScope: 'pages/personal/devices/wifi-module/ir/learn/index.saveRemoteToServer',
-          open: true,
-          msg: t(response.message || 'pages.ir.remote.addIRRemoteFail'),
-          severity: 'error',
-        });
+        setIsLoading(false);
+        setIsError(true);
+        showError('pages.ir.remote.addIRRemoteFail', response);
       }
     });
   }, [hub3DeviceId, remote, isRemoteSaved, addIRRemote]);
@@ -209,13 +202,7 @@ const RemoteLearn = () => {
             severity: 'success',
           });
         } else {
-          setSnackbarValue({
-            logScope: 'pages/personal/devices/wifi-module/ir/learn/index.handleEmitIRCode',
-            logReason: 'pages.ir.remote.sendFail',
-            open: true,
-            msg: t('pages.ir.remote.sendFail'),
-            severity: 'error',
-          });
+          showError('pages.ir.remote.sendFail', response);
         }
       });
     },
@@ -226,14 +213,15 @@ const RemoteLearn = () => {
   const { openMenu, menuElement } = useKeyEditMenu({
     getName: (item) => item.customName || '',
     isNameTaken: (item, name) => orderedIrCodes.some((other) => other.id !== item.id && other.title === name),
-    onRename: (item, name) =>
-      renameKey(item, name, (success) => {
-        if (!success) showError('pages.ir.remote.updateIRCodeFail');
+    onRename: (item, name, done) =>
+      renameKey(item, name, (success, response) => {
+        done(success);
+        if (!success) showError('pages.ir.remote.updateIRCodeFail', response);
       }),
     onDelete: (item) =>
-      deleteKey(item, (success) => {
+      deleteKey(item, (success, _keyId, response) => {
         if (success) removeKey(item.id);
-        else showError('pages.ir.remote.deleteIRCodeFail');
+        else showError('pages.ir.remote.deleteIRCodeFail', response);
       }),
   });
 
@@ -300,24 +288,13 @@ const RemoteLearn = () => {
         } else {
           onComplete(false);
           console.error('remote modification failed:', response.message);
-          setSnackbarValue({
-            logScope: 'pages/personal/devices/wifi-module/ir/learn/index.handleModify',
-            logReason: 'pages.ir.remote.updateIRRemoteFail',
-            open: true,
-            msg: t('pages.ir.remote.updateIRRemoteFail'),
-            severity: 'error',
-          });
+          showError('pages.ir.remote.updateIRRemoteFail', response);
         }
       });
     } catch (error) {
       console.error('handleModify error:', error);
-      setSnackbarValue({
-        logScope: 'pages/personal/devices/wifi-module/ir/learn/index.handleModify',
-        logReason: 'pages.ir.remote.updateIRRemoteFail',
-        open: true,
-        msg: t('pages.ir.remote.updateIRRemoteFail'),
-        severity: 'error',
-      });
+      onComplete(false);
+      showError('pages.ir.remote.updateIRRemoteFail', error);
     }
   };
 

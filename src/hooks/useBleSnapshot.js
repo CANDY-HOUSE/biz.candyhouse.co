@@ -4,6 +4,7 @@ import { GlobalStateContext } from '@/context/GlobalContextProvider';
 import { credentialTotal, loadBleSnapshot } from '@/services/bleSnapshot';
 import { isAppHome } from '@/services/deviceService';
 import { peripheralCapabilities } from '@/services/peripheralSettings';
+import { failureReason, logOperationFailure } from '@/services/operationFailure';
 
 // The cloud rejects signed-out users and logs guests, so the APP only asks for signed-in owners and managers.
 export function useCloudReadable(deviceUUID) {
@@ -26,7 +27,7 @@ export function useBleSnapshot(deviceUUID) {
       .then((data) => {
         if (active) setSnapshot(data || {});
       })
-      .catch(() => {});
+      .catch((error) => logOperationFailure('hooks/useBleSnapshot', failureReason(error)));
     return () => {
       active = false;
     };
@@ -44,7 +45,10 @@ export function useCredentialCounts(deviceUUID, model) {
     peripheralCapabilities(model).forEach((kind) =>
       credentialTotal(deviceUUID, kind)
         .then((total) => active && setCounts((previous) => ({ ...previous, [kind]: total })))
-        .catch(() => active && setCounts((previous) => ({ ...previous, [kind]: null })))
+        .catch((error) => {
+          logOperationFailure('hooks/useBleSnapshot.credentialCounts', failureReason(error));
+          if (active) setCounts((previous) => ({ ...previous, [kind]: null }));
+        })
     );
     return () => {
       active = false;

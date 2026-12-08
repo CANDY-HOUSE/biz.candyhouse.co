@@ -4,12 +4,14 @@ import { useTranslation } from 'react-i18next';
 import Face3LiveView from './Face3LiveView';
 import { liveKitProtocol } from './protocols';
 import { isFace3AiActive, isFace3AiReady } from './useFace3AiSession';
+import { notifyOperationFailure } from '@/services/operationFailure';
 
 /* 点「开始聊天」后最多等 AI 就绪这么久（AI 刚开时要建数字人，实测几十秒），超时提示稍后再试 */
 const AI_CHAT_READY_WAIT_MS = 60000;
 /* 点输入框到能打字最多等这么久：要唤醒设备出画、把 AI 请进房间（冷启动约 25～30 秒）、再等它就绪 */
 const AI_CHAT_BEGIN_WAIT_MS = 120000;
 const NOT_STARTING = { at: 0, confirmed: false };
+const AI_CHAT_LOG_SCOPE = 'components/vision/Face3LiveSession.aiChat';
 
 /**
  * 一路实时画面会话：一台正在看的设备一个，由 Face3Provider 按会话编号（key）渲染。
@@ -98,7 +100,7 @@ export default function Face3LiveSession({
     setAiChatStarting({ at, confirmed: false });
     const response = await api.refreshAiSession(uuid);
     if (aiChatWaitRef.current !== at) return; // 等待期间 AI 结束或又点了一次
-    const failed = !response.success ? response.message : !isFace3AiActive(response.data?.session) && 'not_ready';
+    const failed = !response.success ? response : !isFace3AiActive(response.data?.session) && 'not_ready';
     if (!failed) {
       setAiChatStarting((current) => (current.at === at ? { ...current, confirmed: true } : current));
       return;
@@ -106,7 +108,7 @@ export default function Face3LiveSession({
     aiChatWaitRef.current = 0;
     setAiChatStarting(NOT_STARTING);
     if (failed === 'not_ready') {
-      setSnackbarValue({ open: true, severity: 'warning', msg: t('face3.aiChat.errNotReady') });
+      notifyOperationFailure(setSnackbarValue, AI_CHAT_LOG_SCOPE, t('face3.aiChat.errNotReady'));
     } else api.showAiError(failed);
   }, [api, setSnackbarValue, t, uuid]);
   /* 等就绪（状态已确认后）：就绪了就开始；AI 中途结束或等太久就放弃并提示 */
@@ -115,7 +117,7 @@ export default function Face3LiveSession({
     const giveUp = () => {
       aiChatWaitRef.current = 0;
       setAiChatStarting(NOT_STARTING);
-      setSnackbarValue({ open: true, severity: 'warning', msg: t('face3.aiChat.errNotReady') });
+      notifyOperationFailure(setSnackbarValue, AI_CHAT_LOG_SCOPE, t('face3.aiChat.errNotReady'));
     };
     if (aiChatStarting.confirmed && aiChatReady) {
       aiChatWaitRef.current = 0;
@@ -169,7 +171,7 @@ export default function Face3LiveSession({
     const timer = setTimeout(
       () => {
         api.clearIntent(uuid);
-        setSnackbarValue({ open: true, severity: 'warning', msg: t('face3.aiChat.errNotReady') });
+        notifyOperationFailure(setSnackbarValue, AI_CHAT_LOG_SCOPE, t('face3.aiChat.errNotReady'));
       },
       Math.max(0, intentAt + AI_CHAT_BEGIN_WAIT_MS - Date.now())
     );

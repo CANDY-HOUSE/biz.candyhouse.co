@@ -1,6 +1,7 @@
 import { isAppShell } from './appBridge';
 import { appOperation, webOperation } from './appOperations';
 import { isPeripheralModel } from './peripheralSettings';
+import { failureReason, logOperationFailure } from './operationFailure';
 
 const settingKeys = [
   'lockPosition',
@@ -28,7 +29,8 @@ function upload(key, deviceUUID, section) {
   const text = JSON.stringify(data);
   if (sent.get(key) === text) return;
   sent.set(key, text);
-  appOperation('bleSnapshot', { section, data }, { deviceUUID }).catch(() => {
+  appOperation('bleSnapshot', { section, data }, { deviceUUID }).catch((error) => {
+    logOperationFailure('services/bleSnapshot.upload', failureReason(error));
     if (sent.get(key) === text) sent.delete(key);
   });
 }

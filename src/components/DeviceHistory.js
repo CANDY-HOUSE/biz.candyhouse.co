@@ -1,5 +1,5 @@
 import ActionMenu, { ActionMenuItem } from './ActionMenu';
-import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { CircularProgress, Backdrop, Box } from '@mui/material';
 import { gUtils } from '@/utils/gUtils';
@@ -25,7 +25,6 @@ export default function DeviceHistory({
   const [deviceHistory, setDeviceHistory] = useState([]);
   const [timestamp, setTimestamp] = useState(undefined);
   const [isLoading, setIsLoading] = useState(false);
-  const loadingTimer = useRef(null);
   const [isDownloading, setIsDownloading] = useState(false);
   const [searchParams] = useSearchParams();
   const searchDeviceUUID = searchParams.get('deviceUUID');
@@ -41,14 +40,14 @@ export default function DeviceHistory({
     // 只在首屏加载时居中转圈，加载更多沿用列表顶部的触发
     if (!lastKey) {
       setIsLoading(true);
-      // 无网络时请求不会返回，15 秒后停止转圈
-      clearTimeout(loadingTimer.current);
-      loadingTimer.current = setTimeout(() => setIsLoading(false), 15000);
     }
     gManageGroup.getDeviceHistory([{ deviceUUID, lastKey }], (resp) => {
       if (!lastKey) {
-        clearTimeout(loadingTimer.current);
         setIsLoading(false);
+      }
+      if (!resp.success) {
+        cb && cb(null, true);
+        return;
       }
       const res = resp.data || [];
       setDeviceHistory((prev) => [...prev, ...res]);
@@ -67,6 +66,7 @@ export default function DeviceHistory({
       return;
     }
     let allHistory = [];
+    let failed = false;
     setIsDownloading(true);
     const pageSize = 100;
     const fetchAllHistory = async (currentLastKey = null) => {
@@ -74,6 +74,12 @@ export default function DeviceHistory({
         gManageGroup.getDeviceHistory(
           [{ deviceUUID, lastKey: currentLastKey }],
           (resp) => {
+            if (!resp.success) {
+              failed = true;
+              setIsDownloading(false);
+              resolve();
+              return;
+            }
             const res = resp.data || [];
             allHistory = [...allHistory, ...res];
             if (res.length > 0 && res.length === pageSize) {
@@ -91,6 +97,7 @@ export default function DeviceHistory({
       });
     };
     await fetchAllHistory();
+    if (failed) return;
     if (allHistory.length > 0) {
       // Hub3 Pro 多一列「操作对象」（继电器 1 / JEM-A 门锁 2 …）
       const device = gManageDevice.companyDevices.find(
@@ -109,8 +116,6 @@ export default function DeviceHistory({
     }
   }, [deviceUUID]);
 
-  useEffect(() => () => clearTimeout(loadingTimer.current), []);
-
   const disableInteraction = useMemo(() => {
     return parseInt(keyLevel) === 2;
   }, [keyLevel]);
@@ -127,6 +132,7 @@ export default function DeviceHistory({
   const handleItemClick = useCallback(
     (item) => {
       gManageGroup.getHistoryEnv({ deviceUUID: item.device_id, timestamp: item.timestamp }, (resp) => {
+        if (!resp.success) return;
         const raw = resp?.data ?? {};
         const json = typeof raw === 'string' ? raw : JSON.stringify(raw);
         biz3utils.openEnvSnapshot(Buffer.from(json, 'utf8').toString('base64'), gStripe.isFromApp, navigate);
@@ -154,9 +160,7 @@ export default function DeviceHistory({
       histories={deviceHistory}
       loading={showLoading}
       onLoadMore={(cb) => {
-        loadHistory(timestamp, (lastKey) => {
-          cb(lastKey);
-        });
+        loadHistory(timestamp, cb);
       }}
       onItemLongPress={handleItemLongPress}
       onItemClick={handleItemClick}
@@ -187,9 +191,7 @@ export default function DeviceHistory({
             histories={deviceHistory}
             loading={showLoading}
             onLoadMore={(cb) => {
-              loadHistory(timestamp, (lastKey) => {
-                cb(lastKey);
-              });
+              loadHistory(timestamp, cb);
             }}
             onItemLongPress={handleItemLongPress}
             onItemClick={handleItemClick}

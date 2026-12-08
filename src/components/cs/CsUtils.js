@@ -342,7 +342,9 @@ export const initialRepairTableData = {
 const fetchFreshdeskJson = async (url, authorizationKey) => {
   const response = await fetch(url, { headers: { Authorization: authorizationKey } });
   if (!response.ok) {
-    throw new Error(i18n.t('cs.repair.freshdeskFailed', { status: response.status }));
+    throw Object.assign(new Error(await response.text()), {
+      sentence: i18n.t('cs.repair.freshdeskFailed', { status: response.status }),
+    });
   }
   return response.json();
 };

@@ -17,8 +17,8 @@ const PERSIST_DEBOUNCE_MS = 600;
  * @param {object}   p.remote         当前遥控器（有 type、keyOrder）
  * @param {string}   p.savedUuid      已保存遥控器的 uuid；未保存传空串
  * @param {string[]} p.defaultIds     面板默认顺序的按键 id
- * @param {function} p.persist        (uuid, keyOrder) => void  把顺序写到后台（已保存的遥控器拖完后调用）
- * @param {function} p.onPersisted    (keyOrder) => void  可选，写后台时同步本地遥控器列表缓存
+ * @param {function} p.persist        (uuid, keyOrder, cb) => void  把顺序写到后台（已保存的遥控器拖完后调用），cb(response) 是写入结果
+ * @param {function} p.onPersisted    (keyOrder) => void  可选，后台写成功后同步本地遥控器列表缓存
  * @param {string[]} p.serverOrder    可选，页面自己从后台取到的最新顺序；不传则用 remote.keyOrder（列表里带的）
  *
  * 已保存的遥控器：拖完防抖后写后台，离开页面时把还没写的立即写掉。
@@ -54,17 +54,21 @@ export const useKeyOrder = ({ remote, savedUuid, defaultIds, persist, onPersiste
   const pending = useRef(null); // { uuid, keyOrder }
   const timer = useRef(null);
 
-  const flush = useCallback(() => {
+  const flush = useCallback((leaving) => {
     clearTimeout(timer.current);
     timer.current = null;
     const job = pending.current;
     if (!job) return;
     pending.current = null;
-    latest.current.persist?.(job.uuid, job.keyOrder);
-    latest.current.onPersisted?.(job.keyOrder);
+    const { persist: doPersist, onPersisted: notify } = latest.current;
+    // 离开页面后收不到写入结果，只能先同步本地；页面还在时等后台写成功了再同步
+    if (leaving === true) notify?.(job.keyOrder);
+    doPersist?.(job.uuid, job.keyOrder, (response) => {
+      if (response.success && leaving !== true) notify?.(job.keyOrder);
+    });
   }, []);
 
-  useEffect(() => flush, [flush]); // 离开页面时写掉还没写的
+  useEffect(() => () => flush(true), [flush]); // 离开页面时写掉还没写的
 
   const handleReorder = useCallback(
     (newIds) => {

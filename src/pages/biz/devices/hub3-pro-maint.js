@@ -24,6 +24,7 @@ import { netTypeLabel } from '@/components/Hub3ProNetworkSwitch';
 import { modelNameByProductType } from '@/constants/sesameDeviceModel';
 import { formatDateTime } from '@/utils/dateTime';
 import { notifyOperationFailure } from '@/services/operationFailure';
+import { useOperationFailed } from '@/hooks/useFailureToast';
 
 // 发出命令后等待设备回复的时长
 const DEVICE_REPLY_TIMEOUT_MS = 10000;
@@ -63,7 +64,7 @@ const formatConnected = (t, v) => (has(v) ? t(v ? 'hub3ProMaint.connected' : 'hu
 
 // 发一条命令并等待同 op 的回复；只接收本设备、本页面发出后的回复。无应答或发送失败时弹提示（title 说明是哪一组）
 const useDeviceCommand = (deviceUUID, op, send, title) => {
-  const { setSnackbarValue } = useContext(GlobalStateContext);
+  const operationFailed = useOperationFailed();
   const { t } = useTranslation();
   const [state, setState] = useState({ loading: false, data: null });
   const pendingRef = useRef(false);
@@ -88,31 +89,27 @@ const useDeviceCommand = (deviceUUID, op, send, title) => {
       registerIotCallback(op, handleReply);
       pendingRef.current = true;
       setState((prev) => ({ ...prev, loading: true }));
-      const fail = (key) => {
+      const fail = (key, error) => {
         if (!pendingRef.current) return;
         settle({});
-        notifyOperationFailure(
-          setSnackbarValue,
-          `pages/hub3-pro-maint.${key}`,
-          `${title}：${t(`hub3ProMaint.${key}`)}`
-        );
+        operationFailed(`pages/hub3-pro-maint.${key}`, error, `${title}：${t(`hub3ProMaint.${key}`)}`);
       };
       clearTimeout(timerRef.current);
       timerRef.current = setTimeout(() => {
         fail('noReply');
       }, DEVICE_REPLY_TIMEOUT_MS);
-      Promise.resolve(send(op, iotPayload)).catch(() => {
-        fail('sendFailed');
+      Promise.resolve(send(op, iotPayload)).catch((error) => {
+        fail('sendFailed', error);
       });
     },
-    [deviceUUID, op, send, setSnackbarValue, t, title]
+    [deviceUUID, op, send, operationFailed, t, title]
   );
 
   useEffect(
     () => () => {
       clearTimeout(timerRef.current);
       pendingRef.current = false;
-      if (callbackRef.current && getIotCallbacks(op) === callbackRef.current) unregisterIotCallback(op);
+      if (callbackRef.current && getIotCallbacks(op).includes(callbackRef.current)) unregisterIotCallback(op);
     },
     [op]
   );

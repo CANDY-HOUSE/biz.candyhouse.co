@@ -3,7 +3,7 @@
  * 从 Face3LiveView.js 抽出，只为了控制主文件行数，语义以原注释为准。
  */
 
-/** 取凭证的等待上限。sendMessage 断网时是静默丢弃的，没有回包。 */
+/** 取凭证的等待上限：请求发出去了也可能一直没有回包。 */
 export const CRED_TIMEOUT_MS = 15000;
 export const CRED_RETRY_MS = 2000;
 export const CALL_TIMEOUT_MS = 45000;
@@ -20,7 +20,6 @@ export const WAKE_ERROR_TEXT = {
   not_bound: 'face3.wakeNotBound',
   device_identity_rejected: 'face3.wakeIdentityRejected',
   device_not_signable: 'face3.wakeNeedsUpdate',
-  ws_disconnected: 'face3.errTimeout',
 };
 
 /** 云端拒绝的原因 → 文案。都是要用户知道下一步做什么的情况。
@@ -35,7 +34,6 @@ export const CRED_ERROR_TEXT = {
   device_offline: 'face3.wakeOffline',
   device_identity_rejected: 'face3.wakeIdentityRejected',
   device_not_signable: 'face3.wakeNeedsUpdate',
-  ws_disconnected: 'face3.errTimeout',
 };
 
 /** 观看端（kvsViewer / liveKitViewer）的错误 key → 文案。

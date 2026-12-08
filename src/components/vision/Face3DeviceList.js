@@ -26,6 +26,7 @@ import { biz3utils } from '@/utils/biz3utils';
 import { isAppHome } from '@/services/deviceService';
 import { gConfig } from '@constants/gConfig';
 import { PATHS } from '@/routes/manifest';
+import { useOperationFailed } from '@/hooks/useFailureToast';
 
 /** 设备详情页地址（Face3 的录像卡片在里面，手机上默认显示录像）。参数与 useNavigateUtils 一致。
  *  宽屏 PC 改去设备页，由列表旁的详情面板显示这台。 */
@@ -219,7 +220,8 @@ export default function Face3DeviceList() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   /* 全局 context 只用于添加设备菜单（扫码绑定）；Face3 的数据、AI 开关、实时会话从 useFace3Context() 取 */
-  const { gStripe, gManageGroup, gManageDevice, setSnackbarValue } = useContext(GlobalStateContext);
+  const { gStripe, gManageGroup, gManageDevice } = useContext(GlobalStateContext);
+  const operationFailed = useOperationFailed();
   const face3 = useFace3Context();
   const masterDetail = useMasterDetail();
   const [pickedColumns, setPickedColumns] = useState(savedGridColumns);
@@ -290,32 +292,26 @@ export default function Face3DeviceList() {
               const fileInput = event.target;
               biz3utils.readQrcodeUrl(fileInput.files[0], (error, qrUrl) => {
                 if (error || !qrUrl) {
-                  addSheetRef.current?.handleClose();
-                  setSnackbarValue({ open: true, msg: t('face3.errInvalidQr') });
+                  operationFailed('components/Face3DeviceList.readQrcode', error, t('face3.errInvalidQr'));
                   fileInput.value = '';
                   return;
                 }
                 gManageGroup.redeemQRToken(qrUrl, (response) => {
-                  addSheetRef.current?.handleClose();
                   if (!response?.success) {
-                    setSnackbarValue({
-                      logScope: 'components/Face3DeviceList.addDeviceMenu',
-                      logReason: 'face3.errUnknown',
-                      severity: 'error',
-                      open: true,
-                      msg: response?.message || t('face3.errUnknown'),
-                    });
+                    operationFailed('components/Face3DeviceList.addDeviceMenu', response, t('face3.errUnknown'));
                     fileInput.value = '';
                     return;
                   }
                   const device = biz3utils.parseDeviceKeyFromUrl(response.data);
                   if (!device) {
-                    setSnackbarValue({ open: true, msg: t('face3.errInvalidQr') });
+                    operationFailed('components/Face3DeviceList.parseDeviceKey', undefined, t('face3.errInvalidQr'));
                     fileInput.value = '';
                     return;
                   }
                   /* 添加成功后 useManageDevice 收到 op:'add' 回包会重取公司设备列表，Face3 列表随之更新 */
-                  gManageDevice.addSesameDevicesToBiz3([device], () => {});
+                  gManageDevice.addSesameDevicesToBiz3([device], (added) => {
+                    if (added?.success) addSheetRef.current?.handleClose();
+                  });
                   fileInput.value = '';
                 });
               });

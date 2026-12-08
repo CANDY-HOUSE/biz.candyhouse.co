@@ -27,16 +27,15 @@ import { ios, hairline } from '@/theme/appHomeStyle';
 import { setAppearance, useAppearance } from '@/theme/appearance';
 import { iosSwitchSx } from './SettingsGroup';
 import { useTranslation } from 'react-i18next';
+import { useOperationFailed } from '@/hooks/useFailureToast';
 import { SvgArrow } from '@/assets/svg/svgLock';
 import { QrCode } from '@mui/icons-material';
 import { biz3utils } from '@/utils/biz3utils';
 import { URLs } from '@/constants/URLs';
+import { isStaffEmail } from '@/services/staffAccount';
 import { PATHS } from '@/routes/manifest';
 import ActionMenu, { ActionMenuItem } from './ActionMenu';
 import { useBuildInfo } from './biz/layout/BuildInfoBar';
-
-/* The APP shows the market entry to our own staff only; the browser version shows it to everyone. */
-const MARKET_ENTRY_EMAIL_DOMAINS = ['@candyhouse.co', '@cn.candyhouse.co'];
 
 const appCardSx = { bgcolor: ios.card, borderRadius: ios.cardRadius, overflow: 'hidden' };
 
@@ -121,6 +120,7 @@ const AppActionRow = ({ title, color, onClick }) => (
 
 const MobileMyHomepage = () => {
   const { t } = useTranslation();
+  const operationFailed = useOperationFailed();
   const { gStripe, gManageEmployee } = useContext(GlobalStateContext);
   const currentUserInfo = gManageEmployee.currentUserProfile;
   const [notificationEnabled, setNotificationEnabled] = useState(null);
@@ -355,6 +355,7 @@ const MobileMyHomepage = () => {
 
     requestNotificationStatus()
       .then((response) => {
+        if (response?.success === false) return;
         setNotificationEnabled(Boolean(response?.enabled));
       })
       .catch((error) => {
@@ -410,6 +411,7 @@ const MobileMyHomepage = () => {
   const doSignOut = async () => {
     const res = await requestSignOut();
     if (res?.success) setAuthState({ signedIn: false, state: 'signedOut' });
+    else operationFailed('components/MobileMyHomepage.doSignOut', res?.error);
   };
 
   const handleLogout = () => setPendingConfirm({ title: t('setting.logout'), onConfirm: doSignOut });
@@ -479,8 +481,8 @@ const MobileMyHomepage = () => {
   if (isAppHome) {
     const anonymous = gStripe.customerInfo.isAnonymous;
     const displayName = currentUserInfo.name || currentUserInfo.email;
-    const email = (currentUserInfo.email || '').toLowerCase();
-    const marketEntryVisible = MARKET_ENTRY_EMAIL_DOMAINS.some((domain) => email.endsWith(domain));
+    /* The APP shows the market entry to our own staff only; the browser version shows it to everyone. */
+    const marketEntryVisible = isStaffEmail(currentUserInfo.email);
     return (
       <Box sx={{ px: '16px', pt: '8px', pb: '16px' }}>
         {/* Fills the first screen so, as before, logout and account deletion only show after scrolling. */}

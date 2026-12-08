@@ -18,7 +18,7 @@ import Face3LiveSession from './Face3LiveSession';
 import { getFace3Settings, putFace3Settings } from './face3Pro';
 import { liveKitProtocol } from './protocols';
 import { isFace3AiActive, useFace3AiSession } from './useFace3AiSession';
-import { notifyOperationFailure, withFailureReason } from '@/services/operationFailure';
+import { failureMessage, notifyOperationFailure } from '@/services/operationFailure';
 
 /**
  * Vision（Face3）的共享环境：挂在路由之外（App 里包住页面），Vision 各组件从 useFace3Context() 取。
@@ -133,7 +133,15 @@ export function Face3Provider({ children }) {
       if (!signedIn || !id) return;
       const seq = saveSeq.current;
       const response = await requestSettings(id);
-      if (!response?.success || !response.data) return;
+      if (!response?.success || !response.data) {
+        if (!response?.success)
+          notifyOperationFailure(
+            setSnackbarValue,
+            'components/vision/face3Context.loadSettings',
+            failureMessage(t, response)
+          );
+        return;
+      }
       const { canEdit, pro, aiReception, textChat } = response.data;
       putFace3Settings(id, { loaded: true, canEdit: Boolean(canEdit) });
       /* 读的期间这边存过设置：这份开关可能是存之前的，不用它 */
@@ -143,7 +151,7 @@ export function Face3Provider({ children }) {
       settled.current.set(id, flags);
       putFace3Settings(id, flags);
     },
-    [requestSettings, signedIn]
+    [requestSettings, setSnackbarValue, signedIn, t]
   );
   const saveSettings = useCallback(
     async (deviceUUID, patch) => {
@@ -170,7 +178,7 @@ export function Face3Provider({ children }) {
       notifyOperationFailure(
         setSnackbarValue,
         'components/vision/face3Context.saveSettings',
-        withFailureReason(t(denied ? 'face3.pro.ownerOnly' : 'face3.pro.saveFailed'), response?.message)
+        failureMessage(t, response, t(denied ? 'face3.pro.ownerOnly' : 'face3.pro.saveFailed'))
       );
       return false;
     },
@@ -276,12 +284,14 @@ export function Face3Provider({ children }) {
     .join(',');
   const aiDeviceIds = useMemo(() => (aiDeviceKey ? aiDeviceKey.split(',') : []), [aiDeviceKey]);
   const showAiError = useCallback(
-    (reason) =>
+    (failure) => {
+      const reason = typeof failure === 'string' ? failure : failure?.message;
       notifyOperationFailure(
         setSnackbarValue,
         'components/vision/face3Context.ai',
-        withFailureReason(t(AI_ERROR_KEYS[reason] || 'face3.ai.requestFailed'), reason)
-      ),
+        failureMessage(t, failure, t(AI_ERROR_KEYS[reason] || 'face3.ai.requestFailed'))
+      );
+    },
     [setSnackbarValue, t]
   );
   const {

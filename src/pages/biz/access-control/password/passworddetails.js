@@ -1,4 +1,4 @@
-import React, { useCallback, useContext, useMemo, useRef } from 'react';
+import React, { useCallback, useContext, useMemo } from 'react';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import CheckTable from '@/components/biz/CheckTable';
 import { wordConfig, wordLabel } from '@constants/wordConfig';
@@ -9,9 +9,11 @@ import CardInfoDisplay, { DetailGroup, DetailPage, DetailRow } from '@/component
 import EditableText from '@/components/EditableText';
 import { gConfig } from '@constants/gConfig';
 import { Buffer } from 'buffer';
-import { registerIotCallback, unregisterIotCallback } from '@hooks/useIotCallbackRegistry';
+import { iotRequest } from '@hooks/useIotCallbackRegistry';
 import { gUtils } from '@/utils/gUtils';
 import { useSettingsBack, useSettingsSearchParams } from '@/components/settingsSubPage';
+import { useOperationFailed } from '@/hooks/useFailureToast';
+import { cloudCallback } from '@/services/cloudCallback';
 
 export default function PasswordDetails() {
   const { t } = useTranslation(); // i18n
@@ -19,10 +21,9 @@ export default function PasswordDetails() {
   const [searchParams, setSearchParams] = useSettingsSearchParams();
   const did = searchParams.get('did') || '';
   const uuid = searchParams.get('uuid') || '';
-  const { gManageDevice, setCustomModalOpen, setModalContent, gManageAuthData, setSnackbarValue } =
-    useContext(GlobalStateContext);
-  const pendingDevicesRef = useRef({ deviceIDs: [], cb: null });
+  const { gManageDevice, setCustomModalOpen, setModalContent, gManageAuthData } = useContext(GlobalStateContext);
   const { sendCmd } = useOperateIoT();
+  const operationFailed = useOperationFailed();
 
   const passcodes = useMemo(() => {
     return gManageAuthData.findPasscodesByPasscodeID(did).sort((a, b) => a.timestamp - b.timestamp);
@@ -59,28 +60,23 @@ export default function PasswordDetails() {
 
   const handleCheck = async (items, cb) => {
     console.log('items', items);
-    pendingDevicesRef.current = {
-      deviceIDs: items.map((it) => it.deviceUUID),
-      cb: cb,
-    };
     const { passwordID, name } = passcodes[0];
-    const payload = biz3utils.buildPayloadPasscodeAdd({ password: passwordID });
-    for (const item of items) {
-      await new Promise((resolve) => {
-        registerIotCallback(gConfig.cmdCode.SSM_OS3_PASSCODE_CHANGE, async (deviceUUID, data) => {
-          if (deviceUUID !== item.deviceUUID) return;
-          unregisterIotCallback(gConfig.cmdCode.SSM_OS3_PASSCODE_CHANGE);
-          const passcodeInfo = biz3utils.parseHexStrToPasscodeInfo(data.p);
-          updatePasscodeItem({ ...passcodeInfo, name }, (_resp) => {
-            resolve();
-          });
-        });
-        sendCmd({
-          topic: `stp${item.deviceUUID}cmd`,
-          payload: Buffer.from(payload).toString('base64'),
-          op: gConfig.cmdCode.SSM_OS3_PASSCODE_ADD,
-        });
-      });
+    try {
+      const payload = biz3utils.buildPayloadPasscodeAdd({ password: passwordID });
+      for (const item of items) {
+        const passcodeInfo = await gManageAuthData.waitPasscodeChange(item.deviceUUID, passwordID, () =>
+          sendCmd({
+            topic: `stp${item.deviceUUID}cmd`,
+            payload: Buffer.from(payload).toString('base64'),
+            op: gConfig.cmdCode.SSM_OS3_PASSCODE_ADD,
+          })
+        );
+        await cloudCallback((done) => updatePasscodeItem({ ...passcodeInfo, name }, done));
+      }
+    } catch (error) {
+      operationFailed('pages/biz/access-control/password/passworddetails.link', error);
+      cb && cb();
+      return;
     }
     cb && cb();
     setCustomModalOpen(false);
@@ -124,29 +120,25 @@ export default function PasswordDetails() {
 
   const sendChangeCodeToSesameTouchPros = async (newVal, cb) => {
     const devicePasscodes = [...passcodes];
+    let failure = null;
     for (const item of devicePasscodes) {
       try {
-        await new Promise((resolve) => {
-          const timeout = setTimeout(() => {
-            console.log('超时触发', JSON.stringify(item));
-            unregisterIotCallback(gConfig.cmdCode.SSM_OS3_PASSCODE_CHANGE);
-            resolve();
-          }, 10000);
-          registerIotCallback(gConfig.cmdCode.SSM_OS3_PASSCODE_CHANGE, async (deviceUUID, _data) => {
-            if (deviceUUID !== item.deviceID) return;
-            clearTimeout(timeout);
-            unregisterIotCallback(gConfig.cmdCode.SSM_OS3_PASSCODE_CHANGE);
-            resolve();
-          });
-          sendPasscodeValueChangeToSesameTouchPro(newVal, item);
-        });
+        await iotRequest(gConfig.cmdCode.SSM_OS3_PASSCODE_CHANGE, item.deviceID, () =>
+          sendPasscodeValueChangeToSesameTouchPro(newVal, item)
+        );
         console.log(`设备 ${item.deviceUUID} 的密码已成功更新`);
       } catch (error) {
         console.error(`设备 ${item.deviceUUID} 更新密码失败:`, error);
+        failure = failure || error;
       }
     }
     // 开始刷新页面
     refreshPasswords(devicePasscodes, () => {
+      if (failure) {
+        operationFailed('pages/biz/access-control/password/passworddetails.changeValue', failure);
+        cb && cb(false);
+        return;
+      }
       cb && cb(true);
       handleChangeDid(biz3utils.formatPasscodeID(newVal));
     });
@@ -162,10 +154,13 @@ export default function PasswordDetails() {
     for (const item of devicePasscodes) {
       const device = gManageDevice.filteredAccessControlDevices.find((it) => it.deviceUUID === item.deviceID);
       if (!Boolean(device?.stateInfo?.wm2State)) {
-        return;
+        continue;
       }
-      gManageAuthData.clearPasswords(item.deviceID, (_res) => {
-        gManageAuthData.getAllPasscodes(item.deviceID);
+      gManageAuthData.clearPasswords(item.deviceID, (res) => {
+        if (!res.success) return;
+        gManageAuthData
+          .getAllPasscodes(item.deviceID)
+          .catch((error) => operationFailed('pages/biz/access-control/password/passworddetails.refresh', error));
       });
       // [eddy todo] 将来以 服务端 SQS 队列
       await new Promise((resolve) => setTimeout(resolve, 6000));
@@ -215,22 +210,12 @@ export default function PasswordDetails() {
             type: cardItem.passwordType || '',
             stpDeviceUUID: cardItem.deviceID,
           };
-          gManageAuthData.updatePasswordName(param, (resp) => {
-            if (resp.errMsg) {
-              setSnackbarValue({
-                logScope: 'pages/biz/access-control/password/passworddetails',
-                severity: 'error',
-                open: true,
-                msg: resp.errMsg,
-              });
-              callback(false);
-            } else {
-              callback(true);
-            }
-          });
+          gManageAuthData.updatePasswordName(param, (resp) => callback(resp.success));
         }}
         onDelete={(label, index) => {
-          sendPasscodeDeleteToSesameTouchPro(passcodes[index]);
+          sendPasscodeDeleteToSesameTouchPro(passcodes[index]).catch((error) =>
+            operationFailed('pages/biz/access-control/password/passworddetails.delete', error)
+          );
         }}
         onAdd={handleOpenModal}
       />

@@ -10,6 +10,8 @@ import { Hub } from '@aws-amplify/core';
 import { biz3utils } from '../utils/biz3utils';
 import { PATHS } from '@/routes/manifest';
 import { saveAppearance } from '@/theme/appearance';
+import { failureReason, reportFailure } from '@/services/operationFailure';
+import i18n from '@/i18n';
 
 // App 内桥接调用：复用 biz3utils.triggerBridge + window[callbackName] 回调机制
 // 返回 false 表示不在 App 内（无 bridge），object 为 native 回调结果，null 为超时
@@ -79,7 +81,12 @@ export const useAuthState = () => {
       } catch (error) {
         console.log('会话无效', error);
         // 退出登录
-        if (!isAppHome) handleSignout();
+        if (!isAppHome) {
+          // 'No current user' 是本来就没登录，不是失败。
+          if (error !== 'No current user')
+            reportFailure('api/useAuthState.checkAuthStatus', error, i18n.t('appHome.loginRequired'));
+          handleSignout();
+        }
         // A failed refresh is not a sign-out: retain the native offline device scope.
       }
     };
@@ -115,7 +122,10 @@ export const useAuthState = () => {
         case AUTH_EVENTS.TOKEN_REFRESH_FAILURE:
           console.log('令牌刷新失败', data);
           // 处理令牌刷新失败
-          if (!isAppHome || SESSION_REJECTED.includes(data?.code)) handleSignout();
+          if (!isAppHome || SESSION_REJECTED.includes(data?.code)) {
+            reportFailure('api/useAuthState.tokenRefresh', data, i18n.t('appHome.loginRequired'));
+            handleSignout();
+          }
           break;
 
         case AUTH_EVENTS.COGNITO_HOSTED_UI:
@@ -143,6 +153,8 @@ export const useAuthState = () => {
   }, []);
 
   const handleSign = async ({ loginMail, cb }) => {
+    // 已注册的账号每次都会报 UsernameExistsException，属于正常；其他原因留着，登录也失败时一并报出。
+    let signUpError = null;
     await Auth.signUp({
       username: loginMail,
       password: 'Aa123456',
@@ -150,6 +162,7 @@ export const useAuthState = () => {
       .then((_user) => {})
       .catch((err) => {
         console.log(err);
+        if (err?.code !== 'UsernameExistsException') signUpError = err;
       });
     // App 内：交给 native 走 SDK 发送验证码（复用 App 的 Cognito 会话）
     const appRes = isAppHome ? false : await callAppBridge('requestSignIn', { email: loginMail });
@@ -169,26 +182,36 @@ export const useAuthState = () => {
         if (user.challengeName === 'CUSTOM_CHALLENGE' && typeof window !== 'undefined') {
           setUser(user);
           cb && cb(user);
+        } else {
+          cb && cb(Object.assign(new Error(`${user.challengeName}`), { code: 'unexpected_challenge' }));
         }
       })
       .catch((err) => {
         console.log(err);
+        if (signUpError && signUpError.code !== err?.code) {
+          const reason = `${failureReason(err)}; signUp: ${failureReason(signUpError)}`;
+          cb && cb(new Error(reason));
+          return;
+        }
         cb && cb(err);
       });
   };
 
   const handleSignout = async (cb) => {
     if (isAppHome) setIsSigningOut(true);
+    let failure = null;
     try {
       if (isAppHome) await retireLegacySession();
       await Auth.forgetDevice().catch(() => {});
       await Auth.signOut();
     } catch (error) {
       // console.error('Error during sign out:', error);
+      failure = error;
     } finally {
       clearCache();
       setIsClearData(true);
-      cb && cb({ success: true });
+      if (cb) cb(failure ? { success: false, error: failureReason(failure) } : { success: true });
+      else if (failure) reportFailure('api/useAuthState.handleSignout', failure);
       if (isAppHome) window.location.replace(`${PATHS.meHomepage}?appHome=1&fromType=app`);
     }
   };
@@ -221,6 +244,11 @@ export const useAuthState = () => {
 
     try {
       const challengeAnswerResponse = await Auth.sendCustomChallengeAnswer(user, pagePwd); // 先經過create challenge的lambda
+      // 验证码不对时 Cognito 不报错，而是再出一题：没有拿到会话。
+      if (!challengeAnswerResponse.signInUserSession) {
+        cb && cb(Object.assign(new Error(''), { wrongCode: true }));
+        return;
+      }
       const {
         idToken: { jwtToken },
       } = challengeAnswerResponse.signInUserSession;
@@ -234,7 +262,7 @@ export const useAuthState = () => {
         cb && cb(user);
       }, 0);
     } catch (error) {
-      cb && cb(new Error('Incorrect username or password.'));
+      cb && cb(error instanceof Error ? error : new Error(`${error}`));
     }
   };
 

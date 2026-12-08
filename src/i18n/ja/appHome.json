@@ -22,6 +22,8 @@
     "close": "閉じる",
     "qrNotFound": "画像にQRコードが見つかりません",
     "qrRedeemFailed": "QRコードからの鍵の取得に失敗しました",
+    "guestKeyRejected": "「{{name}}」のゲスト鍵は無効です。共有した人に再共有を依頼してください",
+    "guestKeyUnverified": "「{{name}}」のゲスト鍵を確認できないため、接続できません",
     "permissionDenied": "権限が許可されていません",
     "searchDevices": "デバイスを検索",
     "deviceCount": "デバイス（{{count}}台）",

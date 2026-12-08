@@ -96,9 +96,9 @@ const GroupShare = () => {
       }
     }
     setBtnState({ ready: buttonState.btnEnabled, loading: true });
-    gManageGroup.shareDeviceGroupKeysToEmployeeGroup(body, () => {
+    gManageGroup.shareDeviceGroupKeysToEmployeeGroup(body, (res) => {
       setBtnState({ ready: buttonState.btnEnabled, loading: false });
-      navigate(-1);
+      if (res.success) navigate(-1);
     });
   };
 

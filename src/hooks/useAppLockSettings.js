@@ -18,6 +18,7 @@ export function useAppLockSettings(deviceUUID) {
   const [error, setError] = useState(false);
   const [readFailed, setReadFailed] = useState(false);
   useFailureToast(error, 'hooks/useAppLockSettings.command');
+  useFailureToast(readFailed, 'hooks/useAppLockSettings.read');
   const [refresh, setRefresh] = useState(0);
   const pending = useRef(false);
   const { gManageDevice } = useContext(GlobalStateContext);
@@ -47,8 +48,8 @@ export function useAppLockSettings(deviceUUID) {
           rememberBleSnapshot(deviceUUID, 'settings', data);
           if (active) setRead(data);
         })
-        .catch(() => {
-          if (active) setReadFailed(true);
+        .catch((e) => {
+          if (active) setReadFailed(failureReason(e));
         });
     return () => {
       active = false;

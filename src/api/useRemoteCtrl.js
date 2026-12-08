@@ -1,6 +1,6 @@
-import { useState, useCallback, useContext } from 'react';
+import { useState, useCallback, useContext, useRef } from 'react';
 import { ACTION_TYPES } from '@constants/messageConstants';
-import { useWebSocket, sendMessage } from '@hooks/useWebSocket.ts';
+import { useWebSocket } from '@hooks/useWebSocket.ts';
 import { useCallbacks } from '../hooks/useCallbacks.js';
 import { useTranslation } from 'react-i18next';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
@@ -40,6 +40,25 @@ const IR_OPS = {
   addRemoteToMatter: 'addRemoteToMatter',
 };
 
+// 页面没有自己提示时，失败提示用的句子（后面由 settleReply 用括号附上后端的 code 和原因）
+const FAILURE_SENTENCES = {
+  [IR_OPS.getRemoteList]: 'admin.remote.listFetchFailed',
+  [IR_OPS.searchRemoteList]: 'admin.remote.listFetchFailed',
+  [IR_OPS.sendIR]: 'pages.ir.remote.sendFail',
+  [IR_OPS.addIRRemote]: 'pages.ir.remote.addIRRemoteFail',
+  [IR_OPS.deleteIRRemote]: 'pages.ir.remoteList.deleteFailed',
+  [IR_OPS.duplicateIRRemote]: 'pages.ir.remote.duplicateFail',
+  [IR_OPS.updateRemoteAlias]: 'pages.ir.remote.updateIRRemoteFail',
+  [IR_OPS.renameRemoteKey]: 'pages.ir.remote.updateIRCodeFail',
+  [IR_OPS.deleteRemoteKey]: 'pages.ir.remote.deleteIRCodeFail',
+  [IR_OPS.setIRMode]: 'pages.ir.remote.setIRModeFail',
+  [IR_OPS.addIRCode]: 'pages.ir.remote.addIRCodeFail',
+  [IR_OPS.updateIRCode]: 'pages.ir.remote.updateIRCodeFail',
+  [IR_OPS.deleteIRCode]: 'pages.ir.remote.deleteIRCodeFail',
+};
+
+const noReplyHandler = () => {};
+
 export const useRemoteCtrl = (gAuth, gStripe, setSnackbarValue) => {
   const [remoteList, setRemoteList] = useState([]);
   const [searchResults, setSearchResults] = useState([]);
@@ -54,32 +73,28 @@ export const useRemoteCtrl = (gAuth, gStripe, setSnackbarValue) => {
 
   let defaultPageSize = 200;
 
-  const { registerCallback, invokeCallbacks } = useCallbacks();
+  const { request, refuse, settleReply } = useCallbacks();
+  // 这个 hook 同时挂在多个页面 / 组件上，云端回包每个实例都会收到：按 op 记下自己还在等的请求数，
+  // 只有发出请求的那个实例结算、提示，别的实例不重复弹。
+  const awaiting = useRef({});
 
   const handleRemoteResponse = (message) => {
     if (message.action !== ACTION_TYPES.BIZ3_IR_REMOTE) return;
-    invokeCallbacks(message);
-    // 静默请求（getRemoteListVersion）只交给回调处理，不动列表和加载状态、失败也不弹提示
-    if (message.reqContext?.silent) return;
+    const pushed = message.op === IR_OPS.subscribeIRModeRsp || message.op === IR_OPS.subscribeIRDataRsp;
+    if (!pushed) {
+      if (!message.local && !awaiting.current[message.op]) return;
+      const sentence = !message.local && FAILURE_SENTENCES[message.op];
+      if (!settleReply(message, `api/useRemoteCtrl.${message.op}`, sentence ? t(sentence) : undefined)) return;
+      awaiting.current[message.op]--;
+    }
+    // 静默请求（getRemoteListVersion）只交给回调处理，不动列表和加载状态
+    if (message.reqContext?.silent || message.request?.silent) return;
 
     setIsLoading(false);
     setIsLoadingMore(false);
     setIsSearching(false);
 
-    if (!message.success) {
-      console.log('Remote request error:', message.message);
-      if (message.code === 406) {
-        // 对于 406 错误，直接返回，静默处理：sb数据某些操作可能为空
-        return;
-      }
-      setSnackbarValue({
-        logScope: 'api/useRemoteCtrl.handleRemoteResponse',
-        severity: 'error',
-        open: true,
-        msg: message.message || t('admin.remote.listFetchFailed'),
-      });
-      return;
-    }
+    if (!message.success) return;
 
     switch (message.op) {
       case IR_OPS.getRemoteList:
@@ -105,22 +120,11 @@ export const useRemoteCtrl = (gAuth, gStripe, setSnackbarValue) => {
         setSearchResults(searchList);
         break;
       case IR_OPS.sendIR:
-        if (message.success) {
-          setSnackbarValue({
-            open: true,
-            msg: t('pages.ir.remote.sendSuccess'),
-            severity: 'success',
-          });
-        } else {
-          console.error('红外码发送失败:', message.message);
-          setSnackbarValue({
-            logScope: 'api/useRemoteCtrl.handleRemoteResponse',
-            logReason: 'pages.ir.remote.sendFail',
-            open: true,
-            msg: message.message || t('pages.ir.remote.sendFail'),
-            severity: 'error',
-          });
-        }
+        setSnackbarValue({
+          open: true,
+          msg: t('pages.ir.remote.sendSuccess'),
+          severity: 'success',
+        });
         break;
 
       case IR_OPS.updateRemoteState:
@@ -242,48 +246,15 @@ export const useRemoteCtrl = (gAuth, gStripe, setSnackbarValue) => {
         break;
 
       case IR_OPS.addIRCode:
-        if (message.success) {
-          console.log('infrared button added successfully:', message.data);
-        } else {
-          console.error('infrared button add failed:', message.message);
-          setSnackbarValue({
-            logScope: 'api/useRemoteCtrl.handleRemoteResponse',
-            logReason: 'pages.ir.remote.addIRCodeFail',
-            open: true,
-            msg: message.message || t('pages.ir.remote.addIRCodeFail'),
-            severity: 'error',
-          });
-        }
+        console.log('infrared button added successfully:', message.data);
         break;
 
       case IR_OPS.updateIRCode:
-        if (message.success) {
-          console.log('infrared button updated successfully:', message.data);
-        } else {
-          console.error('infrared button update failed:', message.message);
-          setSnackbarValue({
-            logScope: 'api/useRemoteCtrl.handleRemoteResponse',
-            logReason: 'pages.ir.remote.updateIRCodeFail',
-            open: true,
-            msg: message.message || t('pages.ir.remote.updateIRCodeFail'),
-            severity: 'error',
-          });
-        }
+        console.log('infrared button updated successfully:', message.data);
         break;
 
       case IR_OPS.deleteIRCode:
-        if (message.success) {
-          console.log('infrared button deleted successfully:', message.data);
-        } else {
-          console.error('infrared button delete failed:', message.message);
-          setSnackbarValue({
-            logScope: 'api/useRemoteCtrl.handleRemoteResponse',
-            logReason: 'pages.ir.remote.deleteIRCodeFail',
-            open: true,
-            msg: message.message || t('pages.ir.remote.deleteIRCodeFail'),
-            severity: 'error',
-          });
-        }
+        console.log('infrared button deleted successfully:', message.data);
         break;
 
       case IR_OPS.addRemoteToMatter:
@@ -405,9 +376,16 @@ export const useRemoteCtrl = (gAuth, gStripe, setSnackbarValue) => {
 
   useWebSocket(ACTION_TYPES.BIZ3_IR_REMOTE, handleRemoteResponse);
 
-  // 发送消息给 Hub3WebSocket
-  const handleSendMessage = (message) => {
-    sendMessage(message);
+  // 发送消息给 Hub3WebSocket。每个请求都登记回调（没有就给空的）：等不到回包时一样按超时报失败，awaiting 也才对得上。
+  const handleSendMessage = (message, cb) => {
+    awaiting.current[message.op] = (awaiting.current[message.op] || 0) + 1;
+    request(message, typeof cb === 'function' ? cb : noReplyHandler);
+  };
+
+  // 条件不够、不发的请求：同样给调用方一条失败回包
+  const handleRefuseMessage = (message, cb, code) => {
+    awaiting.current[message.op] = (awaiting.current[message.op] || 0) + 1;
+    refuse(message, typeof cb === 'function' ? cb : noReplyHandler, code);
   };
 
   /**
@@ -440,18 +418,14 @@ export const useRemoteCtrl = (gAuth, gStripe, setSnackbarValue) => {
         },
       };
 
-      handleSendMessage(message);
-
-      if (cb && typeof cb === 'function') {
-        registerCallback(message.action, message.op, cb);
-      }
+      handleSendMessage(message, cb);
     },
-    [handleSendMessage, registerCallback, setSnackbarValue, gStripe.customerInfo.companyID]
+    [handleSendMessage, setSnackbarValue, gStripe.customerInfo.companyID]
   );
 
   /**
    * 只查遥控器列表的数据版本（本地有缓存时用它核对是否过期），回调里读 response.data.dataVersion。
-   * 静默请求：不显示加载状态、不改 remoteList、失败不弹提示（见 handleRemoteResponse 的 silent 分支）。
+   * 静默请求：不显示加载状态、不改 remoteList（见 handleRemoteResponse 的 silent 分支）。
    * @param {string} type - 红外类型
    * @param {function} cb - 回调函数
    */
@@ -464,10 +438,9 @@ export const useRemoteCtrl = (gAuth, gStripe, setSnackbarValue) => {
         companyID: gStripe.customerInfo.companyID,
         silent: true,
       };
-      handleSendMessage(message);
-      registerCallback(message.action, message.op, cb);
+      handleSendMessage(message, cb);
     },
-    [handleSendMessage, registerCallback, gStripe.customerInfo.companyID]
+    [handleSendMessage, gStripe.customerInfo.companyID]
   );
 
   /**
@@ -480,6 +453,7 @@ export const useRemoteCtrl = (gAuth, gStripe, setSnackbarValue) => {
     (type, keyword, cb) => {
       if (!type) {
         console.error('Type is required for searchRemoteList');
+        handleRefuseMessage({ action: ACTION_TYPES.BIZ3_IR_REMOTE, op: IR_OPS.searchRemoteList }, cb, 'no_type');
         return;
       }
 
@@ -505,13 +479,9 @@ export const useRemoteCtrl = (gAuth, gStripe, setSnackbarValue) => {
         },
       };
 
-      handleSendMessage(message);
-
-      if (cb && typeof cb === 'function') {
-        registerCallback(message.action, message.op, cb);
-      }
+      handleSendMessage(message, cb);
     },
-    [handleSendMessage, registerCallback, gStripe.customerInfo.companyID]
+    [handleSendMessage, gStripe.customerInfo.companyID]
   );
 
   /**
@@ -567,12 +537,9 @@ export const useRemoteCtrl = (gAuth, gStripe, setSnackbarValue) => {
         irDeviceUUID: remoteId,
       };
 
-      handleSendMessage(message);
-      if (cb && typeof cb === 'function') {
-        registerCallback(message.action, message.op, cb);
-      }
+      handleSendMessage(message, cb);
     },
-    [handleSendMessage, registerCallback, setSnackbarValue, gStripe.customerInfo.companyID]
+    [handleSendMessage, setSnackbarValue, gStripe.customerInfo.companyID]
   );
 
   /**
@@ -596,13 +563,9 @@ export const useRemoteCtrl = (gAuth, gStripe, setSnackbarValue) => {
         companyID: companyID,
       };
 
-      handleSendMessage(message);
-
-      if (cb && typeof cb === 'function') {
-        registerCallback(message.action, message.op, cb);
-      }
+      handleSendMessage(message, cb);
     },
-    [handleSendMessage, registerCallback, gStripe.customerInfo.companyID]
+    [handleSendMessage, gStripe.customerInfo.companyID]
   );
 
   /**
@@ -614,14 +577,6 @@ export const useRemoteCtrl = (gAuth, gStripe, setSnackbarValue) => {
     (remoteDevice, cb) => {
       console.log(`Adding IR remote - Remote:`, remoteDevice);
 
-      if (!canAddMoreRemote(remoteDevice)) {
-        console.log('已达到遥控器数量限制');
-        if (cb && typeof cb === 'function') {
-          cb({ success: false, message: t('pages.ir.remote.toMaxRemoteLimit') });
-        }
-        return;
-      }
-
       const companyID = gStripe.customerInfo.companyID;
       const message = {
         action: ACTION_TYPES.BIZ3_IR_REMOTE,
@@ -630,13 +585,15 @@ export const useRemoteCtrl = (gAuth, gStripe, setSnackbarValue) => {
         companyID: companyID,
       };
 
-      handleSendMessage(message);
-
-      if (cb && typeof cb === 'function') {
-        registerCallback(message.action, message.op, cb);
+      if (!canAddMoreRemote(remoteDevice)) {
+        console.log('已达到遥控器数量限制');
+        handleRefuseMessage(message, cb, t('pages.ir.remote.toMaxRemoteLimit'));
+        return;
       }
+
+      handleSendMessage(message, cb);
     },
-    [handleSendMessage, registerCallback, gStripe.customerInfo.companyID]
+    [handleSendMessage, gStripe.customerInfo.companyID, t]
   );
 
   /**
@@ -657,13 +614,9 @@ export const useRemoteCtrl = (gAuth, gStripe, setSnackbarValue) => {
         companyID: companyID,
       };
 
-      handleSendMessage(message);
-
-      if (cb && typeof cb === 'function') {
-        registerCallback(message.action, message.op, cb);
-      }
+      handleSendMessage(message, cb);
     },
-    [handleSendMessage, registerCallback, gStripe.customerInfo.companyID]
+    [handleSendMessage, gStripe.customerInfo.companyID]
   );
 
   /**
@@ -686,13 +639,9 @@ export const useRemoteCtrl = (gAuth, gStripe, setSnackbarValue) => {
         companyID: companyID,
       };
 
-      handleSendMessage(message);
-
-      if (cb && typeof cb === 'function') {
-        registerCallback(message.action, message.op, cb);
-      }
+      handleSendMessage(message, cb);
     },
-    [handleSendMessage, registerCallback, gStripe.customerInfo.companyID]
+    [handleSendMessage, gStripe.customerInfo.companyID]
   );
 
   /**
@@ -715,13 +664,9 @@ export const useRemoteCtrl = (gAuth, gStripe, setSnackbarValue) => {
         companyID: companyID,
       };
 
-      handleSendMessage(message);
-
-      if (cb && typeof cb === 'function') {
-        registerCallback(message.action, message.op, cb);
-      }
+      handleSendMessage(message, cb);
     },
-    [handleSendMessage, registerCallback, gStripe.customerInfo.companyID]
+    [handleSendMessage, gStripe.customerInfo.companyID]
   );
 
   /**
@@ -743,13 +688,9 @@ export const useRemoteCtrl = (gAuth, gStripe, setSnackbarValue) => {
         companyID: companyID,
       };
 
-      handleSendMessage(message);
-
-      if (cb && typeof cb === 'function') {
-        registerCallback(message.action, message.op, cb);
-      }
+      handleSendMessage(message, cb);
     },
-    [handleSendMessage, registerCallback, gStripe.customerInfo.companyID]
+    [handleSendMessage, gStripe.customerInfo.companyID]
   );
 
   /**
@@ -769,13 +710,9 @@ export const useRemoteCtrl = (gAuth, gStripe, setSnackbarValue) => {
         companyID: companyID,
       };
 
-      handleSendMessage(message);
-
-      if (cb && typeof cb === 'function') {
-        registerCallback(message.action, message.op, cb);
-      }
+      handleSendMessage(message, cb);
     },
-    [handleSendMessage, registerCallback, gStripe.customerInfo.companyID]
+    [handleSendMessage, gStripe.customerInfo.companyID]
   );
 
   // 按键（预置按键与学习按键）的查询、改名、删除，后台是 ir_device_key。
@@ -788,12 +725,9 @@ export const useRemoteCtrl = (gAuth, gStripe, setSnackbarValue) => {
         ...payload,
         companyID: gStripe.customerInfo.companyID,
       };
-      handleSendMessage(message);
-      if (cb && typeof cb === 'function') {
-        registerCallback(message.action, message.op, cb);
-      }
+      handleSendMessage(message, cb);
     },
-    [handleSendMessage, registerCallback, gStripe.customerInfo.companyID]
+    [handleSendMessage, gStripe.customerInfo.companyID]
   );
 
   /**
@@ -860,13 +794,9 @@ export const useRemoteCtrl = (gAuth, gStripe, setSnackbarValue) => {
         companyID: companyID,
       };
 
-      handleSendMessage(message);
-
-      if (cb && typeof cb === 'function') {
-        registerCallback(message.action, message.op, cb);
-      }
+      handleSendMessage(message, cb);
     },
-    [handleSendMessage, registerCallback, gStripe.customerInfo.companyID]
+    [handleSendMessage, gStripe.customerInfo.companyID]
   );
 
   /**
@@ -888,13 +818,9 @@ export const useRemoteCtrl = (gAuth, gStripe, setSnackbarValue) => {
         companyID: companyID,
       };
 
-      handleSendMessage(message);
-
-      if (cb && typeof cb === 'function') {
-        registerCallback(message.action, message.op, cb);
-      }
+      handleSendMessage(message, cb);
     },
-    [handleSendMessage, registerCallback, gStripe.customerInfo.companyID]
+    [handleSendMessage, gStripe.customerInfo.companyID]
   );
 
   /**
@@ -916,17 +842,18 @@ export const useRemoteCtrl = (gAuth, gStripe, setSnackbarValue) => {
         companyID: companyID,
       };
 
-      handleSendMessage(message);
+      // 订阅本身失败时也告诉订阅方（之后就收不到推送了）
+      handleSendMessage(message, (response) => {
+        console.log('IR mode subscription confirmed:', response);
+        if (!response.success) cb?.(response);
+      });
 
       if (cb && typeof cb === 'function') {
         setIrModeSubscriptions((prev) => new Map(prev.set(deviceId, cb)));
         console.log(`IR mode subscription callback registered - Device: ${deviceId}`);
       }
-      registerCallback(message.action, IR_OPS.subscribeIRMode, (response) => {
-        console.log('IR mode subscription confirmed:', response);
-      });
     },
-    [handleSendMessage, registerCallback, gStripe.customerInfo.companyID]
+    [handleSendMessage, gStripe.customerInfo.companyID]
   );
 
   /**
@@ -948,15 +875,15 @@ export const useRemoteCtrl = (gAuth, gStripe, setSnackbarValue) => {
         companyID: companyID,
       };
 
-      handleSendMessage(message);
+      handleSendMessage(message, (response) => {
+        if (!response.success) cb?.(response);
+      });
 
       if (cb && typeof cb === 'function') {
         setIrDataSubscriptions((prev) => new Map(prev.set(deviceId, cb)));
       }
-
-      registerCallback(message.action, IR_OPS.subscribeIRData, (_response) => {});
     },
-    [handleSendMessage, registerCallback, gStripe.customerInfo.companyID]
+    [handleSendMessage, gStripe.customerInfo.companyID]
   );
 
   /**
@@ -1036,13 +963,9 @@ export const useRemoteCtrl = (gAuth, gStripe, setSnackbarValue) => {
         companyID: companyID,
       };
 
-      handleSendMessage(message);
-
-      if (cb && typeof cb === 'function') {
-        registerCallback(message.action, message.op, cb);
-      }
+      handleSendMessage(message, cb);
     },
-    [handleSendMessage, registerCallback, gStripe.customerInfo.companyID]
+    [handleSendMessage, gStripe.customerInfo.companyID]
   );
 
   /**
@@ -1051,7 +974,6 @@ export const useRemoteCtrl = (gAuth, gStripe, setSnackbarValue) => {
    * @param {string} remoteId - 红外设备UUID
    * @param {function} cb - 回调函数（可选）
    */
-  useWebSocket(ACTION_TYPES.BIZ3_IR_REMOTE, handleRemoteResponse);
   const getIRCodes = useCallback(
     (hub3DeviceId, remoteId, cb) => {
       console.log(`Getting IR codes - Device: ${hub3DeviceId}, UUID: ${remoteId}`);
@@ -1065,13 +987,9 @@ export const useRemoteCtrl = (gAuth, gStripe, setSnackbarValue) => {
         companyID: companyID,
       };
 
-      handleSendMessage(message);
-
-      if (cb && typeof cb === 'function') {
-        registerCallback(message.action, message.op, cb);
-      }
+      handleSendMessage(message, cb);
     },
-    [handleSendMessage, registerCallback, gStripe.customerInfo.companyID]
+    [handleSendMessage, gStripe.customerInfo.companyID]
   );
 
   /**
@@ -1091,13 +1009,9 @@ export const useRemoteCtrl = (gAuth, gStripe, setSnackbarValue) => {
         companyID: companyID,
       };
 
-      handleSendMessage(message);
-
-      if (cb && typeof cb === 'function') {
-        registerCallback(message.action, message.op, cb);
-      }
+      handleSendMessage(message, cb);
     },
-    [handleSendMessage, registerCallback, gStripe.customerInfo.companyID]
+    [handleSendMessage, gStripe.customerInfo.companyID]
   );
 
   /**
@@ -1123,13 +1037,9 @@ export const useRemoteCtrl = (gAuth, gStripe, setSnackbarValue) => {
         companyID: companyID,
       };
 
-      handleSendMessage(message);
-
-      if (cb && typeof cb === 'function') {
-        registerCallback(message.action, message.op, cb);
-      }
+      handleSendMessage(message, cb);
     },
-    [handleSendMessage, registerCallback, gStripe.customerInfo.companyID]
+    [handleSendMessage, gStripe.customerInfo.companyID]
   );
 
   /**
@@ -1153,13 +1063,9 @@ export const useRemoteCtrl = (gAuth, gStripe, setSnackbarValue) => {
         companyID: companyID,
       };
 
-      handleSendMessage(message);
-
-      if (cb && typeof cb === 'function') {
-        registerCallback(message.action, message.op, cb);
-      }
+      handleSendMessage(message, cb);
     },
-    [handleSendMessage, registerCallback, gStripe.customerInfo.companyID]
+    [handleSendMessage, gStripe.customerInfo.companyID]
   );
 
   /**
@@ -1185,13 +1091,9 @@ export const useRemoteCtrl = (gAuth, gStripe, setSnackbarValue) => {
         companyID: companyID,
       };
 
-      handleSendMessage(message);
-
-      if (cb && typeof cb === 'function') {
-        registerCallback(message.action, message.op, cb);
-      }
+      handleSendMessage(message, cb);
     },
-    [handleSendMessage, registerCallback, gStripe.customerInfo.companyID]
+    [handleSendMessage, gStripe.customerInfo.companyID]
   );
 
   return {

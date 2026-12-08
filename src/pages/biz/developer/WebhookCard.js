@@ -9,6 +9,7 @@ import InfoIcon from '@mui/icons-material/Info';
 import { useTranslation } from 'react-i18next';
 import { PcRow, PcSection, pcFieldSx } from '@/components/PcGrouped';
 import { ios } from '@/theme/appHomeStyle';
+import { useOperationFailed } from '@/hooks/useFailureToast';
 
 // 编辑 / 保存：纯文字，紧贴输入框右侧（去掉 Button 默认 64px 最小宽度带来的空隙）
 const actionButtonSx = { minWidth: 'auto', mr: '-6px', paddingX: '6px', whiteSpace: 'nowrap' };
@@ -23,6 +24,7 @@ const CustomWidthTooltip = styled(({ className, ...props }) => <Tooltip {...prop
 export default function WebhookCard() {
   const { t } = useTranslation();
   const { gStripe, setSnackbarValue } = useContext(GlobalStateContext);
+  const operationFailed = useOperationFailed();
   const savedUrl = gStripe.apiKey.webhook?.url || '';
   const [url, setUrl] = useState(savedUrl);
   const [showUrl, setShowUrl] = useState(false);
@@ -48,11 +50,7 @@ export default function WebhookCard() {
     gStripe.updateWebhook(url.trim(), (res) => {
       setPending(false);
       if (!res.success) {
-        setSnackbarValue({
-          open: true,
-          severity: 'error',
-          msg: t('admin.webhook.saveFailed', { message: res.message || t('admin.webhook.unknownError') }),
-        });
+        operationFailed('pages/biz/developer/WebhookCard.save', res, t('admin.webhook.saveFailed'));
         return;
       }
       setIsEditing(false);
