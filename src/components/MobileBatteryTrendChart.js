@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { Card, Box, ToggleButtonGroup, ToggleButton, IconButton, Popper } from '@mui/material';
+import { Card, Box, IconButton, Popper } from '@mui/material';
+import Segmented from '@/components/Segmented';
 import { LoadingButton } from '@mui/lab';
 import DeleteIcon from '@mui/icons-material/Delete';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Brush } from 'recharts';
@@ -234,34 +235,9 @@ const MobileBatteryTrendChart = ({
     return null;
   };
 
-  const handleUnitChange = (event, newUnit) => {
-    if (newUnit !== null && newUnit !== yAxisUnit) {
-      resetTooltipState();
-      setYAxisUnit(newUnit);
-    }
-  };
-
-  // iOS segmented control, the same look as the tabs above the chart.
-  const segmentedSx = {
-    p: '2px',
-    bgcolor: ios.fill,
-    borderRadius: '9px',
-    '& .MuiToggleButton-root': {
-      px: '12px',
-      py: '4px',
-      border: 0,
-      borderRadius: '7px !important',
-      fontSize: 13,
-      lineHeight: '18px',
-      textTransform: 'none',
-      color: ios.label,
-      '&:hover': { bgcolor: 'transparent' },
-      '&.Mui-selected, &.Mui-selected:hover': {
-        bgcolor: ios.segment,
-        fontWeight: 600,
-        boxShadow: '0 3px 8px rgba(0,0,0,0.12), 0 0 0 0.5px rgba(0,0,0,0.04)',
-      },
-    },
+  const handleUnitChange = (newUnit) => {
+    resetTooltipState();
+    setYAxisUnit(newUnit);
   };
 
   const ChartHeader = () => {
@@ -276,15 +252,14 @@ const MobileBatteryTrendChart = ({
           boxSizing: 'border-box',
         }}
       >
-        <ToggleButtonGroup value={yAxisUnit} exclusive onChange={handleUnitChange} sx={segmentedSx}>
-          <ToggleButton value="V" disableRipple>
-            {t('pages.sesameAccessControlDevice.index.VoltageValue')}
-          </ToggleButton>
-
-          <ToggleButton value="%" disableRipple>
-            {t('pages.sesameAccessControlDevice.index.Percentage')}
-          </ToggleButton>
-        </ToggleButtonGroup>
+        <Segmented
+          value={yAxisUnit}
+          options={[
+            { value: 'V', label: t('pages.sesameAccessControlDevice.index.VoltageValue') },
+            { value: '%', label: t('pages.sesameAccessControlDevice.index.Percentage') },
+          ]}
+          onChange={handleUnitChange}
+        />
 
         <Box sx={{ display: 'flex', gap: '14px', fontSize: 12, color: ios.secondaryLabel }}>
           {[

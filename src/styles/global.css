@@ -1,3 +1,5 @@
+@import 'react-datepicker/dist/react-datepicker.css';
+
 html,
 body,
 #___gatsby,
@@ -11,78 +13,49 @@ a {
   text-decoration: none;
 }
 
-.react-datepicker__day--weekend {
-  background: #fdea8e;
-}
-
+/* The calendar behind CmDataPicker: the grouped-card look, in both appearances. */
 .react-datepicker-popper {
   z-index: 2000 !important;
 }
 
-.react-datepicker__input-container {
-  width: 250px !important;
-}
-
-.react-datepicker__input-container > .MuiTextField-root {
-  width: 100% !important;
-}
-.react-datepicker-wrapper {
-  width: unset !important;
-}
-
-html[data-theme='dark'] .react-datepicker {
-  background-color: var(--ios-elevated);
+.react-datepicker {
+  overflow: hidden;
+  font-family: inherit;
   color: var(--ios-label);
+  background-color: var(--ios-elevated);
   border-color: var(--ios-separator);
+  border-radius: 14px;
 }
 
-html[data-theme='dark'] .react-datepicker__header {
-  background-color: var(--ios-card);
+.react-datepicker__header {
+  background-color: var(--ios-elevated);
   border-bottom-color: var(--ios-separator);
 }
 
-html[data-theme='dark'] .react-datepicker__current-month,
-html[data-theme='dark'] .react-datepicker-time__header,
-html[data-theme='dark'] .react-datepicker__day-name,
-html[data-theme='dark'] .react-datepicker__day {
+.react-datepicker__current-month,
+.react-datepicker-time__header,
+.react-datepicker__day-name,
+.react-datepicker__day {
   color: var(--ios-label);
 }
 
-html[data-theme='dark'] .react-datepicker__day--disabled {
+.react-datepicker__day--disabled,
+.react-datepicker__time-container
+  .react-datepicker__time
+  .react-datepicker__time-box
+  ul.react-datepicker__time-list
+  li.react-datepicker__time-list-item--disabled {
   color: var(--ios-tertiaryLabel);
 }
 
-html[data-theme='dark']
-  .react-datepicker__day--weekend:not(.react-datepicker__day--selected):not(.react-datepicker__day--keyboard-selected),
-html[data-theme='dark'] .react-datepicker__day--keyboard-selected,
-html[data-theme='dark'] .react-datepicker__day:not([aria-disabled='true']):not(.react-datepicker__day--selected):hover {
-  background-color: var(--ios-fill);
+.react-datepicker__day,
+.react-datepicker__day:not([aria-disabled='true']):hover {
+  border-radius: 50%;
 }
 
-html[data-theme='dark'] .react-datepicker-popper .react-datepicker__triangle {
-  stroke: var(--ios-separator);
-}
-
-html[data-theme='dark'] .react-datepicker-popper[data-placement^='bottom'] .react-datepicker__triangle {
-  fill: var(--ios-card);
-  color: var(--ios-card);
-}
-
-html[data-theme='dark'] .react-datepicker-popper[data-placement^='top'] .react-datepicker__triangle {
-  fill: var(--ios-elevated);
-  color: var(--ios-elevated);
-}
-
-html[data-theme='dark'] .react-datepicker__time-container {
-  border-left-color: var(--ios-separator);
-}
-
-html[data-theme='dark'] .react-datepicker__time-container .react-datepicker__time {
-  background: var(--ios-elevated);
-}
-
-html[data-theme='dark']
-  .react-datepicker__time-container
+.react-datepicker__day--keyboard-selected,
+.react-datepicker__day:not([aria-disabled='true']):not(.react-datepicker__day--selected):hover,
+.react-datepicker__time-container
   .react-datepicker__time
   .react-datepicker__time-box
   ul.react-datepicker__time-list
@@ -90,11 +63,30 @@ html[data-theme='dark']
   background-color: var(--ios-fill);
 }
 
-html[data-theme='dark']
-  .react-datepicker__time-container
+.react-datepicker__day--selected,
+.react-datepicker__day--selected:not([aria-disabled='true']):hover,
+.react-datepicker__time-container
   .react-datepicker__time
   .react-datepicker__time-box
   ul.react-datepicker__time-list
-  li.react-datepicker__time-list-item--disabled {
-  color: var(--ios-tertiaryLabel);
+  li.react-datepicker__time-list-item--selected,
+.react-datepicker__time-container
+  .react-datepicker__time
+  .react-datepicker__time-box
+  ul.react-datepicker__time-list
+  li.react-datepicker__time-list-item--selected:hover {
+  color: #fff;
+  background-color: #28aeb1;
+}
+
+.react-datepicker-popper .react-datepicker__triangle {
+  display: none;
+}
+
+.react-datepicker__time-container {
+  border-left-color: var(--ios-separator);
+}
+
+.react-datepicker__time-container .react-datepicker__time {
+  background: var(--ios-elevated);
 }

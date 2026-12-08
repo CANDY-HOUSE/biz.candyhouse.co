@@ -1,64 +1,29 @@
-import BackButton from '@/components/BackButton';
-import { Box, Typography } from '@mui/material';
-import { useContext, useState, useEffect, useMemo } from 'react';
+import { Box } from '@mui/material';
+import CheckRounded from '@mui/icons-material/CheckRounded';
+import { useContext, useState, useEffect } from 'react';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
-import CmChooseRadio from '@/components/biz/device/CmChooseRadio';
 import { CmDataPicker } from '@/components/biz/device/CmDataPicker';
-import DataTable from '@/components/biz/device/DataTable';
+import Segmented from '@/components/Segmented';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { LoadingButton } from '@mui/lab';
 import { useTranslation } from 'react-i18next';
+import { PcPage, PcRow, PcSection, pcChoiceCardSx } from '@/components/PcGrouped';
+import { emptyNoteSx } from '@/components/SettingsGroup';
+import { ios } from '@/theme/appHomeStyle';
+
+const GUEST = '2';
+const TEMPORARY = '1';
 
 const GroupShare = () => {
-  const { gStripe, gManageGroup, gManageEmployee, gMediaType } = useContext(GlobalStateContext);
-  const [isOpenGuestTime, setIsOpenGuestTime] = useState(false);
-  const keyProp = 'id';
-  const labelProp = 'name';
-  const [btnState, setBtnState] = useState({ ready: false, loading: false });
-  const [itemsGroupDevice, setItemsGroupDevice] = useState([]);
-  const [itemsGroupMember, setItemsGroupMember] = useState([]);
+  const { gStripe, gManageGroup, gManageEmployee } = useContext(GlobalStateContext);
   const [searchParams] = useSearchParams();
   const { t } = useTranslation();
-  const itemsKeyPermissions = [
-    { name: t('deviceMember.role.owner'), id: '0' },
-    { name: t('deviceMember.role.manager'), id: '1' },
-    { name: t('deviceMember.role.guest'), id: '2' },
-  ];
-  const itemsGuestTime = [
-    { name: t('contacts.alwaysAvailable'), id: '0' },
-    { name: t('manage.share.temporary'), id: '1' },
-  ];
-  const [valueGroupMember, setValueGroupMember] = useState('');
-  const [valueKeyPermissions, setValueKeyPermissions] = useState('');
-  const [valueGuestTime, setValueGuestTime] = useState();
-  const [isShowTime, setIsShowTime] = useState(false);
-  const [time, setTime] = useState({});
   const navigate = useNavigate();
-
-  const callTime = (startTime, endTime) => {
-    setTime({ startTime: Math.floor(startTime / 1000), endTime: Math.floor(endTime / 1000) });
-  };
-
-  const buttonState = useMemo(() => {
-    const baseValidation = Boolean(itemsGroupDevice) && Boolean(valueGroupMember) && Boolean(valueKeyPermissions);
-    const isGuestPermission = valueKeyPermissions === '2';
-    const showTimeControl = isGuestPermission && valueGuestTime === '1';
-    let isBtnEnabled = baseValidation;
-    if (isGuestPermission) {
-      isBtnEnabled = isBtnEnabled && Boolean(valueGuestTime);
-    }
-    return {
-      isOpenGuestTime: isGuestPermission,
-      isShowTime: showTimeControl,
-      btnEnabled: isBtnEnabled,
-    };
-  }, [valueGroupMember, valueKeyPermissions, valueGuestTime]);
-
-  useEffect(() => {
-    setIsOpenGuestTime(buttonState.isOpenGuestTime);
-    setIsShowTime(buttonState.isShowTime);
-    setBtnState({ ready: buttonState.btnEnabled, loading: false });
-  }, [buttonState]);
+  const [memberGroup, setMemberGroup] = useState('');
+  const [keyLevel, setKeyLevel] = useState('');
+  const [guestTime, setGuestTime] = useState('');
+  const [time, setTime] = useState({});
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     if (!gStripe.customerInfo.companyID) return;
@@ -66,150 +31,90 @@ const GroupShare = () => {
     if (!gManageGroup.deviceGroupsLoaded) gManageGroup.getDeviceGroups();
   }, [gStripe.customerInfo.companyID]);
 
-  useEffect(() => {
-    const gidsString = searchParams.get('gids') || '';
-    const gids = gidsString.split(',').filter(Boolean);
-    const devices = gManageGroup.deviceGroups.Items.filter((it) => gids.includes(it.gid));
-    setItemsGroupDevice(devices);
-  }, [gManageGroup.deviceGroups]);
-
-  useEffect(() => {
-    setItemsGroupMember(gManageEmployee.employeeGroups);
-  }, [gManageEmployee.employeeGroups]);
+  const gids = (searchParams.get('gids') || '').split(',').filter(Boolean);
+  const deviceGroups = gManageGroup.deviceGroups.Items.filter((it) => gids.includes(it.gid));
+  const memberGroups = gManageEmployee.employeeGroups || [];
+  const isGuest = keyLevel === GUEST;
+  const temporary = isGuest && guestTime === TEMPORARY;
+  const ready = Boolean(memberGroup) && Boolean(keyLevel) && (!isGuest || Boolean(guestTime));
 
   const submitShare = () => {
-    const deviceUUIDs = [...new Set(itemsGroupDevice.flatMap((item) => item.uuids))];
-    let memberInfo = itemsGroupMember.find((item) => item.gid === valueGroupMember);
-    let body = {};
-    body.keyLevel = valueKeyPermissions;
-    body.members = memberInfo.uuids;
-    body.devices = deviceUUIDs;
-    body.mid = memberInfo.gid;
-    body.dids = itemsGroupDevice.flatMap((item) => item.gid);
-    if (valueKeyPermissions === '2') {
-      if (isShowTime) {
-        body.startTime = time.startTime;
-        body.endTime = time.endTime;
-      } else {
-        body.startTime = '';
-        body.endTime = '';
-      }
-    }
-    setBtnState({ ready: buttonState.btnEnabled, loading: true });
+    const members = memberGroups.find((item) => item.gid === memberGroup);
+    const body = {
+      keyLevel,
+      members: members.uuids,
+      devices: [...new Set(deviceGroups.flatMap((item) => item.uuids))],
+      mid: members.gid,
+      dids: deviceGroups.map((item) => item.gid),
+      ...(isGuest && { startTime: temporary ? time.startTime : '', endTime: temporary ? time.endTime : '' }),
+    };
+    setLoading(true);
     gManageGroup.shareDeviceGroupKeysToEmployeeGroup(body, (res) => {
-      setBtnState({ ready: buttonState.btnEnabled, loading: false });
+      setLoading(false);
       if (res.success) navigate(-1);
     });
   };
 
   return (
-    <>
-      <Box>
-        <Box sx={{ mb: '15px', bgcolor: 'background.paper', borderRadius: '5px' }}>
-          <Box
-            sx={{
-              display: 'flex',
-              justifyContent: 'flex-start',
-              alignItems: 'center',
-              p: '10px 5px',
-            }}
-          >
-            <BackButton size="small" onClick={() => window.history.back()}>
-              <Typography variant="h2" sx={{ ml: '5px', color: 'text.primary' }}>
-                {t('manage.share.selectedDevices')}
-              </Typography>
-            </BackButton>
-          </Box>
-
-          <DataTable
-            data={itemsGroupDevice}
-            loading={!gManageGroup.deviceGroupsLoaded}
-            isBind={false}
-            isBack={false}
-            isPagination={false}
-            isHideToolBar={true}
-            selectableRows={'none'}
-            columns={[
-              {
-                name: 'name',
-                label: t('manage.group.doorGroupName'),
-              },
+    <PcPage title={t('manage.group.issueKey')} onBack={() => window.history.back()}>
+      <PcSection title={t('manage.share.selectedDevices')}>
+        {deviceGroups.map((group) => (
+          <PcRow key={group.gid} label={group.name} />
+        ))}
+      </PcSection>
+      <PcSection title={t('manage.group.selectUserGroup')}>
+        {gManageEmployee.employeeGroupsLoaded && memberGroups.length === 0 && (
+          <Box sx={emptyNoteSx}>{t('bizui.table.empty')}</Box>
+        )}
+        {memberGroups.map((group) => (
+          <PcRow key={group.gid} label={group.name} onClick={() => setMemberGroup(group.gid)}>
+            {group.gid === memberGroup && <CheckRounded sx={{ fontSize: 22, color: ios.tint }} />}
+          </PcRow>
+        ))}
+      </PcSection>
+      <PcSection title={t('manage.group.selectKeyPermission')} cardSx={pcChoiceCardSx}>
+        <Segmented
+          value={keyLevel}
+          options={[
+            { value: '0', label: t('deviceMember.role.owner') },
+            { value: '1', label: t('deviceMember.role.manager') },
+            { value: GUEST, label: t('deviceMember.role.guest') },
+          ]}
+          onChange={setKeyLevel}
+        />
+      </PcSection>
+      {isGuest && (
+        <PcSection title={t('manage.group.setGuestValidTime')} cardSx={pcChoiceCardSx}>
+          <Segmented
+            value={guestTime}
+            options={[
+              { value: '0', label: t('contacts.alwaysAvailable') },
+              { value: TEMPORARY, label: t('manage.share.temporary') },
             ]}
+            onChange={setGuestTime}
           />
-        </Box>
-        <Box sx={{ display: 'flex', flexDirection: 'column', p: 2 }}>
-          <CmChooseRadio
-            items={itemsGroupMember || []}
-            keyProp={'gid'}
-            labelProp={labelProp}
-            legend={t('manage.group.selectUserGroup')}
-            radioCallValue={(value) => setValueGroupMember(value)}
-          />
-          <CmChooseRadio
-            items={itemsKeyPermissions || []}
-            keyProp={keyProp}
-            labelProp={labelProp}
-            mr={'5px'}
-            legend={t('manage.group.selectKeyPermission')}
-            orientation={'horizontal'}
-            radioCallValue={(value) => setValueKeyPermissions(value)}
-          />
-          {isOpenGuestTime && (
-            <Box
-              sx={{
-                display: 'flex',
-                flexDirection: gMediaType.isMobile ? 'column' : 'row',
-                marginTop: '8px',
-                alignItems: gMediaType.isMobile ? 'flex-start' : 'flex-end',
-              }}
-            >
-              <CmChooseRadio
-                items={itemsGuestTime}
-                keyProp={keyProp}
-                labelProp={labelProp}
-                mr={'8px'}
-                legend={t('manage.group.setGuestValidTime')}
-                orientation={'horizontal'}
-                radioCallValue={(value) => setValueGuestTime(value)}
-              />
-              {isShowTime && (
-                <CmDataPicker
-                  callTime={callTime}
-                  sx={{
-                    display: 'flex',
-                    marginBottom: '10px',
-                    flexDirection: gMediaType.isMobile ? 'column' : 'row',
-                    justifyContent: gMediaType.isMobile ? 'space-between' : 'start',
-                    alignItems: 'center',
-                    marginLeft: '40px',
-                    flexGrow: '1',
-                  }}
-                />
-              )}
-            </Box>
+          {temporary && (
+            <CmDataPicker
+              callTime={(startTime, endTime) =>
+                setTime({ startTime: Math.floor(startTime / 1000), endTime: Math.floor(endTime / 1000) })
+              }
+            />
           )}
-
-          <LoadingButton
-            size="small"
-            variant={'contained'}
-            sx={{
-              width: '116px',
-              marginTop: '10px',
-              marginLeft: '12px',
-              padding: '4px 10px',
-              borderRadius: '6px',
-              color: 'white',
-            }}
-            loading={btnState.loading}
-            disabled={!btnState.ready}
-            onClick={submitShare}
-            disableElevation
-          >
-            {t('manage.group.issueKey')}
-          </LoadingButton>
-        </Box>
+        </PcSection>
+      )}
+      <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
+        <LoadingButton
+          disableElevation
+          loading={loading}
+          sx={{ minWidth: 140, height: 40, borderRadius: '10px', fontSize: 15, fontWeight: 600, color: 'white' }}
+          variant="contained"
+          disabled={!ready}
+          onClick={submitShare}
+        >
+          {t('manage.group.issueKey')}
+        </LoadingButton>
       </Box>
-    </>
+    </PcPage>
   );
 };
 

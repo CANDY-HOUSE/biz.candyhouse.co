@@ -78,7 +78,6 @@ export default function DeviceUserList({ deviceUUID: propDeviceUUID, defaultMana
   const chooseKeyLevel = (items) => {
     setModalContent(
       <KeyLevelSelector
-        showButton
         showOwnerOption={users.find((it) => it.subUUID === gStripe.customerInfo.subUUID)?.keyLevel === 0}
         onConfirm={(keyLevel, cb) => {
           const device = currentDevice;
@@ -98,9 +97,6 @@ export default function DeviceUserList({ deviceUUID: propDeviceUUID, defaultMana
             setCustomModalOpen(false);
             getDeviceUser(deviceUUID);
           });
-        }}
-        onCancel={() => {
-          setCustomModalOpen(false);
         }}
       />
     );

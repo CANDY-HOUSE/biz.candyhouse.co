@@ -49,7 +49,7 @@ const DeleteConfirm = ({ t, onCancel, onConfirm }) => {
 };
 
 export default function Settings() {
-  const { gStripe, setCustomModalOpen, setModalContent, setCustomModalKeep } = useContext(GlobalStateContext);
+  const { gStripe, setCustomModalOpen, setModalContent } = useContext(GlobalStateContext);
   const { t } = useTranslation();
   const operationFailed = useOperationFailed();
   const navigate = useNavigate();
@@ -143,20 +143,13 @@ export default function Settings() {
 
   const openLevelUpdate = (chooseLevel) => {
     setCustomModalOpen(true);
-    setCustomModalKeep(true);
     setModalContent(
       <CmLevelUpdate
         levelConfig={paymentConfig.config}
-        clickCancel={() => {
-          setCustomModalKeep(false);
-          setCustomModalOpen(false);
-        }}
         clickSure={(nlevel, isYear, callback) => {
-          //  if (isYear)
           let c = isYear ? 1 : 0;
           let plevel = Math.floor(nlevel * 2 + c);
           let isUpgrade = paymentConfig.level * 2 < plevel;
-          console.log('levelInfo', plevel, nlevel, isYear, paymentConfig.level, isUpgrade);
           gStripe.updateLevel({
             level: plevel,
             isUpgrade,
@@ -166,7 +159,6 @@ export default function Settings() {
                 operationFailed('pages/biz/settings/index.callUpdate', _res);
                 return;
               }
-              setCustomModalKeep(false);
               setCustomModalOpen(false);
             },
           });
@@ -191,7 +183,6 @@ export default function Settings() {
       if (gStripe.cardList.length > 0) {
         openLevelUpdate(chooseLevel);
       } else {
-        console.log('openCmPay');
         openCmPay(() => openLevelUpdate(chooseLevel));
       }
     }
@@ -209,7 +200,6 @@ export default function Settings() {
     let info = paymentConfig;
     const paymentMethod = info.isYear ? t('admin.plan.yearly') : t('admin.plan.monthly');
     if (info.nextEndDate) {
-      console.log('info.nextPrice', info.nextPrice);
       let date = new Date(parseInt(info.nextEndDate) * 1000);
       let time = t('admin.settings.date', {
         year: date.getFullYear(),

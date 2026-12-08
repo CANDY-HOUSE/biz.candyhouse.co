@@ -1,78 +1,38 @@
 import { useTranslation } from 'react-i18next';
 import React, { useState } from 'react';
-import {
-  Card,
-  CardHeader,
-  CardContent,
-  FormControl,
-  RadioGroup,
-  FormControlLabel,
-  Radio,
-  Typography,
-  Box,
-  Button,
-} from '@mui/material';
-import Hider from '@/components/biz/Hider';
-import { LoadingButton } from '@mui/lab';
-import { Grid } from '@mui/material';
+import Segmented from '@/components/Segmented';
+import { useModalBar } from '@/components/Sheet';
 
-const KeyLevelSelector = ({ onConfirm, onCancel, showOwnerOption = true, showButton = false, bare = false }) => {
+/* 选钥匙的权限（管理员 / 访客，showOwnerOption 时还有所有者）。
+ * 放在页面里：选了就告诉页面 onConfirm(level)。
+ * 放在全局弹窗里：标题和「确定」在弹窗顶栏，点了才 onConfirm(level, done)，done 结束顶栏的转圈 */
+const KeyLevelSelector = ({ onConfirm, showOwnerOption = true }) => {
   const { t } = useTranslation();
-  const [level, setLevel] = useState('1'); // 默认选择管理员鍵
+  const [level, setLevel] = useState('1');
   const [loading, setLoading] = useState(false);
-  const levelControl = (
-    <FormControl sx={{ display: 'flex', alignItems: 'flex-start' }}>
-      <RadioGroup
-        row
-        value={level}
-        onChange={(e) => {
-          setLevel(e.target.value);
-          !showButton && onConfirm(parseInt(e.target.value));
-        }}
-      >
-        <Hider show={showOwnerOption}>
-          <FormControlLabel value="0" control={<Radio />} label={t('contacts.ownerKey')} />
-        </Hider>
-        <FormControlLabel value="1" control={<Radio />} label={t('contacts.managerKey')} />
-        <FormControlLabel value="2" control={<Radio />} label={t('contacts.guestKey')} />
-      </RadioGroup>
-    </FormControl>
-  );
+  const inModal = useModalBar({
+    title: t('contacts.keyPermission'),
+    confirmLabel: t('deviceMember.opt.ok'),
+    busy: loading,
+    onConfirm: () => {
+      setLoading(true);
+      onConfirm(parseInt(level), () => setLoading(false));
+    },
+  });
   return (
-    <Box>
-      {bare ? (
-        levelControl
-      ) : (
-        <Card sx={{ mb: '10px' }}>
-          <CardHeader title={<Typography variant="h2">{t('contacts.keyPermission')}</Typography>} sx={{ pb: '5px' }} />
-          <CardContent>{levelControl}</CardContent>
-        </Card>
-      )}
-      {/* 按钮区域 */}
-      {showButton && (
-        <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 2, mt: 2 }}>
-          <Button variant="text" onClick={onCancel}>
-            {t('deviceMember.opt.cancel')}
-          </Button>
-          <Grid item xs={12}>
-            <LoadingButton
-              loading={loading}
-              disableElevation
-              size="small"
-              variant="outlined"
-              onClick={() => {
-                setLoading(true);
-                onConfirm(parseInt(level), () => {
-                  setLoading(false);
-                });
-              }}
-            >
-              {t('deviceMember.opt.ok')}
-            </LoadingButton>
-          </Grid>
-        </Box>
-      )}
-    </Box>
+    <Segmented
+      fill={inModal}
+      value={level}
+      options={[
+        ...(showOwnerOption ? [{ value: '0', label: t('contacts.ownerKey') }] : []),
+        { value: '1', label: t('contacts.managerKey') },
+        { value: '2', label: t('contacts.guestKey') },
+      ]}
+      onChange={(value) => {
+        setLevel(value);
+        inModal || onConfirm(parseInt(value));
+      }}
+    />
   );
 };
 

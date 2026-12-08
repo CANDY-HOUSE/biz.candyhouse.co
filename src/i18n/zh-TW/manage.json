@@ -4,8 +4,6 @@
       "selectedDevices": "已選裝置",
       "selectedUsers": "已選使用者",
       "selectUsers": "選擇用戶",
-      "reselect": "重新選擇",
-      "confirm": "確認",
       "setValidTime": "設定有效時間",
       "temporary": "臨時使用",
       "issueKey": "發放鑰匙"
@@ -19,7 +17,6 @@
       "usersCount": "使用者({{num}})",
       "selectUsers": "選擇使用者",
       "groupKey": "群組鑰匙",
-      "doorGroupName": "門群組名稱",
       "selectUserGroup": "選擇使用者群組",
       "selectKeyPermission": "選擇群組鑰匙權限",
       "setGuestValidTime": "設定訪客有效時間",

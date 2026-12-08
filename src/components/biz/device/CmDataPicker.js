@@ -1,112 +1,90 @@
 import DatePicker, { registerLocale } from 'react-datepicker';
+import { shift } from '@floating-ui/react';
 import { enUS, ja, zhCN, zhTW } from 'date-fns/locale';
-import { Box, TextField, Typography } from '@mui/material';
-import React, { useEffect, useState } from 'react';
+import { Box, ButtonBase, Typography } from '@mui/material';
+import React, { forwardRef, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ios } from '@/theme/appHomeStyle';
 
 registerLocale('ja', ja);
 registerLocale('en', enUS);
 registerLocale('zh-CN', zhCN);
 registerLocale('zh-TW', zhTW);
 
-export const CmDataPicker = ({ callTime, sTitle, eTitle, sx = {} }) => {
+const HALF_HOUR = 1800000;
+/* 日历比手机屏窄不了多少：靠边放不下时往回挪，整张留在屏内 */
+const keepOnScreen = [shift({ padding: 8 })];
+
+/* 选好的日期时间：灰底圆角的一小块，点了弹出日历（日历的样子在 styles/global.css） */
+const DatePill = forwardRef(({ value, onClick }, ref) => (
+  <ButtonBase
+    ref={ref}
+    onClick={onClick}
+    sx={{
+      minHeight: 34,
+      px: '12px',
+      borderRadius: '8px',
+      bgcolor: ios.fill,
+      fontSize: 16,
+      color: ios.label,
+      whiteSpace: 'nowrap',
+      '&:active': { opacity: 0.4 },
+    }}
+  >
+    {value}
+  </ButtonBase>
+));
+DatePill.displayName = 'DatePill';
+
+function DateField({ label, ...picker }) {
   const { t, i18n } = useTranslation();
+  return (
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+      <Typography sx={{ fontSize: 16, color: ios.label, whiteSpace: 'nowrap' }}>{label}</Typography>
+      <DatePicker
+        showTimeSelect
+        locale={i18n.language}
+        dateFormat="yyyy/MM/dd HH:mm"
+        timeCaption={t('bizui.datePicker.time')}
+        popperPlacement="top-start"
+        popperModifiers={keepOnScreen}
+        customInput={<DatePill />}
+        {...picker}
+      />
+    </Box>
+  );
+}
+
+/* 一段有效时间：开始、结束各一格，放不下一行时结束换到下一行。callTime(start, end)：选的时间变了就告诉页面 */
+export const CmDataPicker = ({ callTime }) => {
+  const { t } = useTranslation();
   const [startDate, setStartDate] = useState(new Date());
-  const [endDate, setEndDate] = useState(new Date(Date.now() + 1800000)); // 1800秒后的时间
+  const [endDate, setEndDate] = useState(new Date(Date.now() + HALF_HOUR));
 
   useEffect(() => {
-    console.log('CmDataPicker', new Date());
-
     if (callTime) callTime(startDate, endDate);
   }, [startDate, endDate]);
-  const filterPassedTime = (time) => {
-    return new Date().getTime() < time.getTime();
-  };
 
-  const filterStartedTime = (time) => {
-    return startDate.getTime() < time.getTime();
-  };
   return (
-    <>
-      <Box sx={sx}>
-        <Typography
-          sx={{
-            marginRight: '10px',
-            whiteSpace: 'no-wrap !important',
-          }}
-        >
-          {sTitle ?? t('bizui.datePicker.start')}
-        </Typography>
-        <Box>
-          <DatePicker
-            selectsStart
-            showTimeSelect
-            locale={i18n.language}
-            dateFormat="yyyy/MM/dd HH:mm"
-            timeCaption={t('bizui.datePicker.time')}
-            popperPlacement="top-start"
-            selected={startDate}
-            minDate={new Date()}
-            filterTime={filterPassedTime}
-            onChange={(date) => {
-              if (date < new Date()) {
-                date = new Date();
-              }
-              setStartDate(date);
-              setEndDate(new Date(date.getTime() + 1800000)); // 更新 endDate
-            }}
-            customInput={
-              <TextField
-                variant="outlined"
-                color="primary"
-                size={'small'}
-                sx={{
-                  marginRight: '10px',
-                  maxWidth: '180px',
-                  input: { textAlign: 'center' },
-                }}
-              />
-            }
-          />
-        </Box>
-        <Typography sx={{ margin: '0 5px 0 -60px' }}>~</Typography>
-        <Typography
-          sx={{
-            marginRight: '10px',
-            whiteSpace: 'no-wrap !important',
-          }}
-        >
-          {eTitle ?? t('bizui.datePicker.end')}
-        </Typography>
-        <DatePicker
-          selectsStart
-          showTimeSelect
-          locale={i18n.language}
-          dateFormat="yyyy/MM/dd HH:mm"
-          timeCaption={t('bizui.datePicker.time')}
-          popperPlacement="top-start"
-          selected={endDate}
-          minDate={new Date(startDate)}
-          filterTime={filterStartedTime}
-          onChange={(date) => {
-            if (date < startDate) {
-              date = new Date(startDate.getTime() + 1800000);
-            }
-            setEndDate(date);
-          }}
-          customInput={
-            <TextField
-              size={'small'}
-              variant="outlined"
-              color="primary"
-              sx={{
-                maxWidth: '180px',
-                input: { textAlign: 'center' },
-              }}
-            />
-          }
-        />
-      </Box>
-    </>
+    <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px 20px' }}>
+      <DateField
+        label={t('bizui.datePicker.start')}
+        selected={startDate}
+        minDate={new Date()}
+        filterTime={(time) => Date.now() < time.getTime()}
+        onChange={(date) => {
+          const start = date < new Date() ? new Date() : date;
+          setStartDate(start);
+          setEndDate(new Date(start.getTime() + HALF_HOUR));
+        }}
+      />
+      <DateField
+        label={t('bizui.datePicker.end')}
+        selected={endDate}
+        minDate={startDate}
+        filterTime={(time) => startDate.getTime() < time.getTime()}
+        onChange={(date) => setEndDate(date < startDate ? new Date(startDate.getTime() + HALF_HOUR) : date)}
+      />
+    </Box>
   );
 };

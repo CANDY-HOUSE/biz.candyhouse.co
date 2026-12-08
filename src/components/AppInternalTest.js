@@ -1,12 +1,16 @@
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Box, Button, Drawer, IconButton, Radio, Switch, Typography } from '@mui/material';
-import { Close } from '@mui/icons-material';
+import { Box, ButtonBase, Drawer, IconButton, Typography } from '@mui/material';
+import { CheckRounded, Close } from '@mui/icons-material';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
 import useAppLayer from '@/hooks/useAppLayer';
 import { useOperationFailed } from '@/hooks/useFailureToast';
 import { onNativeEvent, requestNative } from '@/services/appBridge';
 import { deviceService } from '@/services/deviceService';
 import { isStaffEmail } from '@/services/staffAccount';
+import Segmented from '@/components/Segmented';
+import SettingsGroup from '@/components/SettingsGroup';
+import { SheetAction } from '@/components/Sheet';
+import { hairline, ios } from '@/theme/appHomeStyle';
 
 // Internal tool: texts stay as in the former native sheet. Counter, selection and intervals persist per install.
 const storeKey = 'sesame.internalTest';
@@ -24,15 +28,16 @@ const writeStore = (value) => {
     /* Preferences are a convenience; the test still runs without them. */
   }
 };
-const accent = '#28aeb1';
-const sectionTitle = { color: '#333', fontSize: 15, fontWeight: 700 };
-const grayButton = {
-  minWidth: 0,
-  bgcolor: '#d6d7d7',
-  color: '#000',
-  boxShadow: '0 2px 2px rgba(0,0,0,0.24)',
-  '&:hover': { bgcolor: '#d6d7d7' },
-  '&.Mui-disabled': { bgcolor: '#d6d7d7', color: '#000', opacity: 0.5 },
+const dividedSx = { '& > :not(:last-child)': { borderBottom: hairline } };
+const cardTextSx = { px: '16px', py: '12px', fontSize: 14, color: ios.secondaryLabel };
+const stepSx = {
+  width: 32,
+  height: 32,
+  borderRadius: '50%',
+  bgcolor: ios.fill,
+  fontSize: 18,
+  color: ios.label,
+  '&.Mui-disabled': { opacity: 0.3 },
 };
 
 function InternalTestSheet({ onClose }) {
@@ -161,8 +166,7 @@ function InternalTestSheet({ onClose }) {
     if (running) return;
     save(() => ({ count: 0 }));
   };
-  const changeFirmware = (checked) => {
-    const value = checked ? 'prod' : 'dev';
+  const changeFirmware = (value) => {
     const previous = firmwareDir;
     setFirmwareDir(value);
     requestNative('internalTest', { operation: 'firmwareDir', value })
@@ -173,25 +177,24 @@ function InternalTestSheet({ onClose }) {
       });
   };
   return (
-    <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column', px: 2, pt: 1.5, pb: 3 }}>
-      <Box sx={{ position: 'relative', pb: 1, textAlign: 'center' }}>
-        <Typography sx={{ fontSize: 16, fontWeight: 700 }}>内部测试</Typography>
+    <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column', pt: 1.5, color: ios.label }}>
+      <Box sx={{ position: 'relative', mx: '16px', pb: 1.5, textAlign: 'center' }}>
+        <Typography sx={{ fontSize: 17, fontWeight: 600 }}>内部测试</Typography>
         <IconButton
           aria-label="返回"
           disableRipple
           onClick={onClose}
-          sx={{ position: 'absolute', right: 0, top: '50%', transform: 'translateY(-50%)', p: 0.5, color: '#000' }}
+          sx={{ position: 'absolute', right: 0, top: '50%', transform: 'translateY(-70%)', p: 0.5, color: ios.label }}
         >
           <Close />
         </IconButton>
       </Box>
-      <Box sx={{ flex: 1, overflowY: 'auto', userSelect: 'text' }}>
-        <Typography sx={{ ...sectionTitle, pt: 0.5, pb: 1 }}>开关锁强度测试</Typography>
-        <Typography sx={{ fontSize: 13, pb: 0.5, color: 'text.secondary' }}>
-          {selected ? name(selected.deviceUUID) : '未选择'}, {selected ? interval(selected.deviceUUID) : 1}s toggle
-        </Typography>
-        <Typography sx={{ fontSize: 13, pb: 1.25, color: '#666' }}>开关锁次数: {count} 次</Typography>
-        <Box sx={{ height: 280, overflowY: 'auto' }}>
+      <Box sx={{ flex: 1, overflowY: 'auto', pb: 3, userSelect: 'text' }}>
+        <SettingsGroup
+          header="开关锁强度测试"
+          footer={`${selected ? name(selected.deviceUUID) : '未选择'}, ${selected ? interval(selected.deviceUUID) : 1}s toggle　开关锁次数: ${count} 次`}
+          cardSx={{ maxHeight: 280, overflowY: 'auto', ...dividedSx }}
+        >
           {locks.map((lock) => {
             const chosen = selected === lock;
             const editable = !running && chosen;
@@ -199,88 +202,80 @@ function InternalTestSheet({ onClose }) {
               <Box
                 key={lock.deviceUUID}
                 onClick={() => choose(lock)}
-                sx={{ display: 'flex', alignItems: 'center', minHeight: 56, py: 1, opacity: running ? 0.6 : 1 }}
+                sx={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  minHeight: 52,
+                  px: '16px',
+                  opacity: running ? 0.6 : 1,
+                }}
               >
-                <Radio checked={chosen} disabled={running} sx={{ '&.Mui-checked': { color: '#00796b' } }} />
-                <Typography sx={{ flex: 1, px: 1, fontSize: 14 }}>{name(lock.deviceUUID)}</Typography>
-                <Button
-                  disabled={!editable}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    step(lock, -1);
-                  }}
-                  sx={{ ...grayButton, width: 36, height: 36, opacity: editable ? 1 : 0.3 }}
-                >
-                  -
-                </Button>
-                <Typography
-                  sx={{ width: 56, textAlign: 'center', fontSize: 13, visibility: chosen ? 'visible' : 'hidden' }}
-                >
-                  {interval(lock.deviceUUID)}s
-                </Typography>
-                <Button
-                  disabled={!editable}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    step(lock, 1);
-                  }}
-                  sx={{ ...grayButton, width: 36, height: 36, opacity: editable ? 1 : 0.3 }}
-                >
-                  +
-                </Button>
+                <Typography sx={{ flex: 1, minWidth: 0, fontSize: 16 }}>{name(lock.deviceUUID)}</Typography>
+                {chosen && (
+                  <>
+                    <ButtonBase
+                      disabled={!editable}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        step(lock, -1);
+                      }}
+                      sx={stepSx}
+                    >
+                      −
+                    </ButtonBase>
+                    <Typography sx={{ minWidth: 32, textAlign: 'center', fontSize: 14, color: ios.secondaryLabel }}>
+                      {interval(lock.deviceUUID)}s
+                    </Typography>
+                    <ButtonBase
+                      disabled={!editable}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        step(lock, 1);
+                      }}
+                      sx={stepSx}
+                    >
+                      +
+                    </ButtonBase>
+                    <CheckRounded sx={{ fontSize: 22, color: ios.tint }} />
+                  </>
+                )}
               </Box>
             );
           })}
-        </Box>
-        <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, pt: 1.5 }}>
-          <Button disabled={running} onClick={reset} sx={{ ...grayButton, px: 2 }}>
-            重置
-          </Button>
-          <Button disabled={running || !selected} onClick={() => setRunning(true)} sx={{ ...grayButton, px: 2 }}>
+        </SettingsGroup>
+        <SettingsGroup cardSx={dividedSx}>
+          <SheetAction disabled={running || !selected} onClick={() => setRunning(true)}>
             开始
-          </Button>
-          <Button disabled={!running} onClick={() => setRunning(false)} sx={{ ...grayButton, px: 2 }}>
+          </SheetAction>
+          <SheetAction disabled={!running} onClick={() => setRunning(false)}>
             停止
-          </Button>
-        </Box>
-        <Typography sx={{ ...sectionTitle, mt: 3.5, pt: 3.5, pb: 1.5 }}>固件资源环境切换</Typography>
-        <Box sx={{ display: 'flex', alignItems: 'center', pb: 2 }}>
-          <Typography
-            sx={{
-              flex: 1,
-              textAlign: 'right',
-              fontSize: 14,
-              color: '#666',
-              opacity: firmwareDir === 'prod' ? 0.45 : 1,
-            }}
-          >
-            dev
-          </Typography>
-          <Switch
-            checked={firmwareDir === 'prod'}
-            onChange={(event) => changeFirmware(event.target.checked)}
-            sx={{
-              mx: 2.5,
-              // 88px track like the former native switch; the thumb travels the full track.
-              width: 88 + 24,
-              '& .MuiSwitch-switchBase.Mui-checked': { color: accent, transform: `translateX(${88 + 24 - 38}px)` },
-              '& .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track': { bgcolor: '#bfe8e9', opacity: 1 },
-            }}
+          </SheetAction>
+          <SheetAction disabled={running} onClick={reset}>
+            重置
+          </SheetAction>
+        </SettingsGroup>
+        <SettingsGroup header="固件资源环境切换" cardSx={{ px: '16px', py: '10px' }}>
+          <Segmented
+            fill
+            value={firmwareDir}
+            options={[
+              { value: 'dev', label: 'dev' },
+              { value: 'prod', label: 'prod' },
+            ]}
+            onChange={changeFirmware}
           />
-          <Typography
-            sx={{ flex: 1, textAlign: 'left', fontSize: 14, color: '#666', opacity: firmwareDir === 'prod' ? 1 : 0.45 }}
-          >
-            prod
+        </SettingsGroup>
+        <SettingsGroup header="AppIdentifyId">
+          <Typography ref={identifyIdRef} sx={{ ...cardTextSx, whiteSpace: 'nowrap' }}>
+            {identifyId}
           </Typography>
-        </Box>
-        <Typography sx={{ ...sectionTitle, mt: 3.5 }}>AppIdentifyId</Typography>
-        <Typography ref={identifyIdRef} sx={{ mt: 1, fontSize: 14, color: 'text.secondary', whiteSpace: 'nowrap' }}>
-          {identifyId}
-        </Typography>
-        <Typography sx={{ ...sectionTitle, mt: 3.5 }}>Biz3</Typography>
-        <Typography sx={{ mt: 1, fontSize: 14, lineHeight: 1.6, color: 'text.secondary', whiteSpace: 'pre-line' }}>
-          {`Base URL: ${window.location.origin}\n${build}`}
-        </Typography>
+        </SettingsGroup>
+        <SettingsGroup header="Biz3">
+          <Typography sx={{ ...cardTextSx, lineHeight: 1.6, whiteSpace: 'pre-line' }}>
+            {`Base URL: ${window.location.origin}\n${build}`}
+          </Typography>
+        </SettingsGroup>
       </Box>
     </Box>
   );
@@ -305,7 +300,14 @@ export default function AppInternalTest() {
       open={open && staff}
       onClose={close}
       slotProps={{ backdrop: { sx: { bgcolor: 'rgba(0, 0, 0, 0.35)' } } }}
-      PaperProps={{ sx: { height: 'calc(100% - 40px)', borderRadius: '16px 16px 0 0' } }}
+      PaperProps={{
+        sx: {
+          height: 'calc(100% - 40px)',
+          borderRadius: '16px 16px 0 0',
+          bgcolor: ios.background,
+          backgroundImage: 'none',
+        },
+      }}
     >
       {open && staff && <InternalTestSheet onClose={close} />}
     </Drawer>

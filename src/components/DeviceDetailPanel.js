@@ -1,7 +1,8 @@
 import { useContext, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Box, ButtonBase, Typography } from '@mui/material';
+import { Box, Typography } from '@mui/material';
+import Segmented from '@/components/Segmented';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { deviceModelDisplayName } from '@/constants/sesameDeviceModel';
 import { ios, hairline } from '@/theme/appHomeStyle';
@@ -91,38 +92,15 @@ export default function DeviceDetailPanel({ onBack }) {
         <Typography sx={{ mt: '2px', fontSize: 15, color: ios.secondaryLabel }}>
           {deviceModelDisplayName(model)}
         </Typography>
-        <Box
-          role="tablist"
-          sx={{
-            mt: '18px',
-            display: sections.length > 1 ? 'flex' : 'none',
-            p: '2px',
-            bgcolor: ios.fill,
-            borderRadius: '9px',
-          }}
-        >
-          {sections.map((key) => (
-            <ButtonBase
-              key={key}
-              role="tab"
-              aria-selected={tab === key}
-              onClick={() => setTab(key)}
-              sx={{
-                flex: 1,
-                height: 32,
-                borderRadius: '7px',
-                fontSize: 14,
-                fontWeight: tab === key ? 600 : 500,
-                color: ios.label,
-                bgcolor: tab === key ? ios.segment : 'transparent',
-                boxShadow: tab === key ? '0 3px 8px rgba(0,0,0,0.12), 0 0 0 0.5px rgba(0,0,0,0.04)' : 'none',
-                transition: 'background-color 0.2s ease, box-shadow 0.2s ease',
-              }}
-            >
-              {tabLabels[key](t)}
-            </ButtonBase>
-          ))}
-        </Box>
+        {sections.length > 1 && (
+          <Segmented
+            fill
+            value={tab}
+            options={sections.map((key) => ({ value: key, label: tabLabels[key](t) }))}
+            onChange={setTab}
+            sx={{ mt: '18px' }}
+          />
+        )}
       </Box>
       <PanelBody key={did} did={did} device={device} model={model} keyLevel={keyLevel} tab={tab} />
     </Box>

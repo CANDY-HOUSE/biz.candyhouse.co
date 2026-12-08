@@ -1,6 +1,7 @@
 import React, { useContext, useEffect, useState, useRef } from 'react';
 import { createSearchParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { Box, Typography, Card, CardActionArea, ButtonBase } from '@mui/material';
+import Segmented from '@/components/Segmented';
 import KeyboardArrowRightIcon from '@mui/icons-material/KeyboardArrowRight';
 import SquareRoundedIcon from '@mui/icons-material/SquareRounded';
 import GridViewRoundedIcon from '@mui/icons-material/GridViewRounded';
@@ -55,34 +56,11 @@ const savedGridColumns = () => {
   }
 };
 
-const GridColumnsToggle = ({ value, onChange }) => (
-  <Box role="radiogroup" sx={{ display: 'flex', p: '2px', bgcolor: ios.fill, borderRadius: '9px' }}>
-    {[
-      [1, SquareRoundedIcon],
-      [2, GridViewRoundedIcon],
-      [3, AppsRoundedIcon],
-    ].map(([columns, Icon]) => (
-      <ButtonBase
-        key={columns}
-        role="radio"
-        aria-checked={value === columns}
-        aria-label={`${columns}`}
-        onClick={() => onChange(columns)}
-        sx={{
-          width: 40,
-          height: 28,
-          borderRadius: '7px',
-          color: value === columns ? ios.label : ios.secondaryLabel,
-          bgcolor: value === columns ? ios.segment : 'transparent',
-          boxShadow: value === columns ? '0 3px 8px rgba(0,0,0,0.12), 0 0 0 0.5px rgba(0,0,0,0.04)' : 'none',
-          transition: 'background-color 0.2s ease, box-shadow 0.2s ease',
-        }}
-      >
-        <Icon sx={{ fontSize: 18 }} />
-      </ButtonBase>
-    ))}
-  </Box>
-);
+const gridColumnOptions = [
+  [1, SquareRoundedIcon],
+  [2, GridViewRoundedIcon],
+  [3, AppsRoundedIcon],
+].map(([columns, Icon]) => ({ value: columns, ariaLabel: `${columns}`, label: <Icon sx={{ fontSize: 18 }} /> }));
 
 /**
  * 一台设备一张卡：一行名称（点了进详情页）和画面框。
@@ -344,7 +322,7 @@ export default function Face3DeviceList() {
         <DataSearch callSearch={setQuery} placeholder={t('appHome.searchDevices')} onAdd={onAdd} />
         {wideGrid && (
           <Box sx={{ display: { xs: 'none', md: 'flex' }, flexShrink: 0 }}>
-            <GridColumnsToggle value={gridColumns} onChange={pickColumns} />
+            <Segmented value={gridColumns} options={gridColumnOptions} onChange={pickColumns} />
           </Box>
         )}
       </Box>

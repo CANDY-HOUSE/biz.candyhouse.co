@@ -4,8 +4,6 @@
       "selectedDevices": "選択済デバイス",
       "selectedUsers": "選択済ユーザー",
       "selectUsers": "ユーザーを選択",
-      "reselect": "再選択",
-      "confirm": "確認",
       "setValidTime": "有効時間を設定",
       "temporary": "一時利用",
       "issueKey": "合鍵発行"
@@ -19,7 +17,6 @@
       "usersCount": "ユーザー({{num}})",
       "selectUsers": "ユーザーを選択",
       "groupKey": "グループ鍵",
-      "doorGroupName": "ドアグループ名",
       "selectUserGroup": "ユーザーグループを選択",
       "selectKeyPermission": "グループ鍵の権限を選択",
       "setGuestValidTime": "ゲストの有効時間を設定",

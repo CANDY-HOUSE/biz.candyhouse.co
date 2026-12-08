@@ -4,8 +4,6 @@
       "selectedDevices": "Selected devices",
       "selectedUsers": "Selected users",
       "selectUsers": "Select users",
-      "reselect": "Reselect",
-      "confirm": "Confirm",
       "setValidTime": "Set validity period",
       "temporary": "Temporary",
       "issueKey": "Issue key"
@@ -19,7 +17,6 @@
       "usersCount": "Users ({{num}})",
       "selectUsers": "Select users",
       "groupKey": "Group keys",
-      "doorGroupName": "Door group name",
       "selectUserGroup": "Select a user group",
       "selectKeyPermission": "Select group key permission",
       "setGuestValidTime": "Set guest validity period",

@@ -38,7 +38,6 @@ const GlobalContextProvider = ({ children, location }) => {
     return () => setFailureReporter(null);
   }, [setSnackbarValue]);
   const [customModalOpen, setCustomModalOpen] = useState(false);
-  const [customModalKeep, setCustomModalKeep] = useState(false);
   const [modalContent, setModalContent] = useState(null);
   const gAuth = useAuthState();
   const gStripe = useStripeInfo(gAuth);
@@ -64,7 +63,6 @@ const GlobalContextProvider = ({ children, location }) => {
         gManageDevice,
         gMediaType,
         customModalOpen,
-        setCustomModalKeep,
         setCustomModalOpen,
         modalContent,
         setModalContent,
@@ -76,7 +74,7 @@ const GlobalContextProvider = ({ children, location }) => {
     >
       {children}
       <GSnackbar value={gSnackbarValue} />
-      <CustomModal open={customModalOpen} keep={customModalKeep} onClose={() => setCustomModalOpen(false)}>
+      <CustomModal open={customModalOpen} onClose={() => setCustomModalOpen(false)}>
         <ThemeProvider theme={themeFor(appearance)}>{modalContent}</ThemeProvider>
       </CustomModal>
     </GlobalStateContext.Provider>

@@ -1,267 +1,81 @@
-import { Box, Button, FormControlLabel, Typography } from '@mui/material';
-import Radio from '@mui/material/Radio';
-import React, { useEffect, useState } from 'react';
-import RadioGroup from '@mui/material/RadioGroup';
-import Chip from '@mui/material/Chip';
-import Stack from '@mui/material/Stack';
-import { LoadingButton } from '@mui/lab';
-import { URLs } from '@constants/URLs';
+import React, { useState } from 'react';
+import { Box, Link } from '@mui/material';
 import { useTranslation } from 'react-i18next';
+import { CheckRow } from '@/components/biz/CheckTable';
+import { SheetNote, sheetCardSx, useModalBar } from '@/components/Sheet';
+import { URLs } from '@constants/URLs';
+import { ios } from '@/theme/appHomeStyle';
 
-export const CmLevelUpdate = ({ clickCancel, clickSure, chooseLevel, curLevel, levelConfig }) => {
+const PLANS = ['Free', 'Light', 'Pro', 'Business', 'Enterprise'];
+const yen = (amount) => (amount ? amount.toLocaleString('ja-JP') : amount);
+
+/* 换方案的弹窗：选月付还是年付，标题和「确定」在弹窗顶栏。clickSure(level, isYear, done)，done 结束顶栏的转圈 */
+export const CmLevelUpdate = ({ clickSure, chooseLevel, curLevel, levelConfig }) => {
   const { t } = useTranslation();
   const [isYear, setIsYear] = useState(false);
-  const [title, setTitle] = useState('');
-  const [submitting, setIsSubmitting] = useState(false);
-
-  const tyStyle = {
-    fontFamily: "'Noto Sans JP', sans-serif",
-    fontSize: '22px',
-    fontWeight: 600,
-    lineHeight: '35px',
-    letterSpacing: '0.06em',
-    textAlign: 'left',
-  };
-  const tyStyle2 = {
-    fontFamily: "'Noto Sans JP', sans-serif",
-    fontSize: '16px',
-    fontWeight: 500,
-    lineHeight: '22px',
-    letterSpacing: '0.06em',
-    textAlign: 'left',
-    marginTop: '30px',
-    marginLeft: '20px',
-  };
-  const tyStyle3 = {
-    fontFamily: "'Noto Sans JP', sans-serif",
-    fontSize: '18px',
-    fontWeight: 600,
-    lineHeight: '27px',
-    letterSpacing: '0.06em',
-    textAlign: 'left',
-  };
-  const tyStyle4 = {
-    fontFamily: "'Noto Sans JP', sans-serif",
-    fontSize: '15px',
-    fontWeight: 600,
-    lineHeight: '27px',
-    letterSpacing: '0.06em',
-    textAlign: 'center',
-    color: '#ffffff',
-    backgroundColor: '#db807c',
-    borderRadius: '30px',
-  };
-  const tyStyle5 = {
-    fontFamily: "'Noto Sans JP', sans-serif",
-    fontSize: '16px',
-    fontWeight: 500,
-    lineHeight: '22px',
-    letterSpacing: '0.06em',
-    textAlign: 'left',
-    marginLeft: '20px',
-  };
-
-  const tyStyle6 = {
-    color: '#86868B',
-    fontFamily: "'Noto Sans JP', sans-serif",
-    fontSize: '16px',
-    fontWeight: 600,
-    lineHeight: '22px',
-    letterSpacing: '0.06em',
-    textAlign: 'left',
-    marginLeft: '20px',
-    marginTop: '30px',
-  };
-
-  /*const textMonth='月支付         59,760円 '
-    const textYear ='年支付         59,760円 / 年（4,980円 / 月）'
-    */
-
-  const bills = [
-    {
-      name: 'Free',
-      price_m: levelConfig.free_month,
-
-      price_y_total: levelConfig.free_year,
+  const [submitting, setSubmitting] = useState(false);
+  const upgrade = chooseLevel > curLevel;
+  const plan = PLANS[chooseLevel];
+  const monthly = levelConfig[`${plan.toLowerCase()}_month`];
+  const yearly = levelConfig[`${plan.toLowerCase()}_year`];
+  useModalBar({
+    title: t(upgrade ? 'admin.plan.upgradeTo' : 'admin.plan.downgradeTo', { name: plan }),
+    confirmLabel: t('admin.plan.confirm'),
+    busy: submitting,
+    onConfirm: () => {
+      setSubmitting(true);
+      clickSure(chooseLevel, isYear, () => setSubmitting(false));
     },
-    {
-      name: 'Light',
-      price_m: levelConfig.light_month,
-
-      price_y_total: levelConfig.light_year,
-    },
-    {
-      name: 'Pro',
-      price_m: levelConfig.pro_month,
-
-      price_y_total: levelConfig.pro_year,
-    },
-    {
-      name: 'Business',
-      price_m: levelConfig.business_month,
-
-      price_y_total: levelConfig.business_year,
-    },
-    {
-      name: 'Enterprise',
-      price_m: levelConfig.enterprise_month,
-
-      price_y_total: levelConfig.enterprise_year,
-    },
-  ];
-  const [textMonth, setTextMonth] = useState('');
-  const [textYear, setTextYear] = useState('');
-  const [titleTag, setTitleTag] = useState('');
-  const [taxTag, setTaxTag] = useState('');
-  const [supportTag, setSupportTag] = useState('');
-
-  function formatNumber(number) {
-    if (!number) {
-      return number;
-    }
-
-    console.log('formatNumber', number);
-    return number.toLocaleString('ja-JP');
-  }
-
-  useEffect(() => {
-    console.log('打印当前值', chooseLevel, curLevel);
-
-    setTitle(
-      chooseLevel > curLevel
-        ? t('admin.plan.upgradeTo', { name: bills[chooseLevel].name })
-        : t('admin.plan.downgradeTo', { name: bills[chooseLevel].name })
-    );
-    setTitleTag(chooseLevel > curLevel ? t('admin.plan.upgradeNote') : t('admin.plan.downgradeNote'));
-    setTaxTag(t('admin.plan.taxNote'));
-    setSupportTag(
-      <span>
-        {t('admin.plan.detailsPrefix')}
-        <a
-          href={URLs.plans}
-          target="_blank"
-          style={{
-            color: '#86868B',
-            display: 'inline',
-            textDecoration: 'underline',
-          }}
-        >
-          {t('admin.plan.detailsLink')}
-        </a>
-      </span>
-    );
-
-    // 月支付
-    setTextMonth(
-      `${t('admin.plan.monthly')}         ${t('admin.plan.price', { price: formatNumber(bills[chooseLevel].price_m) })} `
-    );
-    // 年支付
-    setTextYear(
-      `${t('admin.plan.yearly')}         ${t('admin.plan.yearlyPrice', { price: formatNumber(bills[chooseLevel].price_y_total), monthly: formatNumber(bills[chooseLevel].price_y_total / 12) })} `
-    );
-  }, [chooseLevel]);
-
-  const handleRadioChange = (event) => {
-    setIsYear(event.target.value === 'year');
-  };
+  });
   return (
-    <>
-      <Box
-        sx={{
-          // width: '795px',
-          display: 'flex',
-          flexDirection: 'column',
-          // height: '362px',
-          borderRadius: '10px',
-        }}
-      >
-        <Typography sx={tyStyle}>{title}</Typography>
-
-        <RadioGroup
-          name="subscription-period"
-          defaultValue="month"
-          sx={{ marginTop: '30px', marginLeft: '20px', whiteSpace: 'pre' }}
-          onChange={handleRadioChange}
-        >
-          <FormControlLabel
-            sx={{
-              ...tyStyle3,
-              wordBreak: { xs: 'break-word', sm: 'normal' },
-              whiteSpace: { xs: 'normal', sm: 'pre' },
-            }}
-            value="month"
-            control={<Radio />}
-            label={<Typography sx={tyStyle3}>{textMonth}</Typography>}
-          />
-          <FormControlLabel
-            sx={tyStyle3}
-            value="year"
-            control={<Radio />}
-            label={
-              <Stack direction="row" alignItems="center" spacing={0}>
-                <Typography
-                  sx={{
-                    ...tyStyle3,
-                    wordBreak: { xs: 'break-word', sm: 'normal' },
-                    whiteSpace: { xs: 'normal', sm: 'pre' },
-                  }}
-                >
-                  {textYear}
-                </Typography>
-                <Chip
-                  sx={tyStyle4}
-                  label={t('admin.plan.yearlySaving', {
-                    amount: formatNumber(bills[chooseLevel].price_m * 12 - bills[chooseLevel].price_y_total),
-                  })}
-                />
-              </Stack>
-            }
-          />
-        </RadioGroup>
-        <Typography sx={tyStyle2}>{titleTag}</Typography>
-        <Typography sx={tyStyle5}>{taxTag}</Typography>
-        <Typography sx={tyStyle6}>{supportTag}</Typography>
-
-        <Box
-          sx={{
-            display: 'flex',
-            justifyContent: 'flex-end',
-            mt: '40px',
-          }}
-        >
-          <Button
-            disabled={submitting}
-            size="small"
-            sx={{
-              mr: '10px',
-              color: '#28aeb1',
-              fontFamily: "'Noto Sans JP', sans-serif",
-            }}
-            onClick={clickCancel}
-          >
-            {t('setting.cancel')}
-          </Button>
-          <LoadingButton
-            loading={submitting}
-            disableElevation
-            size="small"
-            variant="contained"
-            sx={{
-              fontFamily: "'Noto Sans JP', sans-serif",
-              color: 'white',
-              backgroundColor: '#28aeb1',
-            }}
-            onClick={() => {
-              setIsSubmitting(true);
-              clickSure(chooseLevel, isYear, () => {
-                setIsSubmitting(false);
-              });
-            }}
-          >
-            {t('admin.plan.confirm')}
-          </LoadingButton>
-        </Box>
+    <Box>
+      <Box role="radiogroup" sx={sheetCardSx}>
+        <CheckRow
+          single
+          on={!isYear}
+          disabled={submitting}
+          onClick={() => setIsYear(false)}
+          title={t('admin.plan.monthly')}
+          note={t('admin.plan.price', { price: yen(monthly) })}
+        />
+        <CheckRow
+          single
+          on={isYear}
+          disabled={submitting}
+          onClick={() => setIsYear(true)}
+          title={
+            <>
+              {t('admin.plan.yearly')}
+              <Box
+                component="span"
+                sx={{
+                  ml: '8px',
+                  px: '8px',
+                  py: '2px',
+                  borderRadius: '10px',
+                  fontSize: 12,
+                  fontWeight: 600,
+                  color: ios.red,
+                  bgcolor: ios.redFill,
+                }}
+              >
+                {t('admin.plan.yearlySaving', { amount: yen(monthly * 12 - yearly) })}
+              </Box>
+            </>
+          }
+          note={t('admin.plan.yearlyPrice', { price: yen(yearly), monthly: yen(yearly / 12) })}
+        />
       </Box>
-    </>
+      <SheetNote>
+        {t(upgrade ? 'admin.plan.upgradeNote' : 'admin.plan.downgradeNote')}
+        <br />
+        {t('admin.plan.taxNote')}
+        <br />
+        {t('admin.plan.detailsPrefix')}
+        <Link href={URLs.plans} target="_blank" color="inherit" sx={{ display: 'inline' }}>
+          {t('admin.plan.detailsLink')}
+        </Link>
+      </SheetNote>
+    </Box>
   );
 };

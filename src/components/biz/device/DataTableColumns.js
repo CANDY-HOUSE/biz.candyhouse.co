@@ -500,17 +500,6 @@ const ssmDevices = ({ datas, gIot }) => [
   },
 ];
 
-const deviceShareCanChooseEmployee = () => [
-  { name: 'employeeName', label: i18n.t('bizui.common.userName') },
-  {
-    name: 'tag',
-    label: i18n.t('bizui.columns.userPermission'),
-    options: { customBodyRender: (value) => value?.map((tag) => <RoleLabel key={tag} tag={tag} />) },
-  },
-  { name: 'employeeEmail', label: i18n.t('bizui.common.email') },
-  { name: 'department', label: i18n.t('bizui.common.department') },
-];
-
 const deviceItemCards = ({ gManageDevice, ref }) => [
   {
     name: 'name',
@@ -705,7 +694,6 @@ export const DataTableColumns = {
   membersGroup,
   employeeList,
   passwordColumns,
-  deviceShareCanChooseEmployee,
   deviceItemCards,
   companyRole,
 };

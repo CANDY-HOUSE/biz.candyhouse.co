@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import DisclosureChevron from './DisclosureChevron';
 import { Box, Collapse, Divider, ListItem, ListItemText, Typography } from '@mui/material';
-import { RadioButtonChecked, RadioButtonUnchecked, WarningAmberRounded } from '@mui/icons-material';
+import { CheckRounded, WarningAmberRounded } from '@mui/icons-material';
 import { useTranslation } from 'react-i18next';
 import { useOperationFailed } from '@/hooks/useFailureToast';
 
@@ -113,14 +113,15 @@ const Hub3ProNetworkSwitch = ({ info, connectivity = {}, onSetAccessMode }) => {
       <Box
         key={value}
         onClick={() => handleSelectMode(value)}
-        sx={{ display: 'flex', gap: 1, py: 0.75, cursor: onSetAccessMode ? 'pointer' : 'default' }}
+        sx={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 1,
+          py: 0.75,
+          cursor: onSetAccessMode ? 'pointer' : 'default',
+        }}
       >
-        {checked ? (
-          <RadioButtonChecked fontSize="small" sx={{ color: 'primary.main', mt: '2px' }} />
-        ) : (
-          <RadioButtonUnchecked fontSize="small" sx={{ color: 'title.other', mt: '2px' }} />
-        )}
-        <Box>
+        <Box sx={{ flex: 1, minWidth: 0 }}>
           <Typography variant="body2">
             {label}
             {isPending && (
@@ -133,6 +134,7 @@ const Hub3ProNetworkSwitch = ({ info, connectivity = {}, onSetAccessMode }) => {
             {desc}
           </Typography>
         </Box>
+        {checked && <CheckRounded sx={{ flexShrink: 0, fontSize: 22, color: 'primary.main' }} />}
       </Box>
     );
   };

@@ -22,6 +22,17 @@ export function PcPage({ title, onBack, action, children, sx }) {
   );
 }
 
+/* 卡片里横排放选择控件（分段选择、日期）：放不下时换行，日历弹层不被裁掉 */
+export const pcChoiceCardSx = {
+  display: 'flex',
+  flexWrap: 'wrap',
+  alignItems: 'center',
+  gap: '12px 24px',
+  px: '20px',
+  py: '12px',
+  overflow: 'visible',
+};
+
 export function PcSection({ title, action, footer, children, sx, cardSx }) {
   return (
     <Box sx={{ mb: '28px', ...sx }}>

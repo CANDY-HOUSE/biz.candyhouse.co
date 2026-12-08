@@ -142,7 +142,6 @@ const EmployeeItem = () => {
   const chooseKeyLevel = (items) => {
     setModalContent(
       <KeyLevelSelector
-        showButton
         showOwnerOption={items[0].keyLevel === 0}
         onConfirm={(keyLevel, cb) => {
           const allItems = items.flatMap(({ stateInfo: _stateInfo, ...device }) => {
@@ -159,9 +158,6 @@ const EmployeeItem = () => {
             setCustomModalOpen(false);
             fetchEmployeeDeviceKeys();
           });
-        }}
-        onCancel={() => {
-          setCustomModalOpen(false);
         }}
       />
     );
