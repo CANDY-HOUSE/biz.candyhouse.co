@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Box, Button, ButtonBase, CircularProgress, Typography } from '@mui/material';
 import KeyboardArrowRightIcon from '@mui/icons-material/KeyboardArrowRight';
 import { useTranslation } from 'react-i18next';
+import ActionMenu, { ActionMenuItem } from '@/components/ActionMenu';
 import PageHeader from '@/components/PageHeader';
 import { emptyNoteSx, groupCardSx, groupLabelSx } from '@/components/SettingsGroup';
 import { pickText } from '@/components/vision/Face3UnlockClipSetting';
@@ -10,8 +11,11 @@ import { PATHS } from '@/routes/manifest';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import useMarket from '@/api/useMarket';
 import { useFailureToast } from '@/hooks/useFailureToast';
+import { notifyOperationFailure, withFailureReason } from '@/services/operationFailure';
 import { hairline, ios } from '@/theme/appHomeStyle';
 import { formatYen } from './price';
+
+const LOG_SCOPE = 'components/market/MarketRevenue';
 
 const rowSx = { display: 'flex', alignItems: 'center', gap: '12px', minHeight: 52, px: '16px', py: '8px' };
 
@@ -29,21 +33,24 @@ const timeLabel = (ms, language) =>
 
 /**
  * 平台营收（只有运营账号能看，云端把关）：官方商品的销售额、用户作品的抽成和两者合计，累计和按月。
- * 点一个月（地址带 ?month=）看那个月的每一笔。只算扩展市场里的交易，与 Biz 订阅无关。
+ * 点一个月（地址带 ?month=）看那个月的每一笔，官方商品的可以在这里退款（用户作品的由作者在收益页退）。
+ * 只算扩展市场里的交易，与 Biz 订阅无关。
  */
 export default function MarketRevenue() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const month = searchParams.get('month');
-  const { gMediaType } = useContext(GlobalStateContext);
-  const { getRevenue } = useMarket();
+  const { gMediaType, setSnackbarValue } = useContext(GlobalStateContext);
+  const { getRevenue, refundOfficialSale } = useMarket();
   /* null：还没读到。记下是哪个月的：换月份后、新的读到前，不拿上一份来画 */
   const [loaded, setLoaded] = useState(null);
   const revenue = loaded?.month === month ? loaded.data : null;
   const [failed, setFailed] = useState(false);
+  const [refundItem, setRefundItem] = useState(null);
+  const [refunding, setRefunding] = useState(false);
   const abortRef = useRef(null);
-  useFailureToast(failed, 'components/market/MarketRevenue', t('market.revenue.loadFailed'));
+  useFailureToast(failed, LOG_SCOPE, t('market.revenue.loadFailed'));
 
   const load = useCallback(async () => {
     abortRef.current?.abort();
@@ -64,6 +71,23 @@ export default function MarketRevenue() {
     load();
     return () => abortRef.current?.abort();
   }, [load]);
+
+  const refund = async () => {
+    setRefunding(true);
+    const res = await refundOfficialSale(refundItem.id, refundItem.buyerId, refundItem.itemId);
+    setRefunding(false);
+    setRefundItem(null);
+    if (!res?.success) {
+      notifyOperationFailure(
+        setSnackbarValue,
+        `${LOG_SCOPE}.refund`,
+        withFailureReason(t('market.earnings.refundFailed'), res?.message)
+      );
+      return;
+    }
+    setSnackbarValue({ open: true, msg: t('market.earnings.refundDone') });
+    load();
+  };
 
   return (
     <Box sx={{ minHeight: '100%', bgcolor: ios.background, pb: 4 }}>
@@ -142,13 +166,25 @@ export default function MarketRevenue() {
                     {' · '}
                     {item.official ? t('market.filter.official') : item.seller || t('market.filter.community')}
                   </Typography>
+                  {item.buyer && (
+                    <Typography sx={{ fontSize: 13, color: ios.secondaryLabel, wordBreak: 'break-word' }}>
+                      {t('market.revenue.buyer', { buyer: item.buyer })}
+                    </Typography>
+                  )}
                   <Typography sx={{ fontSize: 12, color: ios.secondaryLabel, wordBreak: 'break-all' }}>
                     {item.id}
                   </Typography>
                 </Box>
                 <Box sx={{ flexShrink: 0, textAlign: 'right' }}>
                   <Typography sx={{ fontSize: 16, color: ios.label }}>{formatYen(item.incomeJpy)}</Typography>
-                  {!item.official && (
+                  {item.official ? (
+                    <ButtonBase
+                      onClick={() => setRefundItem(item)}
+                      sx={{ py: '2px', fontSize: 13, color: 'primary.main' }}
+                    >
+                      {t('market.earnings.refund')}
+                    </ButtonBase>
+                  ) : (
                     <Typography sx={{ fontSize: 13, color: ios.secondaryLabel }}>
                       {t('market.revenue.soldFor', { price: formatYen(item.amountJpy) })}
                     </Typography>
@@ -159,6 +195,11 @@ export default function MarketRevenue() {
           </Box>
         )}
       </Box>
+      <ActionMenu open={!!refundItem} title={t('market.revenue.refundNote')} onClose={() => setRefundItem(null)}>
+        <ActionMenuItem danger busy={refunding} onClick={refund}>
+          {t('market.earnings.refund')}
+        </ActionMenuItem>
+      </ActionMenu>
     </Box>
   );
 }

@@ -18,10 +18,13 @@ import { createEventRecordingRequests } from '../utils/eventRecordingRequests';
  * op:marketSellerStatus  我的收款账户：{ seller: null | { chargesEnabled, payoutsEnabled, detailsSubmitted, requirementsDue } }
  * op:marketSellerOnboard 开通 / 补办收款：{ returnUrl } → { url }（Stripe 托管的页面，办完回到 returnUrl）
  * op:marketSalesList     我卖出的：{ items: [{ saleId, workId, amountJpy, feeJpy, paidAt, status }] }，新的在前
- * op:marketRefund        退掉自己卖出的一笔：{ saleId } → { saleId, status: refunded }
+ * op:marketRefund        退掉自己卖出的一笔：{ saleId } → { saleId, status: refunded }；官方商品的一笔只有运营能退，
+ *                        另带明细里给的 { buyerId, itemId }
  * op:marketRevenue       平台的收入（只有运营能看）：{ month? } → { officialJpy, feeJpy, months: [{ month, officialJpy, feeJpy }], items? }，
  *                        官方商品的销售额和用户作品的抽成，累计和按月（"YYYY-MM"，日本时间，新的在前），退了款的不算；带 month 时多回
- *                        那个月的明细 items: [{ id, paidAt, name, official, seller?, amountJpy, incomeJpy }]（id 是 Stripe 的付款编号）
+ *                        那个月的明细 items: [{ id, paidAt, name, official, seller?, buyer?, buyerId?, itemId?, amountJpy, incomeJpy }]
+ *                        （id 是 Stripe 的付款编号；buyer / buyerId / itemId 只有官方商品的带：buyer 是买家的账号邮箱，
+ *                        早先的单没有；buyerId / itemId 退款时原样带回）
  */
 const useMarket = () => {
   const requests = useRef(null);
@@ -50,6 +53,10 @@ const useMarket = () => {
   const onboardSeller = useCallback((returnUrl) => requests.current.request('marketSellerOnboard', { returnUrl }), []);
   const listSales = useCallback((signal) => requests.current.request('marketSalesList', {}, signal), []);
   const refundSale = useCallback((saleId) => requests.current.request('marketRefund', { saleId }), []);
+  const refundOfficialSale = useCallback(
+    (saleId, buyerId, itemId) => requests.current.request('marketRefund', { saleId, buyerId, itemId }),
+    []
+  );
   const getRevenue = useCallback(
     (month, signal) => requests.current.request('marketRevenue', month ? { month } : {}, signal),
     []
@@ -64,6 +71,7 @@ const useMarket = () => {
     onboardSeller,
     listSales,
     refundSale,
+    refundOfficialSale,
     getRevenue,
   };
 };

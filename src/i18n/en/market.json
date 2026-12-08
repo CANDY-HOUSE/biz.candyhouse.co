@@ -142,7 +142,7 @@
       "sales": "Sales history",
       "feeOf": "Fee {{fee}}",
       "refund": "Refund",
-      "refundNote": "Refund this payment in full. The buyer will no longer be able to use the creation.",
+      "refundNote": "Refund this payment in full. The buyer will no longer be able to use the creation. Stripe does not return its processing fee, so your payout account covers it.",
       "refundDone": "Refunded",
       "refundFailed": "Refund failed"
     },
@@ -153,7 +153,9 @@
       "total": "Total",
       "note": "Covers purchases in Extensions only, not Biz subscriptions. Refunded payments are excluded. Official sales are before Stripe processing fees. Months follow Japan time.",
       "monthly": "By month",
-      "soldFor": "Sold for {{price}}"
+      "soldFor": "Sold for {{price}}",
+      "buyer": "Buyer: {{buyer}}",
+      "refundNote": "Refund this payment in full. The buyer will no longer be able to use the item. Stripe does not return its processing fee, so the platform covers it."
     }
   }
 }

@@ -142,7 +142,7 @@
       "sales": "卖出记录",
       "feeOf": "手续费 {{fee}}",
       "refund": "退款",
-      "refundNote": "把这笔款全额退给买家，对方将不能再使用这件作品。",
+      "refundNote": "把这笔款全额退给买家，对方将不能再使用这件作品。Stripe 的支付处理费不会退回，由你的收款账户承担。",
       "refundDone": "已退款",
       "refundFailed": "退款失败"
     },
@@ -153,7 +153,9 @@
       "total": "合计",
       "note": "只统计扩展功能里的交易，不含 Biz 订阅。已退款的不计；官方销售额未扣除 Stripe 的支付处理费。月份按日本时间划分。",
       "monthly": "按月",
-      "soldFor": "售价 {{price}}"
+      "soldFor": "售价 {{price}}",
+      "buyer": "买家 {{buyer}}",
+      "refundNote": "把这笔款全额退给买家，对方将不能再使用这件商品。Stripe 的支付处理费不会退回，由平台承担。"
     }
   }
 }
