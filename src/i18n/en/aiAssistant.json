@@ -6,9 +6,9 @@
     "close": "Close",
     "send": "Send",
     "thinking": "Working…",
-    "intro": "Ask in plain words to lock or unlock, check status, update firmware, manage schedules, or ask about products.",
+    "intro": "Ask in plain words to lock or unlock, use infrared remotes, check status, update firmware, manage schedules, or ask about products.",
     "alsoOn": " You can also message us on {LINE} or {X}.",
-    "examples": "Unlock the front door\nWhat's the front door's battery level?\nUnlock the front door tomorrow at 8am\nHow do I replace the SESAME 5 battery?",
+    "examples": "Unlock the front door\nWhat's the front door's battery level?\nTurn on the air conditioner and unlock the front door tomorrow at 8am\nHow do I replace the SESAME 5 battery?",
     "placeholder": "e.g. Lock the front door",
     "history": {
       "title": "Conversation history",
