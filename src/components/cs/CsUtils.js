@@ -328,17 +328,6 @@ const REPAIR_SENDER = {
   customerCode: '08039113625',
 };
 
-export const initialRepairTableData = {
-  ticket: '',
-  mobile: '',
-  zip: '',
-  address: '',
-  addressDetail: '',
-  name: '',
-  products: '',
-  otherProducts: '',
-};
-
 const fetchFreshdeskJson = async (url, authorizationKey) => {
   const response = await fetch(url, { headers: { Authorization: authorizationKey } });
   if (!response.ok) {

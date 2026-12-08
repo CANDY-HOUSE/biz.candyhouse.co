@@ -2,6 +2,7 @@
   "cs": {
     "search": "搜尋",
     "userSearch": {
+      "title": "使用者搜尋",
       "placeholder": "電子郵件 subUUID deviceUUID 裝置名稱",
       "noResults": "找不到相關資訊",
       "filterPlaceholder": "在結果中搜尋",
@@ -9,6 +10,7 @@
       "autoLogin": "自動登入"
     },
     "repair": {
+      "title": "維修 CSV",
       "columns": {
         "ticketNo": "工單號",
         "phone": "客戶電話",
@@ -23,12 +25,13 @@
       "freshdeskFailed": "Freshdesk 請求失敗：{{status}}"
     },
     "shipping": {
+      "title": "Yamato CSV",
       "dropHere": "拖放到此處（order_export.csv）",
-      "chooseFile": "或點擊選擇 CSV 檔案",
-      "download": "Yamato CSV",
+      "chooseFile": "選擇 CSV 檔案",
+      "download": "下載 Yamato CSV",
       "stats": "出貨統計",
-      "endOrder": "結束單號：{{name}}",
-      "startOrder": "開始單號：{{name}}",
+      "endOrder": "結束單號",
+      "startOrder": "開始單號",
       "exceptions": "例外狀況",
       "changedOrders": "更動訂單情況"
     }

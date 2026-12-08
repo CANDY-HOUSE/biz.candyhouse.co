@@ -2,6 +2,7 @@
   "cs": {
     "search": "検索",
     "userSearch": {
+      "title": "ユーザー検索",
       "placeholder": "メールアドレス subUUID deviceUUID デバイス名",
       "noResults": "該当する情報がありません",
       "filterPlaceholder": "結果内を検索",
@@ -9,6 +10,7 @@
       "autoLogin": "自動ログイン"
     },
     "repair": {
+      "title": "修理CSV",
       "columns": {
         "ticketNo": "チケット番号",
         "phone": "お客様電話番号",
@@ -23,12 +25,13 @@
       "freshdeskFailed": "Freshdeskへのリクエストに失敗しました：{{status}}"
     },
     "shipping": {
+      "title": "ヤマトCSV",
       "dropHere": "ここにドロップ（order_export.csv）",
-      "chooseFile": "またはクリックしてCSVファイルを選択",
-      "download": "ヤマトCSV",
+      "chooseFile": "CSVファイルを選択",
+      "download": "ヤマトCSVをダウンロード",
       "stats": "出荷統計",
-      "endOrder": "終了注文番号：{{name}}",
-      "startOrder": "開始注文番号：{{name}}",
+      "endOrder": "終了注文番号",
+      "startOrder": "開始注文番号",
       "exceptions": "例外",
       "changedOrders": "変更された注文"
     }

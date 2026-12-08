@@ -2,6 +2,7 @@
   "cs": {
     "search": "搜索",
     "userSearch": {
+      "title": "用户搜索",
       "placeholder": "邮箱 subUUID deviceUUID 设备名称",
       "noResults": "未找到相关信息",
       "filterPlaceholder": "在结果中搜索",
@@ -9,6 +10,7 @@
       "autoLogin": "自动登录"
     },
     "repair": {
+      "title": "维修 CSV",
       "columns": {
         "ticketNo": "工单号",
         "phone": "客户电话",
@@ -23,12 +25,13 @@
       "freshdeskFailed": "Freshdesk 请求失败：{{status}}"
     },
     "shipping": {
+      "title": "Yamato CSV",
       "dropHere": "拖放到此处（order_export.csv）",
-      "chooseFile": "或点击选择 CSV 文件",
-      "download": "Yamato CSV",
+      "chooseFile": "选择 CSV 文件",
+      "download": "下载 Yamato CSV",
       "stats": "出货统计",
-      "endOrder": "结束单号：{{name}}",
-      "startOrder": "开始单号：{{name}}",
+      "endOrder": "结束单号",
+      "startOrder": "开始单号",
       "exceptions": "例外情况",
       "changedOrders": "变更订单情况"
     }

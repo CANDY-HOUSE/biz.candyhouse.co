@@ -2,6 +2,7 @@
   "cs": {
     "search": "Search",
     "userSearch": {
+      "title": "User Search",
       "placeholder": "email subUUID deviceUUID deviceName",
       "noResults": "No information found",
       "filterPlaceholder": "Search in results",
@@ -9,6 +10,7 @@
       "autoLogin": "Auto Login"
     },
     "repair": {
+      "title": "Repair CSV",
       "columns": {
         "ticketNo": "Ticket No.",
         "phone": "Customer Phone Number",
@@ -23,12 +25,13 @@
       "freshdeskFailed": "Freshdesk request failed: {{status}}"
     },
     "shipping": {
+      "title": "Yamato CSV",
       "dropHere": "DROP HERE (order_export.csv)",
-      "chooseFile": "or click to choose a CSV file",
-      "download": "Yamato CSV",
+      "chooseFile": "Choose a CSV file",
+      "download": "Download Yamato CSV",
       "stats": "Shipping Statistics",
-      "endOrder": "End order number: {{name}}",
-      "startOrder": "Start order number: {{name}}",
+      "endOrder": "End order number",
+      "startOrder": "Start order number",
       "exceptions": "Exceptions",
       "changedOrders": "Changed Orders"
     }

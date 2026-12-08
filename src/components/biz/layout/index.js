@@ -1,5 +1,5 @@
 import deferredComponent from '@/components/deferredComponent';
-import { NameSheet, Sheet } from '@/components/Sheet';
+import { ModalSheet, NameSheet } from '@/components/Sheet';
 import { appTabBarHeight, appTabPaths } from '@/services/appNavigation';
 import { isAppHome } from '@/services/deviceService';
 import { ios, pcCardPaths, pullDownMenuSx } from '@/theme/appHomeStyle';
@@ -40,6 +40,12 @@ import { PATHS, routeOf } from '@/routes/manifest';
 const CSUserSearchDialog = deferredComponent(() => import('@/components/cs/CSUserSearchDialog.js'));
 const RepairCsv = deferredComponent(() => import('@/components/cs/RepairCsv.js'));
 const YamatoShippingCsv = deferredComponent(() => import('@/components/cs/YamatoShippingCsv.js'));
+/* 客服的内部工具：账号菜单里各一项，点了在弹窗里打开；标题只在这里给 */
+const csTools = [
+  { title: 'cs.userSearch.title', View: CSUserSearchDialog },
+  { title: 'cs.repair.title', View: RepairCsv },
+  { title: 'cs.shipping.title', View: YamatoShippingCsv },
+];
 
 const navCollapsedKey = 'pcNavCollapsed';
 
@@ -304,38 +310,19 @@ const Layout = () => {
                 </MenuItem>
                 <Divider />
                 {/* CS */}
-                {!!gStripe.customerInfo?.isCS && [
-                  <MenuItem
-                    key="cs-search"
-                    sx={{ padding: '10px 50px' }}
-                    onClick={() => {
-                      setAnchorEl(null);
-                      setCsTool('search');
-                    }}
-                  >
-                    🔍 🧐 🔎
-                  </MenuItem>,
-                  <MenuItem
-                    key="cs-repair"
-                    sx={{ padding: '10px 50px' }}
-                    onClick={() => {
-                      setAnchorEl(null);
-                      setCsTool('repair');
-                    }}
-                  >
-                    🛠️ CSV
-                  </MenuItem>,
-                  <MenuItem
-                    key="cs-yamato"
-                    sx={{ padding: '10px 50px' }}
-                    onClick={() => {
-                      setAnchorEl(null);
-                      setCsTool('yamatoShipping');
-                    }}
-                  >
-                    🚛 Yamato CSV
-                  </MenuItem>,
-                ]}
+                {!!gStripe.customerInfo?.isCS &&
+                  csTools.map((tool) => (
+                    <MenuItem
+                      key={tool.title}
+                      sx={{ padding: '10px 50px' }}
+                      onClick={() => {
+                        setAnchorEl(null);
+                        setCsTool(tool);
+                      }}
+                    >
+                      {t(tool.title)}
+                    </MenuItem>
+                  ))}
                 {/* 退出 */}
                 <MenuItem
                   sx={{ padding: '10px 50px', color: ios.red }}
@@ -447,20 +434,15 @@ const Layout = () => {
             )}
           </Grid2>
         </Grid2>
-        <Sheet open={Boolean(csTool)} maxWidth="lg" onClose={() => setCsTool(null)}>
-          <Box sx={{ height: 'min(70vh, 420px)', overflow: 'auto' }}>
-            {csTool === 'search' && (
-              <CSUserSearchDialog
-                open={csTool === 'search'}
-                gManageEmployee={gManageEmployee}
-                setSnackbarValue={setSnackbarValue}
-                onClose={() => setCsTool(null)}
-              />
-            )}
-            {csTool === 'repair' && <RepairCsv gManageEmployee={gManageEmployee} setSnackbarValue={setSnackbarValue} />}
-            {csTool === 'yamatoShipping' && <YamatoShippingCsv />}
-          </Box>
-        </Sheet>
+        <ModalSheet open={Boolean(csTool)} maxWidth="sm" onClose={() => setCsTool(null)}>
+          {csTool && (
+            <csTool.View
+              title={t(csTool.title)}
+              gManageEmployee={gManageEmployee}
+              setSnackbarValue={setSnackbarValue}
+            />
+          )}
+        </ModalSheet>
       </Box>
     </PrivateRoute>
   );
