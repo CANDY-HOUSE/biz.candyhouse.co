@@ -86,6 +86,8 @@ const ScheduleList = () => {
             .replace(/[\s-]+/g, '_');
           const { Icon, color, bg } = actionIcons[action] || actionIcons.upgrade_firmware;
           const actionText = actionIcons[action] ? t(`bizui.schedule.action.${action}`) : formatActionText(item.action);
+          // 红外任务的 detail 写明遥控器与按键 / 空调设置（服务端生成，英文）；其他动作的 detail 只是「动作 + 设备名」，与上两行重复
+          const detail = action.startsWith('ir_') ? item.detail : '';
           return (
             <PcRow key={`${item.scheduleId}`} sx={{ minHeight: 64 }}>
               <Box
@@ -108,6 +110,20 @@ const ScheduleList = () => {
                   {actionText}
                   {item.displayTime ? ` · ${item.displayTime}` : ''}
                 </Typography>
+                {detail && (
+                  <Typography
+                    sx={{
+                      mt: '2px',
+                      fontSize: 13,
+                      color: ios.secondaryLabel,
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {detail}
+                  </Typography>
+                )}
               </Box>
               <Tooltip title={t('bizui.schedule.cancel')}>
                 {item.isCancelling ? (
