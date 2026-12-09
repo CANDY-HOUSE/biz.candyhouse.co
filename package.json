@@ -13,7 +13,8 @@
     "lintfix": "eslint ./src --ext .js,.jsx,.ts,.tsx --fix",
     "check-format": "prettier --check .",
     "format": "prettier --write .",
-    "precommit": "lint-staged",
+    "verify": "yarn lint && yarn check-format && node tools/check-i18n.mjs && node tools/check-routes.mjs",
+    "precommit": "lint-staged && node tools/check-i18n.mjs && node tools/check-routes.mjs",
     "prepare": "husky install",
     "deploy": "npx serve -s build"
   },

@@ -42,5 +42,63 @@ module.exports = {
     //* 可维护性和最佳实践
     'no-magic-numbers': ['off', { ignore: [0, 1, -1] }],
     'max-lines': ['warn', { max: 1200, skipBlankLines: true, skipComments: true }],
+
+    //* 界面约定（AGENTS.md 的「约定」）
+    'no-restricted-imports': [
+      'error',
+      {
+        paths: [
+          {
+            name: '@mui/material',
+            importNames: ['Dialog', 'Modal', 'Radio', 'RadioGroup', 'ToggleButton', 'ToggleButtonGroup'],
+            message: '弹窗用 components/Sheet.js，几项里选一项用 components/Segmented.js。',
+          },
+          { name: '@mui/material/Dialog', message: '弹窗用 components/Sheet.js。' },
+          { name: '@mui/material/Modal', message: '弹窗用 components/Sheet.js。' },
+          { name: '@mui/material/Radio', message: '几项里选一项用 components/Segmented.js。' },
+          { name: '@mui/material/RadioGroup', message: '几项里选一项用 components/Segmented.js。' },
+          { name: '@mui/material/ToggleButton', message: '几项里选一项用 components/Segmented.js。' },
+          { name: '@mui/material/ToggleButtonGroup', message: '几项里选一项用 components/Segmented.js。' },
+        ],
+      },
+    ],
+    'no-restricted-syntax': [
+      'error',
+      'WithStatement',
+      {
+        selector: "JSXOpeningElement[name.name='Alert'] > JSXAttribute[name.name='severity'][value.value='error']",
+        message: '不放红色横幅，失败提示用 hooks/useFailureToast.js。',
+      },
+      {
+        selector: 'Literal[value=/^(grey\\.\\w+|common\\.black)$/]',
+        message: 'grey.* 和 common.black 不随外观切换，用 text.* / background.* 或 appHomeStyle.js 的 ios。',
+      },
+      {
+        selector: "CallExpression[callee.name='navigate'] > Literal.arguments:first-child[value=/^\\u002F[a-zA-Z]/]",
+        message: '页面路径用 src/routes/manifest.js 的 PATHS。',
+      },
+      {
+        selector:
+          "CallExpression[callee.name='navigate'] > TemplateLiteral.arguments:first-child > TemplateElement:first-child[value.raw=/^\\u002F[a-zA-Z]/]",
+        message: '页面路径用 src/routes/manifest.js 的 PATHS。',
+      },
+    ],
   },
+  // 约定之前的写法和确有需要的例外；新文件按约定写，不加进来。
+  overrides: [
+    {
+      files: [
+        'src/components/AppCredentials.js',
+        'src/components/Sheet.js',
+        'src/components/ai-assistant/Bubble.js',
+        'src/components/biz/device/CfpDialogBindMember.js',
+        'src/pages/biz/devices/hub3-pro-diag.js',
+      ],
+      rules: { 'no-restricted-imports': 'off' },
+    },
+    {
+      files: ['src/components/MobileBindDevice.js', 'src/components/ai-assistant/Bubble.js'],
+      rules: { 'no-restricted-syntax': 'off' },
+    },
+  ],
 };
