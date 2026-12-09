@@ -6,7 +6,6 @@ import useAppLayer from '@/hooks/useAppLayer';
 import { useOperationFailed } from '@/hooks/useFailureToast';
 import { onNativeEvent, requestNative } from '@/services/appBridge';
 import { deviceService } from '@/services/deviceService';
-import { isStaffEmail } from '@/services/staffAccount';
 import Segmented from '@/components/Segmented';
 import SettingsGroup from '@/components/SettingsGroup';
 import { SheetAction } from '@/components/Sheet';
@@ -281,14 +280,11 @@ function InternalTestSheet({ onClose }) {
   );
 }
 
-/** Opened by a long press in the middle of the home header. Staff only: it runs a lock in a loop and switches
- *  where firmware is downloaded from. */
+/** Opened by a long press in the middle of the home header. */
 export default function AppInternalTest() {
-  const { gManageEmployee } = useContext(GlobalStateContext);
-  const staff = isStaffEmail(gManageEmployee?.currentUserProfile?.email);
   const [open, setOpen] = useState(false);
   const close = useRef(() => setOpen(false)).current;
-  useAppLayer(open && staff, close);
+  useAppLayer(open, close);
   useEffect(() => {
     const show = () => setOpen(true);
     window.addEventListener('app-internal-test', show);
@@ -297,7 +293,7 @@ export default function AppInternalTest() {
   return (
     <Drawer
       anchor="bottom"
-      open={open && staff}
+      open={open}
       onClose={close}
       slotProps={{ backdrop: { sx: { bgcolor: 'rgba(0, 0, 0, 0.35)' } } }}
       PaperProps={{
@@ -309,7 +305,7 @@ export default function AppInternalTest() {
         },
       }}
     >
-      {open && staff && <InternalTestSheet onClose={close} />}
+      {open && <InternalTestSheet onClose={close} />}
     </Drawer>
   );
 }

@@ -12,7 +12,6 @@ import { registerIotCallback, unregisterIotCallback, getIotCallbacks } from '@/h
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { gUtils } from '@/utils/gUtils';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
-import { isStaffEmail } from '@/services/staffAccount';
 import { biz3utils } from '@/utils/biz3utils';
 import { useOperationFailed } from '@/hooks/useFailureToast';
 
@@ -65,7 +64,7 @@ const UpgradeFirmware = ({ device: currentDevice, Hub3DeviceUUID, bleAvailable =
     isAppHome && (isAppLockModel(currentDevice.deviceModel) || isBotModel(currentDevice.deviceModel) || peripheral);
   const appHub = isAppHome && ['hub_3', 'hub_3_pro'].includes(currentDevice.deviceModel);
   const [nativeUpdating, setNativeUpdating] = useState(false);
-  const { gIot, gManageDevice, gManageEmployee, gFace3, setSnackbarValue } = useContext(GlobalStateContext);
+  const { gIot, gManageDevice, gFace3, setSnackbarValue } = useContext(GlobalStateContext);
   const operationFailed = useOperationFailed();
   /* Face3 在 Biz 网页上走云端 otaStart（Face3#22）：门铃收到后走与本机设置页「开始升级」同一套流程 */
   const face3Remote = !isAppHome && currentDevice.deviceModel === gConfig.sesameDeviceModel.sesame_face_3;
@@ -546,12 +545,7 @@ const UpgradeFirmware = ({ device: currentDevice, Hub3DeviceUUID, bleAvailable =
     setNativeUpdating(true);
     try {
       const { data } = await deviceService.request('firmwareInfo', { deviceUUID: currentDevice.deviceUUID });
-      // The download source switched on the internal test sheet (dev / prod) applies to staff accounts only.
-      const firmware = await appOperation(
-        'firmwareZip',
-        isStaffEmail(gManageEmployee.currentUserProfile?.email) ? data : { ...data, firmwareDir: 'prod' },
-        { deviceUUID: currentDevice.deviceUUID }
-      );
+      const firmware = await appOperation('firmwareZip', data, { deviceUUID: currentDevice.deviceUUID });
       if (firmware?.ok !== true || !firmware.zipUrl)
         throw Object.assign(new Error(firmware?.message || 'Firmware unavailable'), { code: firmware?.code });
       await deviceService.request('firmwareStart', { deviceUUID: currentDevice.deviceUUID, url: firmware.zipUrl });
