@@ -6,6 +6,7 @@ import LockOpenOutlinedIcon from '@mui/icons-material/LockOpenOutlined';
 import SystemUpdateAltIcon from '@mui/icons-material/SystemUpdateAlt';
 import SettingsRemoteOutlinedIcon from '@mui/icons-material/SettingsRemoteOutlined';
 import AcUnitOutlinedIcon from '@mui/icons-material/AcUnitOutlined';
+import SmartToyOutlinedIcon from '@mui/icons-material/SmartToyOutlined';
 import { useTranslation } from 'react-i18next';
 import { PcPage, PcRow, PcSection } from '@/components/PcGrouped';
 import { ios } from '@/theme/appHomeStyle';
@@ -33,6 +34,8 @@ const actionIcons = {
   upgrade_firmware: { Icon: SystemUpdateAltIcon, color: ios.secondaryLabel, bg: ios.fill },
   ir_send: { Icon: SettingsRemoteOutlinedIcon, color: ios.tint, bg: ios.tintFill },
   ir_ac_set: { Icon: AcUnitOutlinedIcon, color: ios.tint, bg: ios.tintFill },
+  ai_analysis_start: { Icon: SmartToyOutlinedIcon, color: ios.tint, bg: ios.tintFill },
+  ai_analysis_stop: { Icon: SmartToyOutlinedIcon, color: ios.secondaryLabel, bg: ios.fill },
 };
 
 const ScheduleList = () => {

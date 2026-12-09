@@ -91,7 +91,9 @@
         "unlock": "开锁",
         "upgrade_firmware": "升级固件",
         "ir_send": "遥控器按键",
-        "ir_ac_set": "空调设置"
+        "ir_ac_set": "空调设置",
+        "ai_analysis_start": "启动 AI 接待",
+        "ai_analysis_stop": "停止 AI 接待"
       }
     }
   }

@@ -91,7 +91,9 @@
         "unlock": "解錠",
         "upgrade_firmware": "ファームウェア更新",
         "ir_send": "リモコン操作",
-        "ir_ac_set": "エアコン設定"
+        "ir_ac_set": "エアコン設定",
+        "ai_analysis_start": "AI 応対を開始",
+        "ai_analysis_stop": "AI 応対を停止"
       }
     }
   }

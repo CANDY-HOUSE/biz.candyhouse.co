@@ -91,7 +91,9 @@
         "unlock": "Unlock",
         "upgrade_firmware": "Update firmware",
         "ir_send": "Press remote key",
-        "ir_ac_set": "Set air conditioner"
+        "ir_ac_set": "Set air conditioner",
+        "ai_analysis_start": "Start AI reception",
+        "ai_analysis_stop": "Stop AI reception"
       }
     }
   }
