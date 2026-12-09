@@ -1,6 +1,7 @@
 import { claimGuestDevices, preserveGuestDevices } from '@/services/guestDevices';
 import { preserveRemovedDevices } from '@/services/removedDevices';
 import { currentAppToken, retireLegacySession, initialAppToken } from '@/services/appSession';
+import { dropRestoreKey, keepRestoreKey, skipRestoreSignIn } from '@/services/restoreKey';
 import { isAppHome } from '@/services/deviceService';
 import { useEffect, useState } from 'react';
 import { gConfig } from '@constants/gConfig.js';
@@ -201,6 +202,7 @@ export const useAuthState = () => {
     if (isAppHome) setIsSigningOut(true);
     let failure = null;
     try {
+      await dropRestoreKey();
       if (isAppHome) await retireLegacySession();
       await Auth.forgetDevice().catch(() => {});
       await Auth.signOut();
@@ -209,6 +211,7 @@ export const useAuthState = () => {
       failure = error;
     } finally {
       clearCache();
+      skipRestoreSignIn();
       setIsClearData(true);
       if (cb) cb(failure ? { success: false, error: failureReason(failure) } : { success: true });
       else if (failure) reportFailure('api/useAuthState.handleSignout', failure);
@@ -255,6 +258,7 @@ export const useAuthState = () => {
       if (isAppHome) {
         claimGuestDevices(JSON.parse(atob(jwtToken.split('.')[1])).sub);
         await retireLegacySession();
+        keepRestoreKey();
       }
       autoLogin(jwtToken);
       setIsClearData(false);

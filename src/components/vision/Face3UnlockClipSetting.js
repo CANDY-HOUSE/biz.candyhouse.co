@@ -23,7 +23,8 @@ import { failureMessage, failureReason, notifyOperationFailure } from '@/service
 import { useFailureToast, useOperationFailed } from '@/hooks/useFailureToast';
 
 /**
- * Face3 设置页的「欢迎动画」分组：识别成功后门铃屏幕播放的动画，可以关掉，也可以从服务端的片库里换一个。
+ * Face3 设置页的「欢迎动画」分组：识别成功后门铃屏幕播放的动画，可以关掉，也可以从服务端的片库里换一个；
+ * 还可以把它应用到 AI 数字人：门口 AI 的形象换成当前选的这个动画，不应用就是原来的默认形象，下次召唤 AI 时生效。
  *
  * 数据都从 Face3_qr 取（useFace3 的 getFace3Settings / listFace3WelcomeVids / setFace3WelcomeVid；当前选择与设备的其他设置一起读）。
  * Face3 一律显示这一组：打开设置页先查当前选择，查不到（网络或云端尚未支持）时行上显示「未获取」，
@@ -84,7 +85,8 @@ export default function Face3UnlockClipSetting({ deviceUUID }) {
   const operationFailed = useOperationFailed();
   const { getFace3Settings, listFace3WelcomeVids, setFace3WelcomeVid } = gFace3;
 
-  /* 当前选择：status 为 loading / ok / error；ok 时带 welcomeVid、canEdit、item（当前那项）、off（关着；云端还不支持时没有） */
+  /* 当前选择：status 为 loading / ok / error；ok 时带 welcomeVid、canEdit、item（当前那项）、off（关着）、
+     avatar（应用到 AI 数字人）；后两项云端还不支持时没有 */
   const [current, setCurrent] = useState({ status: 'loading' });
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState([]);
@@ -98,6 +100,7 @@ export default function Face3UnlockClipSetting({ deviceUUID }) {
   const [playing, setPlaying] = useState(false);
   const [saving, setSaving] = useState(false);
   const [toggling, setToggling] = useState(false);
+  const [togglingAvatar, setTogglingAvatar] = useState(false);
   const videoRef = useRef(null);
   /* 宽屏横向（左预览、右片库，片库自己滚动）；手机等窄屏仍上下排（整个弹窗滚动） */
   const theme = useTheme();
@@ -115,8 +118,15 @@ export default function Face3UnlockClipSetting({ deviceUUID }) {
     getFace3Settings(deviceUUID, controller.signal).then((res) => {
       if (controller.signal.aborted) return;
       if (res?.success && res.data?.welcomeVid) {
-        const { welcomeVid, canEdit, item, welcomeVidOff } = res.data;
-        setCurrent({ status: 'ok', welcomeVid, canEdit: !!canEdit, item: item || null, off: welcomeVidOff });
+        const { welcomeVid, canEdit, item, welcomeVidOff, welcomeVidAvatar } = res.data;
+        setCurrent({
+          status: 'ok',
+          welcomeVid,
+          canEdit: !!canEdit,
+          item: item || null,
+          off: welcomeVidOff,
+          avatar: welcomeVidAvatar,
+        });
         if (res.data.defaultVid) setDefaultVid(res.data.defaultVid);
         if (!pickTouchedRef.current) setPicked(welcomeVid);
       } else {
@@ -238,6 +248,18 @@ export default function Face3UnlockClipSetting({ deviceUUID }) {
     setSnackbarValue({ open: true, msg: t('face3.unlockClip.saved') });
   };
 
+  const toggleAvatar = async (on) => {
+    setTogglingAvatar(true);
+    const res = await setFace3WelcomeVid(deviceUUID, { welcomeVidAvatar: on });
+    setTogglingAvatar(false);
+    if (!res?.success) {
+      notifyOperationFailure(setSnackbarValue, 'components/Face3UnlockClipSetting.toggleAvatar', failureText(res));
+      return;
+    }
+    setCurrent((prev) => ({ ...prev, avatar: on }));
+    setSnackbarValue({ open: true, msg: t('face3.unlockClip.avatarSaved') });
+  };
+
   const save = async () => {
     setSaving(true);
     const res = await setFace3WelcomeVid(deviceUUID, { welcomeVid: picked });
@@ -285,7 +307,8 @@ export default function Face3UnlockClipSetting({ deviceUUID }) {
             />
           </ListItem>
         )}
-        {!current.off && (
+        {/* 关了播放但还应用到 AI 数字人时，选哪个动画仍然有用 */}
+        {(!current.off || current.avatar === true) && (
           <ListItem
             onClick={editable ? openDialog : undefined}
             sx={{ cursor: editable ? 'pointer' : 'default', minHeight: 53 }}
@@ -295,6 +318,18 @@ export default function Face3UnlockClipSetting({ deviceUUID }) {
               {rowValue}
             </Typography>
             {editable && <SvgIcon component={SvgArrow} />}
+          </ListItem>
+        )}
+        {typeof current.avatar === 'boolean' && (
+          <ListItem sx={{ minHeight: 53 }}>
+            <ListItemText primary={t('face3.unlockClip.avatar')} sx={{ flex: 1, mr: 1 }} />
+            <Switch
+              disableRipple
+              checked={current.avatar}
+              disabled={!current.canEdit || togglingAvatar}
+              inputProps={{ 'aria-label': t('face3.unlockClip.avatar') }}
+              onChange={(_, on) => toggleAvatar(on)}
+            />
           </ListItem>
         )}
       </SettingsGroup>

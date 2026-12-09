@@ -78,9 +78,9 @@ const useFace3 = () => {
   /**
    * 这台设备的设置（Face3_qr，一台一份）：高级功能的开关和识别成功视频的选择。
    * 只有绑过这台设备的人能查；保存另要拥有者 / 管理员，访客回 no_permission。
-   * op:settingsGet 一次读全：{ canEdit, pro, aiReception, textChat, welcomeVid, welcomeVidOff, defaultVid, item }（item 为当前那个视频）。
+   * op:settingsGet 一次读全：{ canEdit, pro, aiReception, textChat, welcomeVid, welcomeVidOff, welcomeVidAvatar, defaultVid, item }（item 为当前那个视频）。
    * op:premiumSet 存高级功能的开关，传要改的那几项 { pro?, aiReception?, textChat? }；
-   * op:welcomeVidSet 存视频的选择和关闭，传要改的那几项 { welcomeVid?, welcomeVidOff? }。
+   * op:welcomeVidSet 存视频的选择、关闭、是否应用到 AI 数字人，传要改的那几项 { welcomeVid?, welcomeVidOff?, welcomeVidAvatar? }。
    *
    * 识别成功视频：welcomeVid 是视频 id（S3 上的 UUID），defaultVid 是默认那个（= 固件出厂内置的那段），
    * 没选过时当前选择就是它。List 分页（默认那个排第一，其余按上传顺序），cursor 传上一页的 nextCursor，

@@ -123,6 +123,8 @@
       "group": "Welcome animation",
       "play": "Play after recognition",
       "title": "Animation",
+      "avatar": "Use as AI avatar",
+      "avatarSaved": "Saved. Applies the next time the AI is summoned",
       "hint": "Plays on the doorbell screen after a successful recognition. Changes apply the next time the doorbell starts up and goes online.",
       "unavailable": "Unavailable",
       "save": "Save",

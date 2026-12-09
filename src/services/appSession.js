@@ -7,6 +7,8 @@ import { isAppShell, requestNative } from './appBridge';
 
 let nativeState;
 let nativeRefreshing;
+// What the host can do does not change with the account: kept when a sign-in or sign-out drops nativeState.
+let hostCapabilities;
 let guestToken;
 let guestRefreshing;
 let initialToken;
@@ -34,12 +36,12 @@ const nativeSession = () => {
         // Older H5 shells return a guest token instead of a separate installation identity.
         const guestIdentityId =
           data.guestIdentityId || (!data.signedIn && data.token ? tokenPayload(data.token).identity_id : null);
+        hostCapabilities = Array.isArray(data.capabilities) ? data.capabilities : null;
         nativeState = {
           token: data.signedIn ? data.token : null,
           signedIn: data.signedIn,
           guestIdentityId,
           language: data.language,
-          capabilities: Array.isArray(data.capabilities) ? data.capabilities : null,
         };
         return nativeState;
       })
@@ -50,6 +52,41 @@ const nativeSession = () => {
   return nativeRefreshing;
 };
 
+// One call to the APP API, signed with Cognito identity credentials (guest or signed-in).
+export async function postAppApi(path, body, credentials, headers = {}) {
+  const request = Signer.sign(
+    {
+      method: 'POST',
+      url: `${envConfig.getConfigAppApiUrl()}${path}`,
+      headers: { 'Content-Type': 'application/json', ...headers },
+      data: JSON.stringify(body),
+    },
+    {
+      access_key: credentials.accessKeyId,
+      secret_key: credentials.secretAccessKey,
+      session_token: credentials.sessionToken,
+    },
+    { service: 'execute-api', region: 'ap-northeast-1' }
+  );
+  // The browser supplies Host itself, matching the host used for SigV4 signing.
+  delete request.headers.host;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 20000);
+  try {
+    const response = await fetch(request.url, {
+      method: request.method,
+      headers: request.headers,
+      body: request.data,
+      signal: controller.signal,
+      credentials: 'omit',
+      cache: 'no-store',
+    });
+    return { ok: response.ok, status: response.status, data: response.ok ? await response.json() : null };
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 const guestSession = () => {
   if (!guestRefreshing) {
     const generation = sessionGeneration;
@@ -57,45 +94,15 @@ const guestSession = () => {
       const credentials = await Auth.currentCredentials();
       if (!credentials?.accessKeyId || !credentials.secretAccessKey || credentials.authenticated)
         throw new Error('Guest credentials unavailable');
-      const headers = { 'Content-Type': 'application/json' };
       if (!nativeState?.guestIdentityId) throw new Error('Installation identity unavailable; update the app');
-      headers.appidentifyid = nativeState.guestIdentityId;
-      const request = Signer.sign(
-        {
-          method: 'POST',
-          url: `${envConfig.getConfigAppApiUrl()}/web_route`,
-          headers,
-          data: JSON.stringify({ scene: 'app-session' }),
-        },
-        {
-          access_key: credentials.accessKeyId,
-          secret_key: credentials.secretAccessKey,
-          session_token: credentials.sessionToken,
-        },
-        { service: 'execute-api', region: 'ap-northeast-1' }
-      );
-      // The browser supplies Host itself, matching the host used for SigV4 signing.
-      delete request.headers.host;
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 20000);
-      try {
-        const response = await fetch(request.url, {
-          method: request.method,
-          headers: request.headers,
-          body: request.data,
-          signal: controller.signal,
-          credentials: 'omit',
-          cache: 'no-store',
-        });
-        if (!response.ok) throw new Error(`Guest session unavailable (${response.status})`);
-        const data = await response.json();
-        if (data.isAnonymous !== true || !isFresh(data.token)) throw new Error('Invalid guest session');
-        if (generation !== sessionGeneration) throw new Error('Session changed');
-        guestToken = data.token;
-        return guestToken;
-      } finally {
-        clearTimeout(timeout);
-      }
+      const { ok, status, data } = await postAppApi('/web_route', { scene: 'app-session' }, credentials, {
+        appidentifyid: nativeState.guestIdentityId,
+      });
+      if (!ok) throw new Error(`Guest session unavailable (${status})`);
+      if (data.isAnonymous !== true || !isFresh(data.token)) throw new Error('Invalid guest session');
+      if (generation !== sessionGeneration) throw new Error('Session changed');
+      guestToken = data.token;
+      return guestToken;
     })().finally(() => {
       guestRefreshing = null;
     });
@@ -105,13 +112,15 @@ const guestSession = () => {
 
 // Shells that predate the capabilities field support NFC binding and the notification widget.
 const LEGACY_CAPABILITIES = ['nfc', 'widget'];
-export const appHostSupports = (capability) => (nativeState?.capabilities ?? LEGACY_CAPABILITIES).includes(capability);
+export const appHostSupports = (capability) => (hostCapabilities ?? LEGACY_CAPABILITIES).includes(capability);
 
-export async function prepareAppSession() {
+// signInFirst: a chance to sign in before the session is decided, when native hands over no session of its own.
+export async function prepareAppSession(signInFirst) {
   // Native only hands over existing sessions/keys; new guest credentials belong to Biz.
   if (isAppShell) {
-    const { language } = await nativeSession();
+    const { language, signedIn } = await nativeSession();
     if (language) await i18n.changeLanguage(normalizeLanguage(language) || 'en');
+    if (signInFirst && !signedIn) await signInFirst();
   }
   initialToken = await currentAppToken();
 }

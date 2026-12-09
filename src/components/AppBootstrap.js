@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom';
 import i18n from '@/i18n';
 import { isAppShell } from '@/services/appBridge';
 import { prepareAppSession } from '@/services/appSession';
+import { keepRestoreKey, restoreSignIn } from '@/services/restoreKey';
 import {
   createSnackbarNotifier,
   failureMessage,
@@ -37,8 +38,9 @@ export default function AppBootstrap({ children }) {
     if (ready || !navigator.onLine) return;
     let active = true;
     setConnecting(true);
-    prepareAppSession()
+    prepareAppSession(restoreSignIn)
       .then(() => {
+        keepRestoreKey();
         if (active) setReady(true);
       })
       .catch((error) => {
