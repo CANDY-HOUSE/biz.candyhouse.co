@@ -143,13 +143,14 @@ const EmployeeItem = () => {
     setModalContent(
       <KeyLevelSelector
         showOwnerOption={items[0].keyLevel === 0}
-        onConfirm={(keyLevel, cb) => {
+        onConfirm={(keyLevel, cb, validTime) => {
           const allItems = items.flatMap(({ stateInfo: _stateInfo, ...device }) => {
             return {
               ...device,
               rank: 0,
               keyLevel,
               subUUID: uid,
+              ...validTime,
             };
           });
           gManageGroup.shareDeviceKeysToEmployees(allItems, (res) => {

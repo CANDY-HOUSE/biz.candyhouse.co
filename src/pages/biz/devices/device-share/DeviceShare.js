@@ -1,13 +1,11 @@
 import { Box, Typography } from '@mui/material';
-import Segmented from '@/components/Segmented';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { Fragment, useContext, useEffect, useState } from 'react';
-import { CmDataPicker } from '@/components/biz/device/CmDataPicker';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { LoadingButton } from '@mui/lab';
 import CheckTable from '@/components/biz/CheckTable';
 import { SheetAction } from '@/components/Sheet';
-import KeyLevelSelector from '@/components/biz/KeyLevelSelector';
+import KeyLevelSelector, { GuestValidTime } from '@/components/biz/KeyLevelSelector';
 import { useTranslation } from 'react-i18next';
 import { PcPage, PcRow, PcSection, pcChoiceCardSx } from '@/components/PcGrouped';
 import { ios } from '@/theme/appHomeStyle';
@@ -18,9 +16,7 @@ const DeviceShare = () => {
     useContext(GlobalStateContext);
   const [selectedDevices, setSelectedDevices] = useState([]);
   const [selectedUsers, setSelectedUsers] = useState([]);
-  const [startDate, setStartDate] = useState(+new Date());
-  const [endDate, setEndDate] = useState(+new Date() + 1800000);
-  const [temporary, setTemporary] = useState(false);
+  const [validTime, setValidTime] = useState(null);
   const [level, setLevel] = useState(1);
   const [searchParams] = useSearchParams();
   const [loading, setLoading] = useState(false);
@@ -55,8 +51,8 @@ const DeviceShare = () => {
         ...device,
         ...user,
         keyLevel: level,
-        startTime: temporary ? Math.floor(startDate / 1000) : '',
-        endTime: temporary ? Math.floor(endDate / 1000) : '',
+        startTime: validTime?.startTime ?? '',
+        endTime: validTime?.endTime ?? '',
       }))
     );
     gManageGroup.shareDeviceKeysToEmployees(allItems, cb);
@@ -105,22 +101,7 @@ const DeviceShare = () => {
       </PcSection>
       {level > 1 && (
         <PcSection title={t('manage.share.setValidTime')} cardSx={pcChoiceCardSx}>
-          <Segmented
-            value={temporary}
-            options={[
-              { value: false, label: t('contacts.alwaysAvailable') },
-              { value: true, label: t('manage.share.temporary') },
-            ]}
-            onChange={setTemporary}
-          />
-          {temporary && (
-            <CmDataPicker
-              callTime={(startTime, endTime) => {
-                setStartDate(startTime);
-                setEndDate(endTime);
-              }}
-            />
-          )}
+          <GuestValidTime value={validTime} onChange={setValidTime} />
         </PcSection>
       )}
       <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>

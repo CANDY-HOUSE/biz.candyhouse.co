@@ -79,7 +79,7 @@ export default function DeviceUserList({ deviceUUID: propDeviceUUID, defaultMana
     setModalContent(
       <KeyLevelSelector
         showOwnerOption={users.find((it) => it.subUUID === gStripe.customerInfo.subUUID)?.keyLevel === 0}
-        onConfirm={(keyLevel, cb) => {
+        onConfirm={(keyLevel, cb, validTime) => {
           const device = currentDevice;
           const param = { ...device };
           delete param['stateInfo'];
@@ -89,6 +89,7 @@ export default function DeviceUserList({ deviceUUID: propDeviceUUID, defaultMana
               rank: 0,
               ...user,
               keyLevel,
+              ...validTime,
             };
           });
           gManageGroup.shareDeviceKeysToEmployees(allItems, (res) => {

@@ -14,6 +14,8 @@ registerLocale('zh-TW', zhTW);
 const HALF_HOUR = 1800000;
 /* 日历比手机屏窄不了多少：靠边放不下时往回挪，整张留在屏内 */
 const keepOnScreen = [shift({ padding: 8 })];
+/* 放在弹窗里时日历比弹窗大：固定定位才不会被弹窗裁掉 */
+const floatAboveSheet = { strategy: 'fixed' };
 
 /* 选好的日期时间：灰底圆角的一小块，点了弹出日历（日历的样子在 styles/global.css） */
 const DatePill = forwardRef(({ value, onClick }, ref) => (
@@ -48,6 +50,7 @@ function DateField({ label, ...picker }) {
         timeCaption={t('bizui.datePicker.time')}
         popperPlacement="top-start"
         popperModifiers={keepOnScreen}
+        popperProps={floatAboveSheet}
         customInput={<DatePill />}
         {...picker}
       />
