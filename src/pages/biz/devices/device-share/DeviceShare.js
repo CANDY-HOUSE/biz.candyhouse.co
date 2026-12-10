@@ -5,7 +5,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { LoadingButton } from '@mui/lab';
 import CheckTable from '@/components/biz/CheckTable';
 import { SheetAction } from '@/components/Sheet';
-import KeyLevelSelector, { GuestValidTime } from '@/components/biz/KeyLevelSelector';
+import KeyLevelSelector, { GuestValidTime, useGuestValidTimeAllowed } from '@/components/biz/KeyLevelSelector';
 import { useTranslation } from 'react-i18next';
 import { PcPage, PcRow, PcSection, pcChoiceCardSx } from '@/components/PcGrouped';
 import { ios } from '@/theme/appHomeStyle';
@@ -17,6 +17,7 @@ const DeviceShare = () => {
   const [selectedDevices, setSelectedDevices] = useState([]);
   const [selectedUsers, setSelectedUsers] = useState([]);
   const [validTime, setValidTime] = useState(null);
+  const validTimeAllowed = useGuestValidTimeAllowed();
   const [level, setLevel] = useState(1);
   const [searchParams] = useSearchParams();
   const [loading, setLoading] = useState(false);
@@ -99,7 +100,7 @@ const DeviceShare = () => {
       <PcSection title={t('contacts.keyPermission')} cardSx={{ px: '20px', py: '12px' }}>
         <KeyLevelSelector onConfirm={setLevel} />
       </PcSection>
-      {level > 1 && (
+      {level > 1 && validTimeAllowed && (
         <PcSection title={t('manage.share.setValidTime')} cardSx={pcChoiceCardSx}>
           <GuestValidTime value={validTime} onChange={setValidTime} />
         </PcSection>

@@ -112,7 +112,9 @@ export const PATHS = {
  * pcCard (PC grouped card background), guestGate (APP guests see a sign-in prompt), legacy (only the old native APP),
  * grouped (page sits on the grouped background, so the APP back bar matches it),
  * settingsSubPage (opened from a device's settings: inside the PC detail panel's column, as its own route elsewhere;
- * the device decides who may open it, so its access is always 'always').
+ * the device decides who may open it, so its access is always 'always'),
+ * companyOnly (a company menu's page: the personal space is granted members / ssmDevices / touchDevices for the
+ * pages it shares with a company, so without this flag these would open there by typing their address).
  */
 const P = PATHS;
 export const ROUTES = [
@@ -133,20 +135,20 @@ export const ROUTES = [
   { path: P.marketRevenue, access: 'always', nativeTheme: true, appHeader: true, guestGate: true, grouped: true },
   { path: P.vision, access: 'always', nativeTheme: true, pcCard: true },
 
-  { path: P.members.list, access: 'members', pcCard: true },
+  { path: P.members.list, access: 'members', pcCard: true, companyOnly: true },
   { path: P.members.item, access: 'members', grouped: true },
-  { path: P.members.group, access: 'members', pcCard: true },
-  { path: P.members.groupItem, access: 'members', pcCard: true },
-  { path: P.members.role, access: 'members', pcCard: true },
+  { path: P.members.group, access: 'members', pcCard: true, companyOnly: true },
+  { path: P.members.groupItem, access: 'members', pcCard: true, companyOnly: true },
+  { path: P.members.role, access: 'members', pcCard: true, companyOnly: true },
 
-  { path: P.doors.list, access: 'ssmDevices', pcCard: true },
+  { path: P.doors.list, access: 'ssmDevices', pcCard: true, companyOnly: true },
   { path: P.doors.item, access: 'ssmDevices', nativeTheme: true, appHeader: true, pcCard: true },
   { path: P.doors.share, access: 'ssmDevices', pcCard: true },
-  { path: P.doors.groupShare, access: 'ssmDevices', pcCard: true },
-  { path: P.doors.group, access: 'ssmDevices', pcCard: true },
-  { path: P.doors.groupItem, access: 'ssmDevices', pcCard: true },
+  { path: P.doors.groupShare, access: 'ssmDevices', pcCard: true, companyOnly: true },
+  { path: P.doors.group, access: 'ssmDevices', pcCard: true, companyOnly: true },
+  { path: P.doors.groupItem, access: 'ssmDevices', pcCard: true, companyOnly: true },
 
-  { path: P.accessControl.index, access: 'touchDevices', pcCard: true },
+  { path: P.accessControl.index, access: 'touchDevices', pcCard: true, companyOnly: true },
   { path: P.accessControl.region, access: 'touchDevices', nativeTheme: true, appHeader: true, pcCard: true },
   { path: P.accessControl.cards, access: 'always', settingsSubPage: true },
   { path: P.accessControl.passwords, access: 'always', settingsSubPage: true },

@@ -76,11 +76,17 @@ const RootPage = () => {
   return <Devices />;
 };
 const AuthenticatorList = () => <Devices category="authenticators" />;
+// The personal space has no home page: typing this address there lands on its devices.
+const CompanyHome = () => {
+  const { gStripe } = useContext(GlobalStateContext);
+  if (gStripe.customerInfo.isSesameApp) return <Navigate to={P.root} replace />;
+  return <BizHomePage />;
+};
 
 const components = {
   [P.root]: RootPage,
   [P.appRegister]: AppRegistration,
-  [P.bizHome]: BizHomePage,
+  [P.bizHome]: CompanyHome,
   [P.settings]: Settings,
   [P.contacts]: MemberList,
   [P.contactAdd]: SesameMobileContactAdd,

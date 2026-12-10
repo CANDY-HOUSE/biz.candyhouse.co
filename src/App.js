@@ -40,6 +40,7 @@ import { isAppHome } from './services/deviceService';
 const routeAllowed = (route, customerInfo) => {
   if (route.access === 'always') return true;
   if (route.appForced && isAppHome) return true;
+  if (route.companyOnly && customerInfo.isSesameApp) return false;
   return gUtils.isContainPage(customerInfo.access, pageNames[route.access], customerInfo.isSesameApp);
 };
 
