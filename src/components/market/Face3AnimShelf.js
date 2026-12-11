@@ -4,7 +4,7 @@ import KeyboardArrowRightIcon from '@mui/icons-material/KeyboardArrowRight';
 import { useTranslation } from 'react-i18next';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { Sheet, SheetAction, SheetNote, sheetCardSx } from '@/components/Sheet';
-import { pickText, sortByName } from '@/components/vision/Face3UnlockClipSetting';
+import { pickText, sortByName } from '@/components/vision/welcomeVidText';
 import { useFailureToast } from '@/hooks/useFailureToast';
 import { failureReason } from '@/services/operationFailure';
 import { ios } from '@/theme/appHomeStyle';

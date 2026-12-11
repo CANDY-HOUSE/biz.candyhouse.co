@@ -121,10 +121,8 @@
     "volume": "音量",
     "unlockClip": {
       "group": "欢迎动画",
-      "play": "识别成功后播放",
       "title": "动画",
-      "avatar": "应用到 AI 数字人",
-      "avatarSaved": "已保存，下次召唤 AI 时生效",
+      "off": "关闭",
       "hint": "识别通过后，门铃屏幕会播放欢迎动画。更改在门铃下次开机联网时生效。",
       "unavailable": "未获取",
       "save": "保存",
@@ -133,7 +131,8 @@
       "saveFailed": "保存失败，请稍后再试",
       "noPermission": "只有拥有者或管理员可以修改",
       "syncHint": "保存后，门铃下次开机联网时自动更新。",
-      "saved": "已保存，门铃下次开机时更新"
+      "saved": "已保存，门铃下次开机时更新",
+      "workReady": "「{{name}}」已通过审核，可以选用了"
     },
     "aiPrompt": {
       "group": "门口 AI",

@@ -8,7 +8,7 @@ import ActionMenu, { ActionMenuItem } from '@/components/ActionMenu';
 import PageHeader from '@/components/PageHeader';
 import { Sheet, SheetAction, SheetNote, SheetText, sheetCardSx } from '@/components/Sheet';
 import { emptyNoteSx, groupLabelSx, iosSwitchSx } from '@/components/SettingsGroup';
-import { pickText, sortByName } from '@/components/vision/Face3UnlockClipSetting';
+import { pickText, sortByName } from '@/components/vision/welcomeVidText';
 import { PATHS } from '@/routes/manifest';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import useMarket from '@/api/useMarket';
@@ -19,19 +19,11 @@ import ApplyToDoorbellDialog from './ApplyToDoorbellDialog';
 import MarketItemCard, { gridSx } from './MarketItemCard';
 import PriceSheet from './PriceSheet';
 import WorkUploadSheet, { megabytes } from './WorkUploadSheet';
+import { WORK_POLL_MS, listAllFace3Works, workProblemText } from './face3Works';
 import { formatYen } from './price';
 
 const LOG_SCOPE = 'components/market/MarketWorks';
 const TYPE = 'face3Anim';
-/* 有作品在转码 / 审核时隔这么久再问一次结果 */
-const POLL_MS = 4000;
-/* 处理失败的原因里有专门说法的几种，其余的只说「处理失败」 */
-const FAIL_KEYS = {
-  bad_source: 'market.works.fail.badSource',
-  too_large: 'market.works.fail.tooLarge',
-  review_unavailable: 'market.works.fail.reviewUnavailable',
-  timeout: 'market.works.fail.timeout',
-};
 /* 替换画面失败：原来的画面还在，不用删；读不出、压不进的说法和新作品一样 */
 const REPLACE_FAIL_KEYS = { bad_source: 'market.works.fail.badSource', too_large: 'market.works.fail.tooLarge' };
 const DELETE_REFUSALS = { busy: 'market.works.deleteBusy', has_buyers: 'market.works.deleteSold' };
@@ -92,25 +84,18 @@ export default function MarketWorks() {
 
   const official = scope === 'official';
 
-  /* 云端一页最多 20 件，这里一页页取完再显示 */
   const load = useCallback(async () => {
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
     setFailed(false);
-    const items = [];
-    let page;
-    do {
-      const res = await listFace3Works(controller.signal, { official, cursor: page?.nextCursor });
-      if (controller.signal.aborted) return;
-      if (!res?.success || !Array.isArray(res.data?.items)) {
-        setFailed(failureReason(res));
-        return;
-      }
-      page = res.data;
-      items.push(...page.items);
-    } while (page.nextCursor);
-    setList({ ...page, items });
+    const loaded = await listAllFace3Works(listFace3Works, controller.signal, official);
+    if (controller.signal.aborted) return;
+    if (!loaded.works) {
+      setFailed(failureReason(loaded.failure));
+      return;
+    }
+    setList(loaded.works);
   }, [listFace3Works, official]);
 
   useEffect(() => {
@@ -139,7 +124,7 @@ export default function MarketWorks() {
   const processing = works.some((work) => stateOf(work) === 'processing');
   useEffect(() => {
     if (!processing) return undefined;
-    const timer = setTimeout(load, POLL_MS);
+    const timer = setTimeout(load, WORK_POLL_MS);
     return () => clearTimeout(timer);
   }, [processing, list, load]);
 
@@ -333,18 +318,7 @@ export default function MarketWorks() {
             </>
           )}
           {detail.status === 'processing' && <SheetText>{t('market.works.processingNote')}</SheetText>}
-          {detail.status === 'rejected' && (
-            <SheetText>
-              {detail.review?.reason
-                ? t('market.works.rejectedReason', { reason: detail.review.reason })
-                : t('market.works.rejectedNote')}
-            </SheetText>
-          )}
-          {detail.status === 'failed' && (
-            <SheetText>
-              {withFailureReason(t(FAIL_KEYS[detail.failCode] || 'market.works.fail.other'), detail.failCode)}
-            </SheetText>
-          )}
+          {['rejected', 'failed'].includes(detail.status) && <SheetText>{workProblemText(t, detail)}</SheetText>}
           {detail.status !== 'processing' && !isDefault && !busyReplacing && (
             <Box sx={sheetCardSx}>
               <SheetAction danger onClick={() => setDeleting(true)}>

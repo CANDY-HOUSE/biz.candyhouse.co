@@ -4,7 +4,7 @@ import { Box, Button, CircularProgress, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import PageHeader from '@/components/PageHeader';
 import { emptyNoteSx, groupCardSx } from '@/components/SettingsGroup';
-import { pickText } from '@/components/vision/Face3UnlockClipSetting';
+import { pickText } from '@/components/vision/welcomeVidText';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import useMarket from '@/api/useMarket';
 import { useFailureToast } from '@/hooks/useFailureToast';

@@ -91,6 +91,7 @@
       },
       "limits": "{{count}} of {{max}}. Up to {{size}} per file.",
       "limitsOfficial": "{{count}} items. Up to {{size}} per file.",
+      "full": "You can keep up to {{max}} creations. Delete one you no longer need first.",
       "shelf": "List in Extensions",
       "shelfNote": "Once listed, other users can find it under Community in Extensions. To charge for it, set up payouts in Earnings first. The platform fee is 20%.",
       "shelfNoteOfficial": "Once listed, all users can find it under Official in Extensions. Revenue from paid items goes to the platform.",

@@ -8,23 +8,30 @@ import {
   ListItem,
   ListItemText,
   SvgIcon,
-  Switch,
   Typography,
   useMediaQuery,
   useTheme,
 } from '@mui/material';
+import AddRoundedIcon from '@mui/icons-material/AddRounded';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
+import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
 import PlayArrowIcon from '@mui/icons-material/PlayArrow';
 import { useTranslation } from 'react-i18next';
 import { SvgArrow } from '@/assets/svg/svgLock';
-import SettingsGroup, { rowSeparatorSx } from '../SettingsGroup';
+import SettingsGroup from '../SettingsGroup';
+import WorkUploadSheet from '@/components/market/WorkUploadSheet';
+import { WORK_POLL_MS, listAllFace3Works, workProblemText } from '@/components/market/face3Works';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
+import { isGuestAppSession } from '@/services/appSession';
 import { failureMessage, failureReason, notifyOperationFailure } from '@/services/operationFailure';
 import { useFailureToast, useOperationFailed } from '@/hooks/useFailureToast';
+import { ios } from '@/theme/appHomeStyle';
+import { pickText, sortByName } from './welcomeVidText';
 
 /**
- * Face3 设置页的「欢迎动画」分组：识别成功后门铃屏幕播放的动画，可以关掉，也可以从服务端的片库里换一个；
- * 还可以把它应用到 AI 数字人：门口 AI 的形象换成当前选的这个动画，不应用就是原来的默认形象，下次召唤 AI 时生效。
+ * Face3 设置页的「欢迎动画」分组：识别成功后门铃屏幕播放的动画，从服务端的片库里选一个，或者选「关闭」不播放；
+ * 门口 AI 的数字人也用选的这个动画做形象（云端按当前选择取，关闭播放不影响）。
+ * 片库末尾的「+」上传自己的作品（同扩展功能「我的作品」的上传），转码审核通过后出现在片库里。
  *
  * 数据都从 Face3_qr 取（useFace3 的 getFace3Settings / listFace3WelcomeVids / setFace3WelcomeVid；当前选择与设备的其他设置一起读）。
  * Face3 一律显示这一组：打开设置页先查当前选择，查不到（网络或云端尚未支持）时行上显示「未获取」，
@@ -42,24 +49,43 @@ const LIST_W = 400;
 const LIST_MAX_H = 520;
 const COLUMN_GAP = 24;
 const PAGE_SIZE = 20;
+/* 弹窗里选中「关闭」时 picked 的值；其余时候 picked 是动画的 id */
+const OFF = 'off';
 
-/* 界面语言对应名称 / 简介里的哪个键（ja / en / zh-CN / zh-TW） */
-export const textLang = (language) => {
-  const lang = String(language || '');
-  return /^zh/i.test(lang) ? (/TW|Hant|HK|MO/i.test(lang) ? 'zh-TW' : 'zh-CN') : lang.slice(0, 2).toLowerCase();
-};
+const iconPictureSx = { bgcolor: ios.card, color: ios.secondaryLabel };
 
-/* 服务端的名称 / 简介按 ja / en / zh-CN / zh-TW 给，按界面语言取，没有就退到英文、日文 */
-export const pickText = (texts, language) =>
-  texts?.[textLang(language)] || texts?.en || texts?.ja || Object.values(texts || {})[0] || '';
-
-/* 按名称排：用界面语言的排序规则（中文按拼音首字母），名称里的数字按大小；pinned 的排最前（默认那个） */
-export const sortByName = (items, language, pinned = () => false) => {
-  const collator = new Intl.Collator(language, { numeric: true });
-  return [...items].sort(
-    (a, b) => pinned(b) - pinned(a) || collator.compare(pickText(a.name, language), pickText(b.name, language))
+/* 片库里的一格：上面 4:3 的画面（同门铃屏幕），下面一行名称 */
+function Tile({ label, selected, disabled, pictureSx, onClick, children, ...other }) {
+  return (
+    <ButtonBase
+      onClick={onClick}
+      disabled={disabled}
+      aria-pressed={selected}
+      sx={{
+        display: 'block',
+        borderRadius: 2,
+        overflow: 'hidden',
+        border: 2,
+        borderColor: selected ? 'primary.main' : 'transparent',
+        textAlign: 'center',
+      }}
+      {...other}
+    >
+      <Box sx={{ position: 'relative', aspectRatio: `${SCREEN_W} / ${SCREEN_H}`, ...pictureSx }}>
+        {children}
+        {selected && (
+          <CheckCircleIcon
+            color="primary"
+            sx={{ position: 'absolute', top: 4, right: 4, bgcolor: 'white', borderRadius: '50%' }}
+          />
+        )}
+      </Box>
+      <Typography sx={{ fontSize: 13, py: 0.5, px: 0.5 }} noWrap>
+        {label}
+      </Typography>
+    </ButtonBase>
   );
-};
+}
 
 /** 4:3 横屏框：宽度跟随容器，最多 600px（1:1）；高度按比例 */
 const screenSx = {
@@ -81,12 +107,11 @@ const centerSx = { position: 'absolute', inset: 0, display: 'flex', alignItems: 
  */
 export default function Face3UnlockClipSetting({ deviceUUID }) {
   const { t, i18n } = useTranslation();
-  const { gFace3, setSnackbarValue } = useContext(GlobalStateContext);
+  const { gFace3, gStripe, setSnackbarValue } = useContext(GlobalStateContext);
   const operationFailed = useOperationFailed();
-  const { getFace3Settings, listFace3WelcomeVids, setFace3WelcomeVid } = gFace3;
+  const { getFace3Settings, listFace3WelcomeVids, setFace3WelcomeVid, listFace3Works } = gFace3;
 
-  /* 当前选择：status 为 loading / ok / error；ok 时带 welcomeVid、canEdit、item（当前那项）、off（关着）、
-     avatar（应用到 AI 数字人）；后两项云端还不支持时没有 */
+  /* 当前选择：status 为 loading / ok / error；ok 时带 welcomeVid、canEdit、item（当前那项）、off（关着） */
   const [current, setCurrent] = useState({ status: 'loading' });
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState([]);
@@ -95,18 +120,23 @@ export default function Face3UnlockClipSetting({ deviceUUID }) {
   const [loading, setLoading] = useState(false);
   /* 默认那个（= 固件出厂内置）的 id，随查询 / 列表回包给出 */
   const [defaultVid, setDefaultVid] = useState(null);
-  /* 弹窗里选中的 id；没查到当前选择时为 null */
+  /* 弹窗里选中的 id（或 OFF）；没查到当前选择时为 null */
   const [picked, setPicked] = useState(null);
   const [playing, setPlaying] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [toggling, setToggling] = useState(false);
-  const [togglingAvatar, setTogglingAvatar] = useState(false);
+  /* 点了「+」，正在问云端还能不能传 */
+  const [checkingWorks, setCheckingWorks] = useState(false);
+  /* 上传弹窗开着时是 { maxBytes } */
+  const [upload, setUpload] = useState(null);
+  /* 刚传上去、还在转码审核的那件作品：{ workId } */
+  const [pendingWork, setPendingWork] = useState(null);
   const videoRef = useRef(null);
   /* 宽屏横向（左预览、右片库，片库自己滚动）；手机等窄屏仍上下排（整个弹窗滚动） */
   const theme = useTheme();
   const wide = useMediaQuery(theme.breakpoints.up('md'));
   const listAbortRef = useRef(null);
   const getAbortRef = useRef(null);
+  const worksAbortRef = useRef(null);
   /* 弹窗里用户点过卡片没有：没点过时，晚到的查询结果可以改选中项 */
   const pickTouchedRef = useRef(false);
 
@@ -118,17 +148,10 @@ export default function Face3UnlockClipSetting({ deviceUUID }) {
     getFace3Settings(deviceUUID, controller.signal).then((res) => {
       if (controller.signal.aborted) return;
       if (res?.success && res.data?.welcomeVid) {
-        const { welcomeVid, canEdit, item, welcomeVidOff, welcomeVidAvatar } = res.data;
-        setCurrent({
-          status: 'ok',
-          welcomeVid,
-          canEdit: !!canEdit,
-          item: item || null,
-          off: welcomeVidOff,
-          avatar: welcomeVidAvatar,
-        });
+        const { welcomeVid, canEdit, item, welcomeVidOff } = res.data;
+        setCurrent({ status: 'ok', welcomeVid, canEdit: !!canEdit, item: item || null, off: !!welcomeVidOff });
         if (res.data.defaultVid) setDefaultVid(res.data.defaultVid);
-        if (!pickTouchedRef.current) setPicked(welcomeVid);
+        if (!pickTouchedRef.current) setPicked(welcomeVidOff ? OFF : welcomeVid);
       } else {
         setCurrent((prev) => (prev.status === 'ok' ? prev : { status: 'error' }));
         if (!res?.success) operationFailed('components/Face3UnlockClipSetting.refreshCurrent', res);
@@ -142,7 +165,13 @@ export default function Face3UnlockClipSetting({ deviceUUID }) {
     return () => getAbortRef.current?.abort();
   }, [refreshCurrent]);
 
-  useEffect(() => () => listAbortRef.current?.abort(), []);
+  useEffect(
+    () => () => {
+      listAbortRef.current?.abort();
+      worksAbortRef.current?.abort();
+    },
+    []
+  );
 
   const loadList = useCallback(async () => {
     listAbortRef.current?.abort();
@@ -201,6 +230,12 @@ export default function Face3UnlockClipSetting({ deviceUUID }) {
     );
   };
 
+  const pickOff = () => {
+    pickTouchedRef.current = true;
+    setPicked(OFF);
+    videoRef.current?.pause();
+  };
+
   /* 打开、或换了选中项：把这一套放进预览区（不自动出声，点卡片才播） */
   useEffect(() => {
     const video = videoRef.current;
@@ -210,9 +245,13 @@ export default function Face3UnlockClipSetting({ deviceUUID }) {
     video.poster = item.poster || '';
   }, [open, picked, items, current]);
 
+  const currentPick = current.off ? OFF : current.welcomeVid;
+
   const close = () => {
     videoRef.current?.pause();
     listAbortRef.current?.abort();
+    worksAbortRef.current?.abort();
+    setCheckingWorks(false);
     setLoading(false);
     setPlaying(false);
     setOpen(false);
@@ -220,7 +259,7 @@ export default function Face3UnlockClipSetting({ deviceUUID }) {
 
   const openDialog = () => {
     pickTouchedRef.current = false;
-    setPicked(current.welcomeVid || null);
+    setPicked(currentPick || null);
     /* 之前没查到当前选择：点开时再查一次 */
     if (current.status !== 'ok') refreshCurrent();
     /* 每次打开重新加载：预览地址 1 小时就过期 */
@@ -236,33 +275,13 @@ export default function Face3UnlockClipSetting({ deviceUUID }) {
       t(res?.message === 'no_permission' ? 'face3.unlockClip.noPermission' : 'face3.unlockClip.saveFailed')
     );
 
-  const toggle = async (on) => {
-    setToggling(true);
-    const res = await setFace3WelcomeVid(deviceUUID, { welcomeVidOff: !on });
-    setToggling(false);
-    if (!res?.success) {
-      notifyOperationFailure(setSnackbarValue, 'components/Face3UnlockClipSetting.toggle', failureText(res));
-      return;
-    }
-    setCurrent((prev) => ({ ...prev, off: !on }));
-    setSnackbarValue({ open: true, msg: t('face3.unlockClip.saved') });
-  };
-
-  const toggleAvatar = async (on) => {
-    setTogglingAvatar(true);
-    const res = await setFace3WelcomeVid(deviceUUID, { welcomeVidAvatar: on });
-    setTogglingAvatar(false);
-    if (!res?.success) {
-      notifyOperationFailure(setSnackbarValue, 'components/Face3UnlockClipSetting.toggleAvatar', failureText(res));
-      return;
-    }
-    setCurrent((prev) => ({ ...prev, avatar: on }));
-    setSnackbarValue({ open: true, msg: t('face3.unlockClip.avatarSaved') });
-  };
-
   const save = async () => {
     setSaving(true);
-    const res = await setFace3WelcomeVid(deviceUUID, { welcomeVid: picked });
+    const off = picked === OFF;
+    const res = await setFace3WelcomeVid(
+      deviceUUID,
+      off ? { welcomeVidOff: true } : { welcomeVid: picked, welcomeVidOff: false }
+    );
     setSaving(false);
     if (!res?.success) {
       notifyOperationFailure(setSnackbarValue, 'components/Face3UnlockClipSetting.save', failureText(res));
@@ -273,72 +292,110 @@ export default function Face3UnlockClipSetting({ deviceUUID }) {
       status: 'ok',
       /* 没查到过当前选择却保存成功了，说明有修改权限 */
       canEdit: prev.status === 'ok' ? prev.canEdit : true,
-      welcomeVid: picked,
-      item: itemOf(picked),
+      off,
+      ...(off ? {} : { welcomeVid: picked, item: itemOf(picked) }),
     }));
     setSnackbarValue({ open: true, msg: t('face3.unlockClip.saved') });
     close();
   };
 
+  /* 点「+」：先问云端还能不能传（件数上限、文件大小上限都由它给），能传才开上传弹窗 */
+  const openUpload = async () => {
+    const controller = new AbortController();
+    worksAbortRef.current = controller;
+    setCheckingWorks(true);
+    const loaded = await listAllFace3Works(listFace3Works, controller.signal);
+    if (controller.signal.aborted) return;
+    setCheckingWorks(false);
+    if (!loaded.works) {
+      operationFailed('components/Face3UnlockClipSetting.openUpload', loaded.failure, t('market.works.loadFailed'));
+      return;
+    }
+    const { items: works, max, uploadMaxBytes } = loaded.works;
+    if (works.length >= max) {
+      setSnackbarValue({ open: true, msg: t('market.works.full', { max }) });
+      return;
+    }
+    setUpload({ maxBytes: uploadMaxBytes });
+  };
+
+  /* 刚传上去的那件还在转码和审核：隔一会儿问一次结果。通过了重新读片库（它就在里面了），没通过说明原因 */
+  useEffect(() => {
+    if (!pendingWork) return undefined;
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      const loaded = await listAllFace3Works(listFace3Works, controller.signal);
+      if (controller.signal.aborted) return;
+      if (!loaded.works) {
+        setPendingWork(null);
+        operationFailed('components/Face3UnlockClipSetting.pendingWork', loaded.failure, t('market.works.loadFailed'));
+        return;
+      }
+      const work = loaded.works.items.find((it) => it.workId === pendingWork.workId);
+      if (work?.status === 'processing') {
+        setPendingWork({ workId: work.workId });
+        return;
+      }
+      setPendingWork(null);
+      if (work?.status === 'approved') {
+        setSnackbarValue({
+          open: true,
+          msg: t('face3.unlockClip.workReady', { name: pickText(work.name, i18n.language) }),
+        });
+        if (open) loadList();
+      } else if (work) {
+        notifyOperationFailure(
+          setSnackbarValue,
+          'components/Face3UnlockClipSetting.pendingWork',
+          workProblemText(t, work)
+        );
+      }
+    }, WORK_POLL_MS);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [pendingWork, open, loadList, listFace3Works, operationFailed, setSnackbarValue, t, i18n.language]);
+
   /* 查到了且没有权限才不让点；还没查到时先放行，保存时由云端判定 */
   const editable = current.status !== 'ok' || current.canEdit;
   const rowValue =
     current.status === 'ok'
-      ? nameOf(current.welcomeVid)
+      ? current.off
+        ? t('face3.unlockClip.off')
+        : nameOf(current.welcomeVid)
       : current.status === 'error'
         ? t('face3.unlockClip.unavailable')
         : '';
-  const pickedItem = picked ? itemOf(picked) : null;
+  const pickedOff = picked === OFF;
+  const pickedItem = picked && !pickedOff ? itemOf(picked) : null;
+  /* 上传作品要登录的账号（同扩展功能的页面） */
+  const canUpload = !isGuestAppSession() && gStripe.customerInfo.isAnonymous === false;
   const sorted = sortByName(items, i18n.language, (i) => i.welcomeVid === defaultVid);
+  /* 片库读到了（或没读到、已经停下）才画末尾那两格；重新读的时候原来的还在，不跟着闪 */
+  const listShown = items.length > 0 || !loading;
 
   return (
     <>
       {/* 单独一个分组，标题样式同「感应与声音」 */}
-      <SettingsGroup header={t('face3.unlockClip.group')} footer={t('face3.unlockClip.hint')} cardSx={rowSeparatorSx}>
-        {typeof current.off === 'boolean' && (
-          <ListItem sx={{ minHeight: 53 }}>
-            <ListItemText primary={t('face3.unlockClip.play')} sx={{ flex: 1, mr: 1 }} />
-            <Switch
-              disableRipple
-              checked={!current.off}
-              disabled={!current.canEdit || toggling}
-              inputProps={{ 'aria-label': t('face3.unlockClip.play') }}
-              onChange={(_, on) => toggle(on)}
-            />
-          </ListItem>
-        )}
-        {/* 关了播放但还应用到 AI 数字人时，选哪个动画仍然有用 */}
-        {(!current.off || current.avatar === true) && (
-          <ListItem
-            onClick={editable ? openDialog : undefined}
-            sx={{ cursor: editable ? 'pointer' : 'default', minHeight: 53 }}
-          >
-            <ListItemText primary={t('face3.unlockClip.title')} sx={{ flex: 1, mr: 1 }} />
-            <Typography component="div" sx={{ color: 'text.secondary', textAlign: 'right' }}>
-              {rowValue}
-            </Typography>
-            {editable && <SvgIcon component={SvgArrow} />}
-          </ListItem>
-        )}
-        {typeof current.avatar === 'boolean' && (
-          <ListItem sx={{ minHeight: 53 }}>
-            <ListItemText primary={t('face3.unlockClip.avatar')} sx={{ flex: 1, mr: 1 }} />
-            <Switch
-              disableRipple
-              checked={current.avatar}
-              disabled={!current.canEdit || togglingAvatar}
-              inputProps={{ 'aria-label': t('face3.unlockClip.avatar') }}
-              onChange={(_, on) => toggleAvatar(on)}
-            />
-          </ListItem>
-        )}
+      <SettingsGroup header={t('face3.unlockClip.group')} footer={t('face3.unlockClip.hint')}>
+        <ListItem
+          onClick={editable ? openDialog : undefined}
+          sx={{ cursor: editable ? 'pointer' : 'default', minHeight: 53 }}
+        >
+          <ListItemText primary={t('face3.unlockClip.title')} sx={{ flex: 1, mr: 1 }} />
+          <Typography component="div" sx={{ color: 'text.secondary', textAlign: 'right' }}>
+            {rowValue}
+          </Typography>
+          {editable && <SvgIcon component={SvgArrow} />}
+        </ListItem>
       </SettingsGroup>
 
       <Sheet
         open={open}
         title={t('face3.unlockClip.group')}
         busy={saving}
-        canConfirm={!!picked && picked !== current.welcomeVid}
+        canConfirm={!!picked && picked !== currentPick}
         /* 预览区 600px（电脑上按门铃屏幕 1:1 显示）+ 左右各 16px 内边距；横向时再加右栏片库 */
         maxWidth={wide ? SCREEN_W + COLUMN_GAP + LIST_W + 32 : SCREEN_W + 32}
         onClose={close}
@@ -372,6 +429,11 @@ export default function Face3UnlockClipSetting({ deviceUUID }) {
                   cursor: 'pointer',
                 }}
               />
+              {pickedOff && (
+                <Box sx={{ ...centerSx, color: 'rgba(255,255,255,0.5)' }}>
+                  <CloseRoundedIcon sx={{ fontSize: 56 }} />
+                </Box>
+              )}
               {pickedItem && !playing && (
                 <Box sx={{ ...centerSx, pointerEvents: 'none' }}>
                   <Box
@@ -391,7 +453,9 @@ export default function Face3UnlockClipSetting({ deviceUUID }) {
                 </Box>
               )}
             </Box>
-            <Typography sx={{ mt: 1, textAlign: 'center', fontWeight: 500 }}>{nameOf(picked)}</Typography>
+            <Typography sx={{ mt: 1, textAlign: 'center', fontWeight: 500 }}>
+              {pickedOff ? t('face3.unlockClip.off') : nameOf(picked)}
+            </Typography>
             <Typography sx={{ textAlign: 'center', color: 'text.secondary', fontSize: 13, minHeight: 20 }}>
               {descOf(picked)}
             </Typography>
@@ -413,66 +477,76 @@ export default function Face3UnlockClipSetting({ deviceUUID }) {
           >
             {/* 片库卡片：缩略图同为 4:3 横屏 */}
             <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 1.5 }}>
-              {sorted.map(({ welcomeVid: id, poster }) => {
-                const selected = picked === id;
-                return (
-                  <ButtonBase
-                    key={id}
-                    onClick={() => play(id)}
-                    aria-pressed={selected}
-                    sx={{
-                      display: 'block',
-                      borderRadius: 2,
-                      overflow: 'hidden',
-                      border: 2,
-                      borderColor: selected ? 'primary.main' : 'transparent',
-                      textAlign: 'center',
-                    }}
-                  >
-                    <Box sx={{ position: 'relative', aspectRatio: `${SCREEN_W} / ${SCREEN_H}`, bgcolor: '#2A2A2E' }}>
-                      {!poster ? (
-                        <Box sx={{ ...centerSx, color: 'rgba(255,255,255,0.85)' }}>
-                          <PlayArrowIcon />
-                        </Box>
-                      ) : (
-                        <Box
-                          component="img"
-                          src={poster}
-                          alt=""
-                          loading="lazy"
-                          sx={{ display: 'block', width: '100%', height: '100%', objectFit: 'contain' }}
-                        />
-                      )}
-                      {id === defaultVid && (
-                        <Box
-                          sx={{
-                            position: 'absolute',
-                            top: 4,
-                            left: 4,
-                            px: 0.75,
-                            borderRadius: 1,
-                            bgcolor: 'rgba(0,0,0,0.6)',
-                            color: 'white',
-                            fontSize: 11,
-                            lineHeight: '18px',
-                          }}
-                        >
-                          {t('face3.unlockClip.defaultTag')}
-                        </Box>
-                      )}
-                      {selected && (
-                        <CheckCircleIcon
-                          color="primary"
-                          sx={{ position: 'absolute', top: 4, right: 4, bgcolor: 'white', borderRadius: '50%' }}
-                        />
-                      )}
+              {sorted.map(({ welcomeVid: id, poster }) => (
+                <Tile
+                  key={id}
+                  label={nameOf(id)}
+                  selected={picked === id}
+                  pictureSx={{ bgcolor: '#2A2A2E' }}
+                  onClick={() => play(id)}
+                >
+                  {!poster ? (
+                    <Box sx={{ ...centerSx, color: 'rgba(255,255,255,0.85)' }}>
+                      <PlayArrowIcon />
                     </Box>
-                    <Typography sx={{ fontSize: 13, py: 0.5, px: 0.5 }} noWrap>
-                      {nameOf(id)}
-                    </Typography>
-                  </ButtonBase>
-                );
-              })}
+                  ) : (
+                    <Box
+                      component="img"
+                      src={poster}
+                      alt=""
+                      loading="lazy"
+                      sx={{ display: 'block', width: '100%', height: '100%', objectFit: 'contain' }}
+                    />
+                  )}
+                  {id === defaultVid && (
+                    <Box
+                      sx={{
+                        position: 'absolute',
+                        top: 4,
+                        left: 4,
+                        px: 0.75,
+                        borderRadius: 1,
+                        bgcolor: 'rgba(0,0,0,0.6)',
+                        color: 'white',
+                        fontSize: 11,
+                        lineHeight: '18px',
+                      }}
+                    >
+                      {t('face3.unlockClip.defaultTag')}
+                    </Box>
+                  )}
+                </Tile>
+              ))}
+              {/* 片库之后：「+」上传自己的作品；「关闭」不播放动画 */}
+              {listShown && canUpload && (
+                <Tile
+                  label={t(pendingWork ? 'market.works.status.processing' : 'market.upload.confirm')}
+                  disabled={checkingWorks || !!pendingWork}
+                  pictureSx={iconPictureSx}
+                  onClick={openUpload}
+                  aria-label={t('market.upload.title')}
+                >
+                  <Box sx={centerSx}>
+                    {checkingWorks || pendingWork ? (
+                      <CircularProgress size={24} />
+                    ) : (
+                      <AddRoundedIcon sx={{ fontSize: 36, color: 'primary.main' }} />
+                    )}
+                  </Box>
+                </Tile>
+              )}
+              {listShown && (
+                <Tile
+                  label={t('face3.unlockClip.off')}
+                  selected={pickedOff}
+                  pictureSx={iconPictureSx}
+                  onClick={pickOff}
+                >
+                  <Box sx={centerSx}>
+                    <CloseRoundedIcon sx={{ fontSize: 36 }} />
+                  </Box>
+                </Tile>
+              )}
             </Box>
 
             {/* 列表底部：加载中 / 失败重试 */}
@@ -487,6 +561,16 @@ export default function Face3UnlockClipSetting({ deviceUUID }) {
           </Box>
         </Box>
       </Sheet>
+      {upload && (
+        <WorkUploadSheet
+          maxBytes={upload.maxBytes}
+          onClose={() => setUpload(null)}
+          onDone={(workId) => {
+            setUpload(null);
+            setPendingWork({ workId });
+          }}
+        />
+      )}
     </>
   );
 }

@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import ActionMenu, { ActionMenuItem } from '@/components/ActionMenu';
 import PageHeader from '@/components/PageHeader';
 import { emptyNoteSx, groupCardSx, groupLabelSx } from '@/components/SettingsGroup';
-import { pickText } from '@/components/vision/Face3UnlockClipSetting';
+import { pickText } from '@/components/vision/welcomeVidText';
 import { PATHS } from '@/routes/manifest';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import useMarket from '@/api/useMarket';

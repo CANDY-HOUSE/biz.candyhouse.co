@@ -121,10 +121,8 @@
     "volume": "Volume",
     "unlockClip": {
       "group": "Welcome animation",
-      "play": "Play after recognition",
       "title": "Animation",
-      "avatar": "Use as AI avatar",
-      "avatarSaved": "Saved. Applies the next time the AI is summoned",
+      "off": "Off",
       "hint": "Plays on the doorbell screen after a successful recognition. Changes apply the next time the doorbell starts up and goes online.",
       "unavailable": "Unavailable",
       "save": "Save",
@@ -133,7 +131,8 @@
       "saveFailed": "Couldn't save. Please try again later",
       "noPermission": "Only the owner or a manager can change this",
       "syncHint": "After you save, the doorbell updates the next time it starts up and goes online.",
-      "saved": "Saved. The doorbell updates on its next startup"
+      "saved": "Saved. The doorbell updates on its next startup",
+      "workReady": "“{{name}}” passed review and is ready to use"
     },
     "aiPrompt": {
       "group": "Door AI",

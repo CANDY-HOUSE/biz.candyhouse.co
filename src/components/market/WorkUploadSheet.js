@@ -3,7 +3,7 @@ import { Box, ButtonBase, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { Sheet, SheetField, SheetNote, sheetCardSx } from '@/components/Sheet';
-import { textLang } from '@/components/vision/Face3UnlockClipSetting';
+import { textLang } from '@/components/vision/welcomeVidText';
 import { useOperationFailed } from '@/hooks/useFailureToast';
 import { ios } from '@/theme/appHomeStyle';
 
@@ -73,7 +73,7 @@ export default function WorkUploadSheet({ maxBytes, official, replaceId, onClose
       return;
     }
     setSnackbarValue({ open: true, msg: t('market.upload.started') });
-    onDone();
+    onDone(work.workId);
   };
 
   return (

@@ -121,10 +121,8 @@
     "volume": "音量",
     "unlockClip": {
       "group": "歡迎動畫",
-      "play": "辨識成功後播放",
       "title": "動畫",
-      "avatar": "套用到 AI 數位人",
-      "avatarSaved": "已儲存，下次召喚 AI 時生效",
+      "off": "關閉",
       "hint": "辨識通過後，門鈴螢幕會播放歡迎動畫。變更會在門鈴下次開機連網時生效。",
       "unavailable": "未取得",
       "save": "儲存",
@@ -133,7 +131,8 @@
       "saveFailed": "儲存失敗，請稍後再試",
       "noPermission": "只有擁有者或管理員可以修改",
       "syncHint": "儲存後，門鈴下次開機連網時自動更新。",
-      "saved": "已儲存，門鈴下次開機時更新"
+      "saved": "已儲存，門鈴下次開機時更新",
+      "workReady": "「{{name}}」已通過審核，可以選用了"
     },
     "aiPrompt": {
       "group": "門口 AI",
