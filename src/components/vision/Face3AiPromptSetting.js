@@ -22,15 +22,23 @@ const given = (text) => text.trim() !== '';
 const promptBytes = (instructions) =>
   given(instructions) ? new TextEncoder().encode(JSON.stringify({ instructions })).length : 0;
 
+/* 内置文本里开场白单独成段、以它开头（会话服务 prompt.mjs 的 openingLine） */
+const OPENING_LINE = /^Opening line:/;
+
 /**
  * 云端单独存着开场白（Face3_qr 的 greeting 项，旧版设置页写入；旧版会话服务的默认内容也带这一项）时，
  * 把它作为一段并入接待指令显示，保存后开场白一项清空。接待指令为空时以内置文本为底：
  * 自定义文本会替换内置的身份设定，只写一句开场白会把它丢掉。
+ * 底稿里有「Opening line:」开头的开场白段时用它替换那一段，不另加：两条开场白并存时模型会按内置的说。
  */
 const mergeGreeting = (t, instructions, greeting, defaultText = '') => {
   if (!given(greeting || '')) return instructions;
-  const base = given(instructions) ? instructions : defaultText;
-  return [base, t('face3.aiPrompt.legacyGreeting', { greeting: greeting.trim() })].filter(given).join('\n\n');
+  const line = t('face3.aiPrompt.legacyGreeting', { greeting: greeting.trim() });
+  const paragraphs = (given(instructions) ? instructions : defaultText).split('\n\n');
+  const at = paragraphs.findIndex((paragraph) => OPENING_LINE.test(paragraph.trim()));
+  if (at >= 0) paragraphs[at] = line;
+  else paragraphs.push(line);
+  return paragraphs.filter(given).join('\n\n');
 };
 
 const kb = (bytes) => (bytes / 1024).toFixed(1);
