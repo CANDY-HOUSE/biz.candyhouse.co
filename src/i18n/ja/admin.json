@@ -29,7 +29,7 @@
       "users": "{{value}} ユーザー",
       "doors": "{{value}} ドア",
       "apiLimit": "APIリクエスト上限\n {{value}} 回",
-      "authDevicePages": "認証機器・カード管理ページの利用可能",
+      "authDevicePages": "認証機器・カード管理ページを利用可能",
       "upgrade": "アップグレード",
       "current": "現在のプラン",
       "cancelDowngrade": "ダウングレード取消",
