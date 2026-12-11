@@ -473,7 +473,11 @@ export function startFace3LiveKitViewer(
         return;
       }
       if (track.kind === Track.Kind.Audio) {
-        const el = track.attach();
+        /* 自己建 <audio>，不用 track.attach()：本机开麦、页面回到前台时，LiveKit 会把它挂出去的元素
+           全部取消静音，扬声器关着也照样出声。自己建的它管不到，出不出声只看 setRemoteAudio。 */
+        const el = document.createElement('audio');
+        el.autoplay = true;
+        el.srcObject = new MediaStream([track.mediaStreamTrack]);
         el.muted = peerMuted;
         el.volume = peerVolume;
         el.style.display = 'none';
@@ -490,7 +494,7 @@ export function startFace3LiveKitViewer(
       }
       const el = peerAudio.get(track.sid);
       if (el) {
-        track.detach(el);
+        el.srcObject = null;
         el.remove();
         peerAudio.delete(track.sid);
       }
