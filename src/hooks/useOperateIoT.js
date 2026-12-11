@@ -19,7 +19,8 @@ const useOperateIoT = () => {
       }
     }
     const isValidUuid = uuid != null && uuid !== '';
-    const callbacks = getIotCallbacks(op, isValidUuid ? uuid : undefined);
+    // 有的回报（录入状态）不带 UUID，是哪台设备写在 stpUUID 里：按设备登记的监听照样收得到
+    const callbacks = getIotCallbacks(op, isValidUuid ? uuid : message.stpUUID);
     if (callbacks.length === 0) console.log(`没有回调函数: 操作名称为 "${op}"`);
     const shown = notificationCount();
     callbacks.forEach((callback) => {

@@ -25,6 +25,8 @@ const profiles = {
 export const peripheralModels = Object.keys(profiles);
 export const isPeripheralModel = (model) => Object.hasOwn(profiles, model);
 export const peripheralCapabilities = (model) => profiles[model] || [];
+// Hub 回报这台设备已登录到它：经云端发的指令到得了设备。
+export const hubReachable = (device) => device?.stateInfo?.wm2State === true;
 export const isBike = (model) => ['bike_1', 'bike_2', 'bike_3'].includes(model);
 export const isSleepy = (model) => ['remote_nano', 'open_sensor_1'].includes(model);
 const newRadar = ['sesame_face_2', 'ssm_face_2_pro', 'sesame_face_2_ai', 'sesame_face_2_pro_ai'];
@@ -130,12 +132,13 @@ const cardBytes = (id) => {
   if (!/^(?:[0-9a-f]{2})+$/i.test(id)) throw new Error(`Invalid card ID: ${id}`);
   return id.match(/../g).map((pair) => parseInt(pair, 16));
 };
+// 这两种可以导入文件，蓝牙够不到时还能经 Hub 录入、改名、删除（暗证番号还能按号码新增）
 export const manualCredentialKinds = ['card', 'passcode'];
-// Card IDs and passcodes occupy 16 bytes on the device: 32 hex digits or 16 passcode digits.
-export const manualCredentialMaxLength = { card: 32, passcode: 16 };
-export function credentialValueHex(kind, value) {
-  return toHex(kind === 'card' ? cardBytes(value) : passcodeBytes(value));
-}
+// 这两种在设备状态里各自的数量字段，和设备存得下的条数
+export const credentialCountKey = { card: 'cards_num', passcode: 'keyboards_num' };
+export const credentialLimit = { card: 1000, passcode: 100 };
+// A passcode occupies 16 bytes on the device: 16 digits.
+export const passcodeMaxLength = 16;
 /** `{"nfc_cards": [{name, id}]}` or `{"passcodes": [{account, password}]}`; names keep their first 20 bytes. */
 export function credentialImport(kind, text) {
   const json = JSON.parse(text);

@@ -17,8 +17,8 @@
     "enroll": "录入",
     "rename": "改名",
     "delete": "删除",
-    "hint_card": "靠近{{device}}连蓝牙, 点击 ＋, 将NFC卡放在{{device}}上以添加NFC卡。添加后点击 ✕。\n\nAndroid手机或手表通常内置有多张NFC卡，每次添加的NFC卡号可能会变动，我们建议您添加所有内置的NFC卡，以减少误判的可能性。",
-    "hint_passcode": "靠近{{device}}连蓝牙, 点击 ＋, 输入数字密码并以上锁或解锁按钮添加数字密码。添加后点击 ✕。",
+    "hint_card": "靠近{{device}}连蓝牙或通过Hub联网, 点击 ＋, 将NFC卡放在{{device}}上以添加NFC卡。添加后点击 ✕。\n\nAndroid手机或手表通常内置有多张NFC卡，每次添加的NFC卡号可能会变动，我们建议您添加所有内置的NFC卡，以减少误判的可能性。",
+    "hint_passcode": "靠近{{device}}连蓝牙或通过Hub联网, 点击 ＋, 在APP输入数字密码, 或在{{device}}输入数字密码并以上锁或解锁按钮添加（添加后点击 ✕）。",
     "hint_face": "靠近 {{device}} 连蓝牙, 点击 ＋ 输入人脸。输入后点击 ✕。安装好后再注册，识别率会极高。",
     "hint_palm": "靠近 {{device}} 连蓝牙, 点击 ＋ 输入掌静脉。输入后点击 ✕。安装好后再注册，识别率会极高。",
     "hint_fingerprint": "靠近{{device}}连蓝牙, 点击 ＋, 将手指放在{{device}}上以添加指纹。添加后点击 ✕。\n\n另外，多次改变手指角度 输入同一手指，可以大幅提高识别率👍",
@@ -35,12 +35,13 @@
     "delayValue": "{{value}} 秒 后",
     "manualName": "名称",
     "manualPassword": "数字密码",
-    "batchAdd": "批量添加",
-    "manualCardId": "卡ID",
-    "manualCardIdHint": "0-9、A-F、a-f",
+    "enterInApp": "在 APP 输入",
+    "enterOnFace": "在 Face 输入",
+    "enterOnTouch": "在 Touch 输入",
     "importOverLimit": "超出容量：导入 {{incoming}} 条，超过上限 {{limit}} 条",
     "importSelectJson": "请选择 JSON 文件",
     "importReadFailed": "读取文件失败",
-    "importFailed": "导入失败"
+    "importFailed": "导入失败",
+    "notChanged": "设备上的数据没有变更"
   }
 }

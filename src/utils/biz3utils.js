@@ -334,6 +334,8 @@ const parseHexStrToCardInfo = (cardHex) => {
       .toString('hex')
       .toUpperCase();
     i += item.id_len;
+    // Hub 报上来的是定长记录：ID 不满 16 字节的后面用 FF 补齐，名字接在第 16 字节之后
+    i += 16 - item.id_len;
     item.nameUUIDLen = dataArray[i];
     i += 1;
     const nameBuff = dataArray.slice(i, i + item.nameUUIDLen);

@@ -1,5 +1,4 @@
 import React, { useState, useContext, useEffect, useRef, useMemo } from 'react';
-import { Buffer } from 'buffer';
 import { Box } from '@mui/material';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import CfpheaderCards from '@/components/biz/CfpHeaderCards';
@@ -9,24 +8,22 @@ import { CfpMsg } from '@/components/biz/device/CfpMsg';
 import { createSearchParams } from 'react-router-dom';
 import { gConfig } from '@constants/gConfig';
 import useOperateIoT from '@hooks/useOperateIoT';
-import { registerIotCallback, unregisterIotCallback } from '@hooks/useIotCallbackRegistry';
+import { registerIotCallback } from '@hooks/useIotCallbackRegistry';
 import { biz3utils } from '@/utils/biz3utils';
 import usePasscodeUploader from '@/hooks/TouchProDataBufferUploader/usePasscodeUploader';
 import AddSheet from '@/components/biz/device/AddSheet';
-import { sesameTouchProAuthType } from '@constants/sesameTouchProAuthType';
 import { gUtils } from '@/utils/gUtils';
 import { PATHS } from '@/routes/manifest';
 import { useTranslation } from 'react-i18next';
 import { useSettingsBack, useSettingsLocationState, useSettingsNavigate } from '@/components/settingsSubPage';
 import useSearch from '@/hooks/useSearch';
 import OtpPanel, { supportsOtp } from '@/components/biz/device/OtpPanel';
-import { credentialLabels } from '@/services/peripheralSettings';
+import { credentialLabels, hubReachable } from '@/services/peripheralSettings';
 import { SheetAction, SheetField, SheetLabel, sheetCardSx } from '@/components/Sheet';
 import { useOperationFailed } from '@/hooks/useFailureToast';
 import { cloudCallback } from '@/services/cloudCallback';
 
 export default function Passwords() {
-  const cfpheaderCardsRef = useRef(null);
   const addSheetRef = useRef(null);
   const navigate = useSettingsNavigate();
   const back = useSettingsBack();
@@ -84,15 +81,8 @@ export default function Passwords() {
     setCustomModalOpen(true);
   };
 
-  const passwordModeSetCallback = async (deviceUUID, data) => {
-    console.log('passwordModeSetCallback', deviceUUID, data, data.op, data.status);
-    if (data.op === gConfig.cmdCode.SSM_OS3_PASSCODE_MODE_SET && data.stpUUID === state.uuid) {
-      console.log(`設備 ${deviceUUID} パスワードモード設定成功`);
-      cfpheaderCardsRef.current?.setReadCardContent(data.status);
-    }
-  };
-
-  registerIotCallback(gConfig.cmdCode.SSM_OS3_PASSCODE_MODE_SET, passwordModeSetCallback);
+  // 开关跟着设备回报的录入状态走
+  const enrolling = gManageAuthData.enrollOf('passcode', state.uuid);
 
   const sendDataToSesameTouchPro = async (list) => {
     console.log('[passwords][sendDataToSesameTouchPro] list:', list);
@@ -167,7 +157,7 @@ export default function Passwords() {
 
   const wifiStateTrue = useMemo(() => {
     const device = gManageDevice.filteredAccessControlDevices.find((item) => item.deviceUUID === state.uuid);
-    return Boolean(device?.stateInfo?.wm2State);
+    return hubReachable(device);
   }, [state.uuid, gManageDevice.filteredAccessControlDevices]);
 
   // 一次性密码只走云端，与 Hub 是否在线无关
@@ -180,13 +170,6 @@ export default function Passwords() {
 
   const manualAddPasscode = async () => {
     const passwordID = biz3utils.formatPasscodeID(manualAdd.passwordID);
-    const payload = biz3utils.buildPayloadPasscodeAdd({ password: passwordID });
-    let base64 = Buffer.from(payload).toString('base64');
-    let cmd = {
-      topic: `stp${state.uuid}cmd`,
-      payload: base64,
-      op: gConfig.cmdCode.SSM_OS3_PASSCODE_ADD,
-    };
     setManualAdd((preState) => {
       return {
         ...preState,
@@ -194,7 +177,7 @@ export default function Passwords() {
       };
     });
     try {
-      const passcodeInfo = await gManageAuthData.waitPasscodeChange(state.uuid, passwordID, () => sendCmd(cmd));
+      const passcodeInfo = await gManageAuthData.addPasscode(state.uuid, passwordID);
       await cloudCallback((done) => updatePasscodeItem({ ...passcodeInfo, name: manualAdd.name }, done));
     } catch (error) {
       operationFailed('pages/biz/access-control/password/passwords.manualAdd', error);
@@ -229,28 +212,26 @@ export default function Passwords() {
   };
 
   const handleCarSetInputMode = async (isChoose) => {
-    try {
-      await sendCmd(
-        biz3utils.buildPayloadModeSet({ uuid: state.uuid, type: sesameTouchProAuthType.password, insertOn: isChoose })
-      );
-    } catch (error) {
-      operationFailed('pages/biz/access-control/password/passwords.modeSet', error);
-      if (isChoose) return;
-    }
     setRecentAddedPasswords([]);
     processedPasswordOperations.clear();
-    if (isChoose) {
-      registerIotCallback(gConfig.cmdCode.SSM_OS3_PASSCODE_CHANGE, passwordChangeCallback);
-    } else {
-      unregisterIotCallback(gConfig.cmdCode.SSM_OS3_PASSCODE_CHANGE);
+    try {
+      await gManageAuthData.setEnroll('passcode', state.uuid, isChoose);
+    } catch (error) {
+      operationFailed('pages/biz/access-control/password/passwords.modeSet', error);
     }
   };
+  // 设备在录入时才听它报上来的暗证番号：跟着设备的状态走，不跟着按钮
+  useEffect(
+    () =>
+      enrolling ? registerIotCallback(gConfig.cmdCode.SSM_OS3_PASSCODE_CHANGE, passwordChangeCallback) : undefined,
+    [enrolling]
+  );
 
   const addPasswordComponent = useMemo(
     () => (
       <>
         <CfpheaderCards
-          ref={cfpheaderCardsRef}
+          reading={enrolling}
           isShowCsv={!gMediaType.isMobile}
           csvLoading={uploadState !== 'Idle'}
           csvData={async (data) => {
@@ -331,6 +312,7 @@ export default function Passwords() {
       manualAdd.name,
       manualAdd.loading,
       isManualAddReady,
+      enrolling,
     ]
   );
 
@@ -373,10 +355,12 @@ export default function Passwords() {
         }}
         callDelData={(items) => {
           console.log('删除数据', items);
-          gManageDevice.getWifiState(state.uuid) &&
+          return (
+            gManageDevice.getWifiState(state.uuid) &&
             gManageAuthData
               .sendDelPasswordsCmd(state.uuid, items)
-              .catch((error) => operationFailed('pages/biz/access-control/password/passwords.delete', error));
+              .catch((error) => operationFailed('pages/biz/access-control/password/passwords.delete', error))
+          );
         }}
         callSearch={setQuery}
         searchPlaceholder={t('search.passwords')}

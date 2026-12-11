@@ -1,13 +1,13 @@
 import { useRef, useState } from 'react';
-import { Box, ButtonBase, Popover } from '@mui/material';
+import { Box, ButtonBase } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import { useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import BackButton from '@/components/BackButton';
-import useAppLayer from '@/hooks/useAppLayer';
 import { circleButtonSx, ios } from '@/theme/appHomeStyle';
 import { appRouteInfo, appTabHeaderSx, appTabTopBarHeight, appTopBarHeight } from '@/services/appNavigation';
 import { ContactIcon, CubeIcon, ScanIcon } from './appIcons';
+import AppPlusMenu from './AppPlusMenu';
 import { PATHS } from '@/routes/manifest';
 
 const appEvent = (type, detail) => window.dispatchEvent(new CustomEvent(type, { detail }));
@@ -47,16 +47,11 @@ export default function AppTopBar() {
   const [menuOpen, setMenuOpen] = useState(false);
   const route = appRouteInfo(pathname);
   const internalTest = useLongPress(() => appEvent('app-internal-test'));
-  useAppLayer(menuOpen, () => setMenuOpen(false));
   if (route.pageHeader) return null;
-  const choose = (type, detail) => {
-    setMenuOpen(false);
-    appEvent(type, detail);
-  };
   const items = [
-    ['appHome.addNewDevice', CubeIcon, () => choose('app-navigate', PATHS.appRegister)],
-    ['appHome.scanQrCode', ScanIcon, () => choose('app-scan-qr')],
-    ['appHome.addContacts', ContactIcon, () => choose('app-navigate', PATHS.contactAdd)],
+    ['appHome.addNewDevice', CubeIcon, () => appEvent('app-navigate', PATHS.appRegister)],
+    ['appHome.scanQrCode', ScanIcon, () => appEvent('app-scan-qr')],
+    ['appHome.addContacts', ContactIcon, () => appEvent('app-navigate', PATHS.contactAdd)],
   ];
   return (
     <Box
@@ -106,53 +101,16 @@ export default function AppTopBar() {
           <AddIcon />
         </ButtonBase>
       )}
-      <Popover
+      <AppPlusMenu
         open={menuOpen && route.tab}
         anchorEl={anchor.current}
         onClose={() => setMenuOpen(false)}
-        marginThreshold={16}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-        transformOrigin={{ vertical: 'top', horizontal: 'right' }}
-        slotProps={{
-          // Like an iOS context menu, any touch outside dismisses it; a drag never makes the click MUI waits for.
-          root: { slotProps: { backdrop: { invisible: true, onPointerDown: () => setMenuOpen(false) } } },
-          paper: {
-            elevation: 0,
-            sx: {
-              mt: '8px',
-              width: 250,
-              borderRadius: '14px',
-              bgcolor: ios.menu,
-              backdropFilter: 'blur(30px) saturate(180%)',
-              WebkitBackdropFilter: 'blur(30px) saturate(180%)',
-              boxShadow: '0 12px 40px rgba(0,0,0,0.18)',
-            },
-          },
-        }}
-      >
-        {items.map(([label, Icon, action], index) => (
-          <ButtonBase
-            key={label}
-            disableRipple
-            onClick={action}
-            sx={{
-              width: '100%',
-              minHeight: 48,
-              justifyContent: 'space-between',
-              gap: '12px',
-              px: '16px',
-              color: ios.label,
-              fontSize: 17,
-              textAlign: 'left',
-              boxShadow: index < items.length - 1 ? `inset 0 -0.5px 0 ${ios.separator}` : 'none',
-              '&:active': { bgcolor: ios.pressed },
-            }}
-          >
-            {t(label)}
-            <Icon size={20} color={ios.label} />
-          </ButtonBase>
-        ))}
-      </Popover>
+        items={items.map(([label, Icon, onClick]) => ({
+          label: t(label),
+          icon: <Icon size={20} color={ios.label} />,
+          onClick,
+        }))}
+      />
     </Box>
   );
 }

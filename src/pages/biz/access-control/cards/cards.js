@@ -7,11 +7,10 @@ import { CfpMsg } from '@/components/biz/device/CfpMsg';
 import { createSearchParams } from 'react-router-dom';
 import { gConfig } from '@constants/gConfig';
 import useOperateIoT from '@hooks/useOperateIoT';
-import { registerIotCallback, unregisterIotCallback } from '@hooks/useIotCallbackRegistry';
+import { registerIotCallback } from '@hooks/useIotCallbackRegistry';
 import { biz3utils } from '@/utils/biz3utils';
 import useNfcCardUploader from '@/hooks/TouchProDataBufferUploader/useNfcCardUploader';
 import AddSheet from '@/components/biz/device/AddSheet';
-import { sesameTouchProAuthType } from '@constants/sesameTouchProAuthType';
 import { gUtils } from '@/utils/gUtils';
 import { Backdrop, CircularProgress } from '@mui/material';
 import useStpDeviceCardsExport from '@hooks/useStpDeviceCardsExport';
@@ -19,12 +18,11 @@ import { PATHS } from '@/routes/manifest';
 import { useTranslation } from 'react-i18next';
 import { useSettingsBack, useSettingsLocationState, useSettingsNavigate } from '@/components/settingsSubPage';
 import useSearch from '@/hooks/useSearch';
-import { credentialLabels } from '@/services/peripheralSettings';
+import { credentialLabels, hubReachable } from '@/services/peripheralSettings';
 import { useOperationFailed } from '@/hooks/useFailureToast';
 import { cloudCallback } from '@/services/cloudCallback';
 
 export default function VCards() {
-  const cfpheaderCardsRef = useRef(null); // 根据刷卡机报告的 录入/验证 状态， 在子组件里 更新UI，
   const addSheetRef = useRef(null);
   const navigate = useSettingsNavigate();
   const back = useSettingsBack();
@@ -100,16 +98,8 @@ export default function VCards() {
     }
   };
 
-  const cardModeSetCallback = async (deviceUUID, data) => {
-    console.log('cardModeSetCallback', deviceUUID, data, data.op, data.status);
-    // 调用 CfpheaderCards 的 setReadCardContent 方法
-    if (data.op === gConfig.cmdCode.SSM_OS3_CARD_MODE_SET && data.stpUUID === state.uuid) {
-      console.log(`设备 ${deviceUUID} 卡片模式设置成功`);
-      cfpheaderCardsRef.current?.setReadCardContent(data.status);
-    }
-  };
-
-  registerIotCallback(gConfig.cmdCode.SSM_OS3_CARD_MODE_SET, cardModeSetCallback);
+  // 开关跟着设备回报的录入状态走
+  const enrolling = gManageAuthData.enrollOf('card', state.uuid);
 
   const sendDataToSesameTouchPro = async (list) => {
     console.log('[cards][sendDataToSesameTouchPro] list:', list);
@@ -183,31 +173,28 @@ export default function VCards() {
 
   const wifiStateTrue = useMemo(() => {
     const device = gManageDevice.filteredAccessControlDevices.find((item) => item.deviceUUID === state.uuid);
-    return Boolean(device?.stateInfo?.wm2State);
+    return hubReachable(device);
   }, [state.uuid, gManageDevice.filteredAccessControlDevices]);
 
   const handleCarSetInputMode = async (isChoose) => {
-    try {
-      await sendCmd(
-        biz3utils.buildPayloadModeSet({ uuid: state.uuid, type: sesameTouchProAuthType.card, insertOn: isChoose })
-      );
-    } catch (error) {
-      operationFailed('pages/biz/access-control/cards.modeSet', error);
-      if (isChoose) return;
-    }
     setRecentAddedCards([]);
     processedCardOperations.clear();
-    if (isChoose) {
-      registerIotCallback(gConfig.cmdCode.SSM_OS3_CARD_CHANGE, cardChangeCallback);
-    } else {
-      unregisterIotCallback(gConfig.cmdCode.SSM_OS3_CARD_CHANGE);
+    try {
+      await gManageAuthData.setEnroll('card', state.uuid, isChoose);
+    } catch (error) {
+      operationFailed('pages/biz/access-control/cards.modeSet', error);
     }
   };
+  // 设备在录入时才听它报上来的卡：跟着设备的状态走，不跟着按钮
+  useEffect(
+    () => (enrolling ? registerIotCallback(gConfig.cmdCode.SSM_OS3_CARD_CHANGE, cardChangeCallback) : undefined),
+    [enrolling]
+  );
 
   const addIcCardComponent = useMemo(
     () => (
       <CfpheaderCards
-        ref={cfpheaderCardsRef}
+        reading={enrolling}
         isShowCsv={!gMediaType.isMobile}
         csvLoading={uploadState !== 'Idle'}
         csvData={async (data) => {
@@ -280,6 +267,7 @@ export default function VCards() {
       gUtils.authText.fontCfpCards,
       recentlyAddedCards,
       gManageEmployee.employees.Items,
+      enrolling,
     ]
   );
 

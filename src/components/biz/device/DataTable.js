@@ -124,10 +124,15 @@ export default function DataTable({
     setPage(0);
   }, [refreshTb]);
 
-  // 删除选中的行：先从底部弹出菜单确认
+  // 删除选中的行：先从底部弹出菜单确认。callDelData 返回 Promise 的（要等设备）：等的时候圈转在垃圾桶上，不能再按
+  const [deleting, setDeleting] = useState(false);
   const confirmDelete = () => {
     setDeleteOpen(false);
-    if (selectedRows.length > 0 && callDelData) callDelData(selectedRows);
+    if (selectedRows.length === 0 || !callDelData) return;
+    const done = callDelData(selectedRows);
+    if (!done?.finally) return;
+    setDeleting(true);
+    done.finally(() => setDeleting(false));
   };
 
   const outerTheme = useTheme();
@@ -319,7 +324,7 @@ export default function DataTable({
                         <span>
                           <IconButton
                             sx={{ ...toolButtonSx, ...(selectedRows.length > 0 && dangerToolSx) }}
-                            disabled={selectedRows.length === 0}
+                            disabled={selectedRows.length === 0 || deleting}
                             onClick={(event) => {
                               event.stopPropagation();
                               setDeleteOpen(true);
@@ -327,7 +332,7 @@ export default function DataTable({
                             onMouseDown={(event) => event.stopPropagation()}
                             onMouseUp={(event) => event.stopPropagation()}
                           >
-                            <DeleteIcon />
+                            {deleting ? <CircularProgress size={18} /> : <DeleteIcon />}
                           </IconButton>
                         </span>
                       </Tooltip>

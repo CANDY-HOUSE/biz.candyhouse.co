@@ -14,6 +14,7 @@ import { gUtils } from '@/utils/gUtils';
 import { useSettingsBack, useSettingsSearchParams } from '@/components/settingsSubPage';
 import { useOperationFailed } from '@/hooks/useFailureToast';
 import { cloudCallback } from '@/services/cloudCallback';
+import { hubReachable } from '@/services/peripheralSettings';
 
 export default function PasswordDetails() {
   const { t } = useTranslation(); // i18n
@@ -62,15 +63,8 @@ export default function PasswordDetails() {
     console.log('items', items);
     const { passwordID, name } = passcodes[0];
     try {
-      const payload = biz3utils.buildPayloadPasscodeAdd({ password: passwordID });
       for (const item of items) {
-        const passcodeInfo = await gManageAuthData.waitPasscodeChange(item.deviceUUID, passwordID, () =>
-          sendCmd({
-            topic: `stp${item.deviceUUID}cmd`,
-            payload: Buffer.from(payload).toString('base64'),
-            op: gConfig.cmdCode.SSM_OS3_PASSCODE_ADD,
-          })
-        );
+        const passcodeInfo = await gManageAuthData.addPasscode(item.deviceUUID, passwordID);
         await cloudCallback((done) => updatePasscodeItem({ ...passcodeInfo, name }, done));
       }
     } catch (error) {
@@ -80,21 +74,6 @@ export default function PasswordDetails() {
     }
     cb && cb();
     setCustomModalOpen(false);
-  };
-
-  const sendPasscodeDeleteToSesameTouchPro = async (passcode) => {
-    let passcodeID = biz3utils.hexStringToUint8Array(passcode.passwordID);
-    let payloadSize = 1 + passcodeID.length;
-    let payloadU8A = new Uint8Array(payloadSize);
-    payloadU8A[0] = gConfig.cmdCode.SSM_OS3_PASSCODE_DELETE;
-    payloadU8A.set(passcodeID, 1);
-    let payload = Buffer.from(payloadU8A).toString('base64');
-    let cmd = {
-      topic: `stp${passcode.deviceID}cmd`,
-      payload,
-      op: gConfig.cmdCode.SSM_OS3_PASSCODE_DELETE,
-    };
-    await sendCmd(cmd);
   };
 
   const sendPasscodeValueChangeToSesameTouchPro = useCallback(
@@ -123,8 +102,12 @@ export default function PasswordDetails() {
     let failure = null;
     for (const item of devicePasscodes) {
       try {
-        await iotRequest(gConfig.cmdCode.SSM_OS3_PASSCODE_CHANGE, item.deviceID, () =>
-          sendPasscodeValueChangeToSesameTouchPro(newVal, item)
+        await iotRequest(
+          gConfig.cmdCode.SSM_OS3_PASSCODE_CHANGE,
+          item.deviceID,
+          () => sendPasscodeValueChangeToSesameTouchPro(newVal, item),
+          undefined,
+          gConfig.cmdCode.STP_ITEM_CODE_PASSCODE_CHANGE_VALUE
         );
         console.log(`设备 ${item.deviceUUID} 的密码已成功更新`);
       } catch (error) {
@@ -153,7 +136,7 @@ export default function PasswordDetails() {
   const refreshPasswords = async (devicePasscodes, cb) => {
     for (const item of devicePasscodes) {
       const device = gManageDevice.filteredAccessControlDevices.find((it) => it.deviceUUID === item.deviceID);
-      if (!Boolean(device?.stateInfo?.wm2State)) {
+      if (!hubReachable(device)) {
         continue;
       }
       gManageAuthData.clearPasswords(item.deviceID, (res) => {
@@ -213,9 +196,12 @@ export default function PasswordDetails() {
           gManageAuthData.updatePasswordName(param, (resp) => callback(resp.success));
         }}
         onDelete={(label, index) => {
-          sendPasscodeDeleteToSesameTouchPro(passcodes[index]).catch((error) =>
-            operationFailed('pages/biz/access-control/password/passworddetails.delete', error)
-          );
+          const { deviceID, passwordID } = passcodes[index];
+          gManageAuthData
+            .deleteItem('passcode', deviceID, passwordID)
+            // 云端在设备回报删除时已删掉这条记录，重新取一次列表
+            .then(() => gManageAuthData.fetchPasscodes([deviceID]))
+            .catch((error) => operationFailed('pages/biz/access-control/password/passworddetails.delete', error));
         }}
         onAdd={handleOpenModal}
       />

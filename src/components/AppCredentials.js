@@ -13,10 +13,11 @@ import {
   List,
   ListItem,
   ListItemText,
+  Stack,
   Typography,
 } from '@mui/material';
-import { Add, Close, Fingerprint, CreditCard, Dialpad, Face, BackHand } from '@mui/icons-material';
-import { NameSheet, Sheet, SheetAction, SheetField, SheetNote, sheetCardSx } from '@/components/Sheet';
+import { Add, Close, Fingerprint, CreditCard, Dialpad, Face, BackHand, Smartphone } from '@mui/icons-material';
+import { NameSheet, Sheet, SheetField, sheetCardSx } from '@/components/Sheet';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
@@ -28,15 +29,19 @@ import {
   credentialLabels,
   credentialPrefix,
   credentialImport,
-  credentialValueHex,
+  credentialCountKey,
+  credentialLimit,
+  hubReachable,
   manualCredentialKinds,
-  manualCredentialMaxLength,
+  passcodeMaxLength,
   peripheralCapabilities,
 } from '@/services/peripheralSettings';
 import usePeripheralSettings from '@/hooks/usePeripheralSettings';
 import { useAppOnlyNotice, useCloudReadable } from '@/hooks/useBleSnapshot';
 import { loadCredentials } from '@/services/bleSnapshot';
 import BleStatusBar from './BleStatusBar';
+import AppPlusMenu from './AppPlusMenu';
+import DeviceLinkIcons from './DeviceLinkIcons';
 import { circleButtonSx, ios, illustrationSx } from '@/theme/appHomeStyle';
 import SettingsGroup, { emptyNoteSx, groupedRowsSx, settingsHeaderSx } from './SettingsGroup';
 import EditMark from './EditMark';
@@ -48,7 +53,7 @@ import palmImage from '@/assets/peripheral/palm_tips.png';
 import palmProImage from '@/assets/peripheral/palmpro_tips.png';
 import nfcCardIcon from '@/assets/peripheral/nfc_card.png';
 import { useFailureToast, useOperationFailed } from '@/hooks/useFailureToast';
-import { failureReason } from '@/services/operationFailure';
+import { biz3utils } from '@/utils/biz3utils';
 
 export default function AppCredentials() {
   const [params] = useSearchParams();
@@ -62,7 +67,7 @@ export default function AppCredentials() {
 }
 export function Credentials({ deviceUUID: id, kind, deviceModel, onBack, embedded = false }) {
   const { t } = useTranslation();
-  const { gManageDevice, gStripe, setSnackbarValue } = useContext(GlobalStateContext);
+  const { gManageAuthData, gManageDevice, gStripe, setSnackbarValue } = useContext(GlobalStateContext);
   const operationFailed = useOperationFailed();
   const navigate = useNavigate();
   const account = gStripe.customerInfo.subUUID;
@@ -75,9 +80,19 @@ export function Credentials({ deviceUUID: id, kind, deviceModel, onBack, embedde
   const [cloudItems, setCloudItems] = useState(null);
   const [reload, setReload] = useState(0);
   const offline = isAppHome && !native?.bleConnected;
-  // While disconnected the APP shows the list last synced to the cloud, read-only.
-  const cloudList = useCloudReadable(id) && (!isAppHome || offline);
-  const items = (!isAppHome ? cloudItems : offline ? (data?.items ?? cloudItems) : data?.items) || [];
+  const cloudReadable = useCloudReadable(id);
+  // 蓝牙没连上时，APP 显示上次同步到云端的那份清单。
+  const cloudList = cloudReadable && (!isAppHome || offline);
+  // 蓝牙够不到、但设备已登录到 Hub：卡片和数字密码仍可经云端录入、改名、删除（数字密码还能在 APP 里输入），
+  // 云端的清单跟着设备的回报同步。
+  const viaHub = offline && cloudReadable && manualCredentialKinds.includes(kind) && hubReachable(device);
+  // 设备最近一次报的这一种的数量
+  const deviceCount = device?.stateInfo?.[credentialCountKey[kind]];
+  // 在不在录入都以设备自己报的为准：经 Hub 时看它报到云端的，蓝牙连着时看它报给 APP 的
+  const enrolling = viaHub ? gManageAuthData.enrollOf(kind, id) === true : data?.mode === 1;
+  // 蓝牙连上后设备的清单要读几秒：读完之前继续显示云端那份，不闪成空白
+  const bleRead = isAppHome && !offline && !!data && data.loading === false && !data.loadFailed;
+  const items = (bleRead ? data.items : (cloudItems ?? data?.items)) || [];
   const appOnly = useAppOnlyNotice();
   const [names, setNames] = useState({});
   const [selected, setSelected] = useState(null);
@@ -86,19 +101,22 @@ export function Credentials({ deviceUUID: id, kind, deviceModel, onBack, embedde
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   // The list has been read (from the device over BLE in the APP, from the cloud otherwise) without a failure.
-  const loaded =
-    !error &&
-    (isAppHome && !offline
-      ? !!data && data.loading === false && !data.loadFailed
-      : cloudItems !== null || !!data?.items);
+  const loaded = !error && (isAppHome && !offline ? bleRead : cloudItems !== null || !!data?.items);
   useFailureToast(error, 'components/AppCredentials');
   const [syncing, setSyncing] = useState(false);
+  // 清单在读、或在和云端对：圈转在清单的位置。操作中的圈在被按的那颗按钮上。
+  const reading =
+    syncing ||
+    (!error &&
+      (isAppHome && !offline ? !bleRead && !data?.loadFailed : (!isAppHome || cloudList) && cloudItems === null));
   const alive = useRef(false);
   const queue = useRef(Promise.resolve());
   const revision = useRef(-1);
   const generation = useRef(0);
   const lastSynced = useRef(null);
   const manualKind = isAppHome && manualCredentialKinds.includes(kind);
+  // 暗证番号的「+」是下拉菜单（在 APP 输入 / 在设备上输入）；卡片只有在设备上感应这一条路，点了就进录入
+  const plusMenu = manualKind && kind === 'passcode';
   const [manual, setManual] = useState(false);
   const [manualName, setManualName] = useState('');
   const [manualValue, setManualValue] = useState('');
@@ -106,6 +124,8 @@ export function Credentials({ deviceUUID: id, kind, deviceModel, onBack, embedde
   const importRevision = useRef(null);
   const pressTimer = useRef(null);
   const longPressed = useRef(false);
+  const plus = useRef(null);
+  const [menu, setMenu] = useState(false);
   /* notify：选错文件、超过上限这类要用户自己改的；importFailed：导入真的失败了 */
   const notify = (msg) => setSnackbarValue({ open: true, msg, severity: 'warning' });
   const importFailed = (reason, msg = t('peripheral.importFailed')) =>
@@ -113,7 +133,7 @@ export function Credentials({ deviceUUID: id, kind, deviceModel, onBack, embedde
   useEffect(() => {
     if (data?.loadFailed || data?.failureRevision > 0) setError(true);
   }, [data?.failureRevision, data?.loadFailed]);
-  const limit = kind === 'card' ? 1000 : 100;
+  const limit = credentialLimit[kind] || 100;
   const enqueue = (task) => {
     const next = queue.current.catch(() => {}).then(task);
     queue.current = next;
@@ -128,10 +148,15 @@ export function Credentials({ deviceUUID: id, kind, deviceModel, onBack, embedde
       generation.current++;
     };
   }, [session, kind]);
+  // 换设备或种类才清空；重读时留着现有的清单，不闪成空白
+  useEffect(() => setCloudItems(null), [id, kind]);
+  // 设备的清单读到了就不再留云端那份：断线后不拿旧的那份盖掉它
   useEffect(() => {
-    if (!cloudList || !supported) return;
+    if (bleRead) setCloudItems(null);
+  }, [bleRead]);
+  useEffect(() => {
+    if (!cloudReadable || !supported || bleRead) return;
     let active = true;
-    setCloudItems(null);
     loadCredentials(id, kind)
       .then((list) => {
         if (!active) return;
@@ -143,12 +168,26 @@ export function Credentials({ deviceUUID: id, kind, deviceModel, onBack, embedde
         setCloudItems(list);
       })
       .catch((e) => {
-        if (active) setError(failureReason(e));
+        // 蓝牙连着时清单以设备为准，云端这份读不到不算失败
+        if (active && cloudList) setError(e || true);
       });
     return () => {
       active = false;
     };
-  }, [id, kind, supported, reload, cloudList]);
+  }, [id, kind, supported, reload, cloudList, cloudReadable, bleRead, deviceCount]);
+  // 云端那份是设备逐条回报后才写的，比数量的回报晚一点：条数和设备报的对不上就隔 2 秒再读，
+  // 设备每报一个新的数量最多读三次
+  const catchUp = useRef({});
+  useEffect(() => {
+    if (!viaHub || cloudItems === null || deviceCount == null || cloudItems.length === deviceCount) return;
+    if (catchUp.current.count !== deviceCount) catchUp.current = { count: deviceCount, tries: 0 };
+    if (catchUp.current.tries >= 3) return;
+    const timer = setTimeout(() => {
+      catchUp.current.tries++;
+      setReload((n) => n + 1);
+    }, 2000);
+    return () => clearTimeout(timer);
+  }, [viaHub, cloudItems, deviceCount]);
   useEffect(() => {
     if (!isAppHome || !ready || !native?.bleConnected || !supported) return;
     let active = true;
@@ -157,7 +196,7 @@ export function Credentials({ deviceUUID: id, kind, deviceModel, onBack, embedde
     revision.current = -1;
     setError(false);
     request('credentials', { kind }).catch((e) => {
-      if (active) setError(failureReason(e));
+      if (active) setError(e || true);
     });
     return () => {
       active = false;
@@ -201,7 +240,7 @@ export function Credentials({ deviceUUID: id, kind, deviceModel, onBack, embedde
       .catch((e) => {
         if (alive.current && expected === generation.current) {
           lastSynced.current = null;
-          setError(failureReason(e));
+          setError(e || true);
         }
       })
       .finally(() => {
@@ -222,103 +261,130 @@ export function Credentials({ deviceUUID: id, kind, deviceModel, onBack, embedde
     }
     // Same as the retry action: read the whole list again after a JSON import.
     revision.current = -1;
-    request('credentials', { kind }).catch((e) => setError(failureReason(e)));
+    request('credentials', { kind }).catch((e) => setError(e || true));
   }, [data?.importRevision, data?.importing]);
   const label = (item) =>
     names[item.credentialId.toUpperCase()] || credentialItem(item).name || t(`peripheral.default_${kind}`);
   const act = async (task) => {
-    if (busy || !native?.bleConnected) return;
+    if (busy || (!native?.bleConnected && !viaHub)) return;
     setBusy(true);
     setError(false);
     try {
       await task();
     } catch (e) {
-      if (alive.current) setError(failureReason(e));
+      if (alive.current) setError(e || true);
     } finally {
       if (alive.current) setBusy(false);
     }
   };
   const rename = () =>
     act(async () => {
-      const item = credentialItem(selected);
-      const nameUUID = item.nameUUID || crypto.randomUUID();
-      // Legacy plain-text names must first be replaced with a UUID on the physical device.
-      if (!item.nameUUID) await request('credentialRename', { id: item.credentialId, nameUUID });
-      const fields = {
-        card: ['cardNameUUID', 'cardID'],
-        fingerprint: ['fingerPrintNameUUID', 'fingerPrintID'],
-        passcode: ['keyBoardPassCodeNameUUID', 'keyBoardPassCode'],
-        face: ['faceNameUUID', 'faceID'],
-        palm: ['palmNameUUID', 'palmID'],
-      };
-      const [nameKey, idKey] = fields[kind];
-      await enqueue(() =>
-        appOperation(
-          'biometrics',
-          {
-            op: `${credentialPrefix(kind)}_putname`,
-            [nameKey]: nameUUID,
-            [idKey]: item.credentialId,
-            name,
-            ...(kind === 'card' ? { cardType: item.type } : { type: item.type }),
-          },
-          { deviceUUID: id, account }
-        )
+      // 以清单里现在的这一条为准：选它之后蓝牙可能刚读到设备的清单，那份带着设备里存的名字 UUID
+      const item = credentialItem(
+        items.find((row) => row.credentialId.toUpperCase() === selected.credentialId.toUpperCase()) ?? selected
       );
+      let { nameUUID } = item;
+      // 名字在云端，靠设备里存的名字 UUID 对上。手上没有它（旧式明文名字，或清单是云端那份、不带它）
+      // 就先给设备换一个新的：经 Hub 时走 Hub，否则走蓝牙。
+      if (!nameUUID) {
+        if (viaHub) {
+          nameUUID = await gManageAuthData.renameOnDevice(kind, id, item.credentialId);
+        } else {
+          nameUUID = crypto.randomUUID();
+          await request('credentialRename', { id: item.credentialId, nameUUID });
+        }
+      }
+      await putName(item, nameUUID, name);
       if (alive.current) {
         setNames((old) => ({ ...old, [item.credentialId.toUpperCase()]: name }));
         setEdit(false);
         setSelected(null);
       }
     });
+  const putName = (item, nameUUID, value) => {
+    const fields = {
+      card: ['cardNameUUID', 'cardID'],
+      fingerprint: ['fingerPrintNameUUID', 'fingerPrintID'],
+      passcode: ['keyBoardPassCodeNameUUID', 'keyBoardPassCode'],
+      face: ['faceNameUUID', 'faceID'],
+      palm: ['palmNameUUID', 'palmID'],
+    };
+    const [nameKey, idKey] = fields[kind];
+    return enqueue(() =>
+      appOperation(
+        'biometrics',
+        {
+          op: `${credentialPrefix(kind)}_putname`,
+          [nameKey]: nameUUID,
+          [idKey]: item.credentialId,
+          name: value,
+          ...(kind === 'card' ? { cardType: item.type } : { type: item.type }),
+        },
+        { deviceUUID: id, account }
+      )
+    );
+  };
   const remove = () =>
     act(async () => {
-      await request('credentialDelete', { id: selected.credentialId });
-      // Cloud sync follows the confirmed BLE list revision, including face/palm delete notifications.
+      if (viaHub) {
+        // 设备可能已经改了而后一步失败：成败都重读
+        await gManageAuthData
+          .deleteItem(kind, id, selected.credentialId)
+          .finally(() => alive.current && setReload((n) => n + 1));
+      } else {
+        // 云端跟着蓝牙清单确认后的版本同步，人脸、手掌的删除通知也一样。
+        await request('credentialDelete', { id: selected.credentialId });
+      }
       if (alive.current) setSelected(null);
     });
-  // Long press on + (outside enrolment) opens manual entry, as in the former card and passcode pages.
+  // 长按「+」（不在录入模式时）选一个 JSON 文件导入；导入本身需要蓝牙。
   const longPress = manualKind
     ? {
         onPointerDown: () => {
           longPressed.current = false;
           clearTimeout(pressTimer.current);
-          if (data?.mode === 1) return;
-          pressTimer.current = setTimeout(() => {
-            longPressed.current = true;
-            setManualName('');
-            setManualValue('');
-            setManual(true);
-          }, 500);
+          if (enrolling || !native?.bleConnected) return;
+          pressTimer.current = setTimeout(() => (longPressed.current = true), 500);
         },
-        onPointerUp: () => clearTimeout(pressTimer.current),
+        // 触摸按下不算用户手势，放开才算：选文件要在放开时打开
+        onPointerUp: () => {
+          clearTimeout(pressTimer.current);
+          if (longPressed.current) importFile.current?.click();
+        },
         onPointerLeave: () => clearTimeout(pressTimer.current),
         onPointerCancel: () => clearTimeout(pressTimer.current),
         onContextMenu: (event) => event.preventDefault(),
       }
     : {};
   useEffect(() => () => clearTimeout(pressTimer.current), []);
+  const unreachable = offline && !viaHub;
+  // 清单里的一条现在动得了：蓝牙读到了设备的清单，或经 Hub。蓝牙连着但还没读完时列的是云端那份，先不给动
+  const canAct = !isAppHome || bleRead || viaHub;
+  // 两条通道都不通时收起开着的面板和菜单
   useEffect(() => {
-    if (!offline) return;
-    setSelected(null);
+    if (!unreachable) return;
     setEdit(false);
+    setSelected(null);
     setManual(false);
-  }, [offline]);
-  /* 名称和号码都填了才能确定；卡号是十六进制，位数要成对 */
-  const manualReady =
-    !!manualName.trim() && !!manualValue.trim() && !(kind === 'card' && manualValue.trim().length % 2);
+    setMenu(false);
+  }, [unreachable]);
+  /* 名称和号码都填了才能确定 */
+  const manualReady = !!manualName.trim() && !!manualValue.trim();
   const confirmManual = () => {
     if (!manualReady) return;
-    const value = credentialValueHex(kind, manualValue.trim());
+    const value = biz3utils.formatPasscodeID(manualValue.trim());
     const nameValue = manualName.trim();
     act(async () => {
-      await request('credentialAdd', { value, name: nameValue });
+      if (viaHub) {
+        await gManageAuthData
+          .addPasscode(id, value)
+          .then((added) => putName({ credentialId: value, type: 0 }, added.nameUUID, nameValue))
+          .finally(() => alive.current && setReload((n) => n + 1));
+      } else {
+        await request('credentialAdd', { value, name: nameValue });
+      }
       if (alive.current) setManual(false);
     });
-  };
-  const startImport = () => {
-    setManual(false);
-    importFile.current?.click();
   };
   const readImport = async (event) => {
     const file = event.target.files?.[0];
@@ -346,6 +412,36 @@ export function Credentials({ deviceUUID: id, kind, deviceModel, onBack, embedde
     }
     request('credentialImport', { data: payload.data }).catch((importError) => importFailed(importError));
   };
+  // 「+ / ×」自己的操作在等设备：圈转在这颗按钮上
+  const [toggling, setToggling] = useState(false);
+  const toggle = (task) => {
+    setToggling(true);
+    act(task).finally(() => alive.current && setToggling(false));
+  };
+  // startedHere：这里经 Hub 让它进了录入，还没等到它退出。离开页面时还记着就再发一次退出
+  //（设备已经报了没在录入的不会真的发）；Hub 不通时发不到，留着等它通了再说。蓝牙连着时「×」走蓝牙，这里不发。
+  // 别处让它进的不归这里管，只有按「×」才退。
+  const startedHere = useRef(false);
+  const hubNow = useRef(viaHub);
+  hubNow.current = viaHub;
+  const enroll = () =>
+    toggle(async () => {
+      if (!viaHub) return request('credentialMode', { value: enrolling ? (kind === 'fingerprint' ? 2 : 0) : 1 });
+      const on = !enrolling;
+      if (on) startedHere.current = true;
+      await gManageAuthData.setEnroll(kind, id, on);
+      if (!on) startedHere.current = false;
+    });
+  useEffect(
+    () => () => {
+      if (!startedHere.current || !hubNow.current) return;
+      startedHere.current = false;
+      gManageAuthData
+        .setEnroll(kind, id, false)
+        .catch((e) => operationFailed('components/AppCredentials.stopEnroll', e));
+    },
+    [id, kind]
+  );
   const ItemIcon = { card: CreditCard, fingerprint: Fingerprint, passcode: Dialpad, face: Face, palm: BackHand }[kind];
   const plainFace = ['sesame_face', 'sesame_face_2'].includes(model);
   const illustration =
@@ -373,26 +469,24 @@ export function Credentials({ deviceUUID: id, kind, deviceModel, onBack, embedde
         }
         action={
           <>
-            {(busy ||
-              syncing ||
-              (!isAppHome && cloudItems === null && !error) ||
-              (isAppHome && native?.bleConnected && data?.loading !== false && !error && !data?.loadFailed)) && (
-              <CircularProgress size={20} />
+            {isAppHome && device && (
+              /* 与首页设备卡片同一组通道图标。不占宽度，标题保持居中 */
+              <Box sx={{ width: 0, display: 'flex', justifyContent: 'flex-end' }}>
+                <Stack direction="row" spacing="10px" alignItems="center" sx={{ flexShrink: 0, mr: '12px' }}>
+                  <DeviceLinkIcons native={native} device={device} />
+                </Stack>
+              </Box>
             )}
             <IconButton
               {...longPress}
               /* 距右边 16px，与首页右上角的同一颗按钮对齐 */
               sx={{ ...circleButtonSx, mr: '16px' }}
+              ref={plus}
               disabled={
                 isAppHome &&
-                (busy ||
-                  !native?.bleConnected ||
-                  !data ||
-                  data.loading !== false ||
-                  data.loadFailed ||
-                  (data?.mode !== 1 && items.length >= limit))
+                (busy || (viaHub ? cloudItems === null : !bleRead) || (!enrolling && items.length >= limit))
               }
-              aria-label={t(data?.mode === 1 ? 'peripheral.stopEnroll' : 'peripheral.enroll')}
+              aria-label={t(enrolling ? 'peripheral.stopEnroll' : 'peripheral.enroll')}
               onClick={() => {
                 if (!isAppHome) {
                   appOnly();
@@ -402,13 +496,37 @@ export function Credentials({ deviceUUID: id, kind, deviceModel, onBack, embedde
                   longPressed.current = false;
                   return;
                 }
-                act(() =>
-                  request('credentialMode', { value: data?.mode === 1 ? (kind === 'fingerprint' ? 2 : 0) : 1 })
-                );
+                if (plusMenu && !enrolling) setMenu(true);
+                else enroll();
               }}
             >
-              {data?.mode === 1 ? <Close /> : <Add />}
+              {toggling ? <CircularProgress size={20} /> : enrolling ? <Close /> : <Add />}
             </IconButton>
+            {plusMenu && (
+              <AppPlusMenu
+                anchorEl={plus.current}
+                open={menu}
+                onClose={() => setMenu(false)}
+                items={[
+                  {
+                    label: t('peripheral.enterInApp'),
+                    icon: <Smartphone sx={{ fontSize: 20 }} />,
+                    onClick: () => {
+                      setManualName('');
+                      setManualValue('');
+                      setManual(true);
+                    },
+                  },
+                  {
+                    label: t(
+                      `peripheral.${peripheralCapabilities(model).includes('face') ? 'enterOnFace' : 'enterOnTouch'}`
+                    ),
+                    icon: <ItemIcon sx={{ fontSize: 20 }} />,
+                    onClick: enroll,
+                  },
+                ]}
+              />
+            )}
           </>
         }
       />
@@ -425,7 +543,7 @@ export function Credentials({ deviceUUID: id, kind, deviceModel, onBack, embedde
             revision.current = -1;
             request('credentials', { kind })
               .then(() => setError(false))
-              .catch((e) => setError(failureReason(e)));
+              .catch((e) => setError(e || true));
           }}
         >
           {t('bizui.common.retry')}
@@ -464,17 +582,17 @@ export function Credentials({ deviceUUID: id, kind, deviceModel, onBack, embedde
             {items.map((item) => (
               <Box key={item.credentialId}>
                 <ListItem
-                  aria-disabled={offline}
+                  aria-disabled={!canAct}
                   onClick={() => {
                     if (!isAppHome) {
                       appOnly();
                       return;
                     }
-                    if (offline) return;
+                    if (!canAct) return;
                     setSelected(item);
                     setName(label(item));
                   }}
-                  sx={{ cursor: offline ? 'default' : 'pointer' }}
+                  sx={{ cursor: canAct ? 'pointer' : 'default' }}
                 >
                   {kind === 'card' ? (
                     <Box
@@ -506,8 +624,13 @@ export function Credentials({ deviceUUID: id, kind, deviceModel, onBack, embedde
           </List>
         </SettingsGroup>
       )}
+      {reading && (
+        <Box sx={emptyNoteSx}>
+          <CircularProgress size={20} />
+        </Box>
+      )}
       {/* 读完了、一个都没有：留一张空卡片，和浏览器的表格同一个样子 */}
-      {items.length === 0 && loaded && (
+      {items.length === 0 && loaded && !reading && (
         <SettingsGroup
           header={kind === 'passcode' && supportsOtp(model) ? t('peripheral.permanentPasscode') : undefined}
           sx={{ mt: '12px' }}
@@ -527,48 +650,39 @@ export function Credentials({ deviceUUID: id, kind, deviceModel, onBack, embedde
           {t('peripheral.delete')}
         </ActionMenuItem>
       </ActionMenu>
+      {plusMenu && (
+        <Sheet
+          open={manual}
+          title={t('peripheral.default_passcode')}
+          confirmLabel={t('bizui.common.confirm')}
+          canConfirm={manualReady}
+          busy={busy}
+          onClose={() => setManual(false)}
+          onConfirm={confirmManual}
+        >
+          <Box sx={sheetCardSx}>
+            <SheetField
+              autoFocus
+              label={t('peripheral.manualName')}
+              value={manualName}
+              placeholder={t('peripheral.manualName')}
+              onChange={setManualName}
+              onEnter={confirmManual}
+            />
+            <SheetField
+              label={t('peripheral.manualPassword')}
+              value={manualValue}
+              placeholder={t('peripheral.manualPassword')}
+              maxLength={passcodeMaxLength}
+              inputProps={{ inputMode: 'numeric' }}
+              onChange={(value) => setManualValue(value.replace(/\D/g, ''))}
+              onEnter={confirmManual}
+            />
+          </Box>
+        </Sheet>
+      )}
       {manualKind && (
         <>
-          <Sheet
-            open={manual}
-            title={t(`peripheral.default_${kind}`)}
-            confirmLabel={t('bizui.common.confirm')}
-            canConfirm={manualReady}
-            busy={busy}
-            onClose={() => setManual(false)}
-            onConfirm={confirmManual}
-          >
-            <Box>
-              <Box sx={sheetCardSx}>
-                <SheetField
-                  autoFocus
-                  label={t('peripheral.manualName')}
-                  value={manualName}
-                  placeholder={t('peripheral.manualName')}
-                  onChange={setManualName}
-                  onEnter={confirmManual}
-                />
-                <SheetField
-                  label={t(kind === 'card' ? 'peripheral.manualCardId' : 'peripheral.manualPassword')}
-                  value={manualValue}
-                  placeholder={t(kind === 'card' ? 'peripheral.manualCardId' : 'peripheral.manualPassword')}
-                  maxLength={manualCredentialMaxLength[kind]}
-                  inputProps={{
-                    inputMode: kind === 'card' ? 'text' : 'numeric',
-                    autoCapitalize: 'off',
-                    autoCorrect: 'off',
-                    spellCheck: false,
-                  }}
-                  onChange={(value) => setManualValue(value.replace(kind === 'card' ? /[^0-9a-f]/gi : /\D/g, ''))}
-                  onEnter={confirmManual}
-                />
-              </Box>
-              <SheetNote>{kind === 'card' && t('peripheral.manualCardIdHint')}</SheetNote>
-            </Box>
-            <Box sx={sheetCardSx}>
-              <SheetAction onClick={startImport}>{t('peripheral.batchAdd')}</SheetAction>
-            </Box>
-          </Sheet>
           <Dialog
             open={!!data?.importing}
             PaperProps={{ elevation: 0, sx: { bgcolor: 'transparent', boxShadow: 'none' } }}
@@ -605,6 +719,7 @@ export function Credentials({ deviceUUID: id, kind, deviceModel, onBack, embedde
         value={name}
         onChange={setName}
         busy={busy}
+        canConfirm={canAct}
         onClose={() => setEdit(false)}
         onConfirm={rename}
       />

@@ -65,7 +65,11 @@ export const failureReason = (error) => {
 // "<translated sentence> (<underlying reason>)" when the reason is known.
 export const withFailureReason = (msg, reason) => (typeof reason === 'string' && reason ? `${msg} (${reason})` : msg);
 
-const LOCAL_SENTENCES = { offline: 'appHome.networkError', timeout: 'lockSettings.noReply' };
+const LOCAL_SENTENCES = {
+  offline: 'appHome.networkError',
+  timeout: 'lockSettings.noReply',
+  not_changed: 'peripheral.notChanged',
+};
 
 // The toast text for a caught error. Biz writes the sentence, the failing layer's own words follow untouched;
 // a refusal by the platform (NotAllowedError) is a permission problem, a request that never reached the backend

@@ -21,6 +21,7 @@ import React, {
 } from 'react';
 import { Box, ButtonBase, List, ListItem, ListItemText, Stack, Collapse, Typography } from '@mui/material';
 import WifiIcon from '@mui/icons-material/Wifi';
+import DeviceLinkIcons from '@/components/DeviceLinkIcons';
 import { BatteryBadge, BatteryLevel } from '../biz/device/BatteryLevel';
 import VIotSwitch from '../biz/device/VIotSwitch';
 import {
@@ -251,7 +252,6 @@ const SortableItemComponent = ({
   };
 
   const expandable = !localOnly && (isHub3 || isScriptBot || webScripts);
-  const statusColor = (on) => (on ? ios.strongLabel : ios.tertiaryLabel);
   const batteryLevel = native?.bleConnected
     ? (native.batteryPercentage ?? device.stateInfo.batteryPercentage)
     : device.stateInfo.batteryPercentage;
@@ -315,8 +315,7 @@ const SortableItemComponent = ({
         {homeCards ? (
           <Box sx={{ position: 'relative', flexGrow: 1, minWidth: 0, pt: expandable ? '11px' : 0 }}>
             <Stack direction="row" spacing="10px" alignItems="center" sx={{ minHeight: 22 }}>
-              {native?.showBle && <BluetoothIcon sx={{ fontSize: 19, color: statusColor(native.bleConnected) }} />}
-              <WifiIcon sx={{ fontSize: 20, color: statusColor(device.stateInfo.wm2State === true) }} />
+              <DeviceLinkIcons native={native} device={device} />
               <BatteryBadge level={batteryLevel} />
               {hasFwUpdate && <Error sx={{ color: 'error.main', fontSize: 19 }} />}
             </Stack>

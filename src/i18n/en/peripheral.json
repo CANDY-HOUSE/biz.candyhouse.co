@@ -17,8 +17,8 @@
     "enroll": "Enroll",
     "rename": "Rename",
     "delete": "Delete",
-    "hint_card": "Connect  {{device}} with Bluetooth, tap +, and place your NFC card on {{device}} to add the NFC card, tap ✕ when finished.\n\nAndroid phones or watches usually have multiple built-in NFC cards, and the NFC card number you add each time may vary. It is recommended that you add all built-in IC cards to reduce the likelihood of misjudgment.",
-    "hint_passcode": "Connect {{device}} with Bluetooth, tap +, enter the passcode and press the lock or unlock button to add the passcode, tap ✕ when finished.",
+    "hint_card": "Connect {{device}} with Bluetooth, or have it online via a Hub, tap +, and place your NFC card on {{device}} to add the NFC card, tap ✕ when finished.\n\nAndroid phones or watches usually have multiple built-in NFC cards, and the NFC card number you add each time may vary. It is recommended that you add all built-in IC cards to reduce the likelihood of misjudgment.",
+    "hint_passcode": "Connect {{device}} with Bluetooth, or have it online via a Hub, tap +, then enter the passcode in the app, or enter it on {{device}} and press the lock or unlock button (tap ✕ when finished).",
     "hint_face": "Connect {{device}} with Bluetooth, tap +. Show your Face then tap ✕. Register after mounting for supreme recognition rates.",
     "hint_palm": "Connect {{device}} with Bluetooth, tap +. Show Palm Veins then tap ✕. Register after mounting for supreme recognition rates.",
     "hint_fingerprint": "Connect {{device}} with Bluetooth, tap +, and place your finger on {{device}} to add a fingerprint, tap ✕ when finished.\n\nAlso, by registering the same finger at different angles, the recognition rate can greatly improve👍",
@@ -35,12 +35,13 @@
     "delayValue": "{{value}} second later",
     "manualName": "Name",
     "manualPassword": "Numeric passcode",
-    "batchAdd": "Batch Add",
-    "manualCardId": "Card ID",
-    "manualCardIdHint": "0-9, A-F, a-f",
+    "enterInApp": "Enter in app",
+    "enterOnFace": "Enter on Face",
+    "enterOnTouch": "Enter on Touch",
     "importOverLimit": "Over capacity: {{incoming}} entries exceed the limit of {{limit}}",
     "importSelectJson": "Please select a JSON file",
     "importReadFailed": "Failed to read file",
-    "importFailed": "Import failed"
+    "importFailed": "Import failed",
+    "notChanged": "Nothing changed on the device"
   }
 }

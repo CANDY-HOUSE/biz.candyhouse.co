@@ -10,10 +10,9 @@ import { useTranslation } from 'react-i18next';
 import { createSearchParams, useNavigate } from 'react-router-dom';
 import useOperateIoT from '@hooks/useOperateIoT';
 import { Buffer } from 'buffer';
-import { registerIotCallback, unregisterIotCallback } from '@hooks/useIotCallbackRegistry';
+import { registerIotCallback } from '@hooks/useIotCallbackRegistry';
 import useNfcCardUploader from '@/hooks/TouchProDataBufferUploader/useNfcCardUploader';
 import AddSheet from '@/components/biz/device/AddSheet';
-import { sesameTouchProAuthType } from '@constants/sesameTouchProAuthType';
 import { PATHS } from '@/routes/manifest';
 import { gUtils } from '@/utils/gUtils';
 import useSearch from '@/hooks/useSearch';
@@ -21,7 +20,6 @@ import { useOperationFailed } from '@/hooks/useFailureToast';
 import { cloudCallback } from '@/services/cloudCallback';
 
 export default function Cards() {
-  const addIcCardRef = useRef(null); // 创建 ref
   const addSheetRef = useRef(null);
   const { t } = useTranslation(); // i18n
   const { gManageDevice, gManageAuthData, setCustomModalOpen, setModalContent, gManageEmployee, gMediaType } =
@@ -43,15 +41,8 @@ export default function Cards() {
     }
   }, [gManageDevice.filteredAccessControlDevices.length]);
 
-  const cardModeSetCallback = async (deviceUUID, data) => {
-    console.log('cardModeSetCallback', deviceUUID, data, data.op, data.status);
-    // 调用 AddIcCard 的 setReadCardContent 方法
-    if (data.op === gConfig.cmdCode.SSM_OS3_CARD_MODE_SET) {
-      console.log(`设备 ${deviceUUID} 卡片模式设置成功`);
-      addIcCardRef.current?.setReadCardContent(data.status);
-    }
-  };
-  registerIotCallback(gConfig.cmdCode.SSM_OS3_CARD_MODE_SET, cardModeSetCallback);
+  // 开关跟着设备回报的录入状态走：选中的读卡机里有一台在录入就是开
+  const enrolling = touchList.some((item) => gManageAuthData.enrollOf('card', item.deviceUUID));
   const handleCheck = async (devices, cb) => {
     try {
       for (const card of tbSelect) {
@@ -294,29 +285,25 @@ export default function Cards() {
   }, []);
 
   const handleCarSetInputMode = async (isInput) => {
-    try {
-      for (const item of touchList) {
-        await sendCmd(
-          biz3utils.buildPayloadModeSet({ uuid: item.deviceUUID, type: sesameTouchProAuthType.card, insertOn: isInput })
-        );
-      }
-    } catch (error) {
-      operationFailed('pages/biz/cards.modeSet', error);
-      if (isInput) return;
-    }
     setRecentAddedCards([]);
     processedCardOperations.clear();
-    if (isInput) {
-      registerIotCallback(gConfig.cmdCode.SSM_OS3_CARD_CHANGE, cardChangeCallback);
-    } else {
-      unregisterIotCallback(gConfig.cmdCode.SSM_OS3_CARD_CHANGE);
-    }
+    // 每台都发，一台失败不挡别的
+    const results = await Promise.allSettled(
+      touchList.map((item) => gManageAuthData.setEnroll('card', item.deviceUUID, isInput))
+    );
+    const failed = results.find((result) => result.status === 'rejected');
+    if (failed) operationFailed('pages/biz/cards.modeSet', failed.reason);
   };
+  // 有一台在录入就听它们报上来的卡：跟着设备的状态走，不跟着按钮
+  useEffect(
+    () => (enrolling ? registerIotCallback(gConfig.cmdCode.SSM_OS3_CARD_CHANGE, cardChangeCallback) : undefined),
+    [enrolling, touchList]
+  );
 
   const addIcCardComponent = useMemo(
     () => (
       <AddIcCard
-        ref={addIcCardRef} // 传递 ref
+        reading={enrolling}
         isShowCsv={!gMediaType.isMobile}
         csvLoading={uploadState !== 'Idle'}
         mdatas={recentlyAddedCards}
@@ -355,7 +342,7 @@ export default function Cards() {
         }}
       />
     ),
-    [gMediaType.isMobile, uploadState, recentlyAddedCards, touchList, chooseOpen]
+    [gMediaType.isMobile, uploadState, recentlyAddedCards, touchList, chooseOpen, enrolling]
   );
 
   return (

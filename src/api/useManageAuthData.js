@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useWebSocket } from '@hooks/useWebSocket.ts';
 import { ACTION_TYPES } from '@constants/messageConstants';
 import { useCallbacks } from '../hooks/useCallbacks.js';
-import { iotRequest, registerIotCallback } from '@hooks/useIotCallbackRegistry';
+import { iotRequest, localError, registerIotCallback, REPLY_TIMEOUT } from '@hooks/useIotCallbackRegistry';
 import { cloudCallback } from '@/services/cloudCallback';
 import { biz3utils } from '@/utils/biz3utils.js';
 import useOperateIoT from '@hooks/useOperateIoT.js';
@@ -10,11 +10,60 @@ import { gConfig } from '@constants/gConfig.js';
 import { Buffer } from 'buffer';
 import { debounce } from 'lodash';
 import i18n from '@/i18n';
+import { credentialCountKey, credentialLimit } from '@/services/peripheralSettings';
 
 const PubedCardLinkedDeviceIDs = 'pubCardLinkedIDs';
 const PubedPasscodeLinkedDeviceIDs = 'pubPasscodeLinkedIDs';
 // 服务端推送：某台设备的一次性密码有变化（签发、被用掉、改名、设备重新注册；也包括第三方用 WebAPI 签发的）
 const PubedOtpChanged = 'pubOtpChanged';
+// 经 Hub 对设备上的卡片、暗证番号做的事，每台 Hub 一次只做一件，做完隔 2 秒再做下一件：
+// Hub 在 2 秒内只转发 5 条指令，多的直接丢掉。不同 Hub 下的设备各排各的。
+// 轮到了才发现不用发的，回 NOT_SENT：后面不用隔这 2 秒。
+const hubQueues = new Map();
+const NOT_SENT = Symbol('not sent');
+const hubGap = () => new Promise((resolve) => setTimeout(resolve, 2000));
+const hubTurn = (hub, task) => {
+  const run = (hubQueues.get(hub) || Promise.resolve()).then(task);
+  hubQueues.set(
+    hub,
+    run.then((result) => result !== NOT_SENT && hubGap(), hubGap)
+  );
+  return run;
+};
+// 发给设备的一条指令（bytes 的第一个字节就是 op）
+const deviceCmd = (deviceUUID, op, bytes) => ({
+  topic: `stp${deviceUUID}cmd`,
+  payload: Buffer.from(bytes).toString('base64'),
+  op,
+});
+const enrollKey = (kind, deviceUUID) => `${kind}|${String(deviceUUID).toUpperCase()}`;
+// 经 Hub 能改的两种（kind）：进出录入用的类型和 op、新增（只有暗证番号）和删除各自的 [指令, 回报的 op]、
+// 换名字 UUID 的 op（指令和回报同一个）、设备回报里的那一条和它的 ID。新增的回报用的是「变更」那个 op；卡片删除的回报是 Hub 自己的编号 '12'。
+const hubKinds = {
+  card: {
+    type: gConfig.sesameTouchProAuthType.card,
+    mode: gConfig.cmdCode.SSM_OS3_CARD_MODE_SET,
+    del: [gConfig.cmdCode.SSM_OS3_CARD_DELETE, '12'],
+    change: gConfig.cmdCode.SSM_OS3_CARD_CHANGE,
+    parse: (data) => biz3utils.parseHexStrToCardInfo(data.c),
+    id: 'cardID',
+  },
+  passcode: {
+    type: gConfig.sesameTouchProAuthType.password,
+    mode: gConfig.cmdCode.SSM_OS3_PASSCODE_MODE_SET,
+    add: [gConfig.cmdCode.SSM_OS3_PASSCODE_ADD, gConfig.cmdCode.SSM_OS3_PASSCODE_CHANGE],
+    del: [gConfig.cmdCode.SSM_OS3_PASSCODE_DELETE, gConfig.cmdCode.SSM_OS3_PASSCODE_DELETE],
+    change: gConfig.cmdCode.SSM_OS3_PASSCODE_CHANGE,
+    parse: (data) => biz3utils.parseHexStrToPasscodeInfo(data.p),
+    id: 'passwordID',
+  },
+};
+// 设备回报里是不是这一种的这一条：是就返回解析出的它
+const reportedItem = (kind, itemID) => (data) => {
+  const item = hubKinds[kind].parse(data);
+  return item?.[hubKinds[kind].id] === itemID.toUpperCase() ? item : null;
+};
+
 const AuthDataOpType = {
   getCards: 'getCards',
   getPasscodes: 'getPasscodes',
@@ -24,8 +73,17 @@ const AuthDataOpType = {
   renameOtp: 'renameOtp',
 };
 export const useManageAuthData = (gManageDevice, gStripe) => {
+  // 这台设备挂在哪台 Hub 下（不知道的排在同一队）
+  const devicesNow = useRef();
+  devicesNow.current = gManageDevice.companyDevices;
+  const hubOf = useCallback((deviceUUID) => {
+    const uuid = String(deviceUUID).toUpperCase();
+    return devicesNow.current?.find((item) => item.deviceUUID?.toUpperCase() === uuid)?.stateInfo?.wm2UUID || '';
+  }, []);
   const [deviceCards, setDeviceCards] = useState({});
   const [devicePasscodes, setDevicePasscodes] = useState({});
+  const listsNow = useRef();
+  listsNow.current = { updateCardName: deviceCards, updatePasscodeName: devicePasscodes };
   const { sendCmd } = useOperateIoT();
   const { request, refuse, settleReply } = useCallbacks();
   const [nfcCardFetchState, setNfcCardFetchState] = useState({ start: false, done: false });
@@ -236,6 +294,15 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
           };
           const { function: updateFunction, listIdKey, contextIdKey, nameUUIDKey } = stateMap[message.op] || {};
           const { name, stpDeviceUUID } = message.reqContext;
+          // 名字写好了、清单里却还没有这一条（刚经 Hub 加的，清单那次重读赶在云端写记录之前）：重读这台的清单
+          if (
+            !listsNow.current[message.op][stpDeviceUUID]?.some(
+              (card) => card[listIdKey] === message.reqContext[contextIdKey]
+            )
+          ) {
+            (message.op === 'updateCardName' ? fetchNfcCards : fetchPasscodes)([stpDeviceUUID]);
+            break;
+          }
           updateFunction((prevDeviceCards) => {
             if (!prevDeviceCards[stpDeviceUUID]) {
               console.warn(`Device ${stpDeviceUUID} not found or has no cards`);
@@ -434,73 +501,74 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
     [request, refuse]
   );
 
+  // 发指令并等这个 op 的回报，直到 parse 认出要的那一条（返回它解析出的结果），别的就接着等。
+  // 发不出去、10 秒内等不到，都 reject。
+  // sentOp：发出去的指令不是 cmdCode 时给，云端拒绝转发时按它认。
+  const waitItemChange = useCallback(async (cmdCode, deviceUUID, send, parse, sentOp) => {
+    const until = Date.now() + REPLY_TIMEOUT;
+    let item = parse(await iotRequest(cmdCode, deviceUUID, send, REPLY_TIMEOUT, sentOp));
+    while (!item) {
+      item = parse(await iotRequest(cmdCode, deviceUUID, () => {}, until - Date.now(), sentOp));
+    }
+    return item;
+  }, []);
+
+  // 经 Hub 给设备上的一条换一个新的名字 UUID（名字本身在云端，靠它对上），等设备报回同一个才算换好，返回它。
+  // 设备里存的还是旧式明文名字、或这边读不到它存的 UUID 时用。
+  const renameOnDevice = useCallback(
+    (kind, deviceUUID, itemID) =>
+      hubTurn(hubOf(deviceUUID), () => {
+        const { change } = hubKinds[kind];
+        const uuid = window.crypto.randomUUID();
+        const idBytes = biz3utils.hexStringToUint8Array(itemID);
+        const bytes = [change, idBytes.length, ...idBytes, ...biz3utils.hexStringToUint8Array(uuid.replace(/-/g, ''))];
+        const same = reportedItem(kind, itemID);
+        return waitItemChange(
+          change,
+          deviceUUID,
+          () => sendCmd(deviceCmd(deviceUUID, change, bytes)),
+          (data) => (same(data)?.nameUUID?.toLowerCase() === uuid ? uuid : null)
+        );
+      }),
+    [hubOf, sendCmd, waitItemChange]
+  );
+
   // 配置对象
   const UPDATE_CONFIGS = {
     card: {
       opType: 'updateCardName',
       idKey: 'cardID',
       uuidKey: 'cardNameUUID',
-      cmdCode: gConfig.cmdCode.SSM_OS3_CARD_CHANGE,
+      kind: 'card',
       newUuidKey: 'cardNameUUID',
     },
     password: {
       opType: 'updatePasscodeName',
       idKey: 'keyBoardPassCode',
       uuidKey: 'keyBoardPassCodeNameUUID',
-      cmdCode: gConfig.cmdCode.SSM_OS3_PASSCODE_CHANGE,
+      kind: 'passcode',
       newUuidKey: 'keyBoardPassCodeNameUUID',
     },
   };
 
   const updateItemName = useCallback(
     (config, item, cb) => {
-      const { opType, idKey, uuidKey, cmdCode, newUuidKey } = config;
-      const { stpDeviceUUID } = item;
-      const id = item[idKey];
-      const uuidValue = item[uuidKey];
-
-      if (biz3utils.isUUIDV4(uuidValue)) {
+      const { opType, idKey, uuidKey, kind, newUuidKey } = config;
+      if (biz3utils.isUUIDV4(item[uuidKey])) {
         handlePutCardName(opType, item, cb);
-      } else {
-        // 不是 uuid 格式，调用 hub3-蓝牙 修改为该格式，同 App 逻辑
-        let idBuff = biz3utils.hexStringToUint8Array(id);
-        let uuid = window.crypto.randomUUID();
-        let nameUUIDBuff = biz3utils.hexStringToUint8Array(uuid.replace(/-/g, ''));
-        let payloadSize = 1 + 1 + idBuff.length + nameUUIDBuff.length;
-        let payloadU8A = new Uint8Array(payloadSize);
-        payloadU8A[0] = cmdCode;
-        payloadU8A[1] = idBuff.length;
-        payloadU8A.set(idBuff, 2);
-        payloadU8A.set(nameUUIDBuff, 2 + idBuff.length);
-        let payload = Buffer.from(payloadU8A).toString('base64');
-        iotRequest(
-          cmdCode,
-          stpDeviceUUID,
-          () =>
-            sendCmd({
-              topic: `stp${stpDeviceUUID}cmd`,
-              payload,
-              op: cmdCode,
-            }),
-          15000
-        ).then(
-          () => {
-            const senParam = {
-              ...item,
-              [newUuidKey]: uuid,
-            };
-            handlePutCardName(opType, senParam, cb);
-          },
-          (error) =>
-            refuse(
-              { action: ACTION_TYPES.BIZ3_MANAGE_AC_AUTHDATA, op: opType },
-              cb,
-              error.local ? `device_${error.code}` : 'offline'
-            )
-        );
+        return;
       }
+      renameOnDevice(kind, item.stpDeviceUUID, item[idKey]).then(
+        (uuid) => handlePutCardName(opType, { ...item, [newUuidKey]: uuid }, cb),
+        (error) =>
+          refuse(
+            { action: ACTION_TYPES.BIZ3_MANAGE_AC_AUTHDATA, op: opType },
+            cb,
+            error.local ? `device_${error.code}` : 'offline'
+          )
+      );
     },
-    [handlePutCardName, sendCmd, refuse]
+    [handlePutCardName, renameOnDevice, refuse]
   );
 
   const updateCardName = useCallback((item, cb) => updateItemName(UPDATE_CONFIGS.card, item, cb), [updateItemName]);
@@ -509,32 +577,18 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
     [updateItemName]
   );
 
-  // 发指令（加卡 / 加密码）并等这台设备回报这一条的变更，返回解析出的条目。它回报的是别的条目就接着等；
-  // 发不出去、10 秒内等不到，都 reject。
-  const waitItemChange = useCallback(async (cmdCode, deviceUUID, send, parse) => {
-    const until = Date.now() + 10000;
-    let item = parse(await iotRequest(cmdCode, deviceUUID, send, 10000));
-    while (!item) {
-      item = parse(await iotRequest(cmdCode, deviceUUID, () => {}, until - Date.now()));
-    }
-    return item;
-  }, []);
-
   const waitCardChange = useCallback(
     (deviceUUID, cardID, send) =>
-      waitItemChange(gConfig.cmdCode.SSM_OS3_CARD_CHANGE, deviceUUID, send, (data) => {
-        const card = biz3utils.parseHexStrToCardInfo(data.c);
-        return card?.cardID === cardID ? card : null;
-      }),
-    [waitItemChange]
-  );
-
-  const waitPasscodeChange = useCallback(
-    (deviceUUID, passwordID, send) =>
-      waitItemChange(gConfig.cmdCode.SSM_OS3_PASSCODE_CHANGE, deviceUUID, send, (data) => {
-        const passcode = biz3utils.parseHexStrToPasscodeInfo(data.p);
-        return passcode?.passwordID === passwordID ? passcode : null;
-      }),
+      waitItemChange(
+        gConfig.cmdCode.SSM_OS3_CARD_CHANGE,
+        deviceUUID,
+        send,
+        (data) => {
+          const card = biz3utils.parseHexStrToCardInfo(data.c);
+          return card?.cardID === cardID ? card : null;
+        },
+        gConfig.cmdCode.SSM_OS3_CARD_ADD
+      ),
     [waitItemChange]
   );
 
@@ -569,6 +623,8 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
     debouncedFetchPasscodes([data.stpUUID]);
   });
   registerIotCallback(gConfig.cmdCode.SSM2_ITEM_CODE_MECH_STATUS, (deviceUUID, data) => {
+    // 云端转发「读状态」指令的回执也是这个 op，不带设备
+    if (!deviceUUID) return;
     console.log('updateMechStatus', deviceUUID, data);
     // 在 companyDevices 里找到对应的设备， 更新设备状态
     // 创建新数组，避免直接修改原始数组
@@ -585,7 +641,8 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
     gManageDevice.updateDeviceState({
       deviceUUID,
       stateInfo: {
-        wm2State: data.wifi_state,
+        // 一律存成布尔值，各处只判断 === true
+        wm2State: [true, 'true'].includes(data.wifi_state),
         cards_num: data.cards_num,
         fingerprints_num: data.fingerprints_num,
         keyboards_num: data.keyboards_num,
@@ -644,14 +701,6 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
     }, 0);
   }, []);
 
-  const getPasswordsDataSize = useCallback((items) => {
-    return items.reduce((acc, item) => {
-      let passwordIDArray = biz3utils.hexStringToUint8Array(item.passwordID); // 假设 passwordID 是一个 16 进制字符串
-      let passwordIdLen = passwordIDArray.length;
-      return acc + passwordIdLen + 1;
-    }, 0);
-  }, []);
-
   // 批量删除：云端转发指令后的回执只带发出去的内容，不带设备的执行结果；收到回执就按发出去的内容删云端记录。
   // 转发被拒、10 秒没有回执、云端记录没删掉，都 reject。
   const sendDeleteCmd = useCallback(
@@ -676,7 +725,7 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
           off();
           reject(error);
         };
-        timer = setTimeout(() => fail(Object.assign(new Error(''), { code: 'timeout', local: true })), 10000);
+        timer = setTimeout(() => fail(localError('timeout')), REPLY_TIMEOUT);
         sendCmd(cmd).catch(fail);
       }),
     [sendCmd]
@@ -727,50 +776,154 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
     [deleteCards, getCardsDataSize, sendDeleteCmd]
   );
 
+  // 经 Hub 问设备一次状态，返回它现在存着的这一种的数量。
+  const readCount = useCallback(
+    async (deviceUUID, kind) => {
+      const op = gConfig.cmdCode.SSM2_ITEM_CODE_MECH_STATUS;
+      const status = await iotRequest(op, deviceUUID, () => sendCmd(buildPaylodToFetch(deviceUUID, op)));
+      return status[credentialCountKey[kind]];
+    },
+    [buildPaylodToFetch, sendCmd]
+  );
+
+  // 改完后读数量确认。设备忙（写闪存、蓝牙重连）时不回话，隔 2 秒再问，最多三次；
+  // settling：设备不逐条回报的批量操作，数量还没变也再等。
+  const confirmCount = useCallback(
+    async (deviceUUID, kind, changed, settling) => {
+      for (let attempt = 0; ; attempt++) {
+        if (settling || attempt) await hubGap();
+        let after;
+        try {
+          after = await readCount(deviceUUID, kind);
+        } catch (error) {
+          if (attempt === 2) throw error;
+          continue;
+        }
+        if (changed(after)) return;
+        if (attempt === 2 || !settling) throw localError('not_changed');
+      }
+    },
+    [readCount]
+  );
+
+  // 经 Hub 新增（step 1）或删除（step -1）一条，返回设备回报的那一条。
+  // 新增：设备对重复、已满的照样回报，所以前后各读一次数量。数量没变且加之前已满才算没加上（not_changed）；
+  // 没满的就是设备上本来就有，也算加上了（云端照回报重写了记录，调用方接着写名字）。数量读不到不算失败。
+  // 删除：设备回报了这一条，它就不在设备上了，不用再看数量。本来就不在的暗证番号设备照样回报；
+  // 本来就不在的卡片设备不回报，按没有回复算。
+  // 云端的记录由云端在收到设备回报时自己写、自己删，这里不动。
+  const changeItem = useCallback(
+    (kind, deviceUUID, itemID, step, payload) =>
+      hubTurn(hubOf(deviceUUID), async () => {
+        const { add, del } = hubKinds[kind];
+        const before = step > 0 ? await readCount(deviceUUID, kind).catch(() => undefined) : undefined;
+        const [op, reported] = step > 0 ? add : del;
+        const item = await waitItemChange(
+          reported,
+          deviceUUID,
+          () => sendCmd(deviceCmd(deviceUUID, op, payload)),
+          reportedItem(kind, itemID),
+          op
+        );
+        if (before !== undefined)
+          await confirmCount(deviceUUID, kind, (after) => after > before).catch((error) => {
+            if (error.code === 'not_changed' && before >= credentialLimit[kind]) throw error;
+          });
+        return item;
+      }),
+    [confirmCount, hubOf, readCount, sendCmd, waitItemChange]
+  );
+
+  // passwordID：biz3utils.formatPasscodeID 的结果（每位数字一个字节的十六进制，大写）
+  const addPasscode = useCallback(
+    (deviceUUID, passwordID) =>
+      changeItem('passcode', deviceUUID, passwordID, 1, biz3utils.buildPayloadPasscodeAdd({ password: passwordID })),
+    [changeItem]
+  );
+
+  // 每台设备每一种现在是不是在录入：true 在，false 不在，没有就是不知道。设备每次进出都回报，这里记下最近的一次；
+  // 回报不带它自己的 UUID，是哪台写在 stpUUID 里。云端转发的回执也是这个 op，没有 stpUUID，这里不看。
+  const [enrollModes, setEnrollModes] = useState({});
+  const enrollModesNow = useRef(enrollModes);
+  enrollModesNow.current = enrollModes;
+  useEffect(() => {
+    const offs = Object.entries(hubKinds).map(([kind, { mode }]) =>
+      registerIotCallback(mode, (_uuid, data) => {
+        if (!data.stpUUID) return;
+        const key = enrollKey(kind, data.stpUUID);
+        const on = data.status === 1;
+        setEnrollModes((modes) => (modes[key] === on ? modes : { ...modes, [key]: on }));
+      })
+    );
+    return () => offs.forEach((off) => off());
+  }, []);
+  const enrollOf = useCallback((kind, deviceUUID) => enrollModes[enrollKey(kind, deviceUUID)], [enrollModes]);
+
+  // 经 Hub 让设备进入（on）或退出这一种的录入，等到设备回报它已是这个状态为止。
+  // 发不发等轮到了再看：排在前面的进出都有了结果，这时记着的状态才作数。设备已经报了是这个状态的不发。
+  // 指令一发出，这台就算不知道，等它回报；等不到就一直是不知道，下一次进、出都会照发。
+  // 不知道时的退出（刷新过页面、别处让它进的、进入没等到回报）：照发一次、不等回报，它本来就没在录入的话没什么可等的。
+  const setEnroll = useCallback(
+    async (kind, deviceUUID, on) => {
+      const key = enrollKey(kind, deviceUUID);
+      await hubTurn(hubOf(deviceUUID), () => {
+        const mode = enrollModesNow.current[key];
+        if (mode === on) return NOT_SENT;
+        const send = () =>
+          sendCmd(biz3utils.buildPayloadModeSet({ uuid: deviceUUID, type: hubKinds[kind].type, insertOn: on }));
+        if (!on && mode === undefined) return send();
+        setEnrollModes((modes) => {
+          const rest = { ...modes };
+          delete rest[key];
+          return rest;
+        });
+        return waitItemChange(hubKinds[kind].mode, deviceUUID, send, (data) => (data.status === 1) === on);
+      });
+    },
+    [sendCmd, waitItemChange]
+  );
+
+  // itemID：卡片的 cardID 或暗证番号的 passwordID（十六进制，大写）
+  const deleteItem = useCallback(
+    (kind, deviceUUID, itemID) =>
+      changeItem(
+        kind,
+        deviceUUID,
+        itemID,
+        -1,
+        Uint8Array.from([hubKinds[kind].del[0], ...biz3utils.hexStringToUint8Array(itemID)])
+      ),
+    [changeItem]
+  );
+
+  // 批量删除：设备不逐条回报，只在删完后报一次数量。数量变少了，选中的就都不在设备上了，删云端记录。
+  // 数量没变，分不清是这些本来就不在设备上、还是指令没到设备：改成逐条删，每条都有设备的回报，云端跟着回报删。
   const sendDelPasswordsCmd = useCallback(
     async (uuid, items) => {
-      console.log('删除密码', uuid, items);
-      if (!Array.isArray(items) || items.length === 0) {
-        console.log('No items to process');
-        return;
+      const dropped = await hubTurn(hubOf(uuid), async () => {
+        const before = await readCount(uuid, 'passcode');
+        const op = gConfig.cmdCode.STP_ITEM_CODE_PASSCODES_DELETE;
+        const ids = items.map((item) => biz3utils.hexStringToUint8Array(item.passwordID));
+        const payload = Uint8Array.from([op, ...ids.flatMap((id) => [id.length, ...id])]);
+        // 云端转发后的回执不带设备：等到它，或者被拒绝
+        await iotRequest(op, '', () => sendCmd(deviceCmd(uuid, op, payload)));
+        return confirmCount(uuid, 'passcode', (after) => after < before, true).then(
+          () => true,
+          (error) => {
+            if (error.code !== 'not_changed') throw error;
+            return false;
+          }
+        );
+      });
+      try {
+        if (dropped) await deletePasscodes(items.map(({ passwordID }) => ({ deviceID: uuid, passwordID })));
+        else for (const { passwordID } of items) await deleteItem('passcode', uuid, passwordID);
+      } finally {
+        // 设备报数量变化时页面已取过一次列表，那时云端记录还在；逐条删到一半失败的，删掉的那几条也要反映
+        fetchPasscodes([uuid]);
       }
-      if (!uuid) {
-        return;
-      }
-      let passwordsDataSize = getPasswordsDataSize(items);
-      console.log('[passwordsDataSize]', passwordsDataSize);
-      let payload = new Uint8Array(1 + passwordsDataSize);
-      payload[0] = gConfig.cmdCode.STP_ITEM_CODE_PASSCODES_DELETE;
-      let offset = 1;
-      for (let i = 0; i < items.length; i++) {
-        let passwordIDArray = biz3utils.hexStringToUint8Array(items[i].passwordID);
-        console.log('[passwordIDArray]', passwordIDArray);
-        let passwordIDLen = passwordIDArray.length;
-        payload[offset] = passwordIDLen;
-        offset += 1;
-        payload.set(passwordIDArray, offset);
-        offset += passwordIDArray.length;
-      }
-      console.log('[sendDelPasswordsCmd][payload]', payload);
-      let base64 = Buffer.from(payload).toString('base64');
-      let cmd = {
-        topic: `stp${uuid}cmd`,
-        payload: base64,
-        op: gConfig.cmdCode.STP_ITEM_CODE_PASSCODES_DELETE,
-      };
-      console.log('[sendDelPasswordsCmd][message]', cmd);
-      await sendDeleteCmd(cmd, (deviceID, passcodeIds) =>
-        deletePasscodes(
-          passcodeIds.map((passwordID) => {
-            return {
-              deviceID,
-              passwordID,
-            };
-          })
-        )
-      );
     },
-    [deletePasscodes, getPasswordsDataSize, sendDeleteCmd]
+    [confirmCount, deleteItem, deletePasscodes, fetchPasscodes, readCount, sendCmd]
   );
 
   /**
@@ -880,7 +1033,11 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
     updateCardName,
     updateCardOwner,
     waitCardChange,
-    waitPasscodeChange,
+    addPasscode,
+    deleteItem,
+    renameOnDevice,
+    setEnroll,
+    enrollOf,
     postCards,
     clearCards,
     fetchNfcCards,
