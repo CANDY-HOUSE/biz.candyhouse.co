@@ -135,6 +135,28 @@
       "syncHint": "儲存後，門鈴下次開機連網時自動更新。",
       "saved": "已儲存，門鈴下次開機時更新"
     },
+    "aiPrompt": {
+      "group": "門口 AI",
+      "title": "接待設定",
+      "hint": "門口 AI 依照這裡的設定接待訪客。下次召喚 AI 時生效。",
+      "default": "預設",
+      "custom": "已自訂",
+      "unavailable": "未取得",
+      "instructions": "接待指令",
+      "instructionsPlaceholder": "留空則使用預設設定",
+      "instructionsNote": "AI 的身分、說話方式、要介紹的內容和要遵守的規則。",
+      "greeting": "開場白",
+      "greetingPlaceholder": "留空則依當地時間用日語問候",
+      "greetingNote": "召喚 AI 後說的第一句話。",
+      "fillDefaults": "填入預設內容",
+      "useDefaults": "清空，使用預設設定",
+      "size": "已用 {{used}} KB，上限 {{max}} KB",
+      "sizeOver": "已用 {{used}} KB，超出上限 {{max}} KB，請刪減後再儲存",
+      "saved": "已儲存，下次召喚 AI 時生效",
+      "saveFailed": "儲存失敗，請稍後再試",
+      "noPermission": "只有擁有者或管理員可以修改",
+      "tooLarge": "內容太長，請刪減後再儲存"
+    },
     "ai": {
       "label": "AI",
       "loginRequired": "開啟 AI 需要先登入",

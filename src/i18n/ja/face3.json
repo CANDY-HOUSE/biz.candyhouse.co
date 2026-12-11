@@ -135,6 +135,28 @@
       "syncHint": "保存すると、ドアベルが次に起動してネットに接続したときに自動で切り替わります。",
       "saved": "保存しました。ドアベルの次回起動時に反映されます"
     },
+    "aiPrompt": {
+      "group": "玄関 AI",
+      "title": "応対の設定",
+      "hint": "玄関の AI はここの設定に沿って来訪者に応対します。次に AI を呼び出したときに反映されます。",
+      "default": "デフォルト",
+      "custom": "カスタム",
+      "unavailable": "取得できません",
+      "instructions": "応対の指示",
+      "instructionsPlaceholder": "空欄のときはデフォルトの設定を使います",
+      "instructionsNote": "AI の役割、話し方、案内する内容、守るルール。",
+      "greeting": "最初のあいさつ",
+      "greetingPlaceholder": "空欄のときは現地の時刻に合わせて日本語であいさつします",
+      "greetingNote": "AI を呼び出したあとの第一声。",
+      "fillDefaults": "デフォルトの内容を入れる",
+      "useDefaults": "クリアしてデフォルトの設定を使う",
+      "size": "{{used}} KB 使用中（上限 {{max}} KB）",
+      "sizeOver": "{{used}} KB で上限の {{max}} KB を超えています。減らしてから保存してください",
+      "saved": "保存しました。次に AI を呼び出したときに反映されます",
+      "saveFailed": "保存できませんでした。しばらくしてからお試しください",
+      "noPermission": "オーナーまたは管理者のみ変更できます",
+      "tooLarge": "内容が長すぎます。減らしてから保存してください"
+    },
     "ai": {
       "label": "AI",
       "loginRequired": "AIをオンにするにはログインしてください。",

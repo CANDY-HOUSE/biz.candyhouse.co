@@ -135,6 +135,28 @@
       "syncHint": "After you save, the doorbell updates the next time it starts up and goes online.",
       "saved": "Saved. The doorbell updates on its next startup"
     },
+    "aiPrompt": {
+      "group": "Door AI",
+      "title": "Reception settings",
+      "hint": "The door AI greets visitors following these settings. Changes apply the next time the AI is summoned.",
+      "default": "Default",
+      "custom": "Custom",
+      "unavailable": "Unavailable",
+      "instructions": "Instructions",
+      "instructionsPlaceholder": "Leave blank to use the default",
+      "instructionsNote": "Who the AI is, how it speaks, what it tells visitors and the rules it follows.",
+      "greeting": "Opening line",
+      "greetingPlaceholder": "Leave blank to greet in Japanese for the local time of day",
+      "greetingNote": "What the AI says first after it is summoned.",
+      "fillDefaults": "Insert the default text",
+      "useDefaults": "Clear and use the default",
+      "size": "{{used}} KB of {{max}} KB used",
+      "sizeOver": "{{used}} KB is over the {{max}} KB limit. Shorten it before saving",
+      "saved": "Saved. Applies the next time the AI is summoned",
+      "saveFailed": "Couldn't save. Please try again later",
+      "noPermission": "Only the owner or a manager can change this",
+      "tooLarge": "Too long. Shorten it before saving"
+    },
     "ai": {
       "label": "AI",
       "loginRequired": "Sign in to turn on AI.",

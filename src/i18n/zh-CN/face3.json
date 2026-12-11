@@ -135,6 +135,28 @@
       "syncHint": "保存后，门铃下次开机联网时自动更新。",
       "saved": "已保存，门铃下次开机时更新"
     },
+    "aiPrompt": {
+      "group": "门口 AI",
+      "title": "接待设定",
+      "hint": "门口 AI 按这里的设定接待访客。下次召唤 AI 时生效。",
+      "default": "默认",
+      "custom": "已自定义",
+      "unavailable": "未获取",
+      "instructions": "接待指令",
+      "instructionsPlaceholder": "留空则使用默认设定",
+      "instructionsNote": "AI 的身份、说话方式、要介绍的内容和要遵守的规则。",
+      "greeting": "开场白",
+      "greetingPlaceholder": "留空则按当地时间用日语问好",
+      "greetingNote": "召唤 AI 后说的第一句话。",
+      "fillDefaults": "填入默认内容",
+      "useDefaults": "清空，使用默认设定",
+      "size": "已用 {{used}} KB，上限 {{max}} KB",
+      "sizeOver": "已用 {{used}} KB，超出上限 {{max}} KB，请删减后再保存",
+      "saved": "已保存，下次召唤 AI 时生效",
+      "saveFailed": "保存失败，请稍后再试",
+      "noPermission": "只有拥有者或管理员可以修改",
+      "tooLarge": "内容太长，请删减后再保存"
+    },
     "ai": {
       "label": "AI",
       "loginRequired": "开启 AI 需要先登录",

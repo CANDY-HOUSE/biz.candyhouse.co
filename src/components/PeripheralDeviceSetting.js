@@ -50,6 +50,7 @@ import AppHubWifi from './AppHubWifi';
 import AppVoiceShortcut from './AppVoiceShortcut';
 import Face3DeviceSettings from './vision/Face3DeviceSettings';
 import Face3UnlockClipSetting from './vision/Face3UnlockClipSetting';
+import Face3AiPromptSetting from './vision/Face3AiPromptSetting';
 import { sesameDeviceModel } from '@/constants/sesameDeviceModel';
 import { appHostSupports } from '@/services/appSession';
 import { useAppOnlyNotice, useBleSnapshot } from '@/hooks/useBleSnapshot';
@@ -395,6 +396,8 @@ export default function PeripheralDeviceSetting({ showBack = true }) {
         )}
         {/* 识别成功动画：Face3 一律显示；能否修改由云端按钥匙级别判定 */}
         {face3Group && <Face3UnlockClipSetting key={id} deviceUUID={id} />}
+        {/* 门口 AI 的接待设定：Face3 一律显示；能否修改由云端按钥匙级别判定 */}
+        {face3Group && <Face3AiPromptSetting key={`aiPrompt-${id}`} deviceUUID={id} />}
         {face3Group ? (
           <Face3DeviceSettings radar={radarSetting} radarNote={t('peripheral.radarDescription')} />
         ) : (

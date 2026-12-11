@@ -240,18 +240,20 @@ export function SheetAction({ children, danger, ...props }) {
   );
 }
 
-/* 卡片里的一行输入框。onEnter：按回车时做的事（输入法选字时的回车不算） */
-export function SheetField({ label, value, onChange, onEnter, maxLength, inputProps, ...props }) {
+/* 卡片里的一行输入框。onEnter：按回车时做的事（输入法选字时的回车不算）。
+ * multiline：多行的文本框（行数用 minRows / maxRows），回车换行，不触发 onEnter */
+export function SheetField({ label, value, onChange, onEnter, maxLength, inputProps, multiline, ...props }) {
   return (
-    <Box sx={{ display: 'flex', alignItems: 'center', minHeight: 52, px: '16px' }}>
+    <Box sx={{ display: 'flex', alignItems: 'center', minHeight: 52, px: '16px', ...(multiline && { py: '14px' }) }}>
       <InputBase
         fullWidth
+        multiline={multiline}
         value={value}
         inputProps={{ maxLength, 'aria-label': label, ...inputProps }}
         onChange={(e) => onChange(maxLength ? e.target.value.slice(0, maxLength) : e.target.value)}
-        onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && onEnter?.()}
+        onKeyDown={(e) => !multiline && e.key === 'Enter' && !e.nativeEvent.isComposing && onEnter?.()}
         /* 不小于 16px：再小，iOS 在光标落进去时会把整页放大 */
-        sx={{ fontSize: 17, color: ios.label, '& input': { p: 0 } }}
+        sx={{ fontSize: 17, color: ios.label, '& input, & textarea': { p: 0 } }}
         {...props}
       />
     </Box>
