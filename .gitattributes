@@ -1,0 +1,2 @@
+# Prettier 按 LF 检查：不管 core.autocrlf 怎么设，工作目录里的文本文件一律用 LF。
+* text=auto eol=lf
