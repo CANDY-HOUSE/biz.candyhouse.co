@@ -20,7 +20,6 @@
     "configure": "Please configure the locked/unlocked positions.",
     "instructions": "Please manually turn Sesame to fully locked/unlocked positions, and tap the buttons below to configure the locked/unlocked positions respectively.",
     "minutes": "{{count}} min",
-    "hours": "{{count}} hr",
-    "back": "Back"
+    "hours": "{{count}} hr"
   }
 }

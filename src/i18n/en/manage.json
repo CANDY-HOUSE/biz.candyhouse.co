@@ -29,7 +29,6 @@
       "viewablePages": "Accessible pages"
     },
     "member": {
-      "removeTitle": "The user will be deleted",
       "removeMessage": "If the connection between the access readers and Hub3 is unstable, the user's cards and fingerprints may not be deleted at the same time.\nPlease check the connection before proceeding."
     },
     "devices": {

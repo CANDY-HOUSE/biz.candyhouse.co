@@ -15,7 +15,7 @@ import { formatYen } from './price';
 /* 一次最多按 id 取这么多项（云端上限） */
 const ITEMS_PER_REQUEST = 20;
 
-/** 购买记录：在扩展市场里付过钱的商品，新的在前。名称和封面按商品 id 另取（欢迎动画问 Face3_qr）。 */
+/** 購買記錄：在擴展市場裡付過錢的商品，新的在前。名稱和封面按商品 id 另取（形象問 Face3_qr）。 */
 export default function MarketOrders() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();

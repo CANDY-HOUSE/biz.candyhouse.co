@@ -6,7 +6,6 @@ import AddEmployee from '@/components/biz/device/AddEmployee';
 import ContactAdd from '@/components/ContactAdd';
 import AddSheet from '@/components/biz/device/AddSheet';
 import DataTable from '@/components/biz/device/DataTable';
-import CmSureCancel from '@components/biz/device/CmSureCancel';
 import { DataTableColumns } from '@/components/biz/device/DataTableColumns';
 import MasterDetail, { useMasterDetail } from '@/components/MasterDetail';
 import { DetailPanelContext } from '@/components/detailPanelContext';
@@ -29,7 +28,7 @@ export default function MemberList() {
 }
 
 const UserTable = ({ rows, onSearch }) => {
-  const { gManageEmployee, setModalContent, setCustomModalOpen, gStripe } = useContext(GlobalStateContext);
+  const { gManageEmployee, gStripe } = useContext(GlobalStateContext);
   const addSheetRef = useRef(null);
   const navigate = useNavigate();
   const { t } = useTranslation();
@@ -38,21 +37,6 @@ const UserTable = ({ rows, onSearch }) => {
     if (!gStripe.customerInfo.companyID) return;
     if (gManageEmployee.tags.length < 1) gManageEmployee.getTags();
   }, [gStripe.customerInfo.companyID]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const confirmRemove = (onConfirm) => {
-    setModalContent(
-      <CmSureCancel
-        title={t('manage.member.removeTitle')}
-        message={t('manage.member.removeMessage')}
-        cancelClick={() => setCustomModalOpen(false)}
-        sureClick={() => {
-          setCustomModalOpen(false);
-          onConfirm();
-        }}
-      />
-    );
-    setCustomModalOpen(true);
-  };
 
   return (
     <AddSheet
@@ -77,7 +61,8 @@ const UserTable = ({ rows, onSearch }) => {
             search: createSearchParams({ uid: rows[index].subUUID }).toString(),
           })
         }
-        callDelData={(selected) => confirmRemove(() => gManageEmployee.removeEmployees(selected))}
+        callDelData={(selected) => gManageEmployee.removeEmployees(selected)}
+        deleteNote={t('manage.member.removeMessage')}
         callSearch={onSearch}
         searchPlaceholder={t('appHome.searchContacts')}
       />

@@ -20,7 +20,6 @@
     "configure": "請設定開鎖角度與關鎖角度",
     "instructions": "請手轉芝麻設備至 完全上鎖/完全解鎖 位置，\n然後分別點擊下方按鈕設定 上鎖角度/解鎖角度",
     "minutes": "{{count}} 分",
-    "hours": "{{count}} 小時",
-    "back": "返回"
+    "hours": "{{count}} 小時"
   }
 }

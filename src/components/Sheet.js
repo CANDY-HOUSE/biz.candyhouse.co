@@ -299,7 +299,7 @@ export function SheetPicks({ header, items, onRemove, addLabel, canAdd = true, o
   );
 }
 
-/* 只填一行的弹窗：改名等 */
+/* 只填一行的彈窗：改名等。按 Enter 等於按右上角的按鈕：那個按鈕按不了時 Enter 也不動 */
 export function NameSheet({ value, onChange, placeholder, ...sheet }) {
   return (
     <Sheet {...sheet}>
@@ -311,7 +311,7 @@ export function NameSheet({ value, onChange, placeholder, ...sheet }) {
           disabled={sheet.busy}
           placeholder={placeholder}
           onChange={onChange}
-          onEnter={sheet.onConfirm}
+          onEnter={() => sheet.canConfirm !== false && !sheet.busy && sheet.onConfirm()}
         />
       </Box>
     </Sheet>

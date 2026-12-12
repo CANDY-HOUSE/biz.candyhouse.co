@@ -21,7 +21,7 @@ const FILTERS = ['official', 'community', 'usable'];
 const CHARGES = { all: 'market.filter.all', free: 'market.free', paid: 'market.filter.paid' };
 const PAGE_SIZE = 20;
 
-/* Face3 欢迎动画：识别成功后门铃屏幕播放的那段。免费的和买了的可以直接设到自己的门铃上 */
+/* Face3 AI 管家的形象：識別成功後門鈴屏幕播放的那段。免費的和買了的可以直接設到自己的門鈴上 */
 export default function Face3AnimShelf({ market }) {
   const { t, i18n } = useTranslation();
   const { gFace3, gStripe, setSnackbarValue } = useContext(GlobalStateContext);

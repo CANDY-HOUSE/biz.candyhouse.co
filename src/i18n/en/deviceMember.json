@@ -10,7 +10,6 @@
     "opt": {
       "revoke": "Revoke",
       "addContact": "Add to Contacts",
-      "cancel": "Cancel",
       "ok": "OK"
     },
     "qr": "QR Code",

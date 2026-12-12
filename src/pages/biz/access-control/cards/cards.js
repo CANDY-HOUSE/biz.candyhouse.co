@@ -3,7 +3,6 @@ import { GlobalStateContext } from '@context/GlobalContextProvider';
 import CfpheaderCards from '@/components/biz/CfpHeaderCards';
 import DataTable from '@/components/biz/device/DataTable';
 import { DataTableColumns } from '@/components/biz/device/DataTableColumns';
-import { CfpMsg } from '@/components/biz/device/CfpMsg';
 import { createSearchParams } from 'react-router-dom';
 import { gConfig } from '@constants/gConfig';
 import useOperateIoT from '@hooks/useOperateIoT';
@@ -28,7 +27,7 @@ export default function VCards() {
   const back = useSettingsBack();
   const { t } = useTranslation();
   const state = useSettingsLocationState();
-  const { gManageAuthData, gManageDevice, setCustomModalOpen, setModalContent, gManageEmployee, gMediaType } =
+  const { gManageAuthData, gManageDevice, setCustomModalOpen, setSnackbarValue, gManageEmployee, gMediaType } =
     useContext(GlobalStateContext);
 
   const ref = useRef(null);
@@ -70,28 +69,14 @@ export default function VCards() {
     }
   }, [gManageAuthData.nfcCardFetchState.done]);
 
-  const showMessage = async (msg) => {
-    setModalContent(
-      <CfpMsg
-        msg={msg}
-        onClick={() => {
-          setCustomModalOpen(false);
-        }}
-      />
-    );
-    setCustomModalOpen(true);
-  };
-
-  const showError = async () => {
-    showMessage(t('csv.cards.invalid'));
-  };
+  const showError = () => operationFailed('pages/biz/access-control/cards.csv', undefined, t('csv.cards.invalid'));
 
   // 导出该认证机器上曾经用过的全部卡片（数据来自 nfc_card 表，不是设备当前的卡片列表）
   const handleExportAllCards = async (format) => {
     try {
       const count = await exportCards(state.uuid, format);
       if (count === 0) {
-        showMessage(t('csv.export.noUsedCards'));
+        setSnackbarValue({ open: true, msg: t('csv.export.noUsedCards') });
       }
     } catch (error) {
       operationFailed('pages/biz/access-control/cards.exportAll', error, t('csv.export.fetchCardsFailed'));

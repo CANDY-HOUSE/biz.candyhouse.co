@@ -130,7 +130,7 @@ const CheckTable = ({ title, data = [], member, selectableRows = 'multiple', isW
           </Box>
         )}
       </Box>
-      <Box sx={sheetCardSx}>
+      <Box role={single ? 'radiogroup' : undefined} sx={sheetCardSx}>
         {rows.length === 0 && <Box sx={emptyNoteSx}>{t(query ? 'bizui.table.noMatch' : 'bizui.table.empty')}</Box>}
         {rows.map((item) => {
           const id = idOf(item);

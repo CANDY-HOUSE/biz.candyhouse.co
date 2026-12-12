@@ -15,7 +15,7 @@ const appHeaderSlide = {
   bgcolor: ios.background,
   transition: `transform 0.3s ${ios.spring}, background-color 0.2s ease`,
   [appHeaderDocked]: {
-    bgcolor: 'rgba(242,242,247,0.2)',
+    bgcolor: ios.dockedBar,
     backdropFilter: 'blur(8px) saturate(180%)',
     WebkitBackdropFilter: 'blur(8px) saturate(180%)',
   },

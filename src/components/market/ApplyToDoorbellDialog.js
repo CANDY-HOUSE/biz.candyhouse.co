@@ -1,14 +1,13 @@
 import { useContext, useState } from 'react';
-import { Box, ButtonBase, Typography } from '@mui/material';
-import CheckRoundedIcon from '@mui/icons-material/CheckRounded';
+import { Box } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
+import { CheckRow } from '@/components/biz/CheckTable';
 import { Sheet, SheetText, sheetCardSx } from '@/components/Sheet';
 import { useFace3Context } from '@/components/vision/face3Context';
 import { useOperationFailed } from '@/hooks/useFailureToast';
-import { ios } from '@/theme/appHomeStyle';
 
-/* 把一段欢迎动画设到自己的门铃上：走 Face3_qr 的 welcomeVidSet（同设备设置页），顺带把动画打开 */
+/* 把一個形象設到自己的門鈴上：走 Face3_qr 的 welcomeVidSet（同設備設置頁），順帶把動畫打開 */
 export default function ApplyToDoorbellDialog({ welcomeVid, onClose }) {
   const { t } = useTranslation();
   const { gFace3, setSnackbarValue } = useContext(GlobalStateContext);
@@ -44,26 +43,15 @@ export default function ApplyToDoorbellDialog({ welcomeVid, onClose }) {
     >
       {devices.length === 0 && <SheetText>{t('market.apply.empty')}</SheetText>}
       {devices.length > 0 && (
-        <Box sx={sheetCardSx}>
+        <Box role="radiogroup" sx={sheetCardSx}>
           {devices.map((device) => (
-            <ButtonBase
+            <CheckRow
               key={device.deviceUUID}
-              aria-pressed={device.deviceUUID === deviceUUID}
+              single
+              on={device.deviceUUID === deviceUUID}
               onClick={() => setDeviceUUID(device.deviceUUID)}
-              sx={{
-                width: '100%',
-                minHeight: 52,
-                px: '16px',
-                justifyContent: 'space-between',
-                gap: 1,
-                '&:active': { bgcolor: ios.pressed },
-              }}
-            >
-              <Typography noWrap sx={{ fontSize: 17, color: ios.label }}>
-                {device.deviceName || device.deviceUUID}
-              </Typography>
-              {device.deviceUUID === deviceUUID && <CheckRoundedIcon sx={{ fontSize: 22, color: 'primary.main' }} />}
-            </ButtonBase>
+              title={device.deviceName || device.deviceUUID}
+            />
           ))}
         </Box>
       )}

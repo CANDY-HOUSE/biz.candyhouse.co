@@ -1,83 +1,30 @@
-import Dialog from '@mui/material/Dialog';
-import Button from '@mui/material/Button';
-import React, { useState } from 'react';
-import { Box, styled, Typography } from '@mui/material';
-import { CfpBindMM } from './CfpBindMember';
-import { LoadingButton } from '@mui/lab';
+import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Sheet } from '@/components/Sheet';
+import { CfpBindMM } from './CfpBindMember';
 
-const DgBindMember = styled(Dialog)({
-  '& .MuiDialog-paper': {
-    width: '80%',
-    height: 'auto',
-    borderRadius: '6px',
-    margin: 'auto',
-  },
-});
-
-const DgSureCanle = ({ isLoading, handleClose, handleSure }) => {
+/* 給卡片選持有人：每次打開從現在的持有人（defaultVal）開始；清空是解除綁定。沒改動時右上角按不了。
+ * 有沒有改動跟卡片上記的持有人（ownerSubUUID）比：持有人已不在成員名單裡時 defaultVal 是空的，仍要能清掉 */
+export const CfpDgBindMember = ({ mOpen, handleClose, handleSure, defaultVal, ownerSubUUID }) => {
   const { t } = useTranslation();
+  const [mm, setMm] = useState(defaultVal);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (mOpen) setMm(defaultVal);
+  }, [mOpen, defaultVal]);
   return (
-    <Box
-      sx={{
-        display: 'flex',
-        justifyContent: 'flex-end',
-        mt: '10px',
-        marginRight: '20px',
-        marginBottom: '20px',
+    <Sheet
+      open={mOpen}
+      title={t('bizui.bindMember.title')}
+      busy={busy}
+      canConfirm={(mm?.subUUID || '') !== (ownerSubUUID || '')}
+      onClose={handleClose}
+      onConfirm={() => {
+        setBusy(true);
+        handleSure(mm, () => setBusy(false));
       }}
     >
-      <Button onClick={handleClose} size="small" sx={{ mr: '10px 20px' }}>
-        {t('bizui.common.cancel')}
-      </Button>
-      <LoadingButton disableElevation loading={isLoading} size="small" variant="outlined" onClick={handleSure}>
-        {t('bizui.common.confirm')}
-      </LoadingButton>
-    </Box>
-  );
-};
-
-export const CfpDgBindMember = ({ mOpen, handleClose, handleSure, defaultVal }) => {
-  const { t } = useTranslation();
-  const [mm, setMm] = useState({});
-  const [isLoading, setIsLoading] = useState(false);
-  return (
-    <DgBindMember open={mOpen} onClose={handleClose}>
-      <Box
-        sx={{
-          display: 'flex',
-          flexDirection: 'column',
-          m: '32px 32px 10px 32px',
-        }}
-      >
-        <Typography
-          sx={{
-            fontFamily: "'Noto Sans JP', sans-serif",
-            fontSize: '22px',
-            fontWeight: 600,
-            letterSpacing: '0.06em',
-            paddingBottom: '20px',
-          }}
-        >
-          {t('bizui.bindMember.title')}
-        </Typography>
-        <CfpBindMM
-          defaultVal={defaultVal}
-          callBindMm={(data) => {
-            setMm(data);
-          }}
-        />
-      </Box>
-      <DgSureCanle
-        isLoading={isLoading}
-        handleClose={handleClose}
-        handleSure={() => {
-          setIsLoading(true);
-          handleSure(mm, (_suc) => {
-            setIsLoading(false);
-          });
-        }}
-      />
-    </DgBindMember>
+      <CfpBindMM defaultVal={defaultVal} callBindMm={setMm} />
+    </Sheet>
   );
 };

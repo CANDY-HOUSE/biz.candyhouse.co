@@ -53,7 +53,6 @@
       "linkedSesame": "已关联的芝麻",
       "battery": "电池电量",
       "lockButton": "开关锁",
-      "userPermission": "用户权限",
       "viewablePages": "可访问页面",
       "noAccess": "无权限",
       "passcodeName": "密码名称",
@@ -76,9 +75,6 @@
     },
     "history": {
       "all": "全部历史"
-    },
-    "sureCancel": {
-      "deleteAnyway": "仍然删除"
     },
     "deviceUser": {
       "selectUsers": "选择用户",

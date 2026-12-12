@@ -53,7 +53,6 @@
       "linkedSesame": "連携済みセサミ",
       "battery": "電池残量",
       "lockButton": "開閉ボタン",
-      "userPermission": "ユーザー権限",
       "viewablePages": "閲覧可能ページ",
       "noAccess": "権限なし",
       "passcodeName": "暗証番号名",
@@ -76,9 +75,6 @@
     },
     "history": {
       "all": "全体履歴"
-    },
-    "sureCancel": {
-      "deleteAnyway": "このまま削除を実行"
     },
     "deviceUser": {
       "selectUsers": "ユーザーを選択",

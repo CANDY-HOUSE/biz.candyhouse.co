@@ -1,24 +1,12 @@
 import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Sheet } from '@/components/Sheet';
-import {
-  Box,
-  Button,
-  ButtonBase,
-  CircularProgress,
-  ListItem,
-  ListItemText,
-  SvgIcon,
-  Typography,
-  useMediaQuery,
-  useTheme,
-} from '@mui/material';
+import { Box, Button, ButtonBase, CircularProgress, Typography, useMediaQuery, useTheme } from '@mui/material';
 import AddRoundedIcon from '@mui/icons-material/AddRounded';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
 import PlayArrowIcon from '@mui/icons-material/PlayArrow';
 import { useTranslation } from 'react-i18next';
-import { SvgArrow } from '@/assets/svg/svgLock';
-import SettingsGroup from '../SettingsGroup';
+import { SettingsRow } from '../SettingsGroup';
 import WorkUploadSheet from '@/components/market/WorkUploadSheet';
 import { WORK_POLL_MS, listAllFace3Works, workProblemText } from '@/components/market/face3Works';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
@@ -29,16 +17,17 @@ import { ios } from '@/theme/appHomeStyle';
 import { pickText, sortByName } from './welcomeVidText';
 
 /**
- * Face3 设置页的「欢迎动画」分组：识别成功后门铃屏幕播放的动画，从服务端的片库里选一个，或者选「关闭」不播放；
- * 门口 AI 的数字人也用选的这个动画做形象（云端按当前选择取，关闭播放不影响）。
- * 片库末尾的「+」上传自己的作品（同扩展功能「我的作品」的上传），转码审核通过后出现在片库里。
+ * Face3 設定頁「AI 管家」分組裡的「形象」一行（分組由 PeripheralDeviceSetting 給）：AI 管家在門鈴螢幕上的樣子，
+ * 從服務端的片庫裡選一個，或者選「關閉」。現在是識別成功後播放；被召喚時也用選的這個做形象
+ * （雲端按當前選擇取，關閉播放不影響）。
+ * 片庫末尾的「+」上傳自己的作品（同擴展功能「我的作品」的上傳），轉碼審核通過後出現在片庫裡。
  *
- * 数据都从 Face3_qr 取（useFace3 的 getFace3Settings / listFace3WelcomeVids / setFace3WelcomeVid；当前选择与设备的其他设置一起读）。
- * Face3 一律显示这一组：打开设置页先查当前选择，查不到（网络或云端尚未支持）时行上显示「未获取」，
- * 仍可点开 —— 点开时再查一次，片库加载失败可点击重试；能否保存由云端按钥匙级别判定。
- * 片库打开时一页页取完，按名称排序。默认那个（云端回包的 defaultVid）就是固件出厂内置的那段，
- * 排在第一个，加「默认」标记；没选过时当前选择就是它。
- * 保存后门铃下次开机联网时自己同步：选默认就回到内置那套，选别的就下载替换。
+ * 數據都從 Face3_qr 取（useFace3 的 getFace3Settings / listFace3WelcomeVids / setFace3WelcomeVid；當前選擇與設備的其他設置一起讀）。
+ * Face3 一律顯示這一行：打開設置頁先查當前選擇，查不到（網絡或雲端尚未支持）時行上顯示「未獲取」，
+ * 仍可點開 —— 點開時再查一次，片庫加載失敗可點擊重試；能否保存由雲端按鑰匙級別判定。
+ * 片庫打開時一頁頁取完，按名稱排序。默認那個（雲端回包的 defaultVid）就是固件出廠內置的那段，
+ * 排在第一個，加「默認」標記；沒選過時當前選擇就是它。
+ * 保存後門鈴下次開機聯網時自己同步：選默認就回到內置那套，選別的就下載替換。
  */
 
 /* 门铃屏幕：用户看到的是 600×450 横屏。预览按这个比例显示，空间够时 1:1，不放大、不裁剪 */
@@ -87,16 +76,29 @@ function Tile({ label, selected, disabled, pictureSx, onClick, children, ...othe
   );
 }
 
-/** 4:3 横屏框：宽度跟随容器，最多 600px（1:1）；高度按比例 */
+/** 4:3 橫屏框：寬度跟隨容器，最多 600px（1:1）；高度按比例。
+ * 手機上它固定在頂部，所以高度不超過視窗的 45%（寬度跟著縮），矮的視窗裡片庫仍然露得出來 */
 const screenSx = {
   width: '100%',
-  maxWidth: SCREEN_W,
+  maxWidth: { xs: `min(${SCREEN_W}px, 45dvh * ${SCREEN_W} / ${SCREEN_H})`, md: SCREEN_W },
   aspectRatio: `${SCREEN_W} / ${SCREEN_H}`,
   mx: 'auto',
   borderRadius: 2,
   overflow: 'hidden',
   bgcolor: '#000',
   position: 'relative',
+};
+
+/* 手機上預覽區留在頂部、片庫在它下面捲，點哪一段都看得到它播（寬螢幕上左欄本來就不動）。
+ * 這一塊蓋住彈窗內容區的上內距（sticky 的位移從內距裡面算起），寫法同 CheckTable 的搜尋框 */
+const previewSx = {
+  position: { xs: 'sticky', md: 'static' },
+  top: '-16px',
+  zIndex: 1,
+  mt: { xs: '-16px', md: 0 },
+  pt: { xs: '16px', md: 0 },
+  pb: { xs: '8px', md: 0 },
+  bgcolor: { xs: ios.background, md: 'transparent' },
 };
 
 const centerSx = { position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' };
@@ -377,27 +379,16 @@ export default function Face3UnlockClipSetting({ deviceUUID }) {
 
   return (
     <>
-      {/* 单独一个分组，标题样式同「感应与声音」 */}
-      <SettingsGroup header={t('face3.unlockClip.group')} footer={t('face3.unlockClip.hint')}>
-        <ListItem
-          onClick={editable ? openDialog : undefined}
-          sx={{ cursor: editable ? 'pointer' : 'default', minHeight: 53 }}
-        >
-          <ListItemText primary={t('face3.unlockClip.title')} sx={{ flex: 1, mr: 1 }} />
-          <Typography component="div" sx={{ color: 'text.secondary', textAlign: 'right' }}>
-            {rowValue}
-          </Typography>
-          {editable && <SvgIcon component={SvgArrow} />}
-        </ListItem>
-      </SettingsGroup>
+      <SettingsRow label={t('face3.unlockClip.title')} value={rowValue} onClick={editable ? openDialog : undefined} />
 
       <Sheet
         open={open}
-        title={t('face3.unlockClip.group')}
+        title={t('face3.unlockClip.title')}
         busy={saving}
         canConfirm={!!picked && picked !== currentPick}
         /* 预览区 600px（电脑上按门铃屏幕 1:1 显示）+ 左右各 16px 内边距；横向时再加右栏片库 */
         maxWidth={wide ? SCREEN_W + COLUMN_GAP + LIST_W + 32 : SCREEN_W + 32}
+        page
         onClose={close}
         onConfirm={save}
       >
@@ -410,50 +401,60 @@ export default function Face3UnlockClipSetting({ deviceUUID }) {
           }}
         >
           {/* 左栏：预览区（和门铃屏幕同为 600×450 横屏）、名称简介、提示 */}
-          <Box sx={{ flex: { md: '1 1 auto' }, minWidth: 0, width: '100%', maxWidth: { md: SCREEN_W } }}>
-            <Box sx={screenSx}>
-              <Box
-                component="video"
-                ref={videoRef}
-                playsInline
-                preload="metadata"
-                onPlay={() => setPlaying(true)}
-                onPause={() => setPlaying(false)}
-                onEnded={() => setPlaying(false)}
-                onClick={() => pickedItem && play(picked)}
-                sx={{
-                  display: pickedItem ? 'block' : 'none',
-                  width: '100%',
-                  height: '100%',
-                  objectFit: 'contain',
-                  cursor: 'pointer',
-                }}
-              />
-              {pickedOff && (
-                <Box sx={{ ...centerSx, color: 'rgba(255,255,255,0.5)' }}>
-                  <CloseRoundedIcon sx={{ fontSize: 56 }} />
-                </Box>
-              )}
-              {pickedItem && !playing && (
-                <Box sx={{ ...centerSx, pointerEvents: 'none' }}>
-                  <Box
-                    sx={{
-                      width: 56,
-                      height: 56,
-                      borderRadius: '50%',
-                      bgcolor: 'rgba(0,0,0,0.55)',
-                      color: 'white',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}
-                  >
-                    <PlayArrowIcon fontSize="large" />
+          <Box
+            sx={{
+              display: { xs: 'contents', md: 'block' },
+              flex: { md: '1 1 auto' },
+              minWidth: 0,
+              width: '100%',
+              maxWidth: { md: SCREEN_W },
+            }}
+          >
+            <Box sx={previewSx}>
+              <Box sx={screenSx}>
+                <Box
+                  component="video"
+                  ref={videoRef}
+                  playsInline
+                  preload="metadata"
+                  onPlay={() => setPlaying(true)}
+                  onPause={() => setPlaying(false)}
+                  onEnded={() => setPlaying(false)}
+                  onClick={() => pickedItem && play(picked)}
+                  sx={{
+                    display: pickedItem ? 'block' : 'none',
+                    width: '100%',
+                    height: '100%',
+                    objectFit: 'contain',
+                    cursor: 'pointer',
+                  }}
+                />
+                {pickedOff && (
+                  <Box sx={{ ...centerSx, color: 'rgba(255,255,255,0.5)' }}>
+                    <CloseRoundedIcon sx={{ fontSize: 56 }} />
                   </Box>
-                </Box>
-              )}
+                )}
+                {pickedItem && !playing && (
+                  <Box sx={{ ...centerSx, pointerEvents: 'none' }}>
+                    <Box
+                      sx={{
+                        width: 56,
+                        height: 56,
+                        borderRadius: '50%',
+                        bgcolor: 'rgba(0,0,0,0.55)',
+                        color: 'white',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <PlayArrowIcon fontSize="large" />
+                    </Box>
+                  </Box>
+                )}
+              </Box>
             </Box>
-            <Typography sx={{ mt: 1, textAlign: 'center', fontWeight: 500 }}>
+            <Typography sx={{ mt: { md: 1 }, textAlign: 'center', fontWeight: 500 }}>
               {pickedOff ? t('face3.unlockClip.off') : nameOf(picked)}
             </Typography>
             <Typography sx={{ textAlign: 'center', color: 'text.secondary', fontSize: 13, minHeight: 20 }}>

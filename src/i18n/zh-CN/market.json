@@ -3,7 +3,7 @@
     "title": "扩展功能",
     "entryDesc": "为设备添加功能与内容",
     "types": {
-      "face3Anim": "欢迎动画",
+      "face3Anim": "形象",
       "irLibrary": "红外码库",
       "faceAlgo": "识别算法"
     },
@@ -25,8 +25,8 @@
     "refunded": "已退款",
     "buy": "购买 {{price}}",
     "anim": {
-      "hint": "识别成功后在 Face 3 门铃屏幕上播放。",
-      "hintPaid": "识别成功后在 Face 3 门铃屏幕上播放。购买一次，可用于自己管理的所有门铃。"
+      "hint": "出现在 Face 3 门铃屏幕上的 AI 管家形象。",
+      "hintPaid": "出现在 Face 3 门铃屏幕上的 AI 管家形象。购买一次，可用于自己管理的所有门铃。"
     },
     "apply": {
       "action": "应用到门铃",
@@ -95,13 +95,12 @@
       "shelf": "上架到扩展功能",
       "shelfNote": "上架后，其他用户可以在扩展功能的「社区」里看到。要收费需先在「收益」里开通收款，平台收取 20% 手续费。",
       "shelfNoteOfficial": "上架后，所有用户可以在扩展功能的「官方」里看到。收费的收入归平台。",
-      "defaultNote": "这是门铃内置的默认动画，不能下架、定价、替换或删除。",
+      "defaultNote": "这是门铃内置的默认形象，不能下架、定价、替换或删除。",
       "replace": "替换画面",
       "replacingNote": "新画面正在转换，通常不到 1 分钟。完成前仍使用原来的画面。",
       "replaceFailedNote": "新画面处理失败，仍是原来的画面。请重新替换。",
       "shelfFailed": "上架状态保存失败",
       "processingNote": "正在转换和审核，通常不到 1 分钟。",
-      "uploadingNote": "这件作品没有上传完，请删除后重新上传。",
       "rejectedReason": "未通过审核：{{reason}}",
       "rejectedNote": "这件作品未通过审核。",
       "fail": {
@@ -112,7 +111,7 @@
         "other": "处理失败，请删除后重新上传。"
       },
       "delete": "删除作品",
-      "deleteNote": "删除后无法恢复。正在使用它的门铃会换回默认动画。",
+      "deleteNote": "删除后无法恢复。正在使用它的门铃会换回默认形象。",
       "deleteBusy": "作品正在处理，请稍后再删",
       "deleteSold": "已有人购买，不能删除。可以改为下架。",
       "deleteFailed": "删除失败",

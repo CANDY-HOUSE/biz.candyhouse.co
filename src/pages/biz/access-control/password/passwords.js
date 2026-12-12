@@ -4,7 +4,6 @@ import { GlobalStateContext } from '@context/GlobalContextProvider';
 import CfpheaderCards from '@/components/biz/CfpHeaderCards';
 import DataTable from '@/components/biz/device/DataTable';
 import { DataTableColumns } from '@/components/biz/device/DataTableColumns';
-import { CfpMsg } from '@/components/biz/device/CfpMsg';
 import { createSearchParams } from 'react-router-dom';
 import { gConfig } from '@constants/gConfig';
 import useOperateIoT from '@hooks/useOperateIoT';
@@ -29,8 +28,7 @@ export default function Passwords() {
   const back = useSettingsBack();
   const { t } = useTranslation();
   const state = useSettingsLocationState();
-  const { gManageAuthData, gManageDevice, setCustomModalOpen, setModalContent, gMediaType } =
-    useContext(GlobalStateContext);
+  const { gManageAuthData, gManageDevice, setCustomModalOpen, gMediaType } = useContext(GlobalStateContext);
 
   const ref = useRef(null);
   const [recentAddedPasswords, setRecentAddedPasswords] = useState([]);
@@ -69,17 +67,8 @@ export default function Passwords() {
     }
   }, [gManageAuthData.passcodeFetchState.done]);
 
-  const showError = async () => {
-    setModalContent(
-      <CfpMsg
-        msg={t('csv.passcodes.invalid')}
-        onClick={() => {
-          setCustomModalOpen(false);
-        }}
-      />
-    );
-    setCustomModalOpen(true);
-  };
+  const showError = () =>
+    operationFailed('pages/biz/access-control/password/passwords.csv', undefined, t('csv.passcodes.invalid'));
 
   // 开关跟着设备回报的录入状态走
   const enrolling = gManageAuthData.enrollOf('passcode', state.uuid);

@@ -1,7 +1,6 @@
 import PageHeader from '@/components/PageHeader';
 import BackButton from '@/components/BackButton';
 import WifiNetworkStatus from './WifiNetworkStatus';
-import { SvgArrow } from '@/assets/svg/svgLock';
 import React, { useContext, useEffect, useState, useRef } from 'react';
 import {
   Box,
@@ -12,7 +11,6 @@ import {
   List,
   ListItem,
   ListItemText,
-  SvgIcon,
   Typography,
 } from '@mui/material';
 import { Close, DeleteOutline, Error } from '@mui/icons-material';
@@ -58,6 +56,7 @@ import { PATHS } from '@/routes/manifest';
 import { useOpenCredential } from '@/hooks/useOpenCredential';
 import { useSettingsNavigate } from '@/components/settingsSubPage';
 import SettingsGroup, {
+  SettingsRow,
   disabledRowSx,
   groupLabelSx,
   nestedListSx,
@@ -190,25 +189,10 @@ export default function PeripheralDeviceSetting({ showBack = true }) {
     if (!wifi || !ready || !native?.bleConnected) return;
     deviceService.request('hubSettings', { deviceUUID: id, operation: 'scan' }).catch(fail);
   }, [wifi, ready, native?.bleConnected, id]);
-  const row = (label, value, click) => (
+  const row = (label, value, click, valueSx, disabled) => (
     <React.Fragment key={label}>
-      <ListItem onClick={click} sx={{ cursor: click ? 'pointer' : 'default', minHeight: 53 }}>
-        <ListItemText primary={label} sx={{ flex: label === 'UUID' ? '0 0 auto' : 1, mr: 1 }} />
-        <Typography
-          component="div"
-          sx={{
-            color: 'text.secondary',
-            textAlign: 'right',
-            ...(label === 'UUID'
-              ? { ml: 'auto', whiteSpace: 'nowrap', fontSize: 'clamp(10px, 2.9vw, 12px)', letterSpacing: 0 }
-              : { overflowWrap: 'anywhere', maxWidth: '65%' }),
-          }}
-        >
-          {value}
-        </Typography>
-        {label === 'UUID' && click && <SvgIcon component={SvgArrow} />}
-      </ListItem>
-      <Divider variant="middle" sx={{ opacity: 0.4 }} />
+      <SettingsRow label={label} value={value} valueSx={valueSx} onClick={click} disabled={disabled} />
+      <Divider />
     </React.Fragment>
   );
   const openCredential = useOpenCredential();
@@ -310,15 +294,16 @@ export default function PeripheralDeviceSetting({ showBack = true }) {
           {row(t('pages.sesameAccessControlDevice.index.DeviceModel'), deviceModelDisplayName(model))}
           {model === 'remote_nano' && (
             <>
-              {row(
-                t('peripheral.triggerDelay'),
-                t('peripheral.delayValue', { value: ((peripheral?.triggerDelay || 0) * 0.3).toFixed(1) }),
-                offline || sleeping
-                  ? undefined
-                  : () => {
-                      if (available()) setDelayOpen((open) => !open);
-                    }
-              )}
+              <SettingsRow
+                label={t('peripheral.triggerDelay')}
+                value={t('peripheral.delayValue', { value: ((peripheral?.triggerDelay || 0) * 0.3).toFixed(1) })}
+                open={delayOpen}
+                disabled={offline || sleeping}
+                onClick={() => {
+                  if (available()) setDelayOpen((open) => !open);
+                }}
+              />
+              <Divider />
               {delayOpen && (
                 <LockSettingWheel
                   values={[0, 10]}
@@ -339,21 +324,21 @@ export default function PeripheralDeviceSetting({ showBack = true }) {
                 row(
                   'SSID',
                   native?.hub?.wifiSsid || '',
+                  () => {
+                    if (available()) setWifiOpen(true);
+                  },
+                  undefined,
                   offline
-                    ? undefined
-                    : () => {
-                        if (available()) setWifiOpen(true);
-                      }
                 )}
               {wifiCredentialsVisible &&
                 row(
                   t('peripheral.password'),
                   native?.hub?.wifiPwd || '',
+                  () => {
+                    if (available()) setWifiOpen(true);
+                  },
+                  undefined,
                   offline
-                    ? undefined
-                    : () => {
-                        if (available()) setWifiOpen(true);
-                      }
                 )}
               {row(
                 t('peripheral.network'),
@@ -371,9 +356,7 @@ export default function PeripheralDeviceSetting({ showBack = true }) {
               )}
             </>
           )}
-          {caps.map((kind) =>
-            row(t(`accessCtl.auth.${credentialLabels[kind]}`), <SvgIcon component={SvgArrow} />, () => openChild(kind))
-          )}
+          {caps.map((kind) => row(t(`accessCtl.auth.${credentialLabels[kind]}`), undefined, () => openChild(kind)))}
           {isAppHome && appHostSupports('voiceShortcut') && <AppVoiceShortcut deviceUUID={id} deviceModel={model} />}
           <UpgradeFirmware
             key={id}
@@ -383,8 +366,11 @@ export default function PeripheralDeviceSetting({ showBack = true }) {
           />
           <Divider variant="middle" sx={{ opacity: 0.4 }} />
           {!wifi && <BatteryPercent device={device} />}
-          {row('UUID', id, () =>
-            settingsNavigate({ pathname: PATHS.deviceSetting.factoryInfo, search: location.search })
+          {row(
+            'UUID',
+            id,
+            () => settingsNavigate({ pathname: PATHS.deviceSetting.factoryInfo, search: location.search }),
+            { maxWidth: 'none', whiteSpace: 'nowrap', fontSize: 'clamp(10px, 2.9vw, 12px)', letterSpacing: 0 }
           )}
         </SettingsGroup>
         {sleeping && (
@@ -394,10 +380,13 @@ export default function PeripheralDeviceSetting({ showBack = true }) {
             })}
           </Typography>
         )}
-        {/* 识别成功动画：Face3 一律显示；能否修改由云端按钥匙级别判定 */}
-        {face3Group && <Face3UnlockClipSetting key={id} deviceUUID={id} />}
-        {/* 门口 AI 的接待设定：Face3 一律显示；能否修改由云端按钥匙级别判定 */}
-        {face3Group && <Face3AiPromptSetting key={`aiPrompt-${id}`} deviceUUID={id} />}
+        {/* AI 管家：長相（形象）與做法（接待設定）是同一個東西的兩面，放同一組。Face3 一律顯示；能否修改由雲端按鑰匙級別判定 */}
+        {face3Group && (
+          <SettingsGroup header={t('face3.concierge.group')} footer={t('face3.concierge.hint')} cardSx={rowSeparatorSx}>
+            <Face3UnlockClipSetting key={id} deviceUUID={id} />
+            <Face3AiPromptSetting key={`aiPrompt-${id}`} deviceUUID={id} />
+          </SettingsGroup>
+        )}
         {face3Group ? (
           <Face3DeviceSettings radar={radarSetting} radarNote={t('peripheral.radarDescription')} />
         ) : (
@@ -450,15 +439,11 @@ export default function PeripheralDeviceSetting({ showBack = true }) {
               </ListItem>
             ))}
             <ListItem
-              onClick={
-                offline
-                  ? undefined
-                  : () => {
-                      if (available()) setBindOpen(true);
-                    }
-              }
-              aria-disabled={offline}
-              sx={{ cursor: offline ? 'default' : 'pointer', minHeight: 53, gap: 1, ...(offline && disabledRowSx) }}
+              onClick={() => {
+                if (available()) setBindOpen(true);
+              }}
+              aria-disabled={offline || undefined}
+              sx={{ cursor: 'pointer', minHeight: 53, gap: 1, ...(offline && disabledRowSx) }}
             >
               <Typography sx={{ fontSize: 17, color: 'primary.main' }}>{t('peripheral.addDevice')}</Typography>
               {!bound.length && <Error color="error" sx={{ fontSize: 22 }} />}

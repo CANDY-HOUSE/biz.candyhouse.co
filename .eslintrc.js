@@ -91,7 +91,6 @@ module.exports = {
         'src/components/AppCredentials.js',
         'src/components/Sheet.js',
         'src/components/ai-assistant/Bubble.js',
-        'src/components/biz/device/CfpDialogBindMember.js',
         'src/pages/biz/devices/hub3-pro-diag.js',
       ],
       rules: { 'no-restricted-imports': 'off' },

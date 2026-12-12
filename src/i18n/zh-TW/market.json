@@ -3,7 +3,7 @@
     "title": "擴充功能",
     "entryDesc": "為裝置加入功能與內容",
     "types": {
-      "face3Anim": "歡迎動畫",
+      "face3Anim": "形象",
       "irLibrary": "紅外線碼庫",
       "faceAlgo": "辨識演算法"
     },
@@ -25,8 +25,8 @@
     "refunded": "已退款",
     "buy": "購買 {{price}}",
     "anim": {
-      "hint": "辨識成功後在 Face 3 門鈴螢幕上播放。",
-      "hintPaid": "辨識成功後在 Face 3 門鈴螢幕上播放。購買一次，可用於自己管理的所有門鈴。"
+      "hint": "出現在 Face 3 門鈴螢幕上的 AI 管家形象。",
+      "hintPaid": "出現在 Face 3 門鈴螢幕上的 AI 管家形象。購買一次，可用於自己管理的所有門鈴。"
     },
     "apply": {
       "action": "套用到門鈴",
@@ -95,13 +95,12 @@
       "shelf": "上架到擴充功能",
       "shelfNote": "上架後，其他使用者可以在擴充功能的「社群」裡看到。要收費需先在「收益」裡開通收款，平台收取 20% 手續費。",
       "shelfNoteOfficial": "上架後，所有使用者可以在擴充功能的「官方」裡看到。收費的收入歸平台。",
-      "defaultNote": "這是門鈴內建的預設動畫，不能下架、定價、替換或刪除。",
+      "defaultNote": "這是門鈴內建的預設形象，不能下架、定價、替換或刪除。",
       "replace": "替換畫面",
       "replacingNote": "新畫面正在轉換，通常不到 1 分鐘。完成前仍使用原來的畫面。",
       "replaceFailedNote": "新畫面處理失敗，仍是原來的畫面。請重新替換。",
       "shelfFailed": "上架狀態儲存失敗",
       "processingNote": "正在轉換和審核，通常不到 1 分鐘。",
-      "uploadingNote": "這件作品沒有上傳完，請刪除後重新上傳。",
       "rejectedReason": "未通過審核：{{reason}}",
       "rejectedNote": "這件作品未通過審核。",
       "fail": {
@@ -112,7 +111,7 @@
         "other": "處理失敗，請刪除後重新上傳。"
       },
       "delete": "刪除作品",
-      "deleteNote": "刪除後無法復原。正在使用它的門鈴會換回預設動畫。",
+      "deleteNote": "刪除後無法復原。正在使用它的門鈴會換回預設形象。",
       "deleteBusy": "作品正在處理，請稍後再刪",
       "deleteSold": "已有人購買，不能刪除。可以改為下架。",
       "deleteFailed": "刪除失敗",

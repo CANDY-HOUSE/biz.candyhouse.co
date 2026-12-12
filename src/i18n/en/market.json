@@ -3,7 +3,7 @@
     "title": "Extensions",
     "entryDesc": "Add features and content to your devices",
     "types": {
-      "face3Anim": "Animations",
+      "face3Anim": "Characters",
       "irLibrary": "IR codes",
       "faceAlgo": "Algorithms"
     },
@@ -25,8 +25,8 @@
     "refunded": "Refunded",
     "buy": "Buy for {{price}}",
     "anim": {
-      "hint": "Plays on the Face 3 doorbell screen after a successful recognition.",
-      "hintPaid": "Plays on the Face 3 doorbell screen after a successful recognition. Buy once and use it on every doorbell you manage."
+      "hint": "The AI Concierge character that appears on the Face 3 doorbell screen.",
+      "hintPaid": "The AI Concierge character that appears on the Face 3 doorbell screen. Buy once and use it on every doorbell you manage."
     },
     "apply": {
       "action": "Use on doorbell",
@@ -95,13 +95,12 @@
       "shelf": "List in Extensions",
       "shelfNote": "Once listed, other users can find it under Community in Extensions. To charge for it, set up payouts in Earnings first. The platform fee is 20%.",
       "shelfNoteOfficial": "Once listed, all users can find it under Official in Extensions. Revenue from paid items goes to the platform.",
-      "defaultNote": "This is the doorbell's built-in default animation. It can't be unlisted, priced, replaced or deleted.",
+      "defaultNote": "This is the doorbell's built-in default character. It can't be unlisted, priced, replaced or deleted.",
       "replace": "Replace video",
       "replacingNote": "Converting the new video. This usually takes less than a minute. The current one stays in use until it finishes.",
       "replaceFailedNote": "The new video couldn't be processed, so the current one is unchanged. Try replacing it again.",
       "shelfFailed": "Couldn't update the listing",
       "processingNote": "Converting and reviewing. This usually takes less than a minute.",
-      "uploadingNote": "The upload didn't finish. Delete it and upload again.",
       "rejectedReason": "Rejected: {{reason}}",
       "rejectedNote": "This creation didn't pass review.",
       "fail": {
@@ -112,7 +111,7 @@
         "other": "Processing failed. Delete it and upload again."
       },
       "delete": "Delete creation",
-      "deleteNote": "This can't be undone. Doorbells using it will go back to the default animation.",
+      "deleteNote": "This can't be undone. Doorbells using it will go back to the default character.",
       "deleteBusy": "Still processing. Try deleting it later.",
       "deleteSold": "Someone has bought this, so it can't be deleted. You can unlist it instead.",
       "deleteFailed": "Couldn't delete",

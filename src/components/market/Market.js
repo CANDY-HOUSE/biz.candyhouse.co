@@ -49,7 +49,7 @@ const mineTileSx = {
   '&:not(:last-of-type)': { borderRight: hairline },
 };
 
-/** 扩展市场：给设备添加内容的地方。现在卖 Face3 欢迎动画（官方的和用户自己做了上架的），红外码库、识别算法等类型预留。只对已登录的账号开放。 */
+/** 擴展市場：給設備添加內容的地方。現在賣 Face3 AI 管家的形象（官方的和用戶自己做了上架的），紅外碼庫、識別算法等類型預留。只對已登錄的賬號開放。 */
 export default function Market() {
   const { t } = useTranslation();
   const navigate = useNavigate();

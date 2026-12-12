@@ -1,19 +1,19 @@
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { Box, ListItem, ListItemText, SvgIcon, Typography } from '@mui/material';
+import { Box } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { Sheet, SheetAction, SheetField, SheetLabel, SheetNote, sheetCardSx } from '@/components/Sheet';
-import { SvgArrow } from '@/assets/svg/svgLock';
-import SettingsGroup, { rowSeparatorSx } from '../SettingsGroup';
+import { SettingsRow } from '../SettingsGroup';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
 import { failureMessage, notifyOperationFailure } from '@/services/operationFailure';
 import { useOperationFailed } from '@/hooks/useFailureToast';
 
 /**
- * Face3 设置页的「门口 AI」分组：门口 AI 接待访客时用的提示词（接待指令），每台门铃一份；开场白也写在里面，
- * 会话服务让模型按接待指令说第一句。数据从 Face3_qr 取（useFace3 的 getFace3AiPrompt / setFace3AiPrompt）；下次召唤 AI 时生效。
- * 留空用内置的；「填入默认内容」把内置文本放进输入框，在它的基础上改。
- * 接待指令能替换内置提示词的哪几层由会话服务的部署策略决定，这里不区分，原样保存。
- * 查不到时行上显示「未获取」，仍可点开（点开时再查一次）；能否保存由云端按钥匙级别判定。
+ * Face3 設定頁「AI 管家」分組裡的「接待設定」一行（分組由 PeripheralDeviceSetting 給）：告訴 AI 管家具體怎麼做，
+ * 也就是它接待訪客時用的提示詞（接待指令），每台門鈴一份；開場白也寫在裡面，
+ * 會話服務讓模型按接待指令說第一句。數據從 Face3_qr 取（useFace3 的 getFace3AiPrompt / setFace3AiPrompt）；下次召喚 AI 時生效。
+ * 留空用內置的；「填入默認內容」把內置文本放進輸入框，在它的基礎上改。
+ * 接待指令能替換內置提示詞的哪幾層由會話服務的部署策略決定，這裡不區分，原樣保存。
+ * 查不到時行上顯示「未獲取」，仍可點開（點開時再查一次）；能否保存由雲端按鑰匙級別判定。
  */
 
 const given = (text) => text.trim() !== '';
@@ -141,18 +141,7 @@ export default function Face3AiPromptSetting({ deviceUUID }) {
 
   return (
     <>
-      <SettingsGroup header={t('face3.aiPrompt.group')} footer={t('face3.aiPrompt.hint')} cardSx={rowSeparatorSx}>
-        <ListItem
-          onClick={editable ? openSheet : undefined}
-          sx={{ cursor: editable ? 'pointer' : 'default', minHeight: 53 }}
-        >
-          <ListItemText primary={t('face3.aiPrompt.title')} sx={{ flex: 1, mr: 1 }} />
-          <Typography component="div" sx={{ color: 'text.secondary', textAlign: 'right' }}>
-            {rowValue}
-          </Typography>
-          {editable && <SvgIcon component={SvgArrow} />}
-        </ListItem>
-      </SettingsGroup>
+      <SettingsRow label={t('face3.aiPrompt.title')} value={rowValue} onClick={editable ? openSheet : undefined} />
 
       <Sheet
         open={open}

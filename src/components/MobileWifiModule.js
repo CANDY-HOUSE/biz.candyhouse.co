@@ -673,7 +673,7 @@ const ExistingWifiModule = () => {
         onConfirm={() => handleSetJemaMode(modeMenu, modePick)}
       >
         <SheetText>{t('pages.sesameAccessControlDevice.index.JemaModeHint')}</SheetText>
-        <Box sx={sheetCardSx}>
+        <Box role="radiogroup" sx={sheetCardSx}>
           {JEMA_MODES.map((name, mode) => (
             <CheckRow
               key={name}

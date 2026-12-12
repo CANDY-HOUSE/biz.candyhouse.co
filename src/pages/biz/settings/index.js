@@ -1,6 +1,5 @@
 import React, { useState, useContext, useEffect, useMemo } from 'react';
-import { Box, Button, IconButton, Switch, Typography } from '@mui/material';
-import { LoadingButton } from '@mui/lab';
+import { Box, IconButton, Switch, Typography } from '@mui/material';
 import { CmPay } from '@/components/biz/payment/CmPay';
 import CreditCardList from '@/components/biz/payment/CreditCardList';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
@@ -19,34 +18,7 @@ import { useOperationFailed } from '@/hooks/useFailureToast';
 import { ios } from '@/theme/appHomeStyle';
 import { setAppearance, useAppearance } from '@/theme/appearance';
 import { iosSwitchSx } from '@/components/SettingsGroup';
-
-const DeleteConfirm = ({ t, onCancel, onConfirm }) => {
-  const [isLoading, setIsLoading] = useState(false);
-  return (
-    <Box>
-      <Typography sx={{ mt: '8px', lineHeight: 1.6 }}>{t('setting.deleteOrgConfirm')}</Typography>
-      <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: '16px' }}>
-        <Button size="small" disabled={isLoading} onClick={onCancel}>
-          {t('setting.cancel')}
-        </Button>
-        <LoadingButton
-          size="small"
-          color="error"
-          variant="contained"
-          disableElevation
-          loading={isLoading}
-          sx={{ ml: '8px' }}
-          onClick={() => {
-            setIsLoading(true);
-            onConfirm(() => setIsLoading(false));
-          }}
-        >
-          {t('setting.delete')}
-        </LoadingButton>
-      </Box>
-    </Box>
-  );
-};
+import { Sheet, SheetText } from '@/components/Sheet';
 
 export default function Settings() {
   const { gStripe, setCustomModalOpen, setModalContent } = useContext(GlobalStateContext);
@@ -107,38 +79,25 @@ export default function Settings() {
     );
   };
 
-  const confirmDelete = () => {
-    setCustomModalOpen(true);
-    setModalContent(
-      <DeleteConfirm
-        t={t}
-        onCancel={() => {
-          setCustomModalOpen(false);
-        }}
-        onConfirm={(done) => {
-          gStripe.deleteCompany((res) => {
-            if (!res.success) {
-              operationFailed(
-                'pages/biz/settings/index.confirmDelete',
-                res,
-                t(
-                  res.code === 400
-                    ? 'setting.deleteOrgDowngrade'
-                    : res.code === 403 && res.message !== 'Forbidden'
-                      ? 'setting.deleteOrgLast'
-                      : 'setting.deleteOrgFailed'
-                )
-              );
-              done();
-              return;
-            }
-            done();
-            setCustomModalOpen(false);
-            navigate('/');
-          });
-        }}
-      />
-    );
+  /* 刪除組織前的確認：{ busy }；沒在問時是 null */
+  const [deleting, setDeleting] = useState(null);
+  const deleteOrg = () => {
+    setDeleting({ busy: true });
+    gStripe.deleteCompany((res) => {
+      if (res.success) return navigate('/');
+      setDeleting({ busy: false });
+      operationFailed(
+        'pages/biz/settings/index.confirmDelete',
+        res,
+        t(
+          res.code === 400
+            ? 'setting.deleteOrgDowngrade'
+            : res.code === 403 && res.message !== 'Forbidden'
+              ? 'setting.deleteOrgLast'
+              : 'setting.deleteOrgFailed'
+        )
+      );
+    });
   };
 
   const openLevelUpdate = (chooseLevel) => {
@@ -241,7 +200,7 @@ export default function Settings() {
             }
           />
           {gStripe.isOwner && (
-            <IconButton color="error" size="small" sx={{ mr: '-6px' }} onClick={confirmDelete}>
+            <IconButton color="error" size="small" sx={{ mr: '-6px' }} onClick={() => setDeleting({ busy: false })}>
               <DeleteIcon fontSize="small" />
             </IconButton>
           )}
@@ -307,6 +266,17 @@ export default function Settings() {
           </PcSection>
         </>
       )}
+      <Sheet
+        danger
+        open={!!deleting}
+        title={t('setting.deleteOrg')}
+        confirmLabel={t('bizui.common.delete')}
+        busy={deleting?.busy}
+        onClose={() => setDeleting(null)}
+        onConfirm={deleteOrg}
+      >
+        <SheetText>{t('setting.deleteOrgConfirm')}</SheetText>
+      </Sheet>
     </PcPage>
   );
 }

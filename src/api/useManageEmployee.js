@@ -279,28 +279,32 @@ export const useManageEmployee = (gAuth, gStripe) => {
     [postEmployeeInfo]
   );
 
+  // 返回的 Promise 等到雲端回覆才結束（成功失敗都結束），表格的刪除按鈕靠它知道還在等
   const removeEmployees = useCallback(
-    async (items, cb) => {
+    (items, cb) => {
       const msgData = {
         action: ACTION_TYPES.BIZ3_MANAGE_EMPLOYEE,
         items,
         op: 'delete',
       };
-      request(msgData, (res) => {
-        if (res?.success) {
-          const ids = new Set(items.map((item) => item.subUUID).filter(Boolean));
-          const until = Date.now() + 10000;
-          ids.forEach((id) => recentlyDeleted.current.set(id, until));
-          setEmployees((prev) => {
-            const Items = (prev?.Items || []).filter((item) => !ids.has(item.subUUID));
-            return {
-              ...prev,
-              count: Math.max(0, (prev?.count ?? Items.length) - ((prev?.Items?.length || 0) - Items.length)),
-              Items,
-            };
-          });
-        }
-        cb && cb(res);
+      return new Promise((resolve) => {
+        request(msgData, (res) => {
+          if (res?.success) {
+            const ids = new Set(items.map((item) => item.subUUID).filter(Boolean));
+            const until = Date.now() + 10000;
+            ids.forEach((id) => recentlyDeleted.current.set(id, until));
+            setEmployees((prev) => {
+              const Items = (prev?.Items || []).filter((item) => !ids.has(item.subUUID));
+              return {
+                ...prev,
+                count: Math.max(0, (prev?.count ?? Items.length) - ((prev?.Items?.length || 0) - Items.length)),
+                Items,
+              };
+            });
+          }
+          cb && cb(res);
+          resolve(res);
+        });
       });
     },
     [request]

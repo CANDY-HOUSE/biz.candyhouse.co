@@ -30,18 +30,17 @@ export const decodeHub3HistoryTarget = (parameter) => {
 export const hub3HistoryTargetLabel = (parameter) => {
   const t = decodeHub3HistoryTarget(parameter);
   if (!t) return '';
-  const key = 'pages.sesameAccessControlDevice.event';
   const name =
     t.kind === 'jema'
-      ? i18n.t(`${key}.hub3Jema`, { index: t.index })
+      ? i18n.t('pages.sesameAccessControlDevice.event.hub3Jema', { index: t.index })
       : t.index === 0
-        ? i18n.t(`${key}.hub3RelayBoth`)
-        : i18n.t(`${key}.hub3Relay`, { index: t.index });
+        ? i18n.t('pages.sesameAccessControlDevice.event.hub3RelayBoth')
+        : i18n.t('pages.sesameAccessControlDevice.event.hub3Relay', { index: t.index });
   const actionName =
     t.kind === 'jema' && t.action === 1
-      ? i18n.t(`${key}.hub3ActionLock`)
+      ? i18n.t('pages.sesameAccessControlDevice.event.hub3ActionLock')
       : t.kind === 'jema' && t.action === 2
-        ? i18n.t(`${key}.hub3ActionToggle`)
+        ? i18n.t('pages.sesameAccessControlDevice.event.hub3ActionToggle')
         : '';
   return actionName ? `${name} · ${actionName}` : name;
 };

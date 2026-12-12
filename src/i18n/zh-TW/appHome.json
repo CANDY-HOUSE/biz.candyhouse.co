@@ -9,7 +9,6 @@
     "contacts": "聯絡人",
     "me": "我",
     "networkError": "無法連線，請檢查網路後重試",
-    "searching": "正在搜尋附近尚未註冊的裝置，請將裝置靠近手機。",
     "noBleDevices": "未發現藍芽設備",
     "noBleDevicesDescription": "1. 您已經允許了手機的藍牙和位置權限嗎？\n2. 重啟手機有時可解決問題。\n3. 附近是否有未註冊的設備？ \n4. 若要重置已註冊的設備，請用針戳長按重置按鈕直到LED燈熄滅。",
     "loginRequired": "請登入",

@@ -1,4 +1,5 @@
-// node tools/check-i18n.mjs — every language has the same keys, and every literal t('key') in src exists.
+// node tools/check-i18n.mjs — every language has the same keys, every literal t('key') in src exists,
+// and every key is used somewhere in src.
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -68,6 +69,21 @@ files.forEach((file) => {
     }
   }
 });
+
+// Every key is used: written out whole in quotes, or matching a template that starts with a written-out part
+// (`prefix.${x}`, `prefix.${x}.suffix`), one placeholder standing for one segment. A key that only happens to sit
+// inside a longer one does not count. A plural key (_zero / _one / _other) also counts through its bare name.
+const source = files.map((file) => fs.readFileSync(file, 'utf8')).join('\n');
+const written = new Set([...source.matchAll(/['"`]([\w-]+(?:\.[\w-]+)+)['"`]/g)].map((match) => match[1]));
+const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const shapes = [...new Set([...source.matchAll(/`([\w.-]*(?:\$\{[^`}]*\}[\w.-]*)+)`/g)].map((match) => match[1]))]
+  .map((template) => template.split(/\$\{[^}]*\}/))
+  .filter((parts) => /\w\./.test(parts[0]))
+  .map((parts) => new RegExp(`^${parts.map(escape).join('[\\w-]+')}$`));
+const used = (name) => written.has(name) || shapes.some((shape) => shape.test(name));
+Object.keys(base)
+  .filter((key) => !used(key) && !used(key.replace(/_(zero|one|other)$/, '')))
+  .forEach((key) => errors.push(`unused key ${key}`));
 
 // Hard-coded Chinese / Japanese outside comments and logs must go through i18n, except stored data values.
 const dataValues = [

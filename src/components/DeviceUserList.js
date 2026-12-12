@@ -6,7 +6,7 @@ import { Cmac } from '@/utils/Cmac';
 import KeyLevelSelector from './biz/KeyLevelSelector';
 import MobileDeviceUsers from './MobileDeviceUsers';
 import { useTranslation } from 'react-i18next';
-import ModifyName from './ModifyName';
+import { NameSheet } from './Sheet';
 import MobileQRCodeDialog from './MobileQRCodeDialog';
 import { biz3utils } from '@/utils/biz3utils';
 import BlurOverlay from './BlurOverlay';
@@ -143,34 +143,19 @@ export default function DeviceUserList({ deviceUUID: propDeviceUUID, defaultMana
     });
   };
 
-  const onModifyGuestTag = async (selectedUser) => {
-    setCustomModalOpen(true);
-    setModalContent(
-      <ModifyName
-        title={t('pages.sesameAccessControlDevice.index.ModifyGuestKeyTag')}
-        value={selectedUser.employeeName}
-        onCancel={() => setCustomModalOpen(false)}
-        onConfirm={(val, cb) => {
-          gManageGroup.updateGuestKeyTag(
-            {
-              deviceUUID,
-              guestKeyId: selectedUser.guestKeyId,
-              keyName: val,
-            },
-            (res) => {
-              cb && cb();
-              if (!res.success) return;
-              setUsers((preState) => {
-                return preState.map((user) =>
-                  selectedUser.guestKeyId === user.guestKeyId ? { ...user, employeeName: val } : user
-                );
-              });
-              setCustomModalOpen(false);
-            }
-          );
-        }}
-      />
-    );
+  /* 改訪客鑰匙的名字：{ open, user, name, busy }。關掉只把 open 設回 false，內容留著陪彈窗淡出 */
+  const [renaming, setRenaming] = useState({ open: false });
+  const patchRenaming = (patch) => setRenaming((current) => ({ ...current, ...patch }));
+  const saveGuestTag = () => {
+    const { user, name } = renaming;
+    patchRenaming({ busy: true });
+    gManageGroup.updateGuestKeyTag({ deviceUUID, guestKeyId: user.guestKeyId, keyName: name }, (res) => {
+      patchRenaming({ busy: false, open: !res.success });
+      if (!res.success) return;
+      setUsers((preState) =>
+        preState.map((it) => (it.guestKeyId === user.guestKeyId ? { ...it, employeeName: name } : it))
+      );
+    });
   };
 
   const onShareGuestQRCode = useCallback(
@@ -229,11 +214,21 @@ export default function DeviceUserList({ deviceUUID: propDeviceUUID, defaultMana
         fetchUserAndDevices={fetchCanSelectUsers}
         onAddClickHandler={onAddButtonClickHandler}
         onRemoveUser={onRemoveUser}
-        onModifyGuestTag={onModifyGuestTag}
+        onModifyGuestTag={(user) => setRenaming({ open: true, user, name: user.employeeName, busy: false })}
         onShareGuestQRCode={handleShareGuestQRCode}
         gManageEmployee={gManageEmployee}
         defaultManageMode={defaultManageMode}
         hasMore={hasMore}
+      />
+      <NameSheet
+        open={renaming.open}
+        title={t('pages.sesameAccessControlDevice.index.ModifyGuestKeyTag')}
+        value={renaming.name ?? ''}
+        busy={renaming.busy}
+        canConfirm={!!renaming.name && renaming.name !== renaming.user?.employeeName}
+        onChange={(name) => patchRenaming({ name })}
+        onClose={() => patchRenaming({ open: false })}
+        onConfirm={saveGuestTag}
       />
       <MobileQRCodeDialog
         open={qrDialog.open}

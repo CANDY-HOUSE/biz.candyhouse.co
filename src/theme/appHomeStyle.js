@@ -19,6 +19,7 @@ const iosColors = {
   sidebar: ['#FAFAFC', '#1C1C1E'],
   bar: ['rgba(255,255,255,0.8)', 'rgba(28,28,30,0.8)'],
   groupedBar: ['rgba(242,242,247,0.8)', 'rgba(0,0,0,0.8)'],
+  dockedBar: ['rgba(242,242,247,0.2)', 'rgba(0,0,0,0.2)'],
   menu: ['rgba(250,250,250,0.86)', 'rgba(44,44,46,0.86)'],
   tabBar: ['rgba(255,255,255,0.72)', 'rgba(28,28,30,0.72)'],
   tabBarBorder: ['rgba(255,255,255,0.8)', 'rgba(255,255,255,0.12)'],

@@ -13,6 +13,7 @@ import ListEmpty from '@/components/ListEmpty';
 import TablePagination from '@mui/material/TablePagination';
 import { Box, Button, CircularProgress, Stack, IconButton, Tooltip, Typography } from '@mui/material';
 import ActionMenu, { ActionMenuItem } from '@/components/ActionMenu';
+import { Sheet, SheetText } from '@/components/Sheet';
 import CredentialExportMenu from './CredentialExportMenu';
 import ExportMenu from '@/components/ExportMenu';
 import { useTranslation } from 'react-i18next';
@@ -47,6 +48,7 @@ export default function DataTable({
   callAdd,
   callBind,
   callDelData,
+  deleteNote,
   callSearch,
   searchPlaceholder,
   selectableRows = 'multiple',
@@ -124,11 +126,11 @@ export default function DataTable({
     setPage(0);
   }, [refreshTb]);
 
-  // 删除选中的行：先从底部弹出菜单确认。callDelData 返回 Promise 的（要等设备）：等的时候圈转在垃圾桶上，不能再按
+  // 刪除選中的行：先確認一次。沒有要說明的用底部選單；刪了會連帶發生什麼（deleteNote）要說明時用 Sheet 的紅色確認。callDelData 返回 Promise 的（要等設備）：等的時候圈轉在垃圾桶上，不能再按
   const [deleting, setDeleting] = useState(false);
   const confirmDelete = () => {
     setDeleteOpen(false);
-    if (selectedRows.length === 0 || !callDelData) return;
+    if (deleting || selectedRows.length === 0 || !callDelData) return;
     const done = callDelData(selectedRows);
     if (!done?.finally) return;
     setDeleting(true);
@@ -456,15 +458,29 @@ export default function DataTable({
         </Box>
         {below}
         {/* 删除确认。放在表格外面：表格库会把工具栏那一块画两遍（一遍给读屏用），放在里面菜单就会弹出两个 */}
-        <ActionMenu
-          open={deleteOpen}
-          title={t('bizui.table.selected', { count: selectedRows.length })}
-          onClose={() => setDeleteOpen(false)}
-        >
-          <ActionMenuItem danger disabled={selectedRows.length === 0} onClick={confirmDelete}>
-            {t('bizui.common.delete')}
-          </ActionMenuItem>
-        </ActionMenu>
+        {deleteNote ? (
+          <Sheet
+            danger
+            open={deleteOpen}
+            title={t('bizui.table.selected', { count: selectedRows.length })}
+            confirmLabel={t('bizui.common.delete')}
+            canConfirm={selectedRows.length > 0}
+            onClose={() => setDeleteOpen(false)}
+            onConfirm={confirmDelete}
+          >
+            <SheetText>{deleteNote}</SheetText>
+          </Sheet>
+        ) : (
+          <ActionMenu
+            open={deleteOpen}
+            title={t('bizui.table.selected', { count: selectedRows.length })}
+            onClose={() => setDeleteOpen(false)}
+          >
+            <ActionMenuItem danger disabled={selectedRows.length === 0} onClick={confirmDelete}>
+              {t('bizui.common.delete')}
+            </ActionMenuItem>
+          </ActionMenu>
+        )}
       </ThemeProvider>
     </Stack>
   );

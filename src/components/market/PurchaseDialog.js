@@ -107,6 +107,7 @@ export default function PurchaseDialog({ item, name, createOrder, confirmOrder, 
       confirmLabel={
         charged ? t('market.purchase.retry') : t('market.purchase.pay', { price: formatYen(order?.amountJpy) })
       }
+      page
       onClose={onClose}
       onConfirm={order ? submit : undefined}
     >

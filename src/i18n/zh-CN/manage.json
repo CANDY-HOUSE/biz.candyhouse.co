@@ -29,7 +29,6 @@
       "viewablePages": "可浏览页面"
     },
     "member": {
-      "removeTitle": "将删除该用户",
       "removeMessage": "如果认证设备与 Hub3 的通信不稳定，与该用户关联的卡片和指纹可能不会被同时删除。\n请确认通信状况后再操作。"
     },
     "devices": {

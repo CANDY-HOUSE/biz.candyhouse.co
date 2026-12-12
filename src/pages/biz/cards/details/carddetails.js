@@ -154,6 +154,7 @@ export default function CardDetails() {
       </DetailPage>
       <CfpDgBindMember
         defaultVal={defaultCardInfo}
+        ownerSubUUID={cards[0]?.subUUID}
         mOpen={isBindMember}
         handleClose={() => setIsBindMember(false)}
         handleSure={(arg, cb) => {

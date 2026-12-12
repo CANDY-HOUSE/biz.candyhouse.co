@@ -1,4 +1,6 @@
-import { Box, Typography } from '@mui/material';
+import { Box, ListItem, ListItemText, SvgIcon, Typography } from '@mui/material';
+import { SvgArrow } from '@/assets/svg/svgLock';
+import DisclosureChevron from './DisclosureChevron';
 import { ios, hairline } from '@/theme/appHomeStyle';
 
 // iOS-style switch: wide rounded track, white thumb, tint when on.
@@ -95,5 +97,28 @@ export default function SettingsGroup({ header, footer, children, sx, cardSx }) 
         </Typography>
       )}
     </Box>
+  );
+}
+
+/* 分組裡「名稱 … 現在的值 ›」的一列：給了 onClick 才能點，也才畫行尾的箭頭。
+ * 點了在原地展開的列給 open（現在是否展開），箭頭換成會轉的那個。
+ * disabled：現在不能點（藍牙未連接），整列變淡，箭頭照畫。
+ * 值最多佔 65% 寬、放不下就換行；不能換行的值（UUID）用 valueSx 自己定 */
+export function SettingsRow({ label, value, valueSx, open, onClick, disabled }) {
+  return (
+    <ListItem
+      onClick={onClick}
+      aria-disabled={disabled || undefined}
+      sx={{ cursor: onClick ? 'pointer' : 'default', ...(disabled && disabledRowSx) }}
+    >
+      <ListItemText primary={label} sx={{ flex: 1, mr: 1 }} />
+      <Typography
+        component="div"
+        sx={{ color: 'text.secondary', textAlign: 'right', overflowWrap: 'anywhere', maxWidth: '65%', ...valueSx }}
+      >
+        {value}
+      </Typography>
+      {onClick && (open === undefined ? <SvgIcon component={SvgArrow} /> : <DisclosureChevron open={open} />)}
+    </ListItem>
   );
 }

@@ -4,27 +4,27 @@ import { useCallback, useEffect, useRef } from 'react';
 import { createEventRecordingRequests } from '../utils/eventRecordingRequests';
 
 /**
- * 扩展市场的购买（云端函数 Hub3WebSocketAPI_biz3ManagePayment 的 market 部分）。按账号买，只对已登录的账号开放，买家由云端从连接取。
- * 商品目录由各类商品自己的接口给（Face3 欢迎动画：useFace3 的 listFace3Shop），这里不分商品类型。
+ * 擴展市場的購買（雲端函數 Hub3WebSocketAPI_biz3ManagePayment 的 market 部分）。按賬號買，只對已登錄的賬號開放，買家由雲端從連接取。
+ * 商品目錄由各類商品自己的接口給（Face3 AI 管家的形象：useFace3 的 listFace3Shop），這裡不分商品類型。
  *
- * op:marketOrderCreate   下单：{ itemId } → { status, itemId, clientSecret?, amountJpy?, stripeAccount?, seller? }；
- *                        status 为 pending 时用 clientSecret 在页面里付款，paid 表示之前已经付过、这次直接算买到
- * op:marketOrderConfirm  付款后确认：{ itemId } → { status, itemId }；云端向 Stripe 查到已付才算买到
- *                        用户作品的付款建在作者的收款账户上，下单的回包多带 stripeAccount（付款时要用它）和
- *                        seller（给买家看的卖家：作者的账号邮箱）
- * op:marketPriceSet      定价：{ itemId, type, priceJpy }（0 = 免费）→ { itemId, priceJpy }；官方商品只有运营账号能改，
- *                        用户作品只有作者能改（要收费得先开通收款，否则回 seller_not_ready），其他人回 no_permission
- * op:marketOrderList     购买记录：{ items: [{ itemId, type, amountJpy, paidAt, status: paid / refunded, official }] }，新的在前
- * op:marketSellerStatus  我的收款账户：{ seller: null | { chargesEnabled, payoutsEnabled, detailsSubmitted, requirementsDue } }
- * op:marketSellerOnboard 开通 / 补办收款：{ returnUrl } → { url }（Stripe 托管的页面，办完回到 returnUrl）
- * op:marketSalesList     我卖出的：{ items: [{ saleId, workId, amountJpy, feeJpy, paidAt, status }] }，新的在前
- * op:marketRefund        退掉自己卖出的一笔：{ saleId } → { saleId, status: refunded }；官方商品的一笔只有运营能退，
- *                        另带明细里给的 { buyerId, itemId }
- * op:marketRevenue       平台的收入（只有运营能看）：{ month? } → { officialJpy, feeJpy, months: [{ month, officialJpy, feeJpy }], items? }，
- *                        官方商品的销售额和用户作品的抽成，累计和按月（"YYYY-MM"，日本时间，新的在前），退了款的不算；带 month 时多回
- *                        那个月的明细 items: [{ id, paidAt, name, official, seller?, buyer?, buyerId?, itemId?, amountJpy, incomeJpy }]
- *                        （id 是 Stripe 的付款编号；buyer / buyerId / itemId 只有官方商品的带：buyer 是买家的账号邮箱，
- *                        早先的单没有；buyerId / itemId 退款时原样带回）
+ * op:marketOrderCreate   下單：{ itemId } → { status, itemId, clientSecret?, amountJpy?, stripeAccount?, seller? }；
+ *                        status 為 pending 時用 clientSecret 在頁面裡付款，paid 表示之前已經付過、這次直接算買到
+ * op:marketOrderConfirm  付款後確認：{ itemId } → { status, itemId }；雲端向 Stripe 查到已付才算買到
+ *                        用戶作品的付款建在作者的收款賬戶上，下單的回包多帶 stripeAccount（付款時要用它）和
+ *                        seller（給買家看的賣家：作者的賬號郵箱）
+ * op:marketPriceSet      定價：{ itemId, type, priceJpy }（0 = 免費）→ { itemId, priceJpy }；官方商品只有運營賬號能改，
+ *                        用戶作品只有作者能改（要收費得先開通收款，否則回 seller_not_ready），其他人回 no_permission
+ * op:marketOrderList     購買記錄：{ items: [{ itemId, type, amountJpy, paidAt, status: paid / refunded, official }] }，新的在前
+ * op:marketSellerStatus  我的收款賬戶：{ seller: null | { chargesEnabled, payoutsEnabled, detailsSubmitted, requirementsDue } }
+ * op:marketSellerOnboard 開通 / 補辦收款：{ returnUrl } → { url }（Stripe 托管的頁面，辦完回到 returnUrl）
+ * op:marketSalesList     我賣出的：{ items: [{ saleId, workId, amountJpy, feeJpy, paidAt, status }] }，新的在前
+ * op:marketRefund        退掉自己賣出的一筆：{ saleId } → { saleId, status: refunded }；官方商品的一筆只有運營能退，
+ *                        另帶明細裡給的 { buyerId, itemId }
+ * op:marketRevenue       平台的收入（只有運營能看）：{ month? } → { officialJpy, feeJpy, months: [{ month, officialJpy, feeJpy }], items? }，
+ *                        官方商品的銷售額和用戶作品的抽成，累計和按月（"YYYY-MM"，日本時間，新的在前），退了款的不算；帶 month 時多回
+ *                        那個月的明細 items: [{ id, paidAt, name, official, seller?, buyer?, buyerId?, itemId?, amountJpy, incomeJpy }]
+ *                        （id 是 Stripe 的付款編號；buyer / buyerId / itemId 只有官方商品的帶：buyer 是買家的賬號郵箱，
+ *                        早先的單沒有；buyerId / itemId 退款時原樣帶回）
  */
 const useMarket = () => {
   const requests = useRef(null);
