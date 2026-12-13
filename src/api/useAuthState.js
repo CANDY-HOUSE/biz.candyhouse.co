@@ -1,6 +1,12 @@
-import { claimGuestDevices, preserveGuestDevices } from '@/services/guestDevices';
+import { preserveGuestDevices } from '@/services/guestDevices';
 import { preserveRemovedDevices } from '@/services/removedDevices';
-import { currentAppToken, retireLegacySession, initialAppToken } from '@/services/appSession';
+import {
+  adoptUserSession,
+  currentAppToken,
+  retireLegacySession,
+  initialAppToken,
+  isTokenFresh,
+} from '@/services/appSession';
 import { dropRestoreKey, keepRestoreKey, skipRestoreSignIn } from '@/services/restoreKey';
 import { isAppHome } from '@/services/deviceService';
 import { useEffect, useState } from 'react';
@@ -62,20 +68,9 @@ export const useAuthState = () => {
   const [user, setUser] = useState({});
 
   useEffect(() => {
-    const checkTokenExpiration = (jwtToken) => {
-      try {
-        const payload = JSON.parse(atob(jwtToken.split('.')[1]));
-        const exp = payload.exp * 1000;
-        const now = Date.now();
-        return exp > now;
-      } catch (error) {
-        console.error('【Auth】Token 解析失败', error);
-        return false;
-      }
-    };
     const checkAuthStatus = async () => {
       try {
-        const jwtToken = isAppHome ? await currentAppToken() : (await Auth.currentSession()).getIdToken().getJwtToken();
+        const jwtToken = await currentAppToken();
         if (isAppHome) setLoginState(gConfig.loginState.login);
         console.log('会话有效');
         WebSocketManager.connect(jwtToken);
@@ -93,12 +88,11 @@ export const useAuthState = () => {
     };
     const handleConnectionFailure = async (currentToken) => {
       console.log('【Auth】WebSocket 重试多次失败，检查 token 有效期');
-      const isValid = checkTokenExpiration(currentToken);
-      if (isValid) {
-        console.log('【Auth】Token 仍然有效，继续退避重连');
+      if (isTokenFresh(currentToken)) {
+        console.log('【Auth】憑證還在有效期內，繼續退避重連');
         return false;
       }
-      console.log('【Auth】Token 已过期，调用 Auth.currentSession() 刷新');
+      console.log('【Auth】憑證已到期或快到期，重新取得');
       await checkAuthStatus();
       return true;
     };
@@ -245,29 +239,28 @@ export const useAuthState = () => {
       return;
     }
 
+    // 只有送出驗證碼這一步決定登入成不成功；拿到工作階段之後的事出錯，不算登入失敗
+    let session;
     try {
-      const challengeAnswerResponse = await Auth.sendCustomChallengeAnswer(user, pagePwd); // 先經過create challenge的lambda
-      // 验证码不对时 Cognito 不报错，而是再出一题：没有拿到会话。
-      if (!challengeAnswerResponse.signInUserSession) {
-        cb && cb(Object.assign(new Error(''), { wrongCode: true }));
-        return;
-      }
-      const {
-        idToken: { jwtToken },
-      } = challengeAnswerResponse.signInUserSession;
-      if (isAppHome) {
-        claimGuestDevices(JSON.parse(atob(jwtToken.split('.')[1])).sub);
-        await retireLegacySession();
-        keepRestoreKey();
-      }
-      autoLogin(jwtToken);
-      setIsClearData(false);
-      setTimeout(() => {
-        cb && cb(user);
-      }, 0);
+      session = (await Auth.sendCustomChallengeAnswer(user, pagePwd)).signInUserSession; // 先經過create challenge的lambda
     } catch (error) {
       cb && cb(error instanceof Error ? error : new Error(`${error}`));
+      return;
     }
+    // 验证码不对时 Cognito 不报错，而是再出一题：没有拿到会话。
+    if (!session) {
+      cb && cb(Object.assign(new Error(''), { wrongCode: true }));
+      return;
+    }
+    if (isAppHome) {
+      await adoptUserSession(session);
+      keepRestoreKey();
+    }
+    autoLogin(session.getIdToken().getJwtToken());
+    setIsClearData(false);
+    setTimeout(() => {
+      cb && cb(user);
+    }, 0);
   };
 
   const currentUserInfo = async () => {

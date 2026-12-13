@@ -4,6 +4,8 @@ import { Buffer } from 'buffer';
 import i18n, { normalizeLanguage } from '../i18n';
 import { envConfig } from '../env_config';
 import { isAppShell, requestNative } from './appBridge';
+import { claimGuestDevices } from './guestDevices';
+import { reportFailure } from './operationFailure';
 
 let nativeState;
 let nativeRefreshing;
@@ -18,14 +20,20 @@ export const appSessionRevision = () => sessionGeneration;
 export const initialAppToken = () => initialToken;
 export const isGuestAppSession = () => anonymous;
 
+// 讀憑證的內容；解不開會丟出原因
 const tokenPayload = (token) => JSON.parse(Buffer.from(token.split('.')[1], 'base64').toString());
-const isFresh = (token) => {
+// 只是要問一句的時候用：沒有憑證或解不開，都當成空的
+const tokenClaims = (token) => {
   try {
-    return tokenPayload(token).exp * 1000 > Date.now() + 60000;
+    return tokenPayload(token);
   } catch (_) {
-    return false;
+    return {};
   }
 };
+// 憑證屬於哪個帳號；不知道就是空字串
+export const tokenSubject = (token) => String(tokenClaims(token).sub ?? '');
+// 憑證還能用：離到期超過一分鐘
+export const isTokenFresh = (token) => tokenClaims(token).exp * 1000 > Date.now() + 60000;
 
 const nativeSession = () => {
   if (!nativeRefreshing) {
@@ -99,7 +107,7 @@ const guestSession = () => {
         appidentifyid: nativeState.guestIdentityId,
       });
       if (!ok) throw new Error(`Guest session unavailable (${status})`);
-      if (data.isAnonymous !== true || !isFresh(data.token)) throw new Error('Invalid guest session');
+      if (data.isAnonymous !== true || !isTokenFresh(data.token)) throw new Error('Invalid guest session');
       if (generation !== sessionGeneration) throw new Error('Session changed');
       guestToken = data.token;
       return guestToken;
@@ -131,13 +139,13 @@ export async function currentAppToken() {
     return token;
   } catch (error) {
     if (!isAppShell) throw error;
-    if (!nativeState || (nativeState.signedIn && !isFresh(nativeState.token))) await nativeSession();
+    if (!nativeState || (nativeState.signedIn && !isTokenFresh(nativeState.token))) await nativeSession();
     if (nativeState.signedIn) {
-      if (!isFresh(nativeState.token)) throw new Error('User session unavailable');
+      if (!isTokenFresh(nativeState.token)) throw new Error('User session unavailable');
       anonymous = false;
       return nativeState.token;
     }
-    const token = isFresh(guestToken) ? guestToken : await guestSession();
+    const token = isTokenFresh(guestToken) ? guestToken : await guestSession();
     anonymous = true;
     return token;
   }
@@ -149,6 +157,17 @@ export async function retireLegacySession() {
   initialToken = null;
   anonymous = false;
   if (isAppShell) await requestNative('retireSession');
+}
+
+// 剛登入成功：把訪客時加的裝置記到這個帳號，並結束訪客的工作階段。
+// 登入已經成立，這裡出錯只回報原因，不算登入失敗
+export async function adoptUserSession(session) {
+  try {
+    claimGuestDevices(session.getIdToken().payload.sub);
+    await retireLegacySession();
+  } catch (error) {
+    reportFailure('services/appSession.adoptUserSession', error);
+  }
 }
 
 // Account binding only; business requests do not need AWS credentials or API keys.

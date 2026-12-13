@@ -1,7 +1,6 @@
 import { Auth } from '@aws-amplify/auth';
 import { requestNative } from './appBridge';
-import { appHostSupports, postAppApi, retireLegacySession } from './appSession';
-import { claimGuestDevices } from './guestDevices';
+import { adoptUserSession, appHostSupports, postAppApi } from './appSession';
 
 /**
  * Restore key: after the user moves to a new phone, the APP signs them in with a key the system carried over,
@@ -55,8 +54,7 @@ export async function restoreSignIn() {
     const session = (await Auth.sendCustomChallengeAnswer(user, restored.data.ticket)).signInUserSession;
     skipRestoreSignIn();
     if (!session) return;
-    claimGuestDevices(session.getIdToken().payload.sub);
-    await retireLegacySession();
+    await adoptUserSession(session);
   } catch (error) {
     console.warn('[restoreKey] sign-in skipped', error);
   }

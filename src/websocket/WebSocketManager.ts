@@ -4,6 +4,7 @@ import { envConfig } from '../env_config';
 import i18n from '@/i18n';
 import { appUpdateEnabled } from '@/services/appBuildVersion';
 import { reportFailure } from '@/services/operationFailure';
+import { tokenSubject } from '@/services/appSession';
 
 /* eslint-disable no-unused-vars */
 export enum WS_STATUS {
@@ -423,7 +424,7 @@ class WebSocketManager {
     if (this.ws?.readyState !== WebSocket.OPEN) {
       const text = JSON.stringify(message);
       if (keepDuplicates || !this.messageQueue.some((item) => JSON.stringify(item.message) === text))
-        this.messageQueue.push({ owner: WebSocketManager.tokenSubject(this.authenticatedToken), message });
+        this.messageQueue.push({ owner: tokenSubject(this.authenticatedToken), message });
       console.log('【WS】WebSocket未连接，消息已加入队列', message.action, message.op);
       return;
     }
@@ -445,21 +446,11 @@ class WebSocketManager {
     this.ws!.send(JSON.stringify(message));
   }
 
-  /** 取 JWT 的 sub 作为账号标识；解析不了返回空串（视为未知账号）。 */
-  private static tokenSubject(token: string) {
-    try {
-      const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
-      return String(JSON.parse(atob(payload)).sub ?? '');
-    } catch {
-      return '';
-    }
-  }
-
   private processMessageQueue() {
     if (this.messageQueue.length > 0) {
       console.log({ '【WS】检查队列消息': JSON.stringify(this.messageQueue.map((item) => item.message)) });
     }
-    const owner = WebSocketManager.tokenSubject(this.authenticatedToken);
+    const owner = tokenSubject(this.authenticatedToken);
     while (this.messageQueue.length > 0 && this.ws?.readyState === WebSocket.OPEN) {
       const { owner: queuedOwner, message } = this.messageQueue[0];
       // 登录前排队的（owner 为空）照常发；其他账号排队的直接丢弃。
