@@ -1,3 +1,4 @@
+import { requestNative, notifyNative } from '@/services/appBridge';
 import ActionMenu, { ActionMenuItem } from '@/components/ActionMenu';
 import { isPeripheralModel, peripheralCapabilities } from '@/services/peripheralSettings';
 import { isBotModel } from '@/services/botScripts';
@@ -92,7 +93,7 @@ const UpgradeFirmware = ({ device: currentDevice, Hub3DeviceUUID, bleAvailable =
   const gatewayCallback = useRef(null);
   const gatewayWatch = useRef(null);
   const trace = (phase, progress = -1) => {
-    if (appLock) deviceService.notify('firmwareTrace', { transport: transport.current || 'ble', phase, progress });
+    if (appLock) notifyNative('firmwareTrace', { transport: transport.current || 'ble', phase, progress });
   };
   const releaseGatewayFirmware = () => {
     if (gatewayFirmware?.deviceUUID === currentDevice.deviceUUID?.toUpperCase()) gatewayFirmware = null;
@@ -100,7 +101,7 @@ const UpgradeFirmware = ({ device: currentDevice, Hub3DeviceUUID, bleAvailable =
   // 与旧版原生一致：同一时间只允许一台设备升级（蓝牙 DFU 与网关 OTA 合并计算）
   const firmwareRunning = async () => {
     if (gatewayFirmware) return true;
-    const status = await deviceService.request('firmwareStatus').catch(() => null);
+    const status = await requestNative('firmwareStatus').catch(() => null);
     return ['downloading', 'updating'].includes(status?.data?.state);
   };
 
@@ -169,7 +170,7 @@ const UpgradeFirmware = ({ device: currentDevice, Hub3DeviceUUID, bleAvailable =
     const timer = setTimeout(() => {
       setReportedProgress(null);
       // Consume the completed event so remounting cannot restore a stale 100% snapshot.
-      deviceService.notify('hubSettings', { deviceUUID: currentDevice.deviceUUID, operation: 'firmwareFinish' });
+      notifyNative('hubSettings', { deviceUUID: currentDevice.deviceUUID, operation: 'firmwareFinish' });
       versionDue.current = true;
       versionAttempts.current = 0;
       versionNextTry.current = Date.now() + 3000;
@@ -197,7 +198,7 @@ const UpgradeFirmware = ({ device: currentDevice, Hub3DeviceUUID, bleAvailable =
       versionAttempts.current += 1;
       versionNextTry.current = Date.now() + 10000;
       try {
-        const { data } = await deviceService.request('hubSettings', {
+        const { data } = await requestNative('hubSettings', {
           deviceUUID: currentDevice.deviceUUID,
           operation: 'version',
         });
@@ -229,8 +230,7 @@ const UpgradeFirmware = ({ device: currentDevice, Hub3DeviceUUID, bleAvailable =
     preparingUpdate.current = true;
     hubExpectedVersion.current = currentDevice.stateInfo?.latestFwVer || null;
     setReportedProgress(0);
-    deviceService
-      .request('hubSettings', { deviceUUID: currentDevice.deviceUUID, operation: 'firmware' })
+    requestNative('hubSettings', { deviceUUID: currentDevice.deviceUUID, operation: 'firmware' })
       .catch((e) => {
         setReportedProgress(null);
         operationFailed('components/biz/device/UpgradeFirmware.requestDeviceFWUpgradeFromApp', e);
@@ -408,7 +408,7 @@ const UpgradeFirmware = ({ device: currentDevice, Hub3DeviceUUID, bleAvailable =
           }
           return;
         }
-        const { data } = await deviceService.request('firmwareStatus');
+        const { data } = await requestNative('firmwareStatus');
         if (!active || preparingUpdate.current || transport.current === 'gateway') return;
         const same = data.deviceUUID === currentDevice.deviceUUID?.toUpperCase();
         const running = same && ['downloading', 'updating'].includes(data.state);
@@ -445,7 +445,7 @@ const UpgradeFirmware = ({ device: currentDevice, Hub3DeviceUUID, bleAvailable =
         ) {
           versionAttempts.current += 1;
           versionNextTry.current = Date.now() + 10000;
-          const { data: version } = await deviceService.request(
+          const { data: version } = await requestNative(
             peripheral ? (currentDevice.deviceModel === 'wm_2' ? 'hubSettings' : 'peripheralSettings') : 'lockSettings',
             {
               deviceUUID: currentDevice.deviceUUID,
@@ -502,11 +502,11 @@ const UpgradeFirmware = ({ device: currentDevice, Hub3DeviceUUID, bleAvailable =
     trace('start');
     setNativeUpdating(true);
     try {
-      const { data } = await deviceService.request('firmwareInfo', { deviceUUID: currentDevice.deviceUUID });
+      const { data } = await requestNative('firmwareInfo', { deviceUUID: currentDevice.deviceUUID });
       const firmware = await appOperation('firmwareZip', data, { deviceUUID: currentDevice.deviceUUID });
       if (firmware?.ok !== true || !firmware.zipUrl)
         throw Object.assign(new Error(firmware?.message || 'Firmware unavailable'), { code: firmware?.code });
-      await deviceService.request('firmwareStart', { deviceUUID: currentDevice.deviceUUID, url: firmware.zipUrl });
+      await requestNative('firmwareStart', { deviceUUID: currentDevice.deviceUUID, url: firmware.zipUrl });
       setReportedProgress(-11);
     } catch (e) {
       trace('failed');

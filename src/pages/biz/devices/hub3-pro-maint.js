@@ -1,3 +1,4 @@
+import { usePageBack } from '@/hooks/usePageBack';
 import PageHeader from '@/components/PageHeader';
 import { Sheet, SheetText } from '@/components/Sheet';
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
@@ -13,7 +14,7 @@ import {
   Typography,
 } from '@mui/material';
 import { Refresh } from '@mui/icons-material';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { deviceDetailFor } from '@/services/deviceDetail';
@@ -255,7 +256,7 @@ const NetInfoRows = ({ data }) => {
 
 const Hub3ProMaintDetail = () => {
   const { t } = useTranslation();
-  const navigate = useNavigate();
+  const back = usePageBack();
   const { gManageDevice, gIot, setSnackbarValue } = useContext(GlobalStateContext);
   const [searchParams] = useSearchParams();
   const did = searchParams.get('deviceUUID') || '';
@@ -330,7 +331,7 @@ const Hub3ProMaintDetail = () => {
 
   return (
     <Box sx={{ pb: 3 }}>
-      <PageHeader onBack={() => navigate(-1)} title={t('hub3ProMaint.title')} />
+      <PageHeader onBack={back} title={t('hub3ProMaint.title')} />
 
       <SectionHeader
         title={t('hub3ProMaint.deviceInfo.title')}

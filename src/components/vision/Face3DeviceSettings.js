@@ -1,7 +1,8 @@
+import { notifyNative } from '@/services/appBridge';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import SliderSetting from '../SliderSetting';
-import { deviceService, isAppHome } from '@/services/deviceService';
+import { isAppHome } from '@/services/deviceService';
 import SettingsGroup from '../SettingsGroup';
 
 /**
@@ -22,7 +23,7 @@ export default function Face3DeviceSettings({ radar, radarNote }) {
 
   // Moving a slider ticks in the APP, as the radar slider does.
   const changed = (from, to, set) => {
-    if (to !== from && isAppHome) deviceService.notify('haptic');
+    if (to !== from && isAppHome) notifyNative('haptic');
     set(to);
   };
 

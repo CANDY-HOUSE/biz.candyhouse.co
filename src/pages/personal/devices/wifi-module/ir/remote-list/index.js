@@ -1,10 +1,10 @@
 import PageHeader from '@/components/PageHeader';
-import { useRemoteBack, remoteContentSx, remoteScrollSx } from '../hooks/useRemotePageFrame.js';
+import { remoteContentSx, remoteScrollSx } from '../hooks/useRemotePageFrame.js';
 import React, { useContext, useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import { Box, Button, Typography, List, CircularProgress } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { createSearchParams } from 'react-router-dom';
-import { useSettingsNavigate, useSettingsSearchParams } from '@/components/settingsSubPage';
+import { useSettingsBack, useSettingsNavigate, useSettingsSearchParams } from '@/components/settingsSubPage';
 import { DataSearch } from '@/components/biz/device/DataSearch.js';
 import { useRemoteCtrl } from '@/api/useRemoteCtrl.js';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
@@ -40,10 +40,13 @@ export default function RemoteList() {
   const formRemoteControlKey = 'formRemoteControlKey';
   console.info('RemoteList initialized with  irType:', irType);
   const [searchTerm, setSearchTerm] = useState('');
-  const goBack = useRemoteBack(() => {
+  const back = useSettingsBack();
+  // 離開前清掉這次搜尋留下的暫存
+  const goBack = () => {
     localStorage.removeItem(formRemoteControlKey);
     deleteSearchCache(irType);
-  });
+    back();
+  };
   const [pagination, setPagination] = useState({
     currentPage: 1,
     pageSize: 200,

@@ -92,7 +92,8 @@ setSnackbarValue({ open: true, msg: t('...') });
 App 页面的标题栏统一使用公共组件 `PageHeader`（`src/components/PageHeader.js`），不在页面里各自实现。PC 不在此范围内，保持现有布局。
 
 ```js
-<PageHeader onBack={() => navigate(-1)} title={deviceName} action={<IconButton>...</IconButton>} />
+const back = usePageBack(); // src/hooks/usePageBack.js
+<PageHeader onBack={back} title={deviceName} action={<IconButton>...</IconButton>} />;
 ```
 
 - `title`：紧挨返回箭头，用于纯文字标题。字符串按 h3 显示，点击也会返回。

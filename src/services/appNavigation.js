@@ -3,6 +3,12 @@ import { isAppHome } from '@/services/deviceService';
 import { PATHS, routeOf } from '@/routes/manifest';
 // 通知 AppHomeRuntime：app-navigate 導頁、app-back 返回、app-refresh 重新整理資料。瀏覽器裡沒有接收端，不做事
 export const appEvent = (type, detail) => isAppHome && window.dispatchEvent(new CustomEvent(type, { detail }));
+// 點外部連結：APP 內不離開 APP，交給 AppHomeRuntime 開；瀏覽器照連結本身的行為
+export const openLinkInApp = (event, url) => {
+  if (!isAppHome) return;
+  event.preventDefault();
+  appEvent('app-navigate', url);
+};
 // APP 的四個分頁：路徑、圖示、標題
 export const appTabs = [
   [PATHS.root, 'sesame', 'appHome.sesame'],

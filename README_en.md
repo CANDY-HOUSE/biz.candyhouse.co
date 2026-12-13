@@ -92,7 +92,8 @@ Notifications with `severity: 'error'` are not shown, only logged (`src/services
 App page title bars all use the shared `PageHeader` (`src/components/PageHeader.js`); pages do not build their own. PC is out of scope and keeps its existing layouts.
 
 ```js
-<PageHeader onBack={() => navigate(-1)} title={deviceName} action={<IconButton>...</IconButton>} />
+const back = usePageBack(); // src/hooks/usePageBack.js
+<PageHeader onBack={back} title={deviceName} action={<IconButton>...</IconButton>} />;
 ```
 
 - `title`: right after the back arrow, for a plain text title. A string renders as h3 and also goes back on tap.

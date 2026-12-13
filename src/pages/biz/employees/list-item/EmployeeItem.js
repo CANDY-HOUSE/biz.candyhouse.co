@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import BackButton from '@/components/BackButton';
 import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Avatar, Box, Typography } from '@mui/material';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { gUtils } from '@/utils/gUtils';
 import EditableText from '@/components/EditableText';
@@ -18,6 +18,7 @@ import { DetailPanelContext } from '@/components/detailPanelContext';
 import SettingsGroup, { settingsPageSx } from '@/components/SettingsGroup';
 import { ios } from '@/theme/appHomeStyle';
 import { appEvent } from '@/services/appNavigation';
+import { usePageBack } from '@/hooks/usePageBack';
 
 // UserBasicInfo draws bare label / value rows; in the card they get row padding and iOS text colors.
 const infoCardSx = {
@@ -49,7 +50,7 @@ const EmployeeItem = () => {
   } = useContext(GlobalStateContext);
   const [rawEmployeeKeys, setRawEmployeeKeys] = useState([]);
   const [searchParams] = useSearchParams();
-  const navigate = useNavigate();
+  const back = usePageBack();
   const panel = useContext(DetailPanelContext);
   const ref = useRef(null);
   const uid = searchParams.get('uid') || '';
@@ -182,9 +183,7 @@ const EmployeeItem = () => {
       {/* Contacts read the same in the APP and the browser; a company's member page keeps its title row. */}
       {isAppHome || gStripe.customerInfo.isSesameApp ? (
         <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', px: '16px', pt: '8px', pb: '24px' }}>
-          {!isAppHome && !panel && (
-            <BackButton sx={{ alignSelf: 'flex-start', p: 0 }} size="small" onClick={() => navigate(-1)} />
-          )}
+          {!isAppHome && !panel && <BackButton sx={{ alignSelf: 'flex-start', p: 0 }} size="small" onClick={back} />}
           <Avatar
             sx={{
               width: 84,
@@ -212,7 +211,7 @@ const EmployeeItem = () => {
         </Box>
       ) : (
         <Box sx={{ display: 'flex', alignItems: 'center', px: '20px', pb: '16px' }}>
-          {!panel && <BackButton sx={{ p: 0 }} size="small" onClick={() => navigate(-1)}></BackButton>}
+          {!panel && <BackButton sx={{ p: 0 }} size="small" onClick={back}></BackButton>}
           <EditableText
             style={{
               fontSize: '22px',
@@ -229,7 +228,7 @@ const EmployeeItem = () => {
                 gManageEmployee.removeEmployees([user], (res) => {
                   if (res.success) {
                     if (panel) panel.onRemoved(uid);
-                    else navigate(-1);
+                    else back();
                   }
                 });
               }}
@@ -265,14 +264,9 @@ const EmployeeItem = () => {
                   (res) => {
                     cb && cb();
                     if (res.success) {
-                      if (isAppHome) {
-                        appEvent('app-refresh');
-                        appEvent('app-back');
-                      } else {
-                        // 不在 App 端内退回上一页
-                        if (panel) panel.onRemoved(uid);
-                        else navigate(-1);
-                      }
+                      appEvent('app-refresh');
+                      if (panel) panel.onRemoved(uid);
+                      else back();
                     }
                   }
                 );

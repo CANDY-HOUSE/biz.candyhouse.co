@@ -1,6 +1,6 @@
 import { screenPageSx } from '@/components/SettingsGroup';
 import PageHeader from '@/components/PageHeader';
-import { useRemoteBack, remoteContentSx, remoteScrollSx } from '../hooks/useRemotePageFrame.js';
+import { remoteContentSx, remoteScrollSx } from '../hooks/useRemotePageFrame.js';
 import React, { useState, useEffect, useContext } from 'react';
 import { Box, Typography, List, ListItem, CircularProgress } from '@mui/material';
 import { useSettingsBack, useSettingsLocationState, useSettingsSearchParams } from '@/components/settingsSubPage';
@@ -45,7 +45,6 @@ const RemoteMatch = () => {
 
   const existingResults = locationState.searchResults || [];
   const { t } = useTranslation();
-  const goBack = useRemoteBack();
   const operationFailed = useOperationFailed();
   useFailureToast(
     params.failed,
@@ -283,7 +282,7 @@ const RemoteMatch = () => {
 
   return (
     <Box sx={screenPageSx}>
-      <PageHeader onBack={goBack} title={remote.model} />
+      <PageHeader onBack={back} title={remote.model} />
       {!isConnected && <StatusBar text={t('pages.ir.remote.networkError')} top={0} />}
 
       <Box

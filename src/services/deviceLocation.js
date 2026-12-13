@@ -1,4 +1,5 @@
-import { deviceService, isAppHome } from './deviceService';
+import { requestNative } from './appBridge';
+import { isAppHome } from './deviceService';
 import { appOperation } from './appOperations';
 import { isAppLockModel } from './appLockSettings';
 import { isBotModel } from './botScripts';
@@ -13,7 +14,7 @@ export async function reportDeviceLocation(device, account) {
   )
     return;
   try {
-    const { data } = await deviceService.request('currentLocation');
+    const { data } = await requestNative('currentLocation');
     if (!data || !Number.isFinite(data.latitude) || !Number.isFinite(data.longitude)) return;
     const productType = Object.keys(modelNameByProductType).find(
       (type) => modelNameByProductType[type] === device.deviceModel

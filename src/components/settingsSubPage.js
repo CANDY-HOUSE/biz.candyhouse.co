@@ -1,6 +1,7 @@
 import { createContext, useContext } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { routeOf } from '@/routes/manifest';
+import { usePageBack } from '@/hooks/usePageBack';
 
 export const SettingsSubPageContext = createContext(null);
 
@@ -18,8 +19,8 @@ export function useSettingsNavigate() {
 
 export function useSettingsBack() {
   const subPage = useContext(SettingsSubPageContext);
-  const navigate = useNavigate();
-  return subPage?.page ? subPage.close : () => navigate(-1);
+  const pageBack = usePageBack();
+  return subPage?.page ? subPage.close : pageBack;
 }
 
 // A page opened in the column reads the query and state it was opened with, not the list page's URL.

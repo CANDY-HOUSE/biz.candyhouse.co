@@ -1,3 +1,4 @@
+import { usePageBack } from '@/hooks/usePageBack';
 import { useContext, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Box, ButtonBase, Typography } from '@mui/material';
@@ -53,6 +54,7 @@ const mineTileSx = {
 export default function Market() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const back = usePageBack();
   const { gMediaType, gStripe } = useContext(GlobalStateContext);
   const market = useMarket();
   const [type, setType] = useState(TYPES[0].key);
@@ -61,7 +63,7 @@ export default function Market() {
 
   return (
     <Box sx={{ pb: 4 }}>
-      <PageHeader onBack={() => navigate(-1)} title={t('market.title')} />
+      <PageHeader onBack={back} title={t('market.title')} />
       <Box sx={{ px: gMediaType.isMobile ? 2 : 4, pt: 1 }}>
         <Box sx={mineCardSx}>
           {minePages.map(({ key, path, Icon }) => (

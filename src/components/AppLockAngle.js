@@ -1,9 +1,10 @@
+import { notifyNative } from '@/services/appBridge';
 import { useContext, useEffect, useRef, useState } from 'react';
 import { Box, Button, ButtonBase, Typography } from '@mui/material';
 import { useSettingsBack, useSettingsSearchParams } from './settingsSubPage';
 import { useTranslation } from 'react-i18next';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
-import { deviceService, isAppHome } from '@/services/deviceService';
+import { isAppHome } from '@/services/deviceService';
 import { useOperationFailed } from '@/hooks/useFailureToast';
 import { useAppLockSettings } from '@/hooks/useAppLockSettings';
 import LockSettingWheel from './LockSettingWheel';
@@ -91,7 +92,7 @@ function LockAngle({ deviceUUID }) {
   };
   const changeMode = async () => {
     if (![21, 32].includes(settings.productType)) return;
-    if (isAppHome) deviceService.notify('haptic', { duration: 100 });
+    if (isAppHome) notifyNative('haptic', { duration: 100 });
     const data = await command('slidingMode');
     if (data) {
       setPendingModel(data.deviceModel);
@@ -129,7 +130,7 @@ function LockAngle({ deviceUUID }) {
             settings={settings}
             disabled={disabled}
             onClick={() => {
-              if (isAppHome) deviceService.notify('haptic', { duration: 100 });
+              if (isAppHome) notifyNative('haptic', { duration: 100 });
               command('toggle');
             }}
             label={t('pages.sesameAccessControlDevice.index.SetAngle')}

@@ -1,3 +1,4 @@
+import { notifyNative } from '@/services/appBridge';
 import ActionMenu, { ActionMenuItem } from './ActionMenu';
 import PageHeader from '@/components/PageHeader';
 import { syncCredentials } from '@/services/credentialSync';
@@ -21,7 +22,7 @@ import { NameSheet, Sheet, SheetField, sheetCardSx } from '@/components/Sheet';
 import { useSettingsBack, useSettingsSearchParams } from './settingsSubPage';
 import { useTranslation } from 'react-i18next';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
-import { deviceService, isAppHome } from '@/services/deviceService';
+import { isAppHome } from '@/services/deviceService';
 import { appOperation } from '@/services/appOperations';
 import {
   credentialItem,
@@ -195,7 +196,7 @@ export default function AppCredentials() {
     return () => {
       active = false;
       if (generation.current === attempt) generation.current++;
-      deviceService.notify('peripheralSettings', { deviceUUID: id, operation: 'credentialsClose', session });
+      notifyNative('peripheralSettings', { deviceUUID: id, operation: 'credentialsClose', session });
     };
   }, [ready, native?.bleConnected, session, supported, kind]);
   useEffect(() => {

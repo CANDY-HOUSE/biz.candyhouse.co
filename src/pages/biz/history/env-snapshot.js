@@ -1,7 +1,8 @@
+import { usePageBack } from '@/hooks/usePageBack';
 import PageHeader from '@/components/PageHeader';
 import React from 'react';
 import { Box, Divider, List, ListItem, Typography } from '@mui/material';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Buffer } from 'buffer';
 import { isAppHome } from '@/services/deviceService';
@@ -36,7 +37,7 @@ const flattenSnapshot = (arr) => {
 
 const EnvSnapshotDetail = () => {
   const { t } = useTranslation();
-  const navigate = useNavigate();
+  const back = usePageBack();
   const [searchParams] = useSearchParams();
   const envSnapshot = decodeSnapshot(searchParams.get('data'));
 
@@ -44,7 +45,7 @@ const EnvSnapshotDetail = () => {
 
   return (
     <Box>
-      {!isAppHome && <PageHeader onBack={() => navigate(-1)} title={searchParams.get('deviceName')} />}
+      {!isAppHome && <PageHeader onBack={back} title={searchParams.get('deviceName')} />}
 
       {rows.length === 0 ? (
         <Box sx={{ p: 3 }}>

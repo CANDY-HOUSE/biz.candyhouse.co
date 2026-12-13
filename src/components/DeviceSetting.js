@@ -1,3 +1,4 @@
+import { usePageBack } from '@/hooks/usePageBack';
 import PageHeader from '@/components/PageHeader';
 import PeripheralDeviceSetting from './PeripheralDeviceSetting';
 import { isPeripheralModel } from '@/services/peripheralSettings';
@@ -18,7 +19,7 @@ import { Box, Divider, List, ListItem, ListItemText, Typography, SvgIcon } from 
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
 import { useTranslation } from 'react-i18next';
 import MobileRemoveDevice from './MobileRemoveDevice';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { SvgArrow } from '@/assets/svg/svgLock';
 import BatteryPercent from './biz/device/BatteryPercent';
 import UpgradeFirmware from './biz/device/UpgradeFirmware';
@@ -46,7 +47,7 @@ function ExistingDeviceSetting({ showBack = true }) {
   const { gStripe, gManageDevice, setSnackbarValue } = useContext(GlobalStateContext);
   const { t } = useTranslation();
   const [searchParams] = useSearchParams();
-  const navigate = useNavigate();
+  const back = usePageBack();
   const settingsNavigate = useSettingsNavigate();
   const did = searchParams.get('deviceUUID') || '';
   const deviceModel =
@@ -159,7 +160,7 @@ function ExistingDeviceSetting({ showBack = true }) {
         scrollbarWidth: 'none',
       }}
     >
-      {showBack && <PageHeader onBack={() => navigate(-1)} title={currentDevice.deviceName || deviceName} />}
+      {showBack && <PageHeader onBack={back} title={currentDevice.deviceName || deviceName} />}
       {isAppHome && <BleStatusBar deviceUUID={did} top={showBack ? undefined : 0} />}
       <List disablePadding sx={settingsPageSx}>
         <MobileDeviceSetting />

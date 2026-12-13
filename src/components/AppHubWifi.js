@@ -1,3 +1,4 @@
+import { requestNative } from '@/services/appBridge';
 import { useRef, useState, useSyncExternalStore } from 'react';
 import { Box, Drawer, IconButton, List, ListItemButton, ListItemIcon, ListItemText, Typography } from '@mui/material';
 import { Close, Wifi, Wifi1Bar, Wifi2Bar } from '@mui/icons-material';
@@ -25,7 +26,7 @@ export default function AppHubWifi({ deviceUUID, onClose, connectAfterPassword =
   const [pullDistance, setPullDistance] = useState(0);
   const pull = useRef(null);
   const scanPending = useRef(false);
-  const request = (operation, data = {}) => deviceService.request('hubSettings', { deviceUUID, operation, ...data });
+  const request = (operation, data = {}) => requestNative('hubSettings', { deviceUUID, operation, ...data });
   const scan = async () => {
     if (busy || scanning || scanPending.current || !device?.bleConnected) return;
     scanPending.current = true;

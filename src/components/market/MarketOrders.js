@@ -1,5 +1,5 @@
+import { usePageBack } from '@/hooks/usePageBack';
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { Box, Button, CircularProgress, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import PageHeader from '@/components/PageHeader';
@@ -18,7 +18,7 @@ const ITEMS_PER_REQUEST = 20;
 /** 購買記錄：在擴展市場裡付過錢的商品，新的在前。名稱和封面按商品 id 另取（形象問 Face3_qr）。 */
 export default function MarketOrders() {
   const { t, i18n } = useTranslation();
-  const navigate = useNavigate();
+  const back = usePageBack();
   const { gFace3, gMediaType } = useContext(GlobalStateContext);
   const { getFace3Items } = gFace3;
   const { listOrders } = useMarket();
@@ -63,7 +63,7 @@ export default function MarketOrders() {
 
   return (
     <Box sx={{ pb: 4 }}>
-      <PageHeader onBack={() => navigate(-1)} title={t('market.mine.orders')} />
+      <PageHeader onBack={back} title={t('market.mine.orders')} />
       <Box sx={{ px: gMediaType.isMobile ? 2 : 4, pt: 1 }}>
         {!orders && (
           <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>

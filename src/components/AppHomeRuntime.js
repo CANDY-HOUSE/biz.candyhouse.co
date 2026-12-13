@@ -78,7 +78,7 @@ export default function AppHomeRuntime() {
     if (!isAppHome) return;
     if (context.gAuth.loginState === gConfig.loginState.loginOut) {
       loadingAccount.current = false;
-      deviceService.notify('devices', { devices: [] });
+      notifyNative('devices', { devices: [] });
       return;
     }
     if (
@@ -95,7 +95,10 @@ export default function AppHomeRuntime() {
     const go = (target, replace = false) => {
       const url = new URL(target, window.location.origin);
       if (url.origin !== window.location.origin) {
-        requestNative('openWebPage', { url: url.href }).catch(showError);
+        // 外部網址在 APP 的網頁檢視開；開不了就交給系統瀏覽器
+        requestNative('openWebPage', { url: url.href })
+          .catch(() => requestNative('external', { url: url.href }))
+          .catch(showError);
         return;
       }
       navigate({ pathname: url.pathname, search: url.search }, { replace });
@@ -259,7 +262,7 @@ export default function AppHomeRuntime() {
     window.addEventListener('app-navigate', navigateTo);
     window.addEventListener('app-back', back);
     window.addEventListener('app-scan-qr', startScan);
-    deviceService.notify('ready');
+    notifyNative('ready');
     // A navigate that arrived before this subscription (cold start from a push) would be lost.
     const early = takeEarlyNavigate();
     if (early) go(early);
@@ -446,7 +449,7 @@ export default function AppHomeRuntime() {
       rememberAppTab(location.pathname);
       tabIndex.current = window.history.state?.idx ?? 0;
     }
-    const report = () => deviceService.notify('route', appRouteInfo(location.pathname));
+    const report = () => notifyNative('route', appRouteInfo(location.pathname));
     report();
     // System back closes an open menu, scanner or sheet first; the host learns that from the route.
     return onAppLayersChange(report);
@@ -468,12 +471,11 @@ export default function AppHomeRuntime() {
     if (!isAppHome || !context.gManageDevice.devicesLoaded) return;
     let active = true;
     const account = context.gStripe.customerInfo.subUUID;
-    deviceService
-      .request('devices', {
-        devices: context.gManageDevice.companyDevices,
-        historyTag: context.gStripe.customerInfo.envId,
-        historyName,
-      })
+    requestNative('devices', {
+      devices: context.gManageDevice.companyDevices,
+      historyTag: context.gStripe.customerInfo.envId,
+      historyName,
+    })
       .then(() => {
         if (active && current.current.context.gStripe.customerInfo.subUUID === account)
           return migrateDeviceOrder(account);

@@ -1,3 +1,4 @@
+import { requestNative, notifyNative } from '@/services/appBridge';
 import { useContext, useEffect, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
@@ -41,14 +42,14 @@ export default function BleTxPowerSetting({ deviceUUID, settingsAction = 'lockSe
         disabled={isAppHome && !native?.bleConnected}
         onChange={(_, value) => {
           if (!isAppHome || unsupported) return;
-          if (value !== power) deviceService.notify('haptic');
+          if (value !== power) notifyNative('haptic');
           setPower(value);
         }}
         onChangeCommitted={(_, value) => {
           if (!isAppHome) appOnly();
           else if (unsupported) setSnackbarValue({ open: true, msg: t('peripheral.unsupported') });
           else
-            deviceService.request(settingsAction, { deviceUUID, operation: 'txPower', value }).catch((e) => {
+            requestNative(settingsAction, { deviceUUID, operation: 'txPower', value }).catch((e) => {
               error(e);
               setPower(txPower ?? MIN_DBM);
             });

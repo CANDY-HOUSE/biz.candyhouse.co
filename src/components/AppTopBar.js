@@ -5,6 +5,7 @@ import { useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import BackButton from '@/components/BackButton';
 import { circleButtonSx, ios } from '@/theme/appHomeStyle';
+import { usePageBack } from '@/hooks/usePageBack';
 import { appEvent, appRouteInfo, appTabHeaderSx, appTabTopBarHeight, appTopBarHeight } from '@/services/appNavigation';
 import { ContactIcon, CubeIcon, ScanIcon } from './appIcons';
 import AppPlusMenu from './AppPlusMenu';
@@ -39,6 +40,7 @@ function useLongPress(action, delay = 500) {
 
 /** App header row: + menu on tab pages, back on child pages without their own header. */
 export default function AppTopBar() {
+  const back = usePageBack();
   const { t } = useTranslation();
   const { pathname } = useLocation();
   const anchor = useRef(null);
@@ -77,7 +79,7 @@ export default function AppTopBar() {
       {!route.tab && (
         <BackButton
           aria-label={t('peripheral.back')}
-          onClick={() => appEvent('app-back')}
+          onClick={back}
           sx={{ height: '100%', justifyContent: 'flex-start' }}
         />
       )}

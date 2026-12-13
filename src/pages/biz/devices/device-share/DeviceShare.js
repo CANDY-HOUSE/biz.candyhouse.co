@@ -1,7 +1,8 @@
+import { usePageBack } from '@/hooks/usePageBack';
 import { Box, Typography } from '@mui/material';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { Fragment, useContext, useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { LoadingButton } from '@mui/lab';
 import CheckTable from '@/components/biz/CheckTable';
 import { SheetAction } from '@/components/Sheet';
@@ -15,13 +16,13 @@ const DeviceShare = () => {
   const { gManageGroup, gManageEmployee, gManageDevice, setCustomModalOpen, setModalContent } =
     useContext(GlobalStateContext);
   const [selectedDevices, setSelectedDevices] = useState([]);
+  const back = usePageBack();
   const [selectedUsers, setSelectedUsers] = useState([]);
   const [validTime, setValidTime] = useState(null);
   const validTimeAllowed = useGuestValidTimeAllowed();
   const [level, setLevel] = useState(1);
   const [searchParams] = useSearchParams();
   const [loading, setLoading] = useState(false);
-  const navigate = useNavigate();
   const { t } = useTranslation();
 
   useEffect(() => {
@@ -60,7 +61,7 @@ const DeviceShare = () => {
   };
 
   return (
-    <PcPage title={t('manage.share.issueKey')} onBack={() => window.history.back()}>
+    <PcPage title={t('manage.share.issueKey')} onBack={back}>
       <PcSection title={t('manage.share.selectedDevices')}>
         {selectedDevices.map((device) => (
           <PcRow key={device.deviceUUID}>
@@ -116,7 +117,7 @@ const DeviceShare = () => {
             setLoading(true);
             submitShare((res) => {
               setLoading(false);
-              if (res.success) navigate(-1);
+              if (res.success) back();
             });
           }}
         >

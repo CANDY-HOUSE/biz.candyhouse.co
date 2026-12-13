@@ -1,7 +1,8 @@
+import { usePageBack } from '@/hooks/usePageBack';
 import PageHeader from '@/components/PageHeader';
 import React, { useCallback, useContext, useEffect, useState } from 'react';
 import { Box, Divider, List, ListItem, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { LogBootInfo, LogEmpty, LogFooter, LogTime, PAGE_SIZE, usePagedLog } from './hub3-pro-log-common';
@@ -66,7 +67,7 @@ const describeEvent = (item, t) => {
 
 const Hub3ProDiagDetail = () => {
   const { t } = useTranslation();
-  const navigate = useNavigate();
+  const back = usePageBack();
   const { getHub3ProDiag } = useContext(GlobalStateContext).gManageGroup;
   const [searchParams] = useSearchParams();
   const deviceUUID = searchParams.get('deviceUUID');
@@ -90,7 +91,7 @@ const Hub3ProDiagDetail = () => {
 
   return (
     <Box>
-      <PageHeader onBack={() => navigate(-1)} title={t('hub3ProDiag.title')} />
+      <PageHeader onBack={back} title={t('hub3ProDiag.title')} />
 
       <Box sx={{ px: 2, py: 1 }}>
         <ToggleButtonGroup value={filter} exclusive fullWidth size="small" onChange={handleFilterChange}>

@@ -1,3 +1,5 @@
+import { requestNative, notifyNative } from '@/services/appBridge';
+import { usePageBack } from '@/hooks/usePageBack';
 import PageHeader from '@/components/PageHeader';
 import WifiNetworkStatus from './WifiNetworkStatus';
 import { resolveNetSwitchInfo } from './Hub3ProNetworkSwitch';
@@ -23,7 +25,7 @@ import {
 } from '@mui/material';
 import React, { useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { Error, QrCode } from '@mui/icons-material';
 import ClearOutlinedIcon from '@mui/icons-material/ClearOutlined';
 import { SvgArrow } from '@/assets/svg/svgLock';
@@ -76,8 +78,7 @@ const ExistingWifiModule = () => {
     // StrictMode setup/cleanup must not connect, disconnect, then reconnect the Hub.
     const start = setTimeout(() => {
       watching = true;
-      deviceService
-        .request('hubSettings', { deviceUUID: did, operation: 'watch', session })
+      requestNative('hubSettings', { deviceUUID: did, operation: 'watch', session })
         .then(() => {
           if (watching) setWatchedHub(did);
         })
@@ -87,7 +88,7 @@ const ExistingWifiModule = () => {
     }, 0);
     return () => {
       clearTimeout(start);
-      if (watching) deviceService.notify('hubSettings', { deviceUUID: did, operation: 'unwatch', session });
+      if (watching) notifyNative('hubSettings', { deviceUUID: did, operation: 'unwatch', session });
       watching = false;
     };
   }, [did, hubReady]);
@@ -95,7 +96,7 @@ const ExistingWifiModule = () => {
     if (!isAppHome || watchedHub !== did || !nativeDevice?.bleConnected) return;
     // One scan per connection; the drawer reuses these results, including an in-flight scan.
     const start = setTimeout(() => {
-      deviceService.request('hubSettings', { deviceUUID: did, operation: 'scan' }).catch(() => {});
+      requestNative('hubSettings', { deviceUUID: did, operation: 'scan' }).catch(() => {});
     }, 0);
     return () => clearTimeout(start);
   }, [did, watchedHub, nativeDevice?.bleConnected]);
@@ -119,7 +120,7 @@ const ExistingWifiModule = () => {
   const [modePick, setModePick] = useState(0);
   const [isHub3Pro, setIsHub3Pro] = useState(searchParams.get('deviceModel') === gConfig.sesameDeviceModel.hub3_pro);
   const { t } = useTranslation();
-  const navigate = useNavigate();
+  const back = usePageBack();
   const settingsNavigate = useSettingsNavigate();
 
   const openDeviceSubPage = (pathname, extraParams = {}) => {
@@ -368,7 +369,7 @@ const ExistingWifiModule = () => {
         scrollbarWidth: 'none',
       }}
     >
-      {isAppHome && <PageHeader onBack={() => navigate(-1)} title={currentDevice?.deviceName} />}
+      {isAppHome && <PageHeader onBack={back} title={currentDevice?.deviceName} />}
       {isAppHome && <BleStatusBar deviceUUID={did} />}
       <List disablePadding sx={settingsPageSx}>
         <MobileDeviceSetting />
@@ -389,9 +390,9 @@ const ExistingWifiModule = () => {
                     if (!bleAvailable) return;
                     setWifiOpen(true);
                     // The native scan gate reuses an active scan or results less than 30 seconds old.
-                    deviceService
-                      .request('hubSettings', { deviceUUID: did, operation: 'scan' })
-                      .catch((e) => operationFailed('components/MobileWifiModule.ExistingWifiModule', e));
+                    requestNative('hubSettings', { deviceUUID: did, operation: 'scan' }).catch((e) =>
+                      operationFailed('components/MobileWifiModule.ExistingWifiModule', e)
+                    );
                   } else appOnly();
                 }}
               >

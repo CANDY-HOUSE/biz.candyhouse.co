@@ -92,7 +92,8 @@ setSnackbarValue({ open: true, msg: t('...') });
 App のページのタイトルバーは共通の `PageHeader`（`src/components/PageHeader.js`）に統一し、ページごとに作りません。PC は対象外で、既存のレイアウトを変えません。
 
 ```js
-<PageHeader onBack={() => navigate(-1)} title={deviceName} action={<IconButton>...</IconButton>} />
+const back = usePageBack(); // src/hooks/usePageBack.js
+<PageHeader onBack={back} title={deviceName} action={<IconButton>...</IconButton>} />;
 ```
 
 - `title`：戻る矢印のすぐ右。文字だけのタイトルに使います。文字列は h3 で表示され、タップでも戻ります。

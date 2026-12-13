@@ -12,7 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { biz3utils } from '@/utils/biz3utils.js';
 import SortableKeyGrid from '../components/SortableKeyGrid.js';
 import { useKeyOrder } from '../hooks/useKeyOrder.js';
-import { useRemoteBack, remoteScrollSx } from '../hooks/useRemotePageFrame.js';
+import { remoteScrollSx } from '../hooks/useRemotePageFrame.js';
 import { useRemoteKeys } from '../hooks/useRemoteKeys.js';
 import { useIrLearning } from '../hooks/useIrLearning.js';
 import { useKeyEditMenu } from '../components/KeyEditMenu.js';
@@ -42,8 +42,6 @@ const RemoteLearn = () => {
   const [isError, setIsError] = useState(false);
   const [isRemoteSaved, setIsRemoteSaved] = useState(false);
   const { t } = useTranslation();
-
-  const goBack = useRemoteBack();
 
   const operationFailed = useOperationFailed();
   const showError = useCallback(
@@ -306,7 +304,7 @@ const RemoteLearn = () => {
   if (isLoading || isError) {
     return (
       <Box sx={screenPageSx}>
-        <PageHeader onBack={goBack} title={remote?.alias} />
+        <PageHeader onBack={back} title={remote?.alias} />
         <Box
           sx={{
             flex: 1,
@@ -339,7 +337,7 @@ const RemoteLearn = () => {
     <>
       <Box sx={screenPageSx}>
         <PageHeader
-          onBack={goBack}
+          onBack={back}
           title={
             <EditableText
               style={pageHeaderTitleStyle}

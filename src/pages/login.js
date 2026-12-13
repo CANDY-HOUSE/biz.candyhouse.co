@@ -1,5 +1,6 @@
-import { isAppHome, deviceService } from '@/services/deviceService';
-import React, { useState, useEffect, useContext, useCallback } from 'react';
+import { openLinkInApp } from '@/services/appNavigation';
+import { isAppHome } from '@/services/deviceService';
+import React, { useState, useEffect, useContext } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { GlobalStateContext } from '../context/GlobalContextProvider';
 import { Box, ButtonBase, CircularProgress, Typography } from '@mui/material';
@@ -107,24 +108,13 @@ const LoginIndex = () => {
     else setSnackbarValue({ open: true, severity: 'info', msg: t('pages.login.EmailAddressFormatIsIncorrect') });
   };
 
-  const handleOpenExternalUrl = useCallback((event, url) => {
-    // Stay in the app: open in the app's web page view, like push links and the shop.
-    if (isAppHome) {
-      event.preventDefault();
-      deviceService
-        .request('openWebPage', { url })
-        .catch(() => deviceService.request('external', { url }))
-        .catch((error) => operationFailed('pages/login.openExternalUrl', error));
-    }
-  }, []);
-
   const link = (href, appHref) => (
     <Box
       component="a"
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      onClick={(event) => handleOpenExternalUrl(event, appHref)}
+      onClick={(event) => openLinkInApp(event, appHref)}
       sx={{ display: 'inline', color: ios.tint, textDecoration: 'none' }}
     />
   );

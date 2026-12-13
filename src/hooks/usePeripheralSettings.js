@@ -1,3 +1,4 @@
+import { requestNative, notifyNative } from '@/services/appBridge';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { deviceService, isAppHome } from '@/services/deviceService';
 import { failureReason } from '@/services/operationFailure';
@@ -16,8 +17,7 @@ export default function usePeripheralSettings(deviceUUID, wifi = false) {
     let reported;
     const action = wifi ? 'hubSettings' : 'peripheralSettings';
     const watch = () =>
-      deviceService
-        .request(action, { deviceUUID, operation: 'watch', session })
+      requestNative(action, { deviceUUID, operation: 'watch', session })
         .then(() => {
           if (active) setReady(true);
         })
@@ -36,10 +36,10 @@ export default function usePeripheralSettings(deviceUUID, wifi = false) {
       active = false;
       clearTimeout(timer);
       setReady(false);
-      deviceService.notify(action, { deviceUUID, operation: 'unwatch', session });
+      notifyNative(action, { deviceUUID, operation: 'unwatch', session });
     };
   }, [deviceUUID, !!native, session, wifi]);
   const request = (operation, extra = {}) =>
-    deviceService.request('peripheralSettings', { deviceUUID, session, operation, ...extra });
+    requestNative('peripheralSettings', { deviceUUID, session, operation, ...extra });
   return { native, session, request, ready };
 }

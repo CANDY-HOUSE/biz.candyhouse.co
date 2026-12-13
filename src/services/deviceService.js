@@ -1,4 +1,4 @@
-import { isAppShell, requestNative, notifyNative } from './appBridge';
+import { isAppShell } from './appBridge';
 
 // Captured once per document; client-side navigation must not change the runtime mode.
 // The host UA survives navigation and reloads even when a route drops the entry query.
@@ -23,11 +23,5 @@ export const deviceService = {
   receiveSnapshot(devices) {
     snapshot = Object.fromEntries(devices.map((device) => [device.deviceUUID.toUpperCase(), device]));
     listeners.forEach((listener) => listener());
-  },
-  request(action, payload = {}) {
-    return isAppShell ? requestNative(action, payload) : Promise.reject(new Error('Native bridge unavailable'));
-  },
-  notify(action, payload = {}) {
-    notifyNative(action, payload);
   },
 };

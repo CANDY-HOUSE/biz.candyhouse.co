@@ -1,3 +1,4 @@
+import { usePageBack } from '@/hooks/usePageBack';
 import BackButton from '@/components/BackButton';
 import React, { useContext, useEffect, useMemo, useState } from 'react';
 import { Card, Box } from '@mui/material';
@@ -15,6 +16,7 @@ const DeviceGroupItem = () => {
   const { gStripe, gManageGroup, gManageEmployee, setCustomModalOpen, setModalContent, gIot, gManageDevice } =
     useContext(GlobalStateContext);
   const [title, setTitle] = useState('');
+  const back = usePageBack();
   const [items, setItems] = useState([]);
   const [ssmItems, setSsmItems] = useState([]);
   const [bindGroups, setBindGroups] = useState([]);
@@ -102,7 +104,7 @@ const DeviceGroupItem = () => {
     <>
       <Card sx={{ padding: '10px', pb: '0' }}>
         <Box sx={{ display: 'flex', alignItems: 'center' }}>
-          <BackButton size="small" onClick={() => window.history.back()}></BackButton>
+          <BackButton size="small" onClick={back}></BackButton>
           <EditableText
             style={{
               fontSize: '1.2em',

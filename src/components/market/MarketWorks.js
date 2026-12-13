@@ -1,3 +1,4 @@
+import { usePageBack } from '@/hooks/usePageBack';
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Box, Button, ButtonBase, Chip, CircularProgress, IconButton, Stack, Switch, Typography } from '@mui/material';
@@ -59,6 +60,7 @@ const rowSx = {
 export default function MarketWorks() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
+  const back = usePageBack();
   const { gFace3, gStripe, gMediaType } = useContext(GlobalStateContext);
   const { listFace3Works, shelfFace3Work, deleteFace3Work } = gFace3;
   const { setPrice, getSeller } = useMarket();
@@ -172,7 +174,7 @@ export default function MarketWorks() {
   return (
     <Box sx={{ pb: 4 }}>
       <PageHeader
-        onBack={() => navigate(-1)}
+        onBack={back}
         title={t('market.mine.works')}
         action={
           <IconButton

@@ -1,10 +1,11 @@
+import { usePageBack } from '@/hooks/usePageBack';
 import { Box } from '@mui/material';
 import CheckRounded from '@mui/icons-material/CheckRounded';
 import { useContext, useState, useEffect } from 'react';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { CmDataPicker } from '@/components/biz/device/CmDataPicker';
 import Segmented from '@/components/Segmented';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { LoadingButton } from '@mui/lab';
 import { useTranslation } from 'react-i18next';
 import { PcPage, PcRow, PcSection, pcChoiceCardSx } from '@/components/PcGrouped';
@@ -16,9 +17,9 @@ const TEMPORARY = '1';
 
 const GroupShare = () => {
   const { gStripe, gManageGroup, gManageEmployee } = useContext(GlobalStateContext);
+  const back = usePageBack();
   const [searchParams] = useSearchParams();
   const { t } = useTranslation();
-  const navigate = useNavigate();
   const [memberGroup, setMemberGroup] = useState('');
   const [keyLevel, setKeyLevel] = useState('');
   const [guestTime, setGuestTime] = useState('');
@@ -51,12 +52,12 @@ const GroupShare = () => {
     setLoading(true);
     gManageGroup.shareDeviceGroupKeysToEmployeeGroup(body, (res) => {
       setLoading(false);
-      if (res.success) navigate(-1);
+      if (res.success) back();
     });
   };
 
   return (
-    <PcPage title={t('manage.group.issueKey')} onBack={() => window.history.back()}>
+    <PcPage title={t('manage.group.issueKey')} onBack={back}>
       <PcSection title={t('manage.share.selectedDevices')}>
         {deviceGroups.map((group) => (
           <PcRow key={group.gid} label={group.name} />

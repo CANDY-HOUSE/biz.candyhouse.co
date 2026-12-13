@@ -1,3 +1,4 @@
+import { requestNative } from '@/services/appBridge';
 import { useContext, useEffect, useRef, useSyncExternalStore } from 'react';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
 import { deviceService, isAppHome } from '@/services/deviceService';
@@ -65,7 +66,7 @@ export function useBotScripts(deviceUUID, model, localOnly = false, settingsPage
       appOnly();
       return;
     }
-    await deviceService.request('botSettings', { deviceUUID, operation: 'select', index });
+    await requestNative('botSettings', { deviceUUID, operation: 'select', index });
     await save(index, { isDefault: 1 });
   };
   const reorder = async (ids) => {

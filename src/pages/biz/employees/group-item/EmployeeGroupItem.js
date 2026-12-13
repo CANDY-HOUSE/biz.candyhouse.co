@@ -1,3 +1,4 @@
+import { usePageBack } from '@/hooks/usePageBack';
 import BackButton from '@/components/BackButton';
 import React, { useState, useContext, useEffect, useMemo } from 'react';
 import { Box, Card } from '@mui/material';
@@ -13,6 +14,7 @@ import { useOperationFailed } from '@/hooks/useFailureToast';
 
 const EmployeeGroupItem = () => {
   const [title, setTitle] = useState('');
+  const back = usePageBack();
   const [items, setItems] = useState([]);
   const [listMember, setListMember] = useState([]);
   const [bindGroups, setBindGroups] = useState([]);
@@ -79,7 +81,7 @@ const EmployeeGroupItem = () => {
     <>
       <Card sx={{ padding: '10px', pb: '0' }}>
         <Box sx={{ display: 'flex', alignItems: 'center' }}>
-          <BackButton size="small" onClick={() => window.history.back()}></BackButton>
+          <BackButton size="small" onClick={back}></BackButton>
           <EditableText
             style={{
               fontSize: '1.2em',

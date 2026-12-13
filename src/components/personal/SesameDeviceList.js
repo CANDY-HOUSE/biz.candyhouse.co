@@ -1,3 +1,4 @@
+import { requestNative } from '@/services/appBridge';
 import { bleStateLabel } from '@/services/blePresentation';
 import { reportFailure } from '@/services/operationFailure';
 import { useOperationFailed } from '@/hooks/useFailureToast';
@@ -190,9 +191,10 @@ const SortableItemComponent = ({
     operationFailed('components/personal/SesameDeviceList.reportError', error);
   };
   const runNative = (scriptIndex) =>
-    deviceService
-      .request('command', { deviceUUID: device.deviceUUID, ...(scriptIndex === undefined ? {} : { scriptIndex }) })
-      .catch(reportError);
+    requestNative('command', {
+      deviceUUID: device.deviceUUID,
+      ...(scriptIndex === undefined ? {} : { scriptIndex }),
+    }).catch(reportError);
   const shownDevice = native?.bleConnected
     ? {
         ...device,
@@ -231,8 +233,7 @@ const SortableItemComponent = ({
     e.stopPropagation();
     if (sortableIsDragging) return;
     toggleExpanded(device.deviceUUID);
-    if (isScriptBot && !isExpanded)
-      deviceService.request('scripts', { deviceUUID: device.deviceUUID }).catch(reportError);
+    if (isScriptBot && !isExpanded) requestNative('scripts', { deviceUUID: device.deviceUUID }).catch(reportError);
   };
 
   // 处理整个 item 点击事件

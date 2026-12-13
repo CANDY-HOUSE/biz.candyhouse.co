@@ -1,14 +1,15 @@
+import { openLinkInApp } from '@/services/appNavigation';
+import { usePageBack } from '@/hooks/usePageBack';
 import PageHeader from '@/components/PageHeader';
 import LockSettingsSlider from './LockSettingsSlider';
 import { useEffect, useRef, useState } from 'react';
 import { Box, IconButton, ListItem, ListItemText, Switch, Typography } from '@mui/material';
 import MyLocationIcon from '@mui/icons-material/MyLocation';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { deviceService } from '@/services/deviceService';
-import { appAlwaysLocationOption, onNativeEvent } from '@/services/appBridge';
+import { appAlwaysLocationOption, onNativeEvent, requestNative } from '@/services/appBridge';
 import { mapTiles } from '@/constants/mapTiles';
 import markerIcon from '@assets/sesame-map-marker.png';
 import { lockSettingsInteraction } from './lockSettingsInteraction';
@@ -31,7 +32,7 @@ const ALWAYS_LOCATION_OPTION = appAlwaysLocationOption;
 // Geofence storage, permissions and the foreground service stay native; the map and flow live here.
 export default function AppAutoUnlock() {
   const { t } = useTranslation();
-  const navigate = useNavigate();
+  const back = usePageBack();
   const [params] = useSearchParams();
   const deviceUUID = params.get('deviceUUID');
   const operationFailed = useOperationFailed();
@@ -52,7 +53,7 @@ export default function AppAutoUnlock() {
     setPreferences(data);
   };
   const request = (operation, data = {}) =>
-    deviceService.request('autoUnlock', { deviceUUID, operation, ...data }).then(({ data }) => {
+    requestNative('autoUnlock', { deviceUUID, operation, ...data }).then(({ data }) => {
       if (active.current) apply(data);
       return data;
     });
@@ -63,7 +64,7 @@ export default function AppAutoUnlock() {
   };
   // Like the original page: default the Sesame point to the first phone location, then keep the user's choice.
   const locate = async ({ recenter = false, ask = false } = {}) => {
-    const { data } = await deviceService.request('currentLocation');
+    const { data } = await requestNative('currentLocation');
     if (!active.current || !latest.current) return;
     if (!validLocation(data)) {
       if (ask && latest.current.permission === 'none') await askLocationPermission(waiting.current || 'locate');
@@ -120,12 +121,10 @@ export default function AppAutoUnlock() {
     map.current = view;
     const observer = new ResizeObserver(() => view.invalidateSize());
     observer.observe(container.current);
-    // Open the licence link in the app's web page view, like push links, instead of leaving the app.
     const openAttribution = (event) => {
       const link = event.target.closest?.('.leaflet-control-attribution a');
       if (!link) return;
-      event.preventDefault();
-      deviceService.request('openWebPage', { url: link.href }).catch(error);
+      openLinkInApp(event, link.href);
     };
     container.current.addEventListener('click', openAttribution, true);
     // This effect's map may already be removed when the reply arrives (deviceUUID changed, page left).
@@ -200,7 +199,7 @@ export default function AppAutoUnlock() {
         ...screenPageSx,
       }}
     >
-      <PageHeader onBack={() => navigate(-1)} />
+      <PageHeader onBack={back} />
       <Box sx={{ ...groupCardSx, ...groupedRowsSx, mx: '16px', mt: '8px', flexShrink: 0 }}>
         <ListItem>
           <ListItemText primary={t('lockExtras.autoUnlock')} />

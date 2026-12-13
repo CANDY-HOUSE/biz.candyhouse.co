@@ -1,7 +1,7 @@
 import React, { useContext, useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { Box } from '@mui/material';
 import { createSearchParams } from 'react-router-dom';
-import { useSettingsNavigate, useSettingsSearchParams } from '@/components/settingsSubPage';
+import { useSettingsBack, useSettingsNavigate, useSettingsSearchParams } from '@/components/settingsSubPage';
 import { useRemoteCtrl } from '@/api/useRemoteCtrl.js';
 import { HXDCommandProcessor } from '../utils/HXDCommandProcessor';
 import EditableText from '@/components/EditableText.js';
@@ -12,7 +12,7 @@ import { getRemotePanel } from './panels/index.js';
 import { IR_TYPE } from '../utils/irTypes.js';
 import SortableKeyGrid from '../components/SortableKeyGrid.js';
 import { useKeyOrder } from '../hooks/useKeyOrder.js';
-import { useRemoteBack, remoteScrollSx } from '../hooks/useRemotePageFrame.js';
+import { remoteScrollSx } from '../hooks/useRemotePageFrame.js';
 import { screenPageSx } from '@/components/SettingsGroup';
 import PageHeader, { pageHeaderTitleStyle } from '@/components/PageHeader';
 import { useRemoteKeys } from '../hooks/useRemoteKeys.js';
@@ -54,7 +54,7 @@ const RemoteNonAir = () => {
   const [command, setCommand] = useState('');
   const [matchedRemotes, setMatchedRemotes] = useState([]);
   const { t } = useTranslation();
-  const goBack = useRemoteBack();
+  const back = useSettingsBack();
 
   const operationFailed = useOperationFailed();
   const showError = useCallback(
@@ -424,7 +424,7 @@ const RemoteNonAir = () => {
   return (
     <Box sx={screenPageSx}>
       <PageHeader
-        onBack={goBack}
+        onBack={back}
         title={
           <EditableText
             style={pageHeaderTitleStyle}

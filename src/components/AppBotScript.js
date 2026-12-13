@@ -1,3 +1,4 @@
+import { requestNative } from '@/services/appBridge';
 import PageHeader from '@/components/PageHeader';
 import { DndContext, MouseSensor, TouchSensor, closestCenter, useSensor, useSensors } from '@dnd-kit/core';
 import { SortableContext, useSortable, arrayMove, verticalListSortingStrategy } from '@dnd-kit/sortable';
@@ -7,7 +8,6 @@ import { Box, Button, Drawer, IconButton, ListItem, Typography } from '@mui/mate
 import { Add, DeleteOutline, RotateRight, RotateLeft, Stop, Pause } from '@mui/icons-material';
 import { useSettingsBack, useSettingsSearchParams } from './settingsSubPage';
 import { useTranslation } from 'react-i18next';
-import { deviceService } from '@/services/deviceService';
 import { useBotScripts } from '@/hooks/useBotScripts';
 import { useAppOnlyNotice } from '@/hooks/useBleSnapshot';
 import { rememberBleSnapshot } from '@/services/bleSnapshot';
@@ -92,8 +92,7 @@ export default function AppBotScript() {
     let active = true;
     setBusy(true);
     setError(false);
-    deviceService
-      .request('botSettings', { deviceUUID, index, operation: 'read' })
+    requestNative('botSettings', { deviceUUID, index, operation: 'read' })
       .then(({ data }) => {
         rememberBleSnapshot(deviceUUID, `script${index}`, { actions: data.actions });
         if (active) setScript(data);
@@ -117,7 +116,7 @@ export default function AppBotScript() {
     setBusy(true);
     setError(false);
     try {
-      const { data } = await deviceService.request('botSettings', { deviceUUID, index, operation: 'write', ...next });
+      const { data } = await requestNative('botSettings', { deviceUUID, index, operation: 'write', ...next });
       setScript(next);
       rememberBleSnapshot(deviceUUID, `script${index}`, { actions: next.actions });
       setPendingCloud(data);

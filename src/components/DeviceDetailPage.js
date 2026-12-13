@@ -1,3 +1,4 @@
+import { usePageBack } from '@/hooks/usePageBack';
 import { useContext, useMemo } from 'react';
 import { Box, IconButton } from '@mui/material';
 import { MoreHoriz } from '@mui/icons-material';
@@ -34,16 +35,16 @@ const useDeviceQuery = () => {
 
 // Wider than a phone, every device page is the same sectioned panel the PC list shows beside itself.
 const WidePage = () => {
-  const navigate = useNavigate();
+  const back = usePageBack();
   return (
     <Box sx={{ height: 'var(--page-viewport-height)', p: '8px 16px 16px' }}>
-      <DeviceDetailPanel onBack={() => navigate(-1)} />
+      <DeviceDetailPanel onBack={back} />
     </Box>
   );
 };
 
 const PhoneLockPage = () => {
-  const navigate = useNavigate();
+  const back = usePageBack();
   const { navigateToDeviceSetting } = useNavigateUtils();
   const { device, deviceName, searchParams } = useDeviceQuery();
   // Hub3 Pro 从履历入口进入，没有锁设置页，不显示「更多」
@@ -51,7 +52,7 @@ const PhoneLockPage = () => {
   return (
     <Box sx={screenPageSx}>
       <PageHeader
-        onBack={() => navigate(-1)}
+        onBack={back}
         // The list carries renames made in device settings; the query keeps the name from entry.
         title={device.deviceName || deviceName}
         action={
@@ -71,6 +72,7 @@ const PhoneLockPage = () => {
 
 const PhoneRegionPage = () => {
   const navigate = useNavigate();
+  const back = usePageBack();
   const { navigateToDeviceSetting } = useNavigateUtils();
   const { did, device, deviceName, searchParams } = useDeviceQuery();
   const isFace3 = (device.deviceModel || searchParams.get('deviceModel')) === gConfig.sesameDeviceModel.sesame_face_3;
@@ -89,7 +91,7 @@ const PhoneRegionPage = () => {
   return (
     <Box sx={isFace3 ? { ...screenPageSx, ...surfaceSx(ios.card) } : screenPageSx}>
       <PageHeader
-        onBack={() => navigate(-1)}
+        onBack={back}
         title={deviceName}
         action={
           (isOps || isFace3) && (
@@ -115,11 +117,11 @@ const PhoneRegionPage = () => {
 };
 
 const PhoneHubPage = () => {
-  const navigate = useNavigate();
+  const back = usePageBack();
   const { deviceName } = useDeviceQuery();
   return (
     <Box sx={screenPageSx}>
-      <PageHeader onBack={() => navigate(-1)} title={deviceName} />
+      <PageHeader onBack={back} title={deviceName} />
       <Box sx={sectionSx}>
         <MobileWifiModule />
       </Box>

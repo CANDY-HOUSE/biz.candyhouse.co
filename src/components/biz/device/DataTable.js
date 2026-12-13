@@ -1,3 +1,4 @@
+import { usePageBack } from '@/hooks/usePageBack';
 import BackButton from '@/components/BackButton';
 import { ThemeProvider, useTheme } from '@mui/material/styles';
 import { deepmerge } from '@mui/utils';
@@ -74,6 +75,7 @@ export default function DataTable({
   rowHeight = 'default',
 }) {
   const { t } = useTranslation();
+  const back = usePageBack();
   const [deleteOpen, setDeleteOpen] = useState(false);
   // 多选：平时不显示勾选圈，行是干净的；点「選択」才出现勾选圈和删除，点「完了」收起并清掉已选的
   // 能多选、并且选了有事可做（删除、发钥匙、连携，或页面自己要用选中的行）才有「選択」
@@ -245,11 +247,7 @@ export default function DataTable({
                       }}
                     >
                       {isBack && (
-                        <BackButton
-                          size="small"
-                          onClick={onBack || (() => window.history.back())}
-                          sx={{ color: 'text.primary' }}
-                        ></BackButton>
+                        <BackButton size="small" onClick={onBack || back} sx={{ color: 'text.primary' }}></BackButton>
                       )}
 
                       {text && <Typography sx={tableTitleSx}>{text}</Typography>}

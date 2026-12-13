@@ -1,5 +1,5 @@
+import { usePageBack } from '@/hooks/usePageBack';
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { Box, Button, ButtonBase, CircularProgress, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import ActionMenu, { ActionMenuItem } from '@/components/ActionMenu';
@@ -32,7 +32,7 @@ const rowSx = { display: 'flex', alignItems: 'center', gap: '12px', minHeight: 5
 /** 收益：把自己的作品卖给别人的收款账户（Stripe 托管开户）和卖出记录。买家付的钱直接进作者的收款账户，平台只收手续费。 */
 export default function MarketEarnings() {
   const { t, i18n } = useTranslation();
-  const navigate = useNavigate();
+  const back = usePageBack();
   const { gFace3, gMediaType, setSnackbarValue } = useContext(GlobalStateContext);
   const { listFace3Works } = gFace3;
   const { getSeller, onboardSeller, listSales, refundSale } = useMarket();
@@ -130,7 +130,7 @@ export default function MarketEarnings() {
 
   return (
     <Box sx={{ pb: 4 }}>
-      <PageHeader onBack={() => navigate(-1)} title={t('market.mine.earnings')} />
+      <PageHeader onBack={back} title={t('market.mine.earnings')} />
       <Box sx={{ px: gMediaType.isMobile ? 2 : 4, pt: 1 }}>
         {seller === undefined && (
           <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>

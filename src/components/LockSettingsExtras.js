@@ -3,8 +3,8 @@ import { useEffect, useState } from 'react';
 import { Box, Divider, ListItem, ListItemText, Switch, Typography, SvgIcon } from '@mui/material';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { deviceService, isAppHome } from '@/services/deviceService';
-import { isAppShell, onNativeEvent } from '@/services/appBridge';
+import { isAppHome } from '@/services/deviceService';
+import { isAppShell, onNativeEvent, requestNative, notifyNative } from '@/services/appBridge';
 import { appHostSupports } from '@/services/appSession';
 import { SvgArrow } from '@/assets/svg/svgLock';
 import { lockSettingsInteraction } from './lockSettingsInteraction';
@@ -26,9 +26,7 @@ export default function LockSettingsExtras({ deviceUUID, autoUnlock = true, show
   const widget = nativePreferences && appHostSupports('widget');
   const error = (e) => operationFailed('components/LockSettingsExtras.error', e);
   const request = (operation, extra = {}) =>
-    deviceService
-      .request('devicePreferences', { deviceUUID, operation, ...extra })
-      .then(({ data }) => setPreferences(data));
+    requestNative('devicePreferences', { deviceUUID, operation, ...extra }).then(({ data }) => setPreferences(data));
   useEffect(() => {
     if (!nativePreferences) return;
     request(nfc ? 'watchNfc' : 'read').catch(error);
@@ -38,7 +36,7 @@ export default function LockSettingsExtras({ deviceUUID, autoUnlock = true, show
     });
     return () => {
       off();
-      if (nfc) deviceService.notify('devicePreferences', { deviceUUID, operation: 'stopNfc' });
+      if (nfc) notifyNative('devicePreferences', { deviceUUID, operation: 'stopNfc' });
     };
   }, [deviceUUID, nativePreferences, nfc]);
   const divider = <Divider variant="middle" sx={{ opacity: 0.4 }} />;
@@ -69,7 +67,7 @@ export default function LockSettingsExtras({ deviceUUID, autoUnlock = true, show
         )}
         {widget && (
           <>
-            <ListItem onClick={() => deviceService.request('notificationSettings').catch(error)}>
+            <ListItem onClick={() => requestNative('notificationSettings').catch(error)}>
               <ListItemText
                 primary={t('lockExtras.widget')}
                 secondary={

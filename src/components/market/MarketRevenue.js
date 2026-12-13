@@ -1,3 +1,4 @@
+import { usePageBack } from '@/hooks/usePageBack';
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Box, Button, ButtonBase, CircularProgress, Typography } from '@mui/material';
@@ -39,6 +40,7 @@ const timeLabel = (ms, language) =>
 export default function MarketRevenue() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
+  const back = usePageBack();
   const [searchParams] = useSearchParams();
   const month = searchParams.get('month');
   const { gMediaType, setSnackbarValue } = useContext(GlobalStateContext);
@@ -88,10 +90,7 @@ export default function MarketRevenue() {
 
   return (
     <Box sx={{ pb: 4 }}>
-      <PageHeader
-        onBack={() => navigate(-1)}
-        title={month ? monthLabel(month, i18n.language) : t('market.mine.revenue')}
-      />
+      <PageHeader onBack={back} title={month ? monthLabel(month, i18n.language) : t('market.mine.revenue')} />
       <Box sx={{ px: gMediaType.isMobile ? 2 : 4, pt: 1 }}>
         {!revenue && (
           <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>

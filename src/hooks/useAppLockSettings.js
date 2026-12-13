@@ -1,3 +1,4 @@
+import { requestNative } from '@/services/appBridge';
 import { useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
 import { deviceService, isAppHome } from '@/services/deviceService';
@@ -42,8 +43,7 @@ export function useAppLockSettings(deviceUUID) {
     let active = true;
     setReadFailed(false);
     if (connected)
-      deviceService
-        .request('lockSettings', { deviceUUID, operation: 'read' })
+      requestNative('lockSettings', { deviceUUID, operation: 'read' })
         .then(({ data }) => {
           rememberBleSnapshot(deviceUUID, 'settings', data);
           if (active) setRead(data);
@@ -61,7 +61,7 @@ export function useAppLockSettings(deviceUUID) {
     setBusy(true);
     setError(false);
     try {
-      const { data } = await deviceService.request(operation === 'toggle' ? 'command' : 'lockSettings', {
+      const { data } = await requestNative(operation === 'toggle' ? 'command' : 'lockSettings', {
         deviceUUID,
         operation,
         value,

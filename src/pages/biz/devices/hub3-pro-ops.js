@@ -1,3 +1,4 @@
+import { usePageBack } from '@/hooks/usePageBack';
 import PageHeader from '@/components/PageHeader';
 import React, { useCallback, useContext, useEffect, useMemo } from 'react';
 import { Box, Divider, ListItem, ListItemText, SvgIcon } from '@mui/material';
@@ -15,6 +16,7 @@ import { SvgArrow } from '@/assets/svg/svgLock';
 const Hub3ProOps = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const back = usePageBack();
   const [searchParams] = useSearchParams();
   const { gManageDevice, gIot } = useContext(GlobalStateContext);
   const did = searchParams.get('deviceUUID') || '';
@@ -60,7 +62,7 @@ const Hub3ProOps = () => {
 
   return (
     <Box sx={{ ...settingsPageSx, pt: 0 }}>
-      <PageHeader onBack={() => navigate(-1)} title={t('hub3ProOps.title')} />
+      <PageHeader onBack={back} title={t('hub3ProOps.title')} />
       <Box sx={{ pt: 1 }}>
         <SettingsGroup header={t('hub3ProOps.network')}>
           <Hub3ProNetworkSwitch

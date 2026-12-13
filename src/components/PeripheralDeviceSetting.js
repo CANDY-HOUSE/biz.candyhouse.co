@@ -1,3 +1,5 @@
+import { requestNative, notifyNative } from '@/services/appBridge';
+import { usePageBack } from '@/hooks/usePageBack';
 import PageHeader from '@/components/PageHeader';
 import WifiNetworkStatus from './WifiNetworkStatus';
 import React, { useContext, useEffect, useState, useRef } from 'react';
@@ -13,10 +15,10 @@ import {
   Typography,
 } from '@mui/material';
 import { Close, DeleteOutline, Error } from '@mui/icons-material';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
-import { deviceService, isAppHome } from '@/services/deviceService';
+import { isAppHome } from '@/services/deviceService';
 import { deviceDetailFor } from '@/services/deviceDetail';
 import { deviceModelDisplayName } from '@/constants/sesameDeviceModel';
 import {
@@ -70,7 +72,7 @@ export default function PeripheralDeviceSetting({ showBack = true }) {
   const operationFailed = useOperationFailed();
   const { t } = useTranslation();
   const [params, setParams] = useSearchParams();
-  const navigate = useNavigate();
+  const back = usePageBack();
   const settingsNavigate = useSettingsNavigate();
   const location = useLocation();
   const id = params.get('deviceUUID') || '';
@@ -186,7 +188,7 @@ export default function PeripheralDeviceSetting({ showBack = true }) {
   }, [id, model, peripheral?.radar, native?.bleConnected]);
   useEffect(() => {
     if (!wifi || !ready || !native?.bleConnected) return;
-    deviceService.request('hubSettings', { deviceUUID: id, operation: 'scan' }).catch(fail);
+    requestNative('hubSettings', { deviceUUID: id, operation: 'scan' }).catch(fail);
   }, [wifi, ready, native?.bleConnected, id]);
   const row = (label, value, click, valueSx, disabled) => (
     <React.Fragment key={label}>
@@ -251,7 +253,7 @@ export default function PeripheralDeviceSetting({ showBack = true }) {
       onChange={(_, value) => {
         if (!isAppHome) return;
         trackingRadar.current = true;
-        if (value !== distance && isAppHome) deviceService.notify('haptic');
+        if (value !== distance && isAppHome) notifyNative('haptic');
         setDistance(value);
       }}
       onChangeCommitted={(_, value) => {
@@ -266,7 +268,7 @@ export default function PeripheralDeviceSetting({ showBack = true }) {
   const face3Group = model === sesameDeviceModel.sesame_face_3;
   return (
     <Box sx={scrollPageSx}>
-      {showBack && <PageHeader onBack={() => navigate(-1)} title={title} />}
+      {showBack && <PageHeader onBack={back} title={title} />}
       {isAppHome && !sleeping && <BleStatusBar deviceUUID={id} top={showBack ? undefined : 0} />}
       <List disablePadding sx={settingsPageSx}>
         {!wifi && <MobileDeviceSetting />}

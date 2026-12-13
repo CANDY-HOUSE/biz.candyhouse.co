@@ -1,3 +1,4 @@
+import { requestNative, notifyNative } from '@/services/appBridge';
 import { bleStateLabel } from '@/services/blePresentation';
 import { isBike, isPeripheralModel } from '@/services/peripheralSettings';
 import { initializeBotScripts, isScriptBotModel } from '@/services/botScripts';
@@ -38,7 +39,7 @@ export default function AppRegistration() {
     setRefreshing(true);
     try {
       const owned = new Set(gManageDevice.companyDevices.map((item) => item.deviceUUID?.toUpperCase()));
-      await deviceService.request('scanStart', { removedDevices: removedDevices().filter((id) => !owned.has(id)) });
+      await requestNative('scanStart', { removedDevices: removedDevices().filter((id) => !owned.has(id)) });
     } catch (e) {
       operationFailed('components/AppRegistration.scanStart', e);
     } finally {
@@ -55,7 +56,7 @@ export default function AppRegistration() {
     return () => {
       active.current = false;
       unsubscribe();
-      deviceService.notify('scanStop');
+      notifyNative('scanStop');
     };
   }, []);
   useEffect(() => {
@@ -119,13 +120,13 @@ export default function AppRegistration() {
     registering.current = true;
     setBusy(device.deviceUUID);
     try {
-      const result = await deviceService.request('register', { deviceUUID: device.deviceUUID });
+      const result = await requestNative('register', { deviceUUID: device.deviceUUID });
       forgetRemovedDevice(device.deviceUUID);
       forgetHub3LedPercent(device.deviceUUID);
       await cloudCallback((cb) => gManageDevice.addSesameDevicesToBiz3([result.data], cb));
       if (isGuestAppSession() && gStripe.customerInfo.isAnonymous)
         rememberGuestDevice(gStripe.customerInfo.subUUID, result.data);
-      await deviceService.request('keysUploaded', { deviceUUID: device.deviceUUID });
+      await requestNative('keysUploaded', { deviceUUID: device.deviceUUID });
       if (isScriptBotModel(result.data.deviceModel)) {
         initializeBotScripts(device.deviceUUID, [], 0, true)
           .then((rows) =>

@@ -1,10 +1,10 @@
 import PageHeader from '@/components/PageHeader';
-import { useRemoteBack, remoteContentSx, remoteScrollSx } from '../hooks/useRemotePageFrame.js';
+import { remoteContentSx, remoteScrollSx } from '../hooks/useRemotePageFrame.js';
 // /biz/ir/ir-type-list/index.js
 import React from 'react';
 import { Box, List } from '@mui/material';
 import { createSearchParams } from 'react-router-dom';
-import { useSettingsNavigate, useSettingsSearchParams } from '@/components/settingsSubPage';
+import { useSettingsBack, useSettingsNavigate, useSettingsSearchParams } from '@/components/settingsSubPage';
 import { useTranslation } from 'react-i18next';
 import { SvgAir, SvgFan, SvgLearn, SvgLight, SvgTV } from '@assets/svg/ir/svgIR';
 // 新增品类暂用 MUI 自带图标（已是项目依赖，Apache-2.0）；待设计出图后替换为 png_*.png
@@ -28,7 +28,7 @@ export default function IrTypeList() {
   const { t } = useTranslation();
   const [searchParams] = useSettingsSearchParams();
   const hub3DeviceId = searchParams.get('hub3DeviceId') || '';
-  const goBack = useRemoteBack();
+  const back = useSettingsBack();
   // 新增品类的 MUI 图标尺寸，与既有 32x32 的 png 图标对齐
   const svgIconStyle = { width: 32, height: 32, color: 'text.primary' };
 
@@ -147,7 +147,7 @@ export default function IrTypeList() {
 
   return (
     <Box sx={screenPageSx}>
-      <PageHeader onBack={goBack} title={t('remoteControl.selectType', 'リモコンタイプを選択')} />
+      <PageHeader onBack={back} title={t('remoteControl.selectType', 'リモコンタイプを選択')} />
       <Box
         sx={{ flex: 1, minHeight: 0, overflowY: 'auto', ...remoteScrollSx, ...remoteContentSx, pt: '8px', pb: '24px' }}
       >

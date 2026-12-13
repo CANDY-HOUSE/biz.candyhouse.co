@@ -1,5 +1,6 @@
+import { notifyNative } from '@/services/appBridge';
 import { isAppLockModel } from '@/services/appLockSettings';
-import { deviceService, isAppHome } from '@/services/deviceService';
+import { isAppHome } from '@/services/deviceService';
 import { Box, IconButton } from '@mui/material';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import Hider from '@/components/biz/Hider';
@@ -121,7 +122,7 @@ const VIotSwitch = ({
       shakeTimer.current = setTimeout(stopShake, 1500);
     }
     try {
-      if (lock && isAppHome) deviceService.notify('haptic', { duration: 100 });
+      if (lock && isAppHome) notifyNative('haptic', { duration: 100 });
       onCommandStart?.();
       await command();
     } catch (error) {
