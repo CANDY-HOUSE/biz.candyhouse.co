@@ -1,5 +1,4 @@
 import PageHeader from '@/components/PageHeader';
-import BackButton from '@/components/BackButton';
 import WifiNetworkStatus from './WifiNetworkStatus';
 import React, { useContext, useEffect, useState, useRef } from 'react';
 import {
@@ -56,13 +55,13 @@ import { PATHS } from '@/routes/manifest';
 import { useOpenCredential } from '@/hooks/useOpenCredential';
 import { useSettingsNavigate } from '@/components/settingsSubPage';
 import SettingsGroup, {
-  SettingsRow,
   disabledRowSx,
   groupLabelSx,
   nestedListSx,
   rowSeparatorSx,
-  settingsHeaderSx,
+  scrollPageSx,
   settingsPageSx,
+  SettingsRow,
 } from './SettingsGroup';
 import { useOperationFailed } from '@/hooks/useFailureToast';
 
@@ -266,27 +265,8 @@ export default function PeripheralDeviceSetting({ showBack = true }) {
   /* Face3 的雷达侦查距离放进「感应与声音」分组 */
   const face3Group = model === sesameDeviceModel.sesame_face_3;
   return (
-    <Box sx={{ height: showBack ? '100dvh' : '100%', overflowY: 'auto', bgcolor: settingsPageSx.bgcolor }}>
-      {showBack &&
-        (isAppHome ? (
-          <PageHeader sx={settingsHeaderSx} onBack={() => navigate(-1)} title={title} />
-        ) : (
-          <Box
-            component="header"
-            sx={{
-              display: 'flex',
-              alignItems: 'center',
-              minHeight: 48,
-              ...settingsHeaderSx,
-              position: 'sticky',
-              top: 0,
-              zIndex: 1100,
-            }}
-          >
-            <BackButton onClick={() => navigate(-1)}></BackButton>
-            <Typography variant="h3">{title}</Typography>
-          </Box>
-        ))}
+    <Box sx={scrollPageSx}>
+      {showBack && <PageHeader onBack={() => navigate(-1)} title={title} />}
       {isAppHome && !sleeping && <BleStatusBar deviceUUID={id} top={showBack ? undefined : 0} />}
       <List disablePadding sx={settingsPageSx}>
         {!wifi && <MobileDeviceSetting />}

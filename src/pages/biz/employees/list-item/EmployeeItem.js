@@ -12,12 +12,12 @@ import DeleteMenuButton from '@/components/biz/DeleteMenuButton';
 import CheckTable from '@/components/biz/CheckTable';
 import KeyLevelSelector from '@/components/biz/KeyLevelSelector';
 import MobileUserDevices from '@/components/MobileUserDevices';
-import { biz3utils } from '@utils/biz3utils';
 import { isAppHome } from '@/services/deviceService';
 import UserBasicInfo from '@/components/biz/device/UserBasicInfo';
 import { DetailPanelContext } from '@/components/detailPanelContext';
 import SettingsGroup, { settingsPageSx } from '@/components/SettingsGroup';
 import { ios } from '@/theme/appHomeStyle';
+import { appEvent } from '@/services/appNavigation';
 
 // UserBasicInfo draws bare label / value rows; in the card they get row padding and iOS text colors.
 const infoCardSx = {
@@ -55,7 +55,6 @@ const EmployeeItem = () => {
   const uid = searchParams.get('uid') || '';
   const employeeEmail = searchParams.get('email') || '';
   const [data, setData] = useState({});
-  const FriendChangedName = 'FriendChanged';
 
   useEffect(() => {
     const user = gManageEmployee.findEmployeeById(uid);
@@ -109,8 +108,8 @@ const EmployeeItem = () => {
   };
 
   useEffect(() => {
-    if (gStripe.isFromApp) {
-      gManageDevice.getCompanyDevices(true);
+    if (isAppHome) {
+      gManageDevice.getCompanyDevices();
     }
     fetchEmployeeDeviceKeys();
   }, [gStripe.customerInfo.companyID]);
@@ -179,11 +178,11 @@ const EmployeeItem = () => {
   const displayName = data.employeeName || data.employeeEmail || employeeEmail;
 
   return (
-    <Box sx={{ ...settingsPageSx, minHeight: '100%' }}>
+    <Box sx={settingsPageSx}>
       {/* Contacts read the same in the APP and the browser; a company's member page keeps its title row. */}
-      {gStripe.isFromApp || gStripe.customerInfo.isSesameApp ? (
+      {isAppHome || gStripe.customerInfo.isSesameApp ? (
         <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', px: '16px', pt: '8px', pb: '24px' }}>
-          {!gStripe.isFromApp && !panel && (
+          {!isAppHome && !panel && (
             <BackButton sx={{ alignSelf: 'flex-start', p: 0 }} size="small" onClick={() => navigate(-1)} />
           )}
           <Avatar
@@ -266,14 +265,9 @@ const EmployeeItem = () => {
                   (res) => {
                     cb && cb();
                     if (res.success) {
-                      if (gStripe.isFromApp) {
-                        // 在 App 端内调用通知
-                        const scheme = `ssm://UI/webview/notify?${new URLSearchParams({
-                          notifyName: FriendChangedName,
-                        })}`;
-                        biz3utils.triggerScheme(scheme);
-                        // The former host closed this page on the notify; the web app leaves it itself.
-                        if (isAppHome) window.dispatchEvent(new CustomEvent('app-back'));
+                      if (isAppHome) {
+                        appEvent('app-refresh');
+                        appEvent('app-back');
                       } else {
                         // 不在 App 端内退回上一页
                         if (panel) panel.onRemoved(uid);

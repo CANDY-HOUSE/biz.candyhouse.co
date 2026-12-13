@@ -4,7 +4,11 @@ const CACHE = 'sesame-app-shell-v1';
 // Kept apart from CACHE so the shell's release pruning never removes it.
 const FONT_CACHE = 'sesame-app-fonts-v1';
 const FONT_CSS_ORIGIN = 'https://fonts.googleapis.com';
-const SHELL = '/?appHome=1&fromType=app';
+const SHELL = '/?appHome=1';
+// 入口頁只有一份，讀取時不比查詢字串：已安裝的 APP 用舊入口網址存下的那份也讀得到
+const SHELL_MATCH = { cacheName: CACHE, ignoreSearch: true };
+const isOtherShell = (request) =>
+  new URL(request.url).pathname === '/' && new URL(request.url).search !== SHELL.slice(1);
 let warming;
 const assetUrl = (value) => {
   const url = new URL(value, self.location.origin);
@@ -51,6 +55,8 @@ async function rememberShell(response, resources = []) {
     await Promise.all(assets.map((url, index) => cache.put(url, responses[index])));
     // Publish the HTML only after its assets have been stored successfully.
     await cache.put(SHELL, response);
+    // 入口頁只留剛存的這一份
+    await Promise.all((await cache.keys()).filter(isOtherShell).map((request) => cache.delete(request)));
     // Hashed names change per release; drop files the new shell no longer lists.
     // Only a full manifest defines the release, so a partial dev resource list never prunes.
     if (!complete) return;
@@ -103,9 +109,9 @@ self.addEventListener('fetch', (event) => {
       network
         .then(async (response) => {
           if (response.ok) return response;
-          return (await caches.match(SHELL, { cacheName: CACHE })) || response;
+          return (await caches.match(SHELL, SHELL_MATCH)) || response;
         })
-        .catch(async () => (await caches.match(SHELL, { cacheName: CACHE })) || Response.error())
+        .catch(async () => (await caches.match(SHELL, SHELL_MATCH)) || Response.error())
     );
   } else if (assetUrl(url.href) && !url.pathname.includes('.hot-update.')) {
     // Content hashes make production assets immutable. New HTML requests new asset URLs.

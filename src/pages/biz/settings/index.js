@@ -12,13 +12,13 @@ import EditableText from '@/components/EditableText';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import LanguageMenu from '@/components/LanguageMenu';
-import { followsSystemLanguage } from '@/i18n';
 import { PcPage, PcRow, PcSection } from '@/components/PcGrouped';
 import { useOperationFailed } from '@/hooks/useFailureToast';
 import { ios } from '@/theme/appHomeStyle';
 import { setAppearance, useAppearance } from '@/theme/appearance';
 import { iosSwitchSx } from '@/components/SettingsGroup';
 import { Sheet, SheetText } from '@/components/Sheet';
+import { isAppHome } from '@/services/deviceService';
 
 export default function Settings() {
   const { gStripe, setCustomModalOpen, setModalContent } = useContext(GlobalStateContext);
@@ -229,7 +229,7 @@ export default function Settings() {
           />
         </PcRow>
       </PcSection>
-      {!followsSystemLanguage && (
+      {!isAppHome && (
         <PcSection>
           <PcRow label={t('language.title')}>
             <Box sx={{ mr: '-12px' }}>

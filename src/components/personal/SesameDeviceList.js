@@ -9,7 +9,6 @@ import { isScriptBotModel } from '@/services/botScripts';
 import { deviceService, isAppHome } from '@/services/deviceService';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
 import BotScriptList from './BotScriptList';
-import BluetoothIcon from '@mui/icons-material/Bluetooth';
 import React, {
   useState,
   useEffect,
@@ -19,10 +18,9 @@ import React, {
   useSyncExternalStore,
   useContext,
 } from 'react';
-import { Box, ButtonBase, List, ListItem, ListItemText, Stack, Collapse, Typography } from '@mui/material';
-import WifiIcon from '@mui/icons-material/Wifi';
+import { Box, ButtonBase, List, ListItem, Stack, Collapse, Typography } from '@mui/material';
 import DeviceLinkIcons from '@/components/DeviceLinkIcons';
-import { BatteryBadge, BatteryLevel } from '../biz/device/BatteryLevel';
+import { BatteryBadge } from '../biz/device/BatteryLevel';
 import VIotSwitch from '../biz/device/VIotSwitch';
 import {
   DndContext,
@@ -45,7 +43,7 @@ import { DataSearch } from '../biz/device/DataSearch';
 import MobileHub3RemoteList from '@/components/MobileHub3RemoteList';
 import { AirStatusSummary } from '@/pages/personal/devices/wifi-module/ir/components/AirRemoteStatus.js';
 import DisclosureChevron from '@/components/DisclosureChevron';
-import { ios, appSectionLabelSx, homeCards, hoverSx } from '@/theme/appHomeStyle';
+import { ios, appSectionLabelSx, hoverSx } from '@/theme/appHomeStyle';
 import ListEmpty from '@/components/ListEmpty';
 import { listSearchSx } from '@/services/appNavigation';
 import { useTranslation } from 'react-i18next';
@@ -260,138 +258,77 @@ const SortableItemComponent = ({
 
   return (
     <Box
-      ref={homeCards ? setCardRef : undefined}
-      style={homeCards ? style : undefined}
-      sx={
-        homeCards
-          ? {
-              mb: '12px',
-              bgcolor: ios.card,
-              borderRadius: ios.cardRadius,
-              overflow: 'hidden',
-              position: 'relative',
-              zIndex: sortableIsDragging ? 1 : undefined,
-              boxShadow: sortableIsDragging
-                ? '0 8px 24px rgba(0,0,0,0.12)'
-                : selected
-                  ? `inset 0 0 0 2px ${ios.tint}`
-                  : 'none',
-              transition: 'box-shadow 0.2s ease',
-            }
-          : undefined
-      }
+      ref={setCardRef}
+      style={style}
+      sx={{
+        mb: '12px',
+        bgcolor: ios.card,
+        borderRadius: ios.cardRadius,
+        overflow: 'hidden',
+        position: 'relative',
+        zIndex: sortableIsDragging ? 1 : undefined,
+        boxShadow: sortableIsDragging
+          ? '0 8px 24px rgba(0,0,0,0.12)'
+          : selected
+            ? `inset 0 0 0 2px ${ios.tint}`
+            : 'none',
+        transition: 'box-shadow 0.2s ease',
+      }}
     >
       <ListItem
-        ref={homeCards ? undefined : setNodeRef}
         {...(enableDrag ? attributes : {})}
         {...(enableDrag ? listeners : {})}
         onClick={handleItemClick}
-        style={homeCards ? undefined : style}
-        sx={
-          homeCards
-            ? {
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: expandable ? 'flex-start' : 'center',
-                minHeight: expandable ? 0 : 104,
-                pl: '20px',
-                pr: '10px',
-                pt: '14px',
-                pb: expandable ? 0 : '14px',
-                cursor: callRowClick ? 'pointer' : undefined,
-                transition: 'background-color 0.2s ease',
-                '&:active:not(:has(button:active))': { bgcolor: ios.pressed },
-                ...hoverSx({ bgcolor: ios.pressed }),
-              }
-            : {
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                height: '5rem',
-                ...style,
-              }
-        }
+        sx={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: expandable ? 'flex-start' : 'center',
+          minHeight: expandable ? 0 : 104,
+          pl: '20px',
+          pr: '10px',
+          pt: '14px',
+          pb: expandable ? 0 : '14px',
+          cursor: callRowClick ? 'pointer' : undefined,
+          transition: 'background-color 0.2s ease',
+          '&:active:not(:has(button:active))': { bgcolor: ios.pressed },
+          ...hoverSx({ bgcolor: ios.pressed }),
+        }}
       >
-        {homeCards ? (
-          <Box sx={{ position: 'relative', flexGrow: 1, minWidth: 0, pt: expandable ? '11px' : 0 }}>
-            <Stack direction="row" spacing="10px" alignItems="center" sx={{ minHeight: 22 }}>
-              <DeviceLinkIcons native={native} device={device} />
-              <BatteryBadge level={batteryLevel} />
-              {hasFwUpdate && <Error sx={{ color: 'error.main', fontSize: 19 }} />}
-            </Stack>
-            <Box sx={{ display: 'flex', alignItems: 'center', minWidth: 0, mt: '8px' }}>
-              <FitName>{device.deviceName}</FitName>
-            </Box>
-            {native?.showBle && !native.bleConnected && native.bleState && native.bleState !== 'noBleSignal' && (
-              <Typography
-                noWrap
-                sx={{
-                  display: 'block',
-                  mt: '4px',
-                  fontSize: 13,
-                  color: ios.tertiaryLabel,
-                  // Floats in the card's bottom padding so the name does not jump when it appears; a footer row leaves no room.
-                  ...(!expandable && {
-                    position: 'absolute',
-                    top: '100%',
-                    left: 0,
-                    right: 0,
-                    mt: 0,
-                    lineHeight: '18px',
-                  }),
-                }}
-              >
-                {bleStateLabel(native.bleState)}
-              </Typography>
-            )}
+        <Box sx={{ position: 'relative', flexGrow: 1, minWidth: 0, pt: expandable ? '11px' : 0 }}>
+          <Stack direction="row" spacing="10px" alignItems="center" sx={{ minHeight: 22 }}>
+            <DeviceLinkIcons native={native} device={device} />
+            <BatteryBadge level={batteryLevel} />
+            {hasFwUpdate && <Error sx={{ color: 'error.main', fontSize: 19 }} />}
+          </Stack>
+          <Box sx={{ display: 'flex', alignItems: 'center', minWidth: 0, mt: '8px' }}>
+            <FitName>{device.deviceName}</FitName>
           </Box>
-        ) : (
-          <Box sx={{ flexGrow: 1 }}>
-            <Stack direction="row" spacing="5px" alignItems="center">
-              {native?.showBle && (
-                <BluetoothIcon fontSize="small" sx={{ color: native.bleConnected ? 'primary.main' : 'info.light' }} />
-              )}
-              <WifiIcon
-                fontSize="small"
-                sx={{ color: device.stateInfo.wm2State === true ? 'primary.main' : 'info.light' }}
-              />
-              <BatteryLevel
-                level={
-                  native?.bleConnected
-                    ? (native.batteryPercentage ?? device.stateInfo.batteryPercentage)
-                    : device.stateInfo.batteryPercentage
-                }
-              />
-              {device.stateInfo?.currentFwVer && device.stateInfo?.currentFwVer !== device.stateInfo?.latestFwVer && (
-                <Error sx={{ color: 'error.main', fontSize: 16 }} />
-              )}
-            </Stack>
-            <Stack direction="row" spacing="0px" alignItems="center">
-              {!localOnly && (isHub3 || isScriptBot || webScripts) && (
-                <Box
-                  onClick={handleArrowClick}
-                  sx={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    minWidth: 'auto',
-                  }}
-                >
-                  <DisclosureChevron open={isExpanded} sx={{ ml: '-4px' }} />
-                </Box>
-              )}
-              <ListItemText primary={device.deviceName} />
-            </Stack>
-            {native?.showBle && !native.bleConnected && native.bleState && native.bleState !== 'noBleSignal' && (
-              <Typography variant="caption" color="text.disabled">
-                {bleStateLabel(native.bleState)}
-              </Typography>
-            )}
-          </Box>
-        )}
+          {native?.showBle && !native.bleConnected && native.bleState && native.bleState !== 'noBleSignal' && (
+            <Typography
+              noWrap
+              sx={{
+                display: 'block',
+                mt: '4px',
+                fontSize: 13,
+                color: ios.tertiaryLabel,
+                // Floats in the card's bottom padding so the name does not jump when it appears; a footer row leaves no room.
+                ...(!expandable && {
+                  position: 'absolute',
+                  top: '100%',
+                  left: 0,
+                  right: 0,
+                  mt: 0,
+                  lineHeight: '18px',
+                }),
+              }}
+            >
+              {bleStateLabel(native.bleState)}
+            </Typography>
+          )}
+        </Box>
         <Box
           // With a footer row the button keeps the plain card's position and may reach into the footer's height.
-          sx={{ display: 'flex', alignItems: 'center', flexShrink: 0, mb: homeCards && expandable ? '-10px' : 0 }}
+          sx={{ display: 'flex', alignItems: 'center', flexShrink: 0, mb: expandable ? '-10px' : 0 }}
           onClick={handleSwitchClick}
         >
           {gUtils.isHub3Pro(device.deviceModel) ? (
@@ -406,7 +343,7 @@ const SortableItemComponent = ({
                   onExpand={() => {
                     if (!isExpanded && !sortableIsDragging) toggleExpanded(device.deviceUUID);
                   }}
-                  sx={homeCards ? { mt: '36px', mr: '6px' } : { mr: 1 }}
+                  sx={{ mt: '36px', mr: '6px' }}
                 />
               )}
               <VIotSwitch
@@ -442,7 +379,7 @@ const SortableItemComponent = ({
           )}
         </Box>
       </ListItem>
-      {homeCards && expandable && (
+      {expandable && (
         <ButtonBase
           {...(enableDrag ? listeners : {})}
           onClick={handleArrowClick}
@@ -469,7 +406,7 @@ const SortableItemComponent = ({
       )}
 
       {!localOnly && (isScriptBot || webScripts) && !sortableIsDragging && (
-        <Collapse in={isExpanded} timeout="auto" unmountOnExit sx={homeCards ? appExpandedSx : undefined}>
+        <Collapse in={isExpanded} timeout="auto" unmountOnExit sx={appExpandedSx}>
           <BotScriptList
             deviceUUID={device.deviceUUID}
             scripts={bot.scripts}
@@ -491,8 +428,8 @@ const SortableItemComponent = ({
       )}
       {/* Hub3 设备的遥控器列表 - 拖拽时不显示 */}
       {!localOnly && isHub3 && !sortableIsDragging && (
-        <Collapse in={isExpanded} timeout="auto" unmountOnExit sx={homeCards ? appExpandedSx : undefined}>
-          <Box sx={homeCards ? { px: 3, pb: 1 } : { pl: 2, pr: 2, pb: 1 }}>
+        <Collapse in={isExpanded} timeout="auto" unmountOnExit sx={appExpandedSx}>
+          <Box sx={{ px: 3, pb: 1 }}>
             <MobileHub3RemoteList deviceUUID={device.deviceUUID} device={device} editable={false} />
           </Box>
         </Collapse>
@@ -501,7 +438,7 @@ const SortableItemComponent = ({
   );
 };
 
-const appSwitchProps = homeCards ? { size: 62 } : {};
+const appSwitchProps = { size: 62 };
 const appExpandedSx = {
   // Line the script play buttons up under the card's main button.
   '& .MuiIconButton-root': { width: 60 },
@@ -607,16 +544,14 @@ const SesameDeviceList = ({
       modifiers={[restrictToVerticalAxis]}
     >
       <SortableContext items={sortableData.map((device) => device.deviceUUID)} strategy={verticalListSortingStrategy}>
-        <Box sx={{ width: '100%', bgcolor: homeCards ? undefined : 'background.paper' }}>
+        <Box sx={{ width: '100%' }}>
           <Box sx={listSearchSx}>
             <DataSearch callSearch={callSearch} placeholder={t('appHome.searchDevices')} onAdd={callAdd} />
           </Box>
-          {homeCards && (
-            <Typography sx={appSectionLabelSx}>{t('appHome.deviceCount', { count: sortableData.length })}</Typography>
-          )}
+          <Typography sx={appSectionLabelSx}>{t('appHome.deviceCount', { count: sortableData.length })}</Typography>
           <List
             disablePadding
-            sx={homeCards ? { px: '16px', pb: '16px' } : undefined}
+            sx={{ px: '16px', pb: '16px' }}
             onTouchMoveCapture={() => {
               if (isAppHome && document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
             }}

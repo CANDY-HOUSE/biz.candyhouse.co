@@ -1,10 +1,9 @@
-import { isAppHome } from '@/services/deviceService';
-import { ROUTES } from '@/routes/manifest';
-
 // [light, dark] iOS system colors; pages read them through CSS variables so the appearance switches without a re-render.
 const iosColors = {
   background: ['#F2F2F7', '#000000'],
   card: ['#FFFFFF', '#1C1C1E'],
+  // 沒有分組卡片的一般頁面：淺色白、深色純黑
+  page: ['#FFFFFF', '#000000'],
   label: ['#000000', '#FFFFFF'],
   strongLabel: ['rgba(60,60,67,0.85)', 'rgba(235,235,245,0.85)'],
   secondaryLabel: ['rgba(60,60,67,0.6)', 'rgba(235,235,245,0.6)'],
@@ -17,7 +16,7 @@ const iosColors = {
   segment: ['#FFFFFF', '#636366'],
   switchTrack: ['#E9E9EA', '#39393D'],
   sidebar: ['#FAFAFC', '#1C1C1E'],
-  bar: ['rgba(255,255,255,0.8)', 'rgba(28,28,30,0.8)'],
+  bar: ['rgba(255,255,255,0.8)', 'rgba(0,0,0,0.8)'],
   groupedBar: ['rgba(242,242,247,0.8)', 'rgba(0,0,0,0.8)'],
   dockedBar: ['rgba(242,242,247,0.2)', 'rgba(0,0,0,0.2)'],
   menu: ['rgba(250,250,250,0.86)', 'rgba(44,44,46,0.86)'],
@@ -36,7 +35,12 @@ const iosColors = {
 const colorVars = (index) =>
   Object.fromEntries(Object.entries(iosColors).map(([name, values]) => [`--ios-${name}`, values[index]]));
 
-export const iosColorStyles = { ':root': colorVars(0), ':root[data-theme="dark"]': colorVars(1) };
+// 沒有人宣告底色時，就是一般頁面：底色和瀏覽器頂欄的預設值；body 的底色就是 --page-surface
+export const iosColorStyles = {
+  ':root': { ...colorVars(0), '--page-surface': 'var(--ios-page)', '--page-bar': 'var(--ios-bar)' },
+  ':root[data-theme="dark"]': colorVars(1),
+  body: { backgroundColor: 'var(--page-surface)' },
+};
 
 // iOS system colors for the APP home tabs (grouped background, labels, fills, separators).
 export const ios = {
@@ -101,12 +105,6 @@ export const appSectionLabelSx = {
   fontSize: 13,
   color: ios.secondaryLabel,
 };
-
-// The APP home look also serves PC and phone browsers; pages opened by the old native APP (fromType=app) keep theirs.
-export const homeCards = isAppHome || new URLSearchParams(window.location.search).get('fromType') !== 'app';
-
-// Browser routes drawn as cards on the grouped background.
-export const pcCardPaths = ROUTES.filter((route) => route.pcCard).map((route) => route.path);
 
 export const darkSx = (sx) => ({ 'html[data-theme="dark"] &': sx });
 

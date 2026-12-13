@@ -13,7 +13,7 @@ import { mapTiles } from '@/constants/mapTiles';
 import markerIcon from '@assets/sesame-map-marker.png';
 import { lockSettingsInteraction } from './lockSettingsInteraction';
 import { Sheet, SheetText } from './Sheet';
-import { groupCardSx, groupedRowsSx, groupLabelSx, settingsHeaderSx, settingsPageSx } from './SettingsGroup';
+import { groupCardSx, groupedRowsSx, groupLabelSx, screenPageSx } from './SettingsGroup';
 import { useOperationFailed } from '@/hooks/useFailureToast';
 
 const ZOOM = 17;
@@ -197,13 +197,10 @@ export default function AppAutoUnlock() {
     <Box
       sx={{
         ...lockSettingsInteraction,
-        height: '100dvh',
-        display: 'flex',
-        flexDirection: 'column',
-        bgcolor: settingsPageSx.bgcolor,
+        ...screenPageSx,
       }}
     >
-      <PageHeader sx={settingsHeaderSx} onBack={() => navigate(-1)} />
+      <PageHeader onBack={() => navigate(-1)} />
       <Box sx={{ ...groupCardSx, ...groupedRowsSx, mx: '16px', mt: '8px', flexShrink: 0 }}>
         <ListItem>
           <ListItemText primary={t('lockExtras.autoUnlock')} />

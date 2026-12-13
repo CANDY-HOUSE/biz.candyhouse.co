@@ -166,7 +166,6 @@ export default function MobileHub3RemoteList({ deviceUUID, editable = true, devi
     <Box
       sx={{
         width: '100%',
-        bgcolor: 'background.paper',
       }}
     >
       <List disablePadding>

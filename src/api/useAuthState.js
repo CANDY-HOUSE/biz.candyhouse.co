@@ -3,7 +3,7 @@ import { preserveRemovedDevices } from '@/services/removedDevices';
 import {
   adoptUserSession,
   currentAppToken,
-  retireLegacySession,
+  retireAppSession,
   initialAppToken,
   isTokenFresh,
 } from '@/services/appSession';
@@ -14,34 +14,10 @@ import { gConfig } from '@constants/gConfig.js';
 import WebSocketManager from '../websocket/WebSocketManager.ts';
 import { Auth } from '@aws-amplify/auth';
 import { Hub } from '@aws-amplify/core';
-import { biz3utils } from '../utils/biz3utils';
 import { PATHS } from '@/routes/manifest';
 import { saveAppearance } from '@/theme/appearance';
 import { failureReason, reportFailure } from '@/services/operationFailure';
 import i18n from '@/i18n';
-
-// App 内桥接调用：复用 biz3utils.triggerBridge + window[callbackName] 回调机制
-// 返回 false 表示不在 App 内（无 bridge），object 为 native 回调结果，null 为超时
-const callAppBridge = (action, payload = {}) =>
-  new Promise((resolve) => {
-    const requestId = Date.now().toString();
-    const callbackName = `authCallback_${requestId}`;
-    const timer = setTimeout(() => {
-      delete window[callbackName];
-      resolve(null);
-    }, 30000);
-    window[callbackName] = (res) => {
-      clearTimeout(timer);
-      delete window[callbackName];
-      resolve(res || {});
-    };
-    const sent = biz3utils.triggerBridge({ action, ...payload, callbackName, requestId });
-    if (!sent) {
-      clearTimeout(timer);
-      delete window[callbackName];
-      resolve(false);
-    }
-  });
 
 const AUTH_EVENTS = {
   SIGN_IN: 'signIn',
@@ -159,16 +135,6 @@ export const useAuthState = () => {
         console.log(err);
         if (err?.code !== 'UsernameExistsException') signUpError = err;
       });
-    // App 内：交给 native 走 SDK 发送验证码（复用 App 的 Cognito 会话）
-    const appRes = isAppHome ? false : await callAppBridge('requestSignIn', { email: loginMail });
-    if (appRes !== false) {
-      if (appRes && appRes.success) {
-        cb && cb({ appLogin: true });
-      } else {
-        cb && cb(new Error((appRes && appRes.error) || 'Sign in failed'));
-      }
-      return;
-    }
     // [aws用戶登入-2(客製化驗證)]拿註冊好的aws用戶登入
     // 並經過sign up challenge =>define auth challenge => verify auth challange的lambda
     await Auth.signIn(loginMail)
@@ -197,7 +163,7 @@ export const useAuthState = () => {
     let failure = null;
     try {
       await dropRestoreKey();
-      if (isAppHome) await retireLegacySession();
+      if (isAppHome) await retireAppSession();
       await Auth.forgetDevice().catch(() => {});
       await Auth.signOut();
     } catch (error) {
@@ -209,7 +175,7 @@ export const useAuthState = () => {
       setIsClearData(true);
       if (cb) cb(failure ? { success: false, error: failureReason(failure) } : { success: true });
       else if (failure) reportFailure('api/useAuthState.handleSignout', failure);
-      if (isAppHome) window.location.replace(`${PATHS.meHomepage}?appHome=1&fromType=app`);
+      if (isAppHome) window.location.replace(`${PATHS.meHomepage}?appHome=1`);
     }
   };
 
@@ -227,18 +193,6 @@ export const useAuthState = () => {
   };
 
   const handleChallenge = async ({ pagePwd, cb }) => {
-    // App 内：交给 native 走 SDK 提交验证码完成登录，登录成功后由 native 关闭 webview
-    const appRes = isAppHome ? false : await callAppBridge('requestConfirmSignIn', { code: pagePwd });
-    if (appRes !== false) {
-      if (appRes && appRes.success && appRes.signedIn) {
-        setIsClearData(false);
-        cb && cb({ appLogin: true });
-      } else {
-        cb && cb(new Error((appRes && appRes.error) || 'Incorrect username or password.'));
-      }
-      return;
-    }
-
     // 只有送出驗證碼這一步決定登入成不成功；拿到工作階段之後的事出錯，不算登入失敗
     let session;
     try {

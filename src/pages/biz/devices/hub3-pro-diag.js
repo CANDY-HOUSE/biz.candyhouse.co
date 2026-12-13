@@ -4,7 +4,6 @@ import { Box, Divider, List, ListItem, ToggleButton, ToggleButtonGroup, Typograp
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
-import { isAppHome } from '@/services/deviceService';
 import { LogBootInfo, LogEmpty, LogFooter, LogTime, PAGE_SIZE, usePagedLog } from './hub3-pro-log-common';
 
 const FILTER_TYPES = ['all', 'reset', 'ota_fail', 'connect'];
@@ -71,7 +70,6 @@ const Hub3ProDiagDetail = () => {
   const { getHub3ProDiag } = useContext(GlobalStateContext).gManageGroup;
   const [searchParams] = useSearchParams();
   const deviceUUID = searchParams.get('deviceUUID');
-  const isFromApp = searchParams.get('fromType') === 'app';
 
   const [filter, setFilter] = useState('all');
 
@@ -91,8 +89,8 @@ const Hub3ProDiagDetail = () => {
   };
 
   return (
-    <Box sx={{ width: '100%', minHeight: '100vh', bgcolor: 'background.paper' }}>
-      {(isAppHome || !isFromApp) && <PageHeader onBack={() => navigate(-1)} title={t('hub3ProDiag.title')} />}
+    <Box>
+      <PageHeader onBack={() => navigate(-1)} title={t('hub3ProDiag.title')} />
 
       <Box sx={{ px: 2, py: 1 }}>
         <ToggleButtonGroup value={filter} exclusive fullWidth size="small" onChange={handleFilterChange}>

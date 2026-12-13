@@ -14,9 +14,6 @@ export const languages = [
 const supported = languages.map((language) => language.code);
 const languageKey = 'bizLanguage';
 
-// The APP follows the phone's language, like its native screens; only the browser offers a choice.
-export const followsSystemLanguage = isAppHome || new URLSearchParams(window.location.search).get('fromType') === 'app';
-
 export const normalizeLanguage = (language) => {
   const locale = (language || '').replace(/_/g, '-');
   if (/^zh(?:-|$)/i.test(locale)) return /-(?:Hant|TW|HK|MO)(?:-|$)/i.test(locale) ? 'zh-TW' : 'zh-CN';
@@ -60,7 +57,7 @@ const clearLegacyCache = () => {
   document.cookie = 'i18next=; path=/; max-age=0';
 };
 
-if (!followsSystemLanguage) clearLegacyCache();
+if (!isAppHome) clearLegacyCache();
 
 i18n.use(initReactI18next).init({
   resources: {
@@ -69,8 +66,8 @@ i18n.use(initReactI18next).init({
     'zh-CN': { translation: bundle(require.context('./i18n/zh-CN', false, /\.json$/)) },
     'zh-TW': { translation: bundle(require.context('./i18n/zh-TW', false, /\.json$/)) },
   },
-  lng: followsSystemLanguage ? systemLanguage('en') : browserLanguage(),
-  fallbackLng: followsSystemLanguage ? 'en' : 'ja',
+  lng: isAppHome ? systemLanguage('en') : browserLanguage(),
+  fallbackLng: isAppHome ? 'en' : 'ja',
   supportedLngs: supported,
   interpolation: {
     escapeValue: false,
@@ -82,7 +79,7 @@ i18n.on('languageChanged', (language) => {
   document.documentElement.lang = language;
 });
 
-if (followsSystemLanguage) {
+if (isAppHome) {
   window.addEventListener('languagechange', () => i18n.changeLanguage(systemLanguage('en')));
 } else {
   window.addEventListener('storage', (event) => {

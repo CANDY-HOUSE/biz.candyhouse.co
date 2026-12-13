@@ -6,7 +6,6 @@ import { useTranslation } from 'react-i18next';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { gConfig } from '@constants/gConfig';
 import { PATHS } from '@/routes/manifest';
-import { isAppHome } from '@/services/deviceService';
 import { deviceDetailFor } from '@/services/deviceDetail';
 import SettingsGroup, { settingsPageSx } from '@/components/SettingsGroup';
 import Hub3ProNetworkSwitch from '@/components/Hub3ProNetworkSwitch';
@@ -19,7 +18,6 @@ const Hub3ProOps = () => {
   const [searchParams] = useSearchParams();
   const { gManageDevice, gIot } = useContext(GlobalStateContext);
   const did = searchParams.get('deviceUUID') || '';
-  const isFromApp = searchParams.get('fromType') === 'app';
 
   const currentDevice = useMemo(
     () => deviceDetailFor(did, gManageDevice.deviceStatus, gManageDevice.companyDevices),
@@ -61,8 +59,8 @@ const Hub3ProOps = () => {
   );
 
   return (
-    <Box sx={{ width: '100%', minHeight: '100vh', ...settingsPageSx, pt: 0 }}>
-      {(isAppHome || !isFromApp) && <PageHeader onBack={() => navigate(-1)} title={t('hub3ProOps.title')} />}
+    <Box sx={{ ...settingsPageSx, pt: 0 }}>
+      <PageHeader onBack={() => navigate(-1)} title={t('hub3ProOps.title')} />
       <Box sx={{ pt: 1 }}>
         <SettingsGroup header={t('hub3ProOps.network')}>
           <Hub3ProNetworkSwitch

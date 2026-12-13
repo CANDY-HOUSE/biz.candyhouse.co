@@ -1,6 +1,6 @@
 import { isAppHome } from '@/services/deviceService';
 import React, { useContext, useEffect, useRef, useState } from 'react';
-import { Navigate, useLocation, useSearchParams } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { PageLoading } from '@/components/deferredComponent';
 import { gConfig } from '@constants/gConfig';
@@ -9,10 +9,8 @@ import { PATHS } from '@/routes/manifest';
 function PrivateRoute({ children }) {
   const [loading, setLoading] = useState(true);
   const { gAuth, gStripe } = useContext(GlobalStateContext);
-  const [searchParams] = useSearchParams();
   const location = useLocation();
   const hasFetchedUserInfo = useRef(false);
-  const hasAutoLoginFromApp = useRef(false);
 
   useEffect(() => {
     try {
@@ -34,24 +32,6 @@ function PrivateRoute({ children }) {
     }
   }, [gAuth.loginState]);
 
-  useEffect(() => {
-    const spaceID = searchParams.get('spaceID');
-    const token = searchParams.get('token');
-    const companyID = localStorage.getItem('curLogin');
-    const isFromApp = gStripe.isFromApp;
-    if (!spaceID || !token || gAuth.loginState !== gConfig.loginState.loginOut) {
-      return;
-    }
-    const shouldAutoLogin = isFromApp ? !hasAutoLoginFromApp.current : !companyID;
-    if (!shouldAutoLogin) return;
-    if (isFromApp) {
-      hasAutoLoginFromApp.current = true;
-    }
-    localStorage.setItem('curLogin', spaceID);
-    gAuth.autoLogin(token);
-    gStripe.getCustomerInfo(spaceID);
-  }, [searchParams, gAuth.loginState, gStripe.isFromApp]);
-
   if (loading && !isAppHome) {
     return <PageLoading />;
   }
@@ -61,17 +41,10 @@ function PrivateRoute({ children }) {
   } else if (gAuth.loginState === 'tokenRefresh') {
     return <PageLoading />;
   } else {
-    const spaceID = searchParams.get('spaceID');
-    const token = searchParams.get('token');
-    if (spaceID && token) {
-      return <PageLoading />; // 自动登录中显示加载页面
-    } else {
-      let redirectPath = `/login?redirect=${encodeURIComponent(location.pathname + location.search)}`;
-      if (gAuth.isClearData) {
-        redirectPath = PATHS.login;
-      }
-      return <Navigate to={redirectPath} replace />;
-    }
+    const redirectPath = gAuth.isClearData
+      ? PATHS.login
+      : `/login?redirect=${encodeURIComponent(location.pathname + location.search)}`;
+    return <Navigate to={redirectPath} replace />;
   }
 }
 

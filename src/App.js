@@ -8,16 +8,17 @@ import GlobalStyles from '@mui/material/GlobalStyles';
 import NotFoundPage from '@pages/404';
 import LoginIndex from '@pages/login';
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Navigate, Route, BrowserRouter as Router, Routes, useLocation } from 'react-router-dom';
+import { Route, BrowserRouter as Router, Routes, useLocation } from 'react-router-dom';
 import awsconfig from './aws-exports';
 import GlobalContextProvider, { GlobalStateContext } from './context/GlobalContextProvider';
 import { Face3Provider } from './components/vision/face3Context';
 import './i18n';
 import { pageRoutes } from './routes/routes';
-import { PATHS, REDIRECTS, pageNames } from './routes/manifest';
+import { PATHS, pageNames } from './routes/manifest';
 import './styles/global.css';
 import NativePageTheme from './theme/NativePageTheme';
 import { iosColorStyles } from './theme/appHomeStyle';
+import { groupedSurfaceSx } from './components/SettingsGroup';
 import AppPullRefresh from './components/AppPullRefresh';
 import AppGuestGate from './components/AppGuestGate';
 import { ContactsEmpty } from './components/MobileContactList';
@@ -31,7 +32,7 @@ import AppQrScanner from './components/AppQrScanner';
 import AppInternalTest from './components/AppInternalTest';
 import AppOfflineDevices, { AppOfflineStateContext } from './components/AppOfflineDevices';
 import { currentAppToken } from './services/appSession';
-import { appPageBackground, appTabBarHeight, appTabPaths, appTabTopBarHeight } from './services/appNavigation';
+import { appRouteInfo, appTabTopBarHeight, appTopBarHeight } from './services/appNavigation';
 import AppHomeRuntime from './components/AppHomeRuntime';
 import AppLocationDisclosure from './components/AppLocationDisclosure';
 import BizAiAssistant from './components/BizAiAssistant';
@@ -42,11 +43,6 @@ const routeAllowed = (route, customerInfo) => {
   if (route.appForced && isAppHome) return true;
   if (route.companyOnly && customerInfo.isSesameApp) return false;
   return gUtils.isContainPage(customerInfo.access, pageNames[route.access], customerInfo.isSesameApp);
-};
-
-const RedirectWithQuery = ({ to }) => {
-  const { search } = useLocation();
-  return <Navigate to={`${to}${search}`} replace />;
 };
 
 Amplify.configure(awsconfig);
@@ -97,7 +93,7 @@ const AppContent = () => {
           const token = await currentAppToken();
           gAuth.autoLogin(token);
           gStripe.getCustomerInfo('ch_CandyhouseMobile');
-          if (gStripe.customerInfo.companyID) gManageDevice.getCompanyDevices(true);
+          if (gStripe.customerInfo.companyID) gManageDevice.getCompanyDevices();
         }}
       />
     );
@@ -119,8 +115,6 @@ const AppContent = () => {
             .filter((route) => route.access === 'fixed' || (route.access === 'app' && isAppHome))
             .map(renderRoute)}
           {allowedRoutes.map(renderRoute)}
-          {allowedRoutes.length > 0 &&
-            REDIRECTS.map(({ from, to }) => <Route key={from} path={from} element={<RedirectWithQuery to={to} />} />)}
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Routes>
@@ -135,7 +129,7 @@ const AppFrame = ({ children }) => {
   const homeScrollTop = useRef(0);
   const frameRef = useRef(null);
   const lastScrollTop = useRef(0);
-  const tabPage = appTabPaths.includes(location.pathname);
+  const { tab: tabPage, pageHeader } = appRouteInfo(location.pathname);
   usePageColors(contentRef, location.pathname);
   const setHeaderHidden = (hidden) => {
     frameRef.current.dataset.appHeader = hidden ? 'hidden' : 'shown';
@@ -173,6 +167,8 @@ const AppFrame = ({ children }) => {
           else if (Math.abs(delta) >= 1) setHeaderHidden(delta > 0);
         }}
         sx={{
+          /* 頁面的一屏高：扣掉這個框自己畫的標題列 */
+          '--page-viewport-height': `calc(100dvh - ${tabPage ? appTabTopBarHeight : pageHeader ? 0 : appTopBarHeight}px)`,
           flex: 1,
           minHeight: 0,
           minWidth: 0,
@@ -183,19 +179,14 @@ const AppFrame = ({ children }) => {
           '&::-webkit-scrollbar': { display: 'none' },
           overscrollBehaviorX: 'none',
           ...(tabPage && {
-            display: 'flex',
-            flexDirection: 'column',
             // The tab header floats over the content like an iOS navigation bar.
             pt: `${appTabTopBarHeight}px`,
             scrollPaddingTop: `${appTabTopBarHeight}px`,
-            bgcolor: appPageBackground,
-            // The floating tab bar overlays the content; keep the last rows scrollable above it.
-            pb: `calc(${appTabBarHeight}px + env(safe-area-inset-bottom))`,
+            ...groupedSurfaceSx,
           }),
         }}
       >
-        {/* Same element on every route so the app tree never remounts; only tab pages lay it out. */}
-        <Box sx={tabPage ? { flex: '1 0 0', minHeight: 0 } : { display: 'contents' }}>{children}</Box>
+        {children}
       </Box>
       {isAppHome && <AppNavigation />}
     </Box>

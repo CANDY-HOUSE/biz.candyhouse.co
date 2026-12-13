@@ -2,7 +2,7 @@ import deferredComponent from '@/components/deferredComponent';
 import { ModalSheet, NameSheet } from '@/components/Sheet';
 import { appTabBarHeight, appTabPaths } from '@/services/appNavigation';
 import { isAppHome } from '@/services/deviceService';
-import { ios, pcCardPaths, pullDownMenuSx } from '@/theme/appHomeStyle';
+import { ios, pullDownMenuSx } from '@/theme/appHomeStyle';
 import siteIcon from '@assets/site-icon.png';
 import { URLs } from '@constants/URLs';
 import { GlobalStateContext } from '@context/GlobalContextProvider.js';
@@ -18,7 +18,6 @@ import {
   Box,
   ButtonBase,
   Drawer,
-  GlobalStyles,
   Grid2,
   IconButton,
   List,
@@ -37,6 +36,7 @@ import Navigator from './Navigator.js';
 import WsStatusIndicator from '@/components/WsStatusIndicator.js';
 import { useTranslation } from 'react-i18next';
 import { PATHS, routeOf } from '@/routes/manifest';
+import { GroupedSurface } from '@/components/SettingsGroup';
 const CSUserSearchDialog = deferredComponent(() => import('@/components/cs/CSUserSearchDialog.js'));
 const RepairCsv = deferredComponent(() => import('@/components/cs/RepairCsv.js'));
 const YamatoShippingCsv = deferredComponent(() => import('@/components/cs/YamatoShippingCsv.js'));
@@ -65,7 +65,6 @@ const Layout = () => {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [csTool, setCsTool] = useState(null);
   const isMobile = gMediaType.isMobile;
-  const isFromApp = gStripe.isFromApp;
 
   const [navCollapsed, setNavCollapsed] = useState(savedNavCollapsed);
   const collapseNav = (collapsed) => {
@@ -88,8 +87,11 @@ const Layout = () => {
   const handleClose = () => setOpen(false);
   const location = useLocation();
   const appTab = isAppHome && appTabPaths.includes(location.pathname);
-  const pcCards = !isFromApp && pcCardPaths.includes(location.pathname);
-  const groupedBackground = pcCards || !!routeOf(location.pathname)?.grouped;
+  const route = routeOf(location.pathname);
+  const pcCards = !isAppHome && !!route?.pcCard;
+  const groupedBackground = pcCards || !!route?.grouped;
+  // 頁面從哪裡開始：瀏覽器頂欄之下，卡片頁再留 8px
+  const pageTop = pcCards ? `calc(${headerHeight} + 8px)` : headerHeight;
 
   const toggleDrawer = (open) => (event) => {
     if (event && event.type === 'keydown' && (event.key === 'Tab' || event.key === 'Shift')) {
@@ -144,24 +146,20 @@ const Layout = () => {
 
   return (
     <PrivateRoute>
-      {groupedBackground && <GlobalStyles styles={{ body: { backgroundColor: ios.background } }} />}
-      <Box sx={appTab ? { height: '100%' } : undefined}>
-        <Grid2
-          key={appTab ? location.pathname : undefined}
-          container
-          sx={appTab ? { minHeight: '100%', height: '100%' } : { minHeight: '100%' }}
-        >
+      {groupedBackground && <GroupedSurface />}
+      <Box>
+        <Grid2 key={appTab ? location.pathname : undefined} container>
           <AppBar
             position="fixed"
             elevation={0}
             sx={{
               color: ios.label,
-              backgroundColor: groupedBackground ? ios.groupedBar : ios.bar,
+              backgroundColor: 'var(--page-bar)',
               backdropFilter: 'saturate(180%) blur(20px)',
               WebkitBackdropFilter: 'saturate(180%) blur(20px)',
               width: isMobile ? '100%' : `calc(100% - ${menuWidth})`,
               transition: 'width 0.2s ease',
-              display: isFromApp ? 'none' : 'block',
+              display: isAppHome ? 'none' : 'block',
             }}
           >
             <Toolbar
@@ -366,7 +364,7 @@ const Layout = () => {
               }}
             />
           </AppBar>
-          {!isMobile && !isFromApp ? (
+          {!isMobile && !isAppHome ? (
             <Grid2
               className="Navi"
               sx={{
@@ -412,26 +410,23 @@ const Layout = () => {
           <Grid2
             className="child"
             sx={{
-              '--page-viewport-height': isFromApp ? '100dvh' : `calc(100dvh - ${headerHeight})`,
-              '--page-header-offset': isFromApp ? '0px' : headerHeight,
-              marginTop: isFromApp ? 0 : headerHeight,
-              marginLeft: isMobile || isFromApp ? '0' : menuWidth,
-              width: isMobile || isFromApp ? '100%' : `calc(100% - ${menuWidth})`,
+              /* 頁面的一屏高和頂欄佔掉的高度：瀏覽器裡在這裡宣告；APP 裡由 AppFrame 給 */
+              ...(!isAppHome && {
+                '--page-viewport-height': `calc(100dvh - ${pageTop})`,
+                '--page-header-offset': headerHeight,
+              }),
+              marginTop: isAppHome ? 0 : pageTop,
+              marginLeft: isMobile || isAppHome ? '0' : menuWidth,
+              width: isMobile || isAppHome ? '100%' : `calc(100% - ${menuWidth})`,
               transition: 'margin-left 0.2s ease, width 0.2s ease',
-              height: isAppHome ? 'auto' : isFromApp ? '100vh' : `calc(100vh - ${headerHeight})`,
-              minHeight: appTab ? '100%' : isAppHome ? '100dvh' : undefined,
+              minHeight: 'var(--page-viewport-height)',
               minWidth: 0,
               position: appTab ? 'relative' : undefined,
+              // 浮動的分頁列蓋在內容上：留出這段，最後幾列才捲得到它上方
               pb: appTab ? `calc(${appTabBarHeight}px + env(safe-area-inset-bottom))` : undefined,
             }}
           >
-            {isFromApp ? (
-              <Outlet />
-            ) : (
-              <Box sx={pcCards ? { pt: '8px' } : { display: 'contents' }}>
-                <Outlet />
-              </Box>
-            )}
+            <Outlet />
           </Grid2>
         </Grid2>
         <ModalSheet open={Boolean(csTool)} maxWidth="sm" onClose={() => setCsTool(null)}>

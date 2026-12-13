@@ -1,12 +1,12 @@
 import React, { useContext, useEffect, useState, useRef } from 'react';
 import { createSearchParams, useNavigate, useSearchParams } from 'react-router-dom';
-import { Box, Typography, Card, CardActionArea, ButtonBase } from '@mui/material';
+import { Box, Typography, ButtonBase } from '@mui/material';
 import Segmented from '@/components/Segmented';
 import KeyboardArrowRightIcon from '@mui/icons-material/KeyboardArrowRight';
 import SquareRoundedIcon from '@mui/icons-material/SquareRounded';
 import GridViewRoundedIcon from '@mui/icons-material/GridViewRounded';
 import AppsRoundedIcon from '@mui/icons-material/AppsRounded';
-import { ios, homeCards, hoverSx } from '@/theme/appHomeStyle';
+import { ios, hoverSx } from '@/theme/appHomeStyle';
 import ListEmpty from '@/components/ListEmpty';
 import WifiIcon from '@mui/icons-material/Wifi';
 import { useTranslation } from 'react-i18next';
@@ -36,7 +36,6 @@ const face3DetailLocation = (device, companyDevices, pathname = PATHS.accessCont
   return {
     pathname,
     search: createSearchParams({
-      ...(isAppHome ? { appHome: '1', fromType: 'app' } : {}),
       deviceUUID: device.deviceUUID,
       keyLevel: String(listed?.keyLevel ?? device.keyLevel ?? (device.stateInfo?.isOwner ? 0 : '')),
       deviceModel: listed?.deviceModel || device.deviceModel || gConfig.sesameDeviceModel.sesame_face_3,
@@ -73,116 +72,55 @@ const DeviceCard = ({ device, onOpen }) => {
   const online = device.stateInfo?.wm2State === true;
   const lastSeenAt = device.stateInfo?.lastSeenAt;
 
-  if (homeCards) {
-    return (
-      <Box
-        sx={{
-          bgcolor: ios.card,
-          borderRadius: ios.cardRadius,
-          overflow: 'hidden',
-        }}
-      >
-        <ButtonBase
-          onClick={() => onOpen(device)}
-          sx={{
-            width: '100%',
-            minHeight: 60,
-            justifyContent: 'flex-start',
-            gap: '10px',
-            pl: '20px',
-            pr: '12px',
-            py: '14px',
-            transition: 'background-color 0.2s ease',
-            '&:active': { bgcolor: ios.pressed },
-            ...hoverSx({ bgcolor: ios.pressed }),
-          }}
-        >
-          <WifiIcon
-            aria-label={online ? t('face3.live') : t('face3.offline')}
-            sx={{ fontSize: 20, color: online ? ios.strongLabel : ios.tertiaryLabel, flexShrink: 0 }}
-          />
-          <Typography
-            sx={{
-              minWidth: 0,
-              fontSize: 20,
-              fontWeight: 600,
-              color: ios.label,
-              whiteSpace: 'nowrap',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-            }}
-          >
-            {name}
-          </Typography>
-          {!online && (
-            <Typography sx={{ fontSize: 14, color: ios.secondaryLabel, whiteSpace: 'nowrap', flexShrink: 0 }}>
-              {lastSeenAt > 0 ? `${t('face3.offline')} · ${relativeTime(t, lastSeenAt)}` : t('face3.offline')}
-            </Typography>
-          )}
-          <KeyboardArrowRightIcon sx={{ fontSize: 22, color: ios.tertiaryLabel, ml: 'auto', flexShrink: 0 }} />
-        </ButtonBase>
-        <Face3Frame device={device} sx={{ mx: '12px', mb: '12px', borderRadius: '16px' }} />
-      </Box>
-    );
-  }
-
   return (
-    <Card
+    <Box
       sx={{
-        position: 'relative',
-        p: 0,
-        borderRadius: 2,
+        bgcolor: ios.card,
+        borderRadius: ios.cardRadius,
         overflow: 'hidden',
-        boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
       }}
     >
-      <Face3Frame device={device} />
-
-      {/* 名称行：点了进详情页。名称前是 Wi-Fi 图标，在线 / 离线配色与设备列表一致；
-          离线在名称后写"离线 · 多久以前" */}
-      <CardActionArea
-        disableRipple
+      <ButtonBase
         onClick={() => onOpen(device)}
-        sx={{ '& .MuiCardActionArea-focusHighlight': { opacity: '0 !important' } }}
+        sx={{
+          width: '100%',
+          minHeight: 60,
+          justifyContent: 'flex-start',
+          gap: '10px',
+          pl: '20px',
+          pr: '12px',
+          py: '14px',
+          transition: 'background-color 0.2s ease',
+          '&:active': { bgcolor: ios.pressed },
+          ...hoverSx({ bgcolor: ios.pressed }),
+        }}
       >
-        <Box
+        <WifiIcon
+          aria-label={online ? t('face3.live') : t('face3.offline')}
+          sx={{ fontSize: 20, color: online ? ios.strongLabel : ios.tertiaryLabel, flexShrink: 0 }}
+        />
+        <Typography
           sx={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 0.75,
-            minHeight: 44,
-            pl: 1.5,
-            pr: 0.5,
-            py: 1,
-            bgcolor: 'background.paper',
+            minWidth: 0,
+            fontSize: 20,
+            fontWeight: 600,
+            color: ios.label,
+            whiteSpace: 'nowrap',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
           }}
         >
-          <WifiIcon
-            fontSize="small"
-            aria-label={online ? t('face3.live') : t('face3.offline')}
-            sx={{ color: online ? 'primary.main' : 'info.light', flexShrink: 0 }}
-          />
-          <Typography
-            variant="body2"
-            sx={{
-              minWidth: 0,
-              fontWeight: 600,
-              whiteSpace: 'nowrap',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-            }}
-          >
-            {name}
+          {name}
+        </Typography>
+        {!online && (
+          <Typography sx={{ fontSize: 14, color: ios.secondaryLabel, whiteSpace: 'nowrap', flexShrink: 0 }}>
+            {lastSeenAt > 0 ? `${t('face3.offline')} · ${relativeTime(t, lastSeenAt)}` : t('face3.offline')}
           </Typography>
-          {!online && (
-            <Typography variant="caption" sx={{ color: 'text.secondary', whiteSpace: 'nowrap', flexShrink: 0 }}>
-              {lastSeenAt > 0 ? `${t('face3.offline')} · ${relativeTime(t, lastSeenAt)}` : t('face3.offline')}
-            </Typography>
-          )}
-          <KeyboardArrowRightIcon sx={{ color: 'text.disabled', ml: 'auto', flexShrink: 0 }} />
-        </Box>
-      </CardActionArea>
-    </Card>
+        )}
+        <KeyboardArrowRightIcon sx={{ fontSize: 22, color: ios.tertiaryLabel, ml: 'auto', flexShrink: 0 }} />
+      </ButtonBase>
+      <Face3Frame device={device} sx={{ mx: '12px', mb: '12px', borderRadius: '16px' }} />
+    </Box>
   );
 };
 
@@ -198,7 +136,7 @@ export default function Face3DeviceList() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   /* 全局 context 只用于添加设备菜单（扫码绑定）；Face3 的数据、AI 开关、实时会话从 useFace3Context() 取 */
-  const { gStripe, gManageGroup, gManageDevice } = useContext(GlobalStateContext);
+  const { gManageGroup, gManageDevice } = useContext(GlobalStateContext);
   const operationFailed = useOperationFailed();
   const face3 = useFace3Context();
   const masterDetail = useMasterDetail();
@@ -215,7 +153,7 @@ export default function Face3DeviceList() {
   const shownDevices = query
     ? face3Devices.filter((d) => found.includes(d) || Boolean(face3.liveSessions[(d.deviceUUID || '').toUpperCase()]))
     : face3Devices;
-  const wideGrid = !isAppHome && homeCards;
+  const wideGrid = !isAppHome;
   const gridColumns = pickedColumns || 2;
   const pickColumns = (columns) => {
     setPickedColumns(columns);
@@ -303,7 +241,7 @@ export default function Face3DeviceList() {
   /* 没有 Face3 设备可展示时：设备列表还在读取就转圈，读完（空 / 首次加载失败）只显示猫头鹰，
      新增按钮和有设备时在同一个位置（第一行右端）。 */
   // The APP adds devices from its own screen, so the list has no add sheet (and no add button) there.
-  const addSheet = gStripe.isFromApp ? undefined : addDeviceMenu;
+  const addSheet = isAppHome ? undefined : addDeviceMenu;
   const onAdd = addSheet && (() => addSheetRef.current.handleOpen());
   if (face3Devices.length === 0) {
     return (
@@ -333,8 +271,8 @@ export default function Face3DeviceList() {
           gridTemplateColumns: wideGrid
             ? { xs: 'minmax(0, 1fr)', md: `repeat(${gridColumns}, minmax(0, 1fr))` }
             : 'minmax(0, 1fr)',
-          gap: homeCards ? '12px' : 2,
-          p: homeCards ? '0 16px 16px' : 2,
+          gap: '12px',
+          p: '0 16px 16px',
         }}
       >
         {shownDevices.map((d) => (

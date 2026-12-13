@@ -4,7 +4,7 @@ import { useWebSocket } from '@hooks/useWebSocket.ts';
 import { useCallbacks } from '../hooks/useCallbacks.js';
 import { useTranslation } from 'react-i18next';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
-import { biz3utils } from '@/utils/biz3utils.js';
+import { appEvent } from '@/services/appNavigation';
 import { deviceDetailFor } from '@/services/deviceDetail';
 
 // 红外遥控器相关的后台操作类型，统一在此声明，避免字符串散落各处
@@ -313,9 +313,7 @@ export const useRemoteCtrl = (gAuth, gStripe, setSnackbarValue) => {
 
   const updateLocalRemoteList = useCallback(
     (hub3DeviceId, updateRemote, isDelete = false) => {
-      biz3utils.triggerBridge({
-        action: 'requestRefreshApp',
-      });
+      appEvent('app-refresh');
       const foundDevice = deviceDetailFor(hub3DeviceId, gManageDevice?.deviceStatus, gManageDevice?.companyDevices);
       if (!foundDevice.deviceUUID) {
         console.warn(`Device with ID ${hub3DeviceId} not found`);

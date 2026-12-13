@@ -129,8 +129,8 @@ export default function MarketEarnings() {
     new Date(ms).toLocaleDateString(i18n.language, { year: 'numeric', month: 'numeric', day: 'numeric' });
 
   return (
-    <Box sx={{ minHeight: '100%', bgcolor: ios.background, pb: 4 }}>
-      <PageHeader onBack={() => navigate(-1)} title={t('market.mine.earnings')} sx={{ bgcolor: ios.background }} />
+    <Box sx={{ pb: 4 }}>
+      <PageHeader onBack={() => navigate(-1)} title={t('market.mine.earnings')} />
       <Box sx={{ px: gMediaType.isMobile ? 2 : 4, pt: 1 }}>
         {seller === undefined && (
           <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>

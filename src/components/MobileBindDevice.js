@@ -59,7 +59,7 @@ const MobileBindDevice = ({ device: currentDevice, editable = true }) => {
   const onAddSesameButtonClickHandler = () => {
     setAddOpen(true);
     if (gManageDevice.userDevices.length < 1) {
-      gManageDevice.getUserDevices(true);
+      gManageDevice.getUserDevices();
     }
     setCustomModalOpen(true);
   };
@@ -127,7 +127,6 @@ const MobileBindDevice = ({ device: currentDevice, editable = true }) => {
     <Box
       sx={{
         width: '100%',
-        bgcolor: 'background.paper',
       }}
     >
       {!editable && devices?.length < 1 && (

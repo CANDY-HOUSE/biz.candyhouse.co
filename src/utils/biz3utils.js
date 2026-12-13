@@ -419,56 +419,11 @@ const uuidBuffer = (uuid, prefix = '000c') => {
   return uuidBuffer.toString('base64');
 };
 
-const triggerScheme = (scheme) => {
-  if (new URLSearchParams(window.location.search).get('appHome') === '1') {
-    window.dispatchEvent(new CustomEvent('app-scheme', { detail: scheme }));
-    return;
-  }
-  try {
-    const iframe = document.createElement('iframe');
-    iframe.style.display = 'none';
-    iframe.src = scheme;
-    document.body.appendChild(iframe);
-    setTimeout(() => {
-      if (iframe.parentNode) {
-        document.body.removeChild(iframe);
-      }
-    }, 100);
-  } catch (e) {
-    console.log('Scheme trigger failed:', e);
-  }
-};
-
-const triggerBridge = (message) => {
-  if (new URLSearchParams(window.location.search).get('appHome') === '1') {
-    window.dispatchEvent(new CustomEvent('app-command', { detail: message }));
-    return true;
-  }
-  if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.iOSHandler) {
-    window.webkit.messageHandlers.iOSHandler.postMessage(message);
-    return true;
-  } else if (window.AndroidHandler) {
-    window.AndroidHandler.postMessage(JSON.stringify(message));
-    return true;
-  } else {
-    return false;
-  }
-};
-
-// 打开环境快照详情页：App 内走 scheme，网页内走路由跳转
-const openEnvSnapshot = (data, isFromApp, navigate) => {
-  const url = new URL(window.location.href);
-  url.pathname = PATHS.history.envSnapshot;
-  url.searchParams.set('data', data);
-  if (isFromApp) {
-    const scheme = `ssm://UI/webview/open?${new URLSearchParams({ url: url.href })}`;
-    triggerScheme(scheme);
-  } else {
-    navigate({
-      pathname: url.pathname,
-      search: url.searchParams.toString(),
-    });
-  }
+// 開啟環境快照詳情頁，沿用目前網址的參數
+const openEnvSnapshot = (data, navigate) => {
+  const params = new URLSearchParams(window.location.search);
+  params.set('data', data);
+  navigate({ pathname: PATHS.history.envSnapshot, search: params.toString() });
 };
 
 const extractCardIDsFromBase64 = (base64Payload) => {
@@ -544,8 +499,6 @@ export const biz3utils = {
   buildPayloadPasscodeAdd,
   convertHexPairsToDecimal,
   generateUserQRCodeBySubUUID,
-  triggerScheme,
-  triggerBridge,
   openEnvSnapshot,
   generateUUID,
   generateNoDashUUID,

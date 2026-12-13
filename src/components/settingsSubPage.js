@@ -1,9 +1,6 @@
 import { createContext, useContext } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { ROUTES } from '@/routes/manifest';
-
-// Settings pages that open inside the PC detail panel's column instead of their own route (flagged in the manifest).
-export const settingsSubPagePaths = ROUTES.filter((route) => route.settingsSubPage).map((route) => route.path);
+import { routeOf } from '@/routes/manifest';
 
 export const SettingsSubPageContext = createContext(null);
 
@@ -13,7 +10,8 @@ export function useSettingsNavigate() {
   return (to, options) => {
     const [pathname, search = ''] =
       typeof to === 'string' ? to.split('?') : [to.pathname, (to.search || '').replace(/^\?/, '')];
-    if (subPage && settingsSubPagePaths.includes(pathname)) subPage.open(pathname, search, options?.state);
+    // 路由標了 settingsSubPage 的頁面，在桌面面板的欄位裡開，不換網址
+    if (subPage && routeOf(pathname)?.settingsSubPage) subPage.open(pathname, search, options?.state);
     else navigate(to, options);
   };
 }

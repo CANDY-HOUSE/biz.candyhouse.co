@@ -1,4 +1,4 @@
-import BackButton from '@/components/BackButton';
+import PageHeader from '@/components/PageHeader';
 import React, { useContext, useEffect, useState } from 'react';
 import { Box, Button, Divider, List, ListItem, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
@@ -7,6 +7,7 @@ import { useSettingsBack, useSettingsSearchParams } from '@/components/settingsS
 import SettingsGroup, { settingsPageSx } from '@/components/SettingsGroup';
 import { DeferredLoading } from '@/components/deferredComponent';
 import { ios } from '@/theme/appHomeStyle';
+import { isAppHome } from '@/services/deviceService';
 
 const formatValue = (value) => {
   if (value === null || value === undefined) return '';
@@ -35,7 +36,6 @@ const FactoryInfoDetail = () => {
   const { gManageDevice } = useContext(GlobalStateContext);
   const [searchParams] = useSettingsSearchParams();
   const deviceUUID = searchParams.get('deviceUUID');
-  const isFromApp = searchParams.get('fromType') === 'app';
 
   const [rows, setRows] = useState(null);
   const [failed, setFailed] = useState(false);
@@ -57,16 +57,8 @@ const FactoryInfoDetail = () => {
   }, [deviceUUID]);
 
   return (
-    <Box sx={{ width: '100%', minHeight: '100vh', ...settingsPageSx, pt: 0 }}>
-      {!isFromApp && (
-        <Box sx={{ display: 'flex', alignItems: 'center', pt: 1, pl: 2 }}>
-          <BackButton onClick={() => back()} disableRipple>
-            <Typography variant="h3" sx={{ color: 'title.main' }}>
-              {searchParams.get('deviceName')}
-            </Typography>
-          </BackButton>
-        </Box>
-      )}
+    <Box sx={{ ...settingsPageSx, pt: 0 }}>
+      {!isAppHome && <PageHeader onBack={back} title={searchParams.get('deviceName')} />}
 
       {failed ? (
         <Box sx={{ display: 'flex', justifyContent: 'center', p: 3 }}>

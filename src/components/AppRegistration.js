@@ -6,7 +6,6 @@ import { forgetRemovedDevice, removedDevices } from '@/services/removedDevices';
 import { forgetHub3LedPercent } from '@/services/hub3LedCache';
 import { isAppLockModel } from '@/services/appLockSettings';
 import { isGuestAppSession } from '@/services/appSession';
-import { appTopBarHeight } from '@/services/appNavigation';
 import { useTranslation } from 'react-i18next';
 import { useContext, useEffect, useRef, useState } from 'react';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
@@ -134,15 +133,13 @@ export default function AppRegistration() {
           )
           .catch((e) => operationFailed('components/AppRegistration.initializeBotScripts', e));
       }
-      gManageDevice.getCompanyDevices(true);
+      gManageDevice.getCompanyDevices();
       if (active.current) {
-        navigate('/?appHome=1&fromType=app', { replace: true });
+        navigate(PATHS.root, { replace: true });
         const isHub = ['hub_3', 'hub_3_pro'].includes(result.data.deviceModel);
         const isPeripheral = isPeripheralModel(result.data.deviceModel) && !isBike(result.data.deviceModel);
         if (isAppLockModel(result.data.deviceModel) || isHub || isPeripheral) {
           const params = new URLSearchParams({
-            appHome: '1',
-            fromType: 'app',
             deviceUUID: device.deviceUUID,
             deviceModel: result.data.deviceModel,
             keyLevel: '0',
@@ -180,7 +177,7 @@ export default function AppRegistration() {
     <Box
       ref={container}
       sx={{
-        minHeight: `calc(100dvh - ${appTopBarHeight}px)`,
+        minHeight: 'var(--page-viewport-height)',
         display: 'flex',
         flexDirection: 'column',
         touchAction: 'pan-y',

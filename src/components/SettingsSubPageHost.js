@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Box } from '@mui/material';
-import { PATHS } from '@/routes/manifest';
+import { PATHS, routeOf } from '@/routes/manifest';
 import deferredComponent from '@/components/deferredComponent';
 import FactoryInfoDetail from '@/pages/biz/devices/factory-info';
 import UpgradeSSMFirmware from '@/components/biz/device/UpgradeSSMFirmware';
@@ -8,10 +8,12 @@ import DeviceUserList from './DeviceUserList';
 import MobileBatteryChart from './MobileBatteryChart';
 import MobileDeviceModifyName from './MobileDeviceModifyName';
 import MobileDeviceShareQRCode from './MobileDeviceShareQRCode';
-import { SettingsSubPageContext, useSettingsBack, useSettingsSearchParams } from './settingsSubPage';
-import { LockAngle } from './AppLockAngle';
-import { BotScript } from './AppBotScript';
-import { Credentials } from './AppCredentials';
+import { groupedSurfaceSx, pageHostSx, surfaceSx } from './SettingsGroup';
+import { ios } from '@/theme/appHomeStyle';
+import { SettingsSubPageContext } from './settingsSubPage';
+import AppLockAngle from './AppLockAngle';
+import AppBotScript from './AppBotScript';
+import AppCredentials from './AppCredentials';
 import IrTypeList from '@/pages/personal/devices/wifi-module/ir/ir-type-list';
 import Learn from '@/pages/personal/devices/wifi-module/ir/learn';
 import RemoteAir from '@/pages/personal/devices/wifi-module/ir/remote-air';
@@ -24,29 +26,6 @@ const Passwords = deferredComponent(() => import('@biz/access-control/password/p
 const PasswordDetails = deferredComponent(() => import('@biz/access-control/password/passworddetails'));
 const CardDetails = deferredComponent(() => import('@biz/cards/details/carddetails'));
 
-// The APP routes of these pages read the URL; in the column they take the query they were opened with.
-const embedded = (render) =>
-  function EmbeddedPage() {
-    const [params] = useSettingsSearchParams();
-    const back = useSettingsBack();
-    return render(params, back);
-  };
-const EmbeddedAngle = embedded((params, back) => (
-  <LockAngle deviceUUID={params.get('deviceUUID') || ''} embedded onBack={back} />
-));
-const EmbeddedScript = embedded((params, back) => (
-  <BotScript deviceUUID={params.get('deviceUUID') || ''} index={Number(params.get('index'))} embedded onBack={back} />
-));
-const EmbeddedCredentials = embedded((params, back) => (
-  <Credentials
-    deviceUUID={params.get('deviceUUID') || ''}
-    kind={params.get('kind') || ''}
-    deviceModel={params.get('deviceModel')}
-    embedded
-    onBack={back}
-  />
-));
-
 const pages = {
   [PATHS.deviceSetting.user]: DeviceUserList,
   [PATHS.deviceSetting.rename]: MobileDeviceModifyName,
@@ -58,9 +37,9 @@ const pages = {
   [PATHS.accessControl.passwords]: Passwords,
   [PATHS.accessControl.passwordDetails]: PasswordDetails,
   [PATHS.cards.details]: CardDetails,
-  [PATHS.deviceSetting.angle]: EmbeddedAngle,
-  [PATHS.deviceSetting.botScript]: EmbeddedScript,
-  [PATHS.deviceSetting.credentials]: EmbeddedCredentials,
+  [PATHS.deviceSetting.angle]: AppLockAngle,
+  [PATHS.deviceSetting.botScript]: AppBotScript,
+  [PATHS.deviceSetting.credentials]: AppCredentials,
   [PATHS.ir.type]: IrTypeList,
   [PATHS.ir.remotes]: RemoteList,
   [PATHS.ir.air]: RemoteAir,
@@ -91,7 +70,15 @@ export default function SettingsSubPageHost({ children }) {
   return (
     <SettingsSubPageContext.Provider value={value}>
       {Page ? (
-        <Box sx={{ height: '100%', overflow: 'auto', bgcolor: 'background.paper' }}>
+        <Box
+          sx={{
+            height: '100%',
+            overflow: 'auto',
+            ...pageHostSx,
+            // 和 Layout 同一個判斷：路由標了 grouped 的頁面在灰底上
+            ...(routeOf(page.pathname)?.grouped ? groupedSurfaceSx : surfaceSx(ios.card)),
+          }}
+        >
           <Page key={stack.length} />
         </Box>
       ) : (

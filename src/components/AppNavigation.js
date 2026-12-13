@@ -5,27 +5,19 @@ import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward';
 import { Badge, BottomNavigation, BottomNavigationAction, Box, Paper } from '@mui/material';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { appTabBarHeight, appTabPaths } from '@/services/appNavigation';
+import { appTabBarHeight, appTabs } from '@/services/appNavigation';
 import { navIconMap } from './biz/layout/navIcons';
-import { PATHS } from '@/routes/manifest';
 import { ios } from '@/theme/appHomeStyle';
 
 const tabInset = 5;
-const tabs = [
-  ['/', 'sesame', 'appHome.sesame'],
-  [PATHS.vision, 'vision', 'appHome.vision'],
-  [PATHS.contacts, 'contacts', 'appHome.contacts'],
-  [PATHS.meHomepage, 'me', 'appHome.me'],
-];
 export default function AppNavigation() {
   const promotion = useSyncExternalStore(appPromotion.subscribe, appPromotion.getSnapshot);
   const updateVersion = useSyncExternalStore(appUpdate.subscribe, appUpdate.getSnapshot);
   const location = useLocation();
   const navigate = useNavigate();
   const { t } = useTranslation();
-  const selected = location.pathname.startsWith(PATHS.me) ? PATHS.meHomepage : location.pathname;
-  if (!appTabPaths.includes(location.pathname)) return null;
-  const selectedIndex = tabs.findIndex(([path]) => path === selected);
+  const selectedIndex = appTabs.findIndex(([path]) => path === location.pathname);
+  if (selectedIndex < 0) return null;
   return (
     <Paper
       elevation={0}
@@ -66,7 +58,7 @@ export default function AppNavigation() {
             top: tabInset,
             bottom: tabInset,
             left: tabInset,
-            width: `calc((100% - ${tabInset * 2}px) / ${tabs.length})`,
+            width: `calc((100% - ${tabInset * 2}px) / ${appTabs.length})`,
             borderRadius: '27px',
             bgcolor: ios.tabSelected,
             transform: `translateX(${selectedIndex * 100}%)`,
@@ -75,7 +67,7 @@ export default function AppNavigation() {
         />
         <BottomNavigation
           showLabels
-          value={selected}
+          value={location.pathname}
           onChange={(_, path) => navigate({ pathname: path, search: location.search }, { replace: true })}
           sx={{
             position: 'relative',
@@ -98,7 +90,7 @@ export default function AppNavigation() {
             },
           }}
         >
-          {tabs.map(([path, icon, label]) => {
+          {appTabs.map(([path, icon, label]) => {
             const Icon = navIconMap[icon];
             const hasUpdate = icon === 'me' && Boolean(updateVersion);
             return (
@@ -126,7 +118,7 @@ export default function AppNavigation() {
                       },
                     }}
                   >
-                    <Icon selected={selected === path} />
+                    <Icon selected={location.pathname === path} />
                   </Badge>
                 }
               />

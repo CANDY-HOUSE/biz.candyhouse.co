@@ -3,7 +3,7 @@ import { Box, Button, Typography } from '@mui/material';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ios } from '@/theme/appHomeStyle';
-import { groupCardSx } from '@/components/SettingsGroup';
+import { GroupedSurface, groupCardSx } from '@/components/SettingsGroup';
 import { capsuleButtonSx } from '@/components/biz/device/tableSkin';
 
 // A page that does not exist, or one the account may not open: one grouped card in the middle of the grouped background.
@@ -16,11 +16,12 @@ const NotFoundPage = () => {
         display: 'flex',
         justifyContent: 'center',
         alignItems: 'center',
-        minHeight: '100dvh',
+        minHeight: 'var(--page-viewport-height)',
         p: '16px',
-        bgcolor: ios.background,
       }}
     >
+      {/* 路由表裡查不到這一頁，Layout 不會替它宣告，所以自己宣告灰底 */}
+      <GroupedSurface />
       <Box
         sx={{
           ...groupCardSx,

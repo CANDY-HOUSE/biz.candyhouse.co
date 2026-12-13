@@ -229,7 +229,7 @@ export default function Face3EventRecordings({ device, listRecordings, selectedR
             fontWeight: 500,
             lineHeight: '20px',
             color: ios.secondaryLabel,
-            bgcolor: 'background.paper',
+            bgcolor: 'var(--page-surface)',
           }}
         >
           {t('face3.recordings.title')}

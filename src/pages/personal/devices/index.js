@@ -16,6 +16,7 @@ import { SheetAction, SheetLabel, sheetCardSx } from '@/components/Sheet';
 import { useNavigateUtils } from '@/hooks/useNavigateUtils';
 import { useOperationFailed } from '@/hooks/useFailureToast';
 import { useTranslation } from 'react-i18next';
+import { isAppHome } from '@/services/deviceService';
 
 // all: the personal space's list of every device; doors / authenticators: the company space's two menus.
 const categories = {
@@ -37,8 +38,7 @@ const Devices = ({ category = 'all' }) => {
   const location = useLocation();
   const config = categories[category];
 
-  const { gManageDevice, gManageGroup, gIot, gStripe, setModalContent, setCustomModalOpen } =
-    useContext(GlobalStateContext);
+  const { gManageDevice, gManageGroup, gIot, setModalContent, setCustomModalOpen } = useContext(GlobalStateContext);
   const operationFailed = useOperationFailed();
   const addSheetRef = useRef(null);
   const { navigateToDeviceDetail, navigateToDeviceShare } = useNavigateUtils();
@@ -285,7 +285,7 @@ const Devices = ({ category = 'all' }) => {
   const dragEndHandler = canDrag ? handleDragEnd : undefined;
 
   // The APP adds devices from its own screen, so the list has no add button there.
-  const addSheet = gStripe.isFromApp ? undefined : addDeviceComp;
+  const addSheet = isAppHome ? undefined : addDeviceComp;
 
   // No device to show, and no search box: a spinner until the list has been read, then the hint alone.
   if (!gManageDevice.companyDevices.length) {

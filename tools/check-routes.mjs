@@ -6,7 +6,7 @@ import { matchPath } from 'react-router';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
-const { PATHS, ROUTES, REDIRECTS, MENU, PERMANENT_PATHS } = await import(
+const { PATHS, ROUTES, MENU, PERMANENT_PATHS } = await import(
   'data:text/javascript,' + encodeURIComponent(read('src/routes/manifest.js'))
 );
 
@@ -21,14 +21,8 @@ paths.filter((p) => !componentKeys.includes(p)).forEach((p) => errors.push(`rout
 componentKeys.filter((p) => !paths.includes(p)).forEach((p) => errors.push(`component without route ${p}`));
 
 const resolves = (pathname) =>
-  pathname === PATHS.login ||
-  paths.some((p) => matchPath({ path: p, end: true }, pathname)) ||
-  REDIRECTS.some(({ from }) => matchPath({ path: from, end: true }, pathname));
+  pathname === PATHS.login || paths.some((p) => matchPath({ path: p, end: true }, pathname));
 
-REDIRECTS.forEach(({ from, to }) => {
-  if (!paths.includes(to)) errors.push(`redirect ${from} -> ${to}: target is not a route`);
-  if (paths.includes(from)) errors.push(`redirect ${from} shadows a route`);
-});
 PERMANENT_PATHS.forEach((url) => {
   if (!resolves(url.split('?')[0])) errors.push(`permanent path no longer resolves: ${url}`);
 });
@@ -53,6 +47,4 @@ if (errors.length) {
   console.error(errors.join('\n'));
   process.exit(1);
 }
-console.log(
-  `routes ok: ${paths.length} routes, ${REDIRECTS.length} redirects, ${PERMANENT_PATHS.length} permanent paths`
-);
+console.log(`routes ok: ${paths.length} routes, ${PERMANENT_PATHS.length} permanent paths`);

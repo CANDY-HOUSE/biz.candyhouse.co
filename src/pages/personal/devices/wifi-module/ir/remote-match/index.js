@@ -1,7 +1,8 @@
+import { screenPageSx } from '@/components/SettingsGroup';
 import PageHeader from '@/components/PageHeader';
-import { useRemotePageFrame } from '../hooks/useRemotePageFrame.js';
+import { useRemoteBack, remoteContentSx, remoteScrollSx } from '../hooks/useRemotePageFrame.js';
 import React, { useState, useEffect, useContext } from 'react';
-import { Card, CardContent, Box, Typography, List, ListItem, CircularProgress } from '@mui/material';
+import { Box, Typography, List, ListItem, CircularProgress } from '@mui/material';
 import { useSettingsBack, useSettingsLocationState, useSettingsSearchParams } from '@/components/settingsSubPage';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { useRemoteCtrl } from '@/api/useRemoteCtrl.js';
@@ -44,7 +45,7 @@ const RemoteMatch = () => {
 
   const existingResults = locationState.searchResults || [];
   const { t } = useTranslation();
-  const { showBack, goBack, frameSx, scrollSx, contentSx } = useRemotePageFrame();
+  const goBack = useRemoteBack();
   const operationFailed = useOperationFailed();
   useFailureToast(
     params.failed,
@@ -281,28 +282,18 @@ const RemoteMatch = () => {
   }, []);
 
   return (
-    <Card
-      sx={{
-        height: '100dvh',
-        display: 'flex',
-        flexDirection: 'column',
-        overflow: 'hidden',
-        ...frameSx,
-      }}
-    >
-      <PageHeader onBack={showBack ? goBack : undefined} title={remote.model} />
+    <Box sx={screenPageSx}>
+      <PageHeader onBack={goBack} title={remote.model} />
       {!isConnected && <StatusBar text={t('pages.ir.remote.networkError')} top={0} />}
 
-      <CardContent
+      <Box
         sx={{
-          ...contentSx,
+          ...remoteContentSx,
           flex: 1,
-          pt: 0,
           display: 'flex',
           flexDirection: 'column',
           overflow: 'hidden',
           minHeight: 0,
-          pb: '0 !important',
         }}
       >
         <Box sx={{ flexShrink: 0 }}>
@@ -358,7 +349,7 @@ const RemoteMatch = () => {
                 flex: 1,
                 overflowY: 'auto',
                 minHeight: 0,
-                ...scrollSx,
+                ...remoteScrollSx,
               }}
             >
               <List sx={{ padding: 0 }}>
@@ -436,9 +427,9 @@ const RemoteMatch = () => {
             </Box>
           )}
         </Box>
-      </CardContent>
+      </Box>
       <RemoteFooter source="HXD" />
-    </Card>
+    </Box>
   );
 };
 

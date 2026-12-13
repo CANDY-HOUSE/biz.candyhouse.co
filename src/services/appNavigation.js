@@ -1,12 +1,20 @@
-import { homeCards, ios } from '@/theme/appHomeStyle';
+import { ios } from '@/theme/appHomeStyle';
 import { isAppHome } from '@/services/deviceService';
 import { PATHS, routeOf } from '@/routes/manifest';
-export const appTabPaths = [PATHS.root, PATHS.vision, PATHS.contacts, PATHS.meHomepage];
+// 通知 AppHomeRuntime：app-navigate 導頁、app-back 返回、app-refresh 重新整理資料。瀏覽器裡沒有接收端，不做事
+export const appEvent = (type, detail) => isAppHome && window.dispatchEvent(new CustomEvent(type, { detail }));
+// APP 的四個分頁：路徑、圖示、標題
+export const appTabs = [
+  [PATHS.root, 'sesame', 'appHome.sesame'],
+  [PATHS.vision, 'vision', 'appHome.vision'],
+  [PATHS.contacts, 'contacts', 'appHome.contacts'],
+  [PATHS.meHomepage, 'me', 'appHome.me'],
+];
+export const appTabPaths = appTabs.map(([path]) => path);
 // Height of the Biz-drawn app header row, part of the page viewport.
 export const appTopBarHeight = 48;
 export const appTabTopBarHeight = 52;
 export const appTabBarHeight = 80;
-export const appPageBackground = ios.background;
 // AppFrame marks itself with these: the tab header and search slide away while the user scrolls down a tab page,
 // and turn translucent once content scrolls under them.
 export const appHeaderHidden = '[data-app-header="hidden"] &';
@@ -37,20 +45,16 @@ export const appStickySearchSx = {
 // under the page header in a browser (a translucent bar in the page's background colour).
 const browserStickySearchSx = {
   position: 'sticky',
-  top: 'var(--page-header-offset, 0px)',
+  top: 'var(--page-header-offset)',
   zIndex: 2,
   px: '16px',
   pt: '4px',
   pb: '8px',
-  bgcolor: ios.groupedBar,
+  bgcolor: 'var(--page-bar)',
   backdropFilter: 'blur(20px) saturate(180%)',
   WebkitBackdropFilter: 'blur(20px) saturate(180%)',
 };
-export const listSearchSx = isAppHome
-  ? appStickySearchSx
-  : homeCards
-    ? browserStickySearchSx
-    : { p: '16px', pb: '8px' };
+export const listSearchSx = isAppHome ? appStickySearchSx : browserStickySearchSx;
 // Open page layers (menu, QR scanner, sheets) close before system back leaves a page or the app.
 const layers = [];
 const layerListeners = new Set();
@@ -80,7 +84,6 @@ export function appRouteInfo(path) {
     path,
     tab: appTabPaths.includes(path),
     pageHeader: !!routeOf(path)?.appHeader,
-    grouped: !!routeOf(path)?.grouped,
     modal: layers.length > 0,
   };
 }

@@ -2,13 +2,14 @@ import ActionMenu, { ActionMenuItem } from './ActionMenu';
 import { isScriptBotModel, saveBotScript } from '@/services/botScripts';
 import { cloudCallback } from '@/services/cloudCallback';
 import { deviceService, isAppHome } from '@/services/deviceService';
+import { PATHS } from '@/routes/manifest';
 import { guestDevices, forgetGuestDevice } from '@/services/guestDevices';
 import { rememberRemovedDevice } from '@/services/removedDevices';
 import { useTranslation } from 'react-i18next';
 import { useCallback, useContext, useState } from 'react';
 import { DetailPanelContext } from './detailPanelContext';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
-import { biz3utils } from '@/utils/biz3utils';
+import { appEvent } from '@/services/appNavigation';
 import { useNavigate } from 'react-router-dom';
 import { SheetAction } from './Sheet';
 import SettingsGroup from './SettingsGroup';
@@ -25,19 +26,11 @@ const MobileRemoveDevice = ({ deviceUUID, subUUID, deviceName, showHint = true, 
 
   const requestRefresh = useCallback(() => {
     if (isAppHome) {
-      biz3utils.triggerBridge({ action: 'requestRefreshApp' });
-      navigate({ pathname: '/', search: '?appHome=1&fromType=app' }, { replace: true });
+      appEvent('app-refresh');
+      navigate(PATHS.root, { replace: true });
       return;
     }
-    if (
-      biz3utils.triggerBridge({
-        action: 'requestRefreshApp',
-      })
-    ) {
-      biz3utils.triggerBridge({
-        action: 'requestDestroySelf',
-      });
-    } else if (panel) {
+    if (panel) {
       panel.onRemoved(deviceUUID);
     } else {
       navigate(-1);

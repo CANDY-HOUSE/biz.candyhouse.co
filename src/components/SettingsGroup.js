@@ -1,4 +1,4 @@
-import { Box, ListItem, ListItemText, SvgIcon, Typography } from '@mui/material';
+import { Box, GlobalStyles, ListItem, ListItemText, SvgIcon, Typography } from '@mui/material';
 import { SvgArrow } from '@/assets/svg/svgLock';
 import DisclosureChevron from './DisclosureChevron';
 import { ios, hairline } from '@/theme/appHomeStyle';
@@ -59,10 +59,46 @@ export const nestedListSx = {
   '& .MuiList-root > .MuiDivider-root': { display: 'none' },
 };
 
-export const settingsPageSx = { bgcolor: ios.background, pt: '16px', pb: '32px' };
+// 一塊頁面底色：塗上它，裡面的 PageHeader 就跟著同色
+export const surfaceSx = (color) => ({ bgcolor: color, '--page-surface': color });
 
-// Header bar on the grouped background, so the page reads as one surface.
-export const settingsHeaderSx = { bgcolor: ios.background };
+export const groupedSurfaceSx = surfaceSx(ios.background);
+
+// 設定頁內容的上下留白；底色由裝它的頁面或格子宣告
+export const settingsPageSx = { pt: '16px', pb: '32px' };
+
+// 把頁面裝進比視窗小的格子時，格子宣告：對裡面的頁面來說，一屏就是這個格子的高度，上方沒有頂欄，標題列貼齊格子的邊
+export const pageHostSx = {
+  '--page-viewport-height': '100%',
+  '--page-header-offset': '0px',
+  '--page-header-gutter': '0px',
+};
+
+// 固定成一屏的頁面：標題列不動，內容在自己的區塊裡捲
+export const screenPageSx = {
+  height: 'var(--page-viewport-height)',
+  display: 'flex',
+  flexDirection: 'column',
+  overflow: 'hidden',
+  overscrollBehavior: 'none',
+  '--page-header-offset': '0px',
+};
+
+// 一屏高、整頁在自己裡面捲動的頁面：標題列黏在這個格子的頂端
+export const scrollPageSx = {
+  height: 'var(--page-viewport-height)',
+  overflow: 'auto',
+  '--page-header-offset': '0px',
+};
+
+// 這一頁在灰底上：整頁底色、瀏覽器頂欄和 PageHeader 的顏色，在這裡一起宣告
+export const GroupedSurface = () => (
+  <GlobalStyles
+    styles={{
+      body: { '--page-surface': ios.background, '--page-bar': ios.groupedBar },
+    }}
+  />
+);
 
 // A whole-pixel line height keeps what the label sits in (a card, a sheet) ending on a whole pixel, so its hairline stays sharp.
 export const groupLabelSx = {

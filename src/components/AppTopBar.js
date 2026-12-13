@@ -5,12 +5,10 @@ import { useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import BackButton from '@/components/BackButton';
 import { circleButtonSx, ios } from '@/theme/appHomeStyle';
-import { appRouteInfo, appTabHeaderSx, appTabTopBarHeight, appTopBarHeight } from '@/services/appNavigation';
+import { appEvent, appRouteInfo, appTabHeaderSx, appTabTopBarHeight, appTopBarHeight } from '@/services/appNavigation';
 import { ContactIcon, CubeIcon, ScanIcon } from './appIcons';
 import AppPlusMenu from './AppPlusMenu';
 import { PATHS } from '@/routes/manifest';
-
-const appEvent = (type, detail) => window.dispatchEvent(new CustomEvent(type, { detail }));
 
 /** Long press, as on the former native toolbar; a move or early release cancels it. */
 function useLongPress(action, delay = 500) {
@@ -73,7 +71,6 @@ export default function AppTopBar() {
               zIndex: 1100,
               flexShrink: 0,
               height: appTopBarHeight,
-              bgcolor: route.grouped ? ios.background : 'background.default',
             }
       }
     >

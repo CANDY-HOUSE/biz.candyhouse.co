@@ -60,8 +60,8 @@ export default function Market() {
   const minePages = MINE_PAGES.filter((page) => !page.csOnly || gStripe.customerInfo?.isCS);
 
   return (
-    <Box sx={{ minHeight: '100%', bgcolor: ios.background, pb: 4 }}>
-      <PageHeader onBack={() => navigate(-1)} title={t('market.title')} sx={{ bgcolor: ios.background }} />
+    <Box sx={{ pb: 4 }}>
+      <PageHeader onBack={() => navigate(-1)} title={t('market.title')} />
       <Box sx={{ px: gMediaType.isMobile ? 2 : 4, pt: 1 }}>
         <Box sx={mineCardSx}>
           {minePages.map(({ key, path, Icon }) => (

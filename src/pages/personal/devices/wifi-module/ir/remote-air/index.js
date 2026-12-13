@@ -1,6 +1,6 @@
 // src/components/AirConditionerRemote.js
 import React, { useContext, useState, useMemo, useEffect, useCallback, useRef } from 'react';
-import { Card, CardContent, Box, Typography } from '@mui/material';
+import { Box, Typography } from '@mui/material';
 import { createSearchParams } from 'react-router-dom';
 import { useSettingsNavigate, useSettingsSearchParams } from '@/components/settingsSubPage';
 import { useRemoteCtrl } from '@/api/useRemoteCtrl.js';
@@ -17,7 +17,8 @@ import { parseAirState } from '../utils/airState.js';
 
 import SortableKeyGrid from '../components/SortableKeyGrid.js';
 import { useKeyOrder } from '../hooks/useKeyOrder.js';
-import { useRemotePageFrame } from '../hooks/useRemotePageFrame.js';
+import { useRemoteBack, remoteScrollSx } from '../hooks/useRemotePageFrame.js';
+import { screenPageSx } from '@/components/SettingsGroup';
 import PageHeader, { pageHeaderTitleStyle } from '@/components/PageHeader';
 import { useRemoteKeys } from '../hooks/useRemoteKeys.js';
 import { useIrLearning } from '../hooks/useIrLearning.js';
@@ -82,7 +83,7 @@ const RemoteAir = () => {
   const [command, setCommand] = useState('');
   const [matchedRemotes, setMatchedRemotes] = useState([]);
   const { t } = useTranslation();
-  const { showBack, goBack, frameSx, scrollSx } = useRemotePageFrame();
+  const goBack = useRemoteBack();
 
   const operationFailed = useOperationFailed();
   const showError = useCallback(
@@ -311,11 +312,8 @@ const RemoteAir = () => {
   );
   const defaultKeyIds = useMemo(() => allItems.map((item) => item.id), [allItems]);
 
-  // 右上角「+」学习新按键：遥控器保存后才显示；从 App 打开且为第一级页面时不显示（同自学习页）
-  const isFirstLevelFromApp =
-    (searchParams.get('fromType') === 'app' || gStripe.isFromApp) && window.history.length < 2;
-  // 能学习：遥控器已保存，且不是从 App 直接打开的一级页
-  const canLearn = hasRemoteSave && !isFirstLevelFromApp;
+  // 右上角「+」學習新按鍵：遙控器儲存後才顯示
+  const canLearn = hasRemoteSave;
   const { isLearnMode, toggleLearnMode } = useIrLearning({
     hub3DeviceId,
     remoteUuid: remote.uuid,
@@ -659,7 +657,6 @@ const RemoteAir = () => {
         hub3DeviceId: hub3DeviceId,
         remote: JSON.stringify(remote),
         matchedRemotes: JSON.stringify(matchedRemotes),
-        ...(gStripe.isFromApp && { fromType: 'app' }),
       }).toString(),
     });
   };
@@ -693,22 +690,9 @@ const RemoteAir = () => {
   );
 
   return (
-    <Card
-      sx={{
-        height: '100dvh',
-        width: '100%',
-        display: 'flex',
-        flexDirection: 'column',
-        padding: 0,
-        margin: 0,
-        '& .MuiCardContent-root': {
-          padding: 0,
-        },
-        ...frameSx,
-      }}
-    >
+    <Box sx={screenPageSx}>
       <PageHeader
-        onBack={showBack ? goBack : undefined}
+        onBack={goBack}
         title={
           <EditableText
             style={pageHeaderTitleStyle}
@@ -735,14 +719,14 @@ const RemoteAir = () => {
         }
       />
 
-      <CardContent
+      <Box
         sx={{
           display: 'flex',
           // 学习按键多了会超出一屏，需可滚动
           overflowY: 'auto',
           flex: 1,
           minHeight: 0,
-          ...scrollSx,
+          ...remoteScrollSx,
           width: '100%',
           padding: 0,
           margin: 0,
@@ -801,14 +785,14 @@ const RemoteAir = () => {
           )}
           <KeyHints show={orderedItems.length > 0} />
         </Box>
-      </CardContent>
+      </Box>
       <RemoteFooter
         source={`${getRemoteSource(remote, t)} ${remote?.alias ?? ''}`}
         matchLabel={hasRemoteSave ? undefined : t('pages.ir.remote.cannotControlAirConditionerAutoMatchRemote')}
         onMatch={() => handleMatchClick()}
       />
       {menuElement}
-    </Card>
+    </Box>
   );
 };
 

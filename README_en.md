@@ -25,7 +25,7 @@ yarn install --frozen-lockfile
 yarn dev
 ```
 
-Browsers default to PC mode. App preview: `http://localhost:3000/?appHome=1&fromType=app`. Validate BLE, QR scanning and NFC in the Web App host.
+Browsers default to PC mode. App preview: `http://localhost:3000/?appHome=1`. Validate BLE, QR scanning and NFC in the Web App host.
 
 PC language: manual choice (`localStorage.bizLanguage`) > browser language > `ja`. The APP follows the system language (unsupported languages fall back to `en`).
 
@@ -51,7 +51,7 @@ flowchart LR
   List --> BLE[Native BLE]
 ```
 
-The host loads the entry `/?appHome=1&fromType=app` once; Biz SPA routing handles all later page changes instead of loading a URL per page.
+The host loads the entry `/?appHome=1` once; Biz SPA routing handles all later page changes instead of loading a URL per page.
 
 The home page reads local devices through the bridge first. Local and online data use the same device list. A complete online list updates the UI and is passed to the host for local persistence. Full keys support local BLE operation; cloud actions, registration and restricted-key signing require connectivity.
 
@@ -67,7 +67,7 @@ The page cache is registered only in the Web App host when Service Worker suppor
 | src/components/AppHomeRuntime.js                                | Cloud/BLE events, key handoff, navigation                                                       |
 | src/components/AppOfflineDevices.js                             | Local data + shared device list + BLE                                                           |
 | src/services/appBridge.js                                       | Trusted native bridge requests                                                                  |
-| src/services/appSession.js                                      | Web/legacy/guest session selection                                                              |
+| src/services/appSession.js                                      | Web/APP/guest session selection                                                                 |
 | src/services/appOperations.js                                   | Existing socket app-operation adapter                                                           |
 | src/services/deviceService.js + src/services/blePresentation.js | App mode, native device events and shared BLE status presentation                               |
 | src/services/appPageCache.js + public/app-worker.js             | Automatic public page cache                                                                     |

@@ -87,11 +87,10 @@ export default function MarketRevenue() {
   };
 
   return (
-    <Box sx={{ minHeight: '100%', bgcolor: ios.background, pb: 4 }}>
+    <Box sx={{ pb: 4 }}>
       <PageHeader
         onBack={() => navigate(-1)}
         title={month ? monthLabel(month, i18n.language) : t('market.mine.revenue')}
-        sx={{ bgcolor: ios.background }}
       />
       <Box sx={{ px: gMediaType.isMobile ? 2 : 4, pt: 1 }}>
         {!revenue && (

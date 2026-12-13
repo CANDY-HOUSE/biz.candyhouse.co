@@ -556,11 +556,11 @@ export const useManageEmployee = (gAuth, gStripe) => {
   }, [gAuth.loginState]);
 
   useEffect(() => {
-    if (gStripe.isFromApp) {
+    if (isAppHome) {
       return;
     }
     getEmployees();
-  }, [gStripe.isFromApp, gStripe.customerInfo.companyID, getEmployees]);
+  }, [gStripe.customerInfo.companyID, getEmployees]);
 
   useEffect(() => {
     if (!isAppHome || gStripe.customerInfo.isAnonymous !== false) return;

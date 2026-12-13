@@ -170,11 +170,10 @@ export default function MarketWorks() {
   const full = !!list && list.max != null && works.length >= list.max;
 
   return (
-    <Box sx={{ minHeight: '100%', bgcolor: ios.background, pb: 4 }}>
+    <Box sx={{ pb: 4 }}>
       <PageHeader
         onBack={() => navigate(-1)}
         title={t('market.mine.works')}
-        sx={{ bgcolor: ios.background }}
         action={
           <IconButton
             aria-label={t('market.upload.title')}

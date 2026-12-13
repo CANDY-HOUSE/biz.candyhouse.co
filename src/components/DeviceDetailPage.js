@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo } from 'react';
+import { useContext, useMemo } from 'react';
 import { Box, IconButton } from '@mui/material';
 import { MoreHoriz } from '@mui/icons-material';
 import { createSearchParams, useNavigate, useSearchParams } from 'react-router-dom';
@@ -15,28 +15,11 @@ import DeviceHistory from './DeviceHistory';
 import DeviceSetting from './DeviceSetting';
 import MobileWifiModule from './MobileWifiModule';
 import Face3DevicePanel from './vision/Face3DevicePanel';
-import { settingsHeaderSx } from './SettingsGroup';
+import { pageHostSx, screenPageSx, surfaceSx } from './SettingsGroup';
 import { ios } from '@/theme/appHomeStyle';
 
-// The phone layout keeps the page to the viewport and scrolls inside its one section, so its PageHeader keeps the
-// default top 0 (the browser bar offset is only for pages that scroll with the document, like the Hub page below).
-const phonePageSx = {
-  bgcolor: 'background.paper',
-  overscrollBehavior: 'none',
-  height: 'var(--page-viewport-height, 100dvh)',
-  display: 'flex',
-  flexDirection: 'column',
-  overflow: 'hidden',
-};
-
-// What the old page grid gave each section's root: a white, full-height box.
-const sectionSx = (scroll) => ({
-  '& > .MuiBox-root, & > .MuiCard-root': {
-    backgroundColor: 'background.paper',
-    height: '100%',
-    ...(scroll && { overflow: 'auto' }),
-  },
-});
+// 標題列下面那一格：裝著自己捲動的頁面
+const sectionSx = { flex: 1, minHeight: 0, overflow: 'hidden', ...pageHostSx };
 
 const useDeviceQuery = () => {
   const { gManageDevice } = useContext(GlobalStateContext);
@@ -53,7 +36,7 @@ const useDeviceQuery = () => {
 const WidePage = () => {
   const navigate = useNavigate();
   return (
-    <Box sx={{ height: 'var(--page-viewport-height, 100dvh)', p: '8px 16px 16px' }}>
+    <Box sx={{ height: 'var(--page-viewport-height)', p: '8px 16px 16px' }}>
       <DeviceDetailPanel onBack={() => navigate(-1)} />
     </Box>
   );
@@ -65,13 +48,9 @@ const PhoneLockPage = () => {
   const { device, deviceName, searchParams } = useDeviceQuery();
   // Hub3 Pro 从履历入口进入，没有锁设置页，不显示「更多」
   const isHub3Pro = (device.deviceModel || searchParams.get('deviceModel')) === gConfig.sesameDeviceModel.hub3_pro;
-  useEffect(() => {
-    window.scrollTo(0, 0);
-  }, []);
   return (
-    <Box sx={{ ...phonePageSx, ...settingsHeaderSx }}>
+    <Box sx={screenPageSx}>
       <PageHeader
-        sx={settingsHeaderSx}
         onBack={() => navigate(-1)}
         // The list carries renames made in device settings; the query keeps the name from entry.
         title={device.deviceName || deviceName}
@@ -83,8 +62,8 @@ const PhoneLockPage = () => {
           )
         }
       />
-      <Box sx={{ flex: 1, minHeight: 0, overflow: 'hidden', ...sectionSx(true) }}>
-        <DeviceHistory fullHeight={false} />
+      <Box sx={sectionSx}>
+        <DeviceHistory />
       </Box>
     </Box>
   );
@@ -101,7 +80,6 @@ const PhoneRegionPage = () => {
     navigate({
       pathname: PATHS.deviceSetting.index,
       search: createSearchParams({
-        ...(isAppHome ? { appHome: '1', fromType: 'app' } : {}),
         deviceUUID: did,
         keyLevel: String(keyLevel ?? ''),
         deviceModel: gConfig.sesameDeviceModel.sesame_face_3,
@@ -109,9 +87,8 @@ const PhoneRegionPage = () => {
       }).toString(),
     });
   return (
-    <Box sx={phonePageSx}>
+    <Box sx={isFace3 ? { ...screenPageSx, ...surfaceSx(ios.card) } : screenPageSx}>
       <PageHeader
-        sx={!isFace3 && settingsHeaderSx}
         onBack={() => navigate(-1)}
         title={deviceName}
         action={
@@ -122,13 +99,13 @@ const PhoneRegionPage = () => {
           )
         }
       />
-      <Box sx={{ flex: 1, minHeight: 0, overflow: 'hidden', ...sectionSx(false) }}>
+      <Box sx={sectionSx}>
         {isFace3 ? (
           <Box sx={{ height: '100%', overflowY: 'auto' }}>
             <Face3DevicePanel deviceUUID={did} deviceName={device.deviceName || deviceName} keyLevel={keyLevel} />
           </Box>
         ) : isOps ? (
-          <DeviceHistory fullHeight={false} />
+          <DeviceHistory />
         ) : (
           <DeviceSetting showBack={false} />
         )}
@@ -141,13 +118,9 @@ const PhoneHubPage = () => {
   const navigate = useNavigate();
   const { deviceName } = useDeviceQuery();
   return (
-    <Box sx={{ bgcolor: 'background.paper', overscrollBehavior: 'none', minHeight: '100vh' }}>
-      <PageHeader
-        sx={{ position: 'sticky', zIndex: 1100, top: 'var(--page-header-offset, 0px)' }}
-        onBack={() => navigate(-1)}
-        title={deviceName}
-      />
-      <Box sx={{ py: 2, ...sectionSx(true) }}>
+    <Box sx={screenPageSx}>
+      <PageHeader onBack={() => navigate(-1)} title={deviceName} />
+      <Box sx={sectionSx}>
         <MobileWifiModule />
       </Box>
     </Box>

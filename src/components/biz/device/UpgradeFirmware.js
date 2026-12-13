@@ -12,7 +12,6 @@ import { registerIotCallback, unregisterIotCallback, getIotCallbacks } from '@/h
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { gUtils } from '@/utils/gUtils';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
-import { biz3utils } from '@/utils/biz3utils';
 import { useOperationFailed } from '@/hooks/useFailureToast';
 
 // DFU 进度状态码, 负数表示不同的中间状态， 0-100 表示百分比进度
@@ -161,16 +160,6 @@ const UpgradeFirmware = ({ device: currentDevice, Hub3DeviceUUID, bleAvailable =
     }, 300);
   }, [reportedProgress, appLock]);
 
-  const notifyAppDeviceFWVersionUpdated = (deviceUUID, currentFwVer) => {
-    if (!deviceUUID || !currentFwVer) return;
-
-    biz3utils.triggerBridge({
-      action: 'requestUpdateDeviceFWVersion',
-      deviceUUID,
-      currentFwVer,
-    });
-  };
-
   useEffect(() => {
     if (!appHub) return;
     const progress = native?.hub?.otaProgress;
@@ -236,48 +225,19 @@ const UpgradeFirmware = ({ device: currentDevice, Hub3DeviceUUID, bleAvailable =
   }, [appHub, currentDevice.deviceUUID]);
 
   const requestDeviceFWUpgradeFromApp = useCallback(() => {
-    if (isAppHome) {
-      if (preparingUpdate.current || (hubProgress.current >= 0 && hubProgress.current < 100)) return;
-      preparingUpdate.current = true;
-      hubExpectedVersion.current = currentDevice.stateInfo?.latestFwVer || null;
-      setReportedProgress(0);
-      deviceService
-        .request('hubSettings', { deviceUUID: currentDevice.deviceUUID, operation: 'firmware' })
-        .catch((e) => {
-          setReportedProgress(null);
-          operationFailed('components/biz/device/UpgradeFirmware.requestDeviceFWUpgradeFromApp', e);
-        })
-        .finally(() => {
-          preparingUpdate.current = false;
-        });
-      return;
-    }
-    const requestId = Date.now().toString();
-    window[`deviceListCallback_${requestId}`] = (data) => {
-      const { deviceUUID, percent } = data;
-      const p = parseInt(percent, 10);
-      if (p === 100) {
-        setReportedProgress(DFU_PROGRESS_COMPLETED);
-        setTimeout(() => {
-          const target =
-            gManageDevice.companyDevices.find((d) => d.deviceUUID === deviceUUID) || gManageDevice.deviceStatus;
-          const newFwVer = target?.stateInfo?.latestFwVer ?? '';
-          gManageDevice.updateDeviceState({
-            deviceUUID,
-            stateInfo: { currentFwVer: newFwVer },
-          });
-          notifyAppDeviceFWVersionUpdated(deviceUUID, newFwVer);
-          setReportedProgress(null);
-        }, 1000);
-        return;
-      }
-      setReportedProgress(p);
-    };
-    biz3utils.triggerBridge({
-      action: 'requestDeviceFWUpgrade',
-      requestId: requestId,
-      callbackName: `deviceListCallback_${requestId}`,
-    });
+    if (preparingUpdate.current || (hubProgress.current >= 0 && hubProgress.current < 100)) return;
+    preparingUpdate.current = true;
+    hubExpectedVersion.current = currentDevice.stateInfo?.latestFwVer || null;
+    setReportedProgress(0);
+    deviceService
+      .request('hubSettings', { deviceUUID: currentDevice.deviceUUID, operation: 'firmware' })
+      .catch((e) => {
+        setReportedProgress(null);
+        operationFailed('components/biz/device/UpgradeFirmware.requestDeviceFWUpgradeFromApp', e);
+      })
+      .finally(() => {
+        preparingUpdate.current = false;
+      });
   }, [currentDevice.deviceUUID]);
 
   const receiveGatewayProgress = (iotDeviceUUID, data) => {
@@ -304,7 +264,6 @@ const UpgradeFirmware = ({ device: currentDevice, Hub3DeviceUUID, bleAvailable =
           latestFwVer: versionTag,
         },
       });
-      notifyAppDeviceFWVersionUpdated(targetDeviceUUID, versionTag);
       gatewayTerminal.current = true;
       releaseGatewayFirmware();
       trace('completed');
@@ -354,7 +313,6 @@ const UpgradeFirmware = ({ device: currentDevice, Hub3DeviceUUID, bleAvailable =
             deviceUUID: currentDevice.deviceUUID,
             stateInfo: { currentFwVer: versionTag, latestFwVer: versionTag },
           });
-          notifyAppDeviceFWVersionUpdated(currentDevice.deviceUUID, versionTag);
         },
       };
       setNativeUpdating(true);

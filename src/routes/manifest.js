@@ -26,7 +26,6 @@ export const PATHS = {
   contacts: '/contacts',
   contactAdd: '/contact-add',
   me: '/me',
-  meIndex: '/me/index',
   meHomepage: '/me/homepage',
   market: '/me/market',
   marketOrders: '/me/market/orders',
@@ -76,7 +75,6 @@ export const PATHS = {
   },
   scheduleList: '/biz/schedule-list',
   developer: '/biz/developer',
-  deviceHistory: '/device-history',
   deviceNotify: '/device-notify',
   deviceSetting: {
     index: '/device-setting',
@@ -84,7 +82,6 @@ export const PATHS = {
     credentials: '/device-setting/credentials',
     botScript: '/device-setting/bot-script',
     autoUnlock: '/device-setting/auto-unlock',
-    legacyIndex: '/device-setting/index',
     user: '/device-setting/user',
     rename: '/device-setting/rename',
     share: '/device-setting/share',
@@ -95,7 +92,6 @@ export const PATHS = {
     hub3ProOps: '/device-setting/hub3-pro-ops',
   },
   hub: {
-    legacyRoot: '/biz/wifi-module',
     index: '/biz/wifi-module/index',
     ssmUpgrade: '/biz/wifi-module/ssm-upgrade',
   },
@@ -109,8 +105,8 @@ export const PATHS = {
  *   pageNames key – registered when the space grants that page (gUtils.isContainPage)
  * appForced: also registered inside the APP shell regardless of access.
  * Flags: nativeTheme (NativePageTheme), appHeader (page draws its own APP header), pullRefresh (APP pull to refresh),
- * pcCard (PC grouped card background), guestGate (APP guests see a sign-in prompt), legacy (only the old native APP),
- * grouped (page sits on the grouped background, so the APP back bar matches it),
+ * pcCard（瀏覽器裡是卡片版面：灰底，頂欄下多留 8px；APP 裡無作用）, guestGate (APP guests see a sign-in prompt),
+ * grouped（任何平台都在灰底上：整頁和它的標題列都是這個顏色）,
  * settingsSubPage (opened from a device's settings: inside the PC detail panel's column, as its own route elsewhere;
  * the device decides who may open it, so its access is always 'always'),
  * companyOnly (a company menu's page: the personal space is granted members / ssmDevices / touchDevices for the
@@ -124,10 +120,9 @@ export const ROUTES = [
   { path: P.settings, access: 'fixed', pcCard: true },
 
   { path: P.contacts, access: 'appContacts', appForced: true, nativeTheme: true, pcCard: true, guestGate: true },
-  { path: P.contactAdd, access: 'always', nativeTheme: true, guestGate: true, grouped: true },
+  { path: P.contactAdd, access: 'app', nativeTheme: true, guestGate: true, grouped: true },
   { path: P.me, access: 'appMe', appForced: true, nativeTheme: true, pcCard: true, grouped: true },
-  { path: P.meIndex, access: 'appMe', appForced: true, nativeTheme: true, legacy: true },
-  { path: P.meHomepage, access: 'appMe', appForced: true, nativeTheme: true },
+  { path: P.meHomepage, access: 'app', nativeTheme: true },
   { path: P.market, access: 'always', nativeTheme: true, appHeader: true, guestGate: true, grouped: true },
   { path: P.marketOrders, access: 'always', nativeTheme: true, appHeader: true, guestGate: true, grouped: true },
   { path: P.marketWorks, access: 'always', nativeTheme: true, appHeader: true, guestGate: true, grouped: true },
@@ -142,14 +137,21 @@ export const ROUTES = [
   { path: P.members.role, access: 'members', pcCard: true, companyOnly: true },
 
   { path: P.doors.list, access: 'ssmDevices', pcCard: true, companyOnly: true },
-  { path: P.doors.item, access: 'ssmDevices', nativeTheme: true, appHeader: true, pcCard: true },
+  { path: P.doors.item, access: 'ssmDevices', nativeTheme: true, appHeader: true, grouped: true, pcCard: true },
   { path: P.doors.share, access: 'ssmDevices', pcCard: true },
   { path: P.doors.groupShare, access: 'ssmDevices', pcCard: true, companyOnly: true },
   { path: P.doors.group, access: 'ssmDevices', pcCard: true, companyOnly: true },
   { path: P.doors.groupItem, access: 'ssmDevices', pcCard: true, companyOnly: true },
 
   { path: P.accessControl.index, access: 'touchDevices', pcCard: true, companyOnly: true },
-  { path: P.accessControl.region, access: 'touchDevices', nativeTheme: true, appHeader: true, pcCard: true },
+  {
+    path: P.accessControl.region,
+    access: 'touchDevices',
+    nativeTheme: true,
+    appHeader: true,
+    grouped: true,
+    pcCard: true,
+  },
   { path: P.accessControl.cards, access: 'always', settingsSubPage: true },
   { path: P.accessControl.passwords, access: 'always', settingsSubPage: true },
   { path: P.accessControl.passwordDetails, access: 'always', settingsSubPage: true },
@@ -162,16 +164,42 @@ export const ROUTES = [
   { path: P.scheduleList, access: 'scheduleList', appForced: true, pcCard: true, guestGate: true, grouped: true },
   { path: P.developer, access: 'developer', pcCard: true },
 
-  { path: P.deviceHistory, access: 'always', nativeTheme: true, appHeader: true, legacy: true },
-  { path: P.deviceNotify, access: 'always', nativeTheme: true, grouped: true },
-  { path: P.deviceSetting.index, access: 'always', nativeTheme: true, appHeader: true },
-  { path: P.deviceSetting.angle, access: 'always', nativeTheme: true, appHeader: true, settingsSubPage: true },
-  { path: P.deviceSetting.credentials, access: 'always', nativeTheme: true, appHeader: true, settingsSubPage: true },
-  { path: P.deviceSetting.botScript, access: 'always', nativeTheme: true, appHeader: true, settingsSubPage: true },
-  { path: P.deviceSetting.autoUnlock, access: 'always', nativeTheme: true, appHeader: true },
-  { path: P.deviceSetting.legacyIndex, access: 'always', nativeTheme: true, legacy: true },
+  { path: P.deviceNotify, access: 'app', nativeTheme: true, grouped: true },
+  { path: P.deviceSetting.index, access: 'always', nativeTheme: true, appHeader: true, grouped: true },
+  {
+    path: P.deviceSetting.angle,
+    access: 'always',
+    nativeTheme: true,
+    appHeader: true,
+    grouped: true,
+    settingsSubPage: true,
+  },
+  {
+    path: P.deviceSetting.credentials,
+    access: 'always',
+    nativeTheme: true,
+    appHeader: true,
+    grouped: true,
+    settingsSubPage: true,
+  },
+  {
+    path: P.deviceSetting.botScript,
+    access: 'always',
+    nativeTheme: true,
+    appHeader: true,
+    grouped: true,
+    settingsSubPage: true,
+  },
+  { path: P.deviceSetting.autoUnlock, access: 'always', nativeTheme: true, appHeader: true, grouped: true },
   { path: P.deviceSetting.user, access: 'always', nativeTheme: true, grouped: true, settingsSubPage: true },
-  { path: P.deviceSetting.rename, access: 'always', nativeTheme: true, appHeader: true, settingsSubPage: true },
+  {
+    path: P.deviceSetting.rename,
+    access: 'always',
+    nativeTheme: true,
+    appHeader: true,
+    grouped: true,
+    settingsSubPage: true,
+  },
   {
     path: P.deviceSetting.share,
     access: 'always',
@@ -184,25 +212,22 @@ export const ROUTES = [
   { path: P.deviceSetting.hub3ProDiag, access: 'always', nativeTheme: true, appHeader: true },
   { path: P.deviceSetting.hub3ProMaint, access: 'always', nativeTheme: true, appHeader: true },
   { path: P.deviceSetting.hub3ProOps, access: 'always', nativeTheme: true, appHeader: true, grouped: true },
-  { path: P.hub.legacyRoot, access: 'always', nativeTheme: true, appHeader: true, pullRefresh: true, legacy: true },
-  { path: P.hub.index, access: 'always', nativeTheme: true, appHeader: true, pullRefresh: true, pcCard: true },
+  {
+    path: P.hub.index,
+    access: 'always',
+    nativeTheme: true,
+    appHeader: true,
+    grouped: true,
+    pullRefresh: true,
+    pcCard: true,
+  },
   { path: P.hub.ssmUpgrade, access: 'always', grouped: true, settingsSubPage: true },
-  { path: P.ir.type, access: 'always', appHeader: true, settingsSubPage: true },
-  { path: P.ir.remotes, access: 'always', appHeader: true, settingsSubPage: true },
+  { path: P.ir.type, access: 'always', appHeader: true, grouped: true, settingsSubPage: true },
+  { path: P.ir.remotes, access: 'always', appHeader: true, grouped: true, settingsSubPage: true },
   { path: P.ir.air, access: 'always', appHeader: true, settingsSubPage: true },
   { path: P.ir.nonAir, access: 'always', appHeader: true, settingsSubPage: true },
   { path: P.ir.match, access: 'always', appHeader: true, settingsSubPage: true },
   { path: P.ir.learn, access: 'always', appHeader: true, settingsSubPage: true },
-];
-
-// Old paths that must keep resolving after a route moves; the target receives the original query string.
-export const REDIRECTS = [
-  { from: '/biz/access-control/ir-type', to: P.ir.type },
-  { from: '/biz/access-control/remotes', to: P.ir.remotes },
-  { from: '/biz/access-control/remote-air', to: P.ir.air },
-  { from: '/biz/access-control/remote-non-air', to: P.ir.nonAir },
-  { from: '/biz/access-control/remote-match', to: P.ir.match },
-  { from: '/biz/access-control/learn', to: P.ir.learn },
 ];
 
 // Sidebar entries, keyed by permission; Navigator orders them by customerInfo.access.
@@ -237,29 +262,22 @@ export const MENU = [
   { access: 'developer', router: P.developer, isRoot: true, icon: 'developer' },
 ];
 
-// Paths that already live outside Biz (sent pushes, installed shells, the old native APP); they must always resolve.
+// Biz 以外已經存在的網址，必須永遠開得起來；每一條註明是誰在用
 export const PERMANENT_PATHS = [
+  // APP 的入口（前景、背景執行）
+  '/?appHome=1',
+  '/?appHome=1&background=1',
+  // 已安裝、還沒更新的 APP 的入口
   '/?appHome=1&fromType=app',
   '/?appHome=1&fromType=app&background=1',
+  // 低電量推播
   '/device-setting/battery-trend?deviceUUID=x&keyLevel=0&deviceModel=sesame_5&deviceName=x&setting=true',
+  // 門鈴推播
   '/vision?deviceUUID=x&live=1',
+  // 客服與邀請信的登入連結
   '/login?email=x&code=1',
+  // 未登入時 Biz 自己導去的登入頁（可能被存成書籤）
   '/login?redirect=%2F',
-  '/device-history',
-  '/contacts',
-  '/contact-add',
-  '/biz/employees/list-item',
-  '/device-notify',
-  '/me',
-  '/me/index',
-  '/me/homepage',
-  '/device-setting/index',
-  '/biz/access-control/ir-type',
-  '/biz/access-control/remote-air',
-  '/biz/access-control/remote-non-air',
-  '/biz/access-control/learn',
-  '/biz/wifi-module',
-  '/device-setting/factory-info',
 ];
 
 export const routeOf = (path) => ROUTES.find((route) => route.path === path);

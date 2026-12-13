@@ -98,9 +98,6 @@ export default function AppHomeRuntime() {
         requestNative('openWebPage', { url: url.href }).catch(showError);
         return;
       }
-      url.searchParams.set('appHome', '1');
-      url.searchParams.set('fromType', 'app');
-      url.searchParams.delete('token');
       navigate({ pathname: url.pathname, search: url.search }, { replace });
     };
     const back = () => {
@@ -138,7 +135,7 @@ export default function AppHomeRuntime() {
       try {
         const token = await currentAppToken();
         WebSocketManager.connect(token);
-        ctx.gManageDevice.getCompanyDevices(true);
+        ctx.gManageDevice.getCompanyDevices();
         if (!isGuestAppSession() && ctx.gStripe.customerInfo.isAnonymous === false) {
           ctx.gManageEmployee.getEmployees();
         }
@@ -146,25 +143,13 @@ export default function AppHomeRuntime() {
         showError(error);
       }
     };
-    let scanCallback;
-    // Biz-drawn scanner; app pages may pass a window callback name, otherwise the result is a contact/key QR.
-    const startScan = (callbackName) => {
-      scanCallback = callbackName;
-      // Like the native scanner: a second request while open only replaces the callback.
+    // Biz 自己畫的掃描器；掃到的是聯絡人或鑰匙的 QR
+    const startScan = () => {
       if (appQrScanner.getSnapshot()) return;
       appQrScanner
         .open()
-        .then((value) => {
-          const callback = window[scanCallback];
-          scanCallback = null;
-          if (value === null) return;
-          if (typeof callback === 'function') callback(value);
-          else scan(value);
-        })
-        .catch((error) => {
-          scanCallback = null;
-          showError(error);
-        });
+        .then((value) => value !== null && scan(value))
+        .catch(showError);
     };
     const scan = (value) => {
       const ctx = current.current.context;
@@ -198,7 +183,7 @@ export default function AppHomeRuntime() {
           return;
         }
         // 兌換時伺服器已經把裝置綁好：重新讀裝置清單，機型只用來決定去哪一頁
-        ctx.gManageDevice.getCompanyDevices(true);
+        ctx.gManageDevice.getCompanyDevices();
         const model = biz3utils.parseDeviceKeyFromUrl(response.data)?.deviceModel;
         if (model === gConfig.sesameDeviceModel.sesame_face_3) {
           go(PATHS.vision);
@@ -270,101 +255,28 @@ export default function AppHomeRuntime() {
       else if (type === 'permissionDenied') showError(data, t('appHome.permissionDenied'));
     });
     const navigateTo = ({ detail }) => go(detail);
-    const scanQr = () => startScan();
-    const scheme = ({ detail }) => {
-      try {
-        const uri = new URL(detail);
-        if (uri.pathname === '/webview/open') go(uri.searchParams.get('url'));
-        else if (uri.pathname === '/webview/notify') refresh();
-      } catch (error) {
-        showError(error);
-      }
-    };
-    const command = ({ detail: message }) => {
-      const callback = (response) => window[message.callbackName]?.(response);
-      switch (message.action) {
-        case 'requestScanQRCode':
-          startScan(message.callbackName);
-          break;
-        case 'requestLogin':
-          go(PATHS.login);
-          break;
-        case 'requestSignOut':
-          current.current.context.gAuth.handleSignout(callback);
-          break;
-        case 'requestRefreshApp':
-          refresh();
-          callback({ success: true });
-          break;
-        case 'requestDestroySelf':
-          back();
-          break;
-        case 'requestOpenExternalURL':
-          requestNative('external', { url: message.url }).catch(showError);
-          break;
-        case 'requestAppVersion':
-          requestNative('appVersion')
-            .then((result) => callback(result.data))
-            .catch(showError);
-          break;
-        case 'requestPushToken':
-        case 'requestNotificationStatus':
-          requestNative('pushInfo')
-            .then((result) => callback(result.data))
-            .catch((error) => {
-              callback({ success: false });
-              showError(error);
-            });
-          break;
-        case 'requestNotificationSettings':
-          requestNative('notificationSettings').catch(showError);
-          break;
-        case 'requestActivePromotion':
-          appPromotion
-            .refresh(current.current.context.gStripe.customerInfo.subUUID)
-            .then((promotion) => callback({ success: true, ...promotion }))
-            .catch(() => callback({ success: false }));
-          break;
-        case 'requestMarkPromotionRead':
-          appPromotion
-            .markRead(message.promotionId, message.targetUrl)
-            .then((promotion) => callback({ success: true, ...promotion }))
-            .catch(() => callback({ success: false }));
-          break;
-        case 'requestAuthState':
-          callback({
-            success: true,
-            signedIn: current.current.context.gAuth.loginState === gConfig.loginState.login && !isGuestAppSession(),
-          });
-          break;
-        default:
-          callback({ success: false, error: 'This capability is not available in the web app yet' });
-      }
-    };
-    window.addEventListener('app-scheme', scheme);
-    window.addEventListener('app-command', command);
+    window.addEventListener('app-refresh', refresh);
     window.addEventListener('app-navigate', navigateTo);
     window.addEventListener('app-back', back);
-    window.addEventListener('app-scan-qr', scanQr);
+    window.addEventListener('app-scan-qr', startScan);
     deviceService.notify('ready');
     // A navigate that arrived before this subscription (cold start from a push) would be lost.
     const early = takeEarlyNavigate();
     if (early) go(early);
     return () => {
       unsubscribe();
-      window.removeEventListener('app-scheme', scheme);
-      window.removeEventListener('app-command', command);
+      window.removeEventListener('app-refresh', refresh);
       window.removeEventListener('app-navigate', navigateTo);
       window.removeEventListener('app-back', back);
-      window.removeEventListener('app-scan-qr', scanQr);
+      window.removeEventListener('app-scan-qr', startScan);
     };
   }, [navigate, t]);
+  // APP 內的網址一律帶 appHome=1；只在這裡補，各頁導頁不必自己帶
   useEffect(() => {
     if (!isAppHome) return;
     const params = new URLSearchParams(location.search);
-    if (params.get('appHome') !== '1' || params.get('fromType') !== 'app') {
+    if (params.get('appHome') !== '1') {
       params.set('appHome', '1');
-      params.set('fromType', 'app');
       navigate({ pathname: location.pathname, search: params.toString() }, { replace: true });
     }
   }, [location.pathname, location.search, navigate]);
@@ -468,7 +380,7 @@ export default function AppHomeRuntime() {
           if (!sameAccount()) return;
           await requestNative('keysUploaded', { deviceUUID: key.deviceUUID });
         }
-        if (keys.length && sameAccount()) current.current.context.gManageDevice.getCompanyDevices(true);
+        if (keys.length && sameAccount()) current.current.context.gManageDevice.getCompanyDevices();
         if (guest || !sameAccount()) return;
         const migrations = guestDevices().filter((item) => item.target === account && item.subUUID !== account);
         for (const source of new Set(migrations.map((item) => item.subUUID))) {
@@ -494,7 +406,7 @@ export default function AppHomeRuntime() {
           if (!payload.every((key) => uploaded.includes(key.deviceUUID.toUpperCase())))
             throw new Error('Device migration not confirmed');
           items.forEach(forgetGuestDevice);
-          current.current.context.gManageDevice.getCompanyDevices(true);
+          current.current.context.gManageDevice.getCompanyDevices();
         }
       } catch (error) {
         if (sameAccount())
@@ -575,7 +487,7 @@ export default function AppHomeRuntime() {
           !orderMigrationRefreshed.current.has(account)
         ) {
           orderMigrationRefreshed.current.add(account);
-          current.current.context.gManageDevice.getCompanyDevices(true);
+          current.current.context.gManageDevice.getCompanyDevices();
         }
       })
       .catch((error) => {

@@ -14,13 +14,8 @@ import { useTranslation } from 'react-i18next';
 import { PATHS } from '@/routes/manifest';
 import { hub3HistoryTargetLabel } from '@/utils/hub3HistoryTarget';
 
-export default function DeviceHistory({
-  deviceUUID: propDeviceUUID,
-  showToolBar = false,
-  fullHeight = true,
-  fill = false,
-}) {
-  const { gManageGroup, gManageDevice, gStripe } = useContext(GlobalStateContext);
+export default function DeviceHistory({ deviceUUID: propDeviceUUID, toolbar = false }) {
+  const { gManageGroup, gManageDevice } = useContext(GlobalStateContext);
   const navigate = useNavigate();
   const [deviceHistory, setDeviceHistory] = useState([]);
   const [timestamp, setTimestamp] = useState(undefined);
@@ -30,9 +25,7 @@ export default function DeviceHistory({
   const searchDeviceUUID = searchParams.get('deviceUUID');
   const keyLevel = searchParams.get('keyLevel');
   const deviceUUID = propDeviceUUID || searchDeviceUUID;
-  const noToolBar = gStripe.isFromApp || !showToolBar;
-  // 旧原生 APP 的 WebView 外壳自带加载转圈，不再叠加
-  const showLoading = isLoading && !(gStripe.isFromApp && !isAppHome);
+  const noToolBar = isAppHome || !toolbar;
   const [menuState, setMenuState] = useState({ open: false, item: null });
   const { t } = useTranslation();
 
@@ -135,10 +128,10 @@ export default function DeviceHistory({
         if (!resp.success) return;
         const raw = resp?.data ?? {};
         const json = typeof raw === 'string' ? raw : JSON.stringify(raw);
-        biz3utils.openEnvSnapshot(Buffer.from(json, 'utf8').toString('base64'), gStripe.isFromApp, navigate);
+        biz3utils.openEnvSnapshot(Buffer.from(json, 'utf8').toString('base64'), navigate);
       });
     },
-    [gManageGroup, gStripe.isFromApp, navigate]
+    [gManageGroup, navigate]
   );
 
   const handleItemDetails = useCallback(() => {
@@ -156,9 +149,8 @@ export default function DeviceHistory({
   const content = noToolBar ? (
     <MobileDeviceHistory
       inset
-      fullHeight={fullHeight}
       histories={deviceHistory}
-      loading={showLoading}
+      loading={isLoading}
       onLoadMore={(cb) => {
         loadHistory(timestamp, cb);
       }}
@@ -167,8 +159,8 @@ export default function DeviceHistory({
     />
   ) : (
     <>
-      <Box sx={fill ? { height: '100%', display: 'flex', flexDirection: 'column' } : undefined}>
-        <Box sx={fill ? { flexShrink: 0 } : { display: 'contents' }}>
+      <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+        <Box sx={{ flexShrink: 0 }}>
           <ExportMenu
             disabled={isDownloading}
             options={['CSV', 'Excel'].map((label) => ({
@@ -177,19 +169,10 @@ export default function DeviceHistory({
             }))}
           />
         </Box>
-        <Box
-          sx={{
-            ...(fill ? { flex: 1, minHeight: 0 } : { height: '480px' }),
-            overflow: 'auto',
-            bgcolor: 'background.paper',
-            mr: 0,
-            mt: 1,
-          }}
-        >
+        <Box sx={{ flex: 1, minHeight: 0, overflow: 'auto', mt: 1 }}>
           <MobileDeviceHistory
-            fullHeight={false}
             histories={deviceHistory}
-            loading={showLoading}
+            loading={isLoading}
             onLoadMore={(cb) => {
               loadHistory(timestamp, cb);
             }}
@@ -216,7 +199,7 @@ export default function DeviceHistory({
 
   return (
     <>
-      <BlurOverlay enabled={disableInteraction} style={fullHeight ? undefined : { height: '100%' }}>
+      <BlurOverlay enabled={disableInteraction} style={{ height: 'var(--page-viewport-height)' }}>
         {content}
       </BlurOverlay>
       <ActionMenu open={menuState.open} onClose={handleCloseMenu}>

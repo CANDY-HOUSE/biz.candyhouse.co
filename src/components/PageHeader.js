@@ -3,6 +3,7 @@ import { Box, Typography } from '@mui/material';
 import BackButton from '@/components/BackButton';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { ios } from '@/theme/appHomeStyle';
+import { appTopBarHeight } from '@/services/appNavigation';
 
 // For an element title such as EditableText: the theme h3 in px (EditableText scales em again) and a fixed
 // weight (bolder resolves against the parent and turns 900 inside the input).
@@ -45,13 +46,16 @@ export default function PageHeader({ onBack, title, centerTitle, action, sx, ...
         {
           display: 'flex',
           alignItems: 'center',
-          minHeight: 48,
+          minHeight: appTopBarHeight,
           flexShrink: 0,
-          bgcolor: 'background.paper',
+          /* 跟著所在的頁面底色（surfaceSx、GroupedSurface 宣告） */
+          bgcolor: 'var(--page-surface)',
+          /* 黏在外框頂欄的下緣；自己捲動的格子（screenPageSx、pageHostSx）把這個值設為 0 */
           position: 'sticky',
-          top: 0,
+          top: 'var(--page-header-offset)',
           zIndex: 1100,
-          px: gMediaType.isMobile ? 0 : 4,
+          /* 桌面版左右各留 32px；裝在格子裡時由格子決定（pageHostSx） */
+          px: gMediaType.isMobile ? 0 : 'var(--page-header-gutter, 32px)',
         },
         ...(Array.isArray(sx) ? sx : [sx]),
       ]}

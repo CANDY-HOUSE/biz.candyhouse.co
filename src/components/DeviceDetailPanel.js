@@ -11,7 +11,7 @@ import { gUtils } from '@/utils/gUtils';
 import { deviceDetailFor } from '@/services/deviceDetail';
 import { deviceDetailPath } from '@/hooks/useNavigateUtils';
 import Hub3Connected from './Hub3Connected';
-import { settingsPageSx } from './SettingsGroup';
+import { groupedSurfaceSx, pageHostSx, settingsPageSx, surfaceSx } from './SettingsGroup';
 import SettingsSubPageHost from './SettingsSubPageHost';
 import BackButton from './BackButton';
 import DeviceHistory from './DeviceHistory';
@@ -69,7 +69,7 @@ export default function DeviceDetailPanel({ onBack }) {
         height: '100%',
         display: 'flex',
         flexDirection: 'column',
-        bgcolor: ios.card,
+        ...surfaceSx(ios.card),
         borderRadius: ios.cardRadius,
         overflow: 'hidden',
       }}
@@ -114,8 +114,6 @@ const PanelBody = ({ did, device, model, keyLevel, tab }) => {
   const [visited, setVisited] = useState([tab]);
   if (!visited.includes(tab)) setVisited([...visited, tab]);
   const hub = model === 'wm_2' || deviceDetailPath({ deviceModel: model, keyLevel }) === PATHS.hub.index;
-  // Both settings views size themselves to the viewport; inside the panel they fill the pane instead.
-  const fillSx = { '& > .MuiBox-root': { height: '100%' } };
   const pane = (key, children, sx) =>
     visited.includes(key) && (
       /* Each tab scrolls inside the panel only: reaching its end must not start scrolling the device list behind it. */
@@ -125,6 +123,7 @@ const PanelBody = ({ did, device, model, keyLevel, tab }) => {
           height: '100%',
           overflow: 'auto',
           overscrollBehavior: 'contain',
+          ...pageHostSx,
           ...sx,
         }}
       >
@@ -134,25 +133,27 @@ const PanelBody = ({ did, device, model, keyLevel, tab }) => {
 
   return (
     <Box sx={{ flex: 1, minHeight: 0, borderTop: hairline }}>
-      {pane('history', <DeviceHistory deviceUUID={did} showToolBar fullHeight={false} fill />, { px: '12px' })}
+      {pane('history', <DeviceHistory deviceUUID={did} toolbar />, { px: '12px' })}
       {pane('users', <DeviceUserList deviceUUID={did} defaultManageMode />)}
       {pane(
         'settings',
-        <SettingsSubPageHost>{hub ? <MobileWifiModule /> : <DeviceSetting showBack={false} />}</SettingsSubPageHost>,
-        fillSx
+        <SettingsSubPageHost>
+          {hub ? <MobileWifiModule showBack={false} /> : <DeviceSetting showBack={false} />}
+        </SettingsSubPageHost>,
+        groupedSurfaceSx
       )}
       {pane('battery', <MobileBatteryChart deviceUUID={did} />)}
       {pane(
         'connected',
         <SettingsSubPageHost>
-          <Box sx={{ ...settingsPageSx, overflow: 'auto', boxSizing: 'border-box' }}>
+          <Box sx={settingsPageSx}>
             <Hub3Connected
               device={deviceDetailFor(did, gManageDevice.deviceStatus, gManageDevice.companyDevices)}
               did={did}
             />
           </Box>
         </SettingsSubPageHost>,
-        fillSx
+        groupedSurfaceSx
       )}
       {pane(
         'face3',

@@ -1,12 +1,9 @@
-import { isAppHome } from '@/services/deviceService';
 import { requestNative } from '@/services/appBridge';
 import React, { useCallback, useContext, useEffect, useState } from 'react';
 import { Box, Divider, List, ListItem, ListItemText, Switch, Typography } from '@mui/material';
-import { useSearchParams } from 'react-router-dom';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
 import { useTranslation } from 'react-i18next';
 import { useOperationFailed } from '@/hooks/useFailureToast';
-import { biz3utils } from '@/utils/biz3utils';
 import { DeferredLoading } from './deferredComponent';
 import { ios } from '@/theme/appHomeStyle';
 import SettingsGroup, { settingsPageSx } from './SettingsGroup';
@@ -15,25 +12,20 @@ const MobileDeviceNotifyCenter = () => {
   const { gManageDevice } = useContext(GlobalStateContext);
   const { t } = useTranslation();
   const operationFailed = useOperationFailed();
-  const [searchParams] = useSearchParams();
-  const [pushToken, setPushToken] = useState(isAppHome ? null : searchParams.get('pushToken'));
+  const [pushToken, setPushToken] = useState(null);
   useEffect(() => {
-    if (isAppHome)
-      requestNative('pushInfo')
-        .then(({ data }) => setPushToken(data.pushToken))
-        .catch((error) => {
-          setLoading(false);
-          operationFailed('components/MobileDeviceNotifyCenter.pushInfo', error);
-        });
+    requestNative('pushInfo')
+      .then(({ data }) => setPushToken(data.pushToken))
+      .catch((error) => {
+        setLoading(false);
+        operationFailed('components/MobileDeviceNotifyCenter.pushInfo', error);
+      });
   }, []);
   const [devices, setDevices] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (!pushToken) {
-      if (!isAppHome) setLoading(false);
-      return;
-    }
+    if (!pushToken) return;
     setLoading(true);
     gManageDevice.getDevicesNotifyStatus({ pushToken }, (res) => {
       setLoading(false);
@@ -54,13 +46,13 @@ const MobileDeviceNotifyCenter = () => {
   });
 
   const handleOpenSystemNotificationSettings = useCallback(() => {
-    biz3utils.triggerBridge({
-      action: 'requestNotificationSettings',
-    });
-  }, []);
+    requestNative('notificationSettings').catch((error) =>
+      operationFailed('components/MobileDeviceNotifyCenter.notificationSettings', error)
+    );
+  }, [operationFailed]);
 
   return (
-    <Box sx={{ width: '100%', minHeight: '100%', ...settingsPageSx }}>
+    <Box sx={{ width: '100%', ...settingsPageSx }}>
       {loading && <DeferredLoading />}
       {devices.length > 0 && (
         <SettingsGroup

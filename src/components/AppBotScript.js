@@ -5,7 +5,7 @@ import { restrictToVerticalAxis } from '@dnd-kit/modifiers';
 import { useEffect, useRef, useState } from 'react';
 import { Box, Button, Drawer, IconButton, ListItem, Typography } from '@mui/material';
 import { Add, DeleteOutline, RotateRight, RotateLeft, Stop, Pause } from '@mui/icons-material';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useSettingsBack, useSettingsSearchParams } from './settingsSubPage';
 import { useTranslation } from 'react-i18next';
 import { deviceService } from '@/services/deviceService';
 import { useBotScripts } from '@/hooks/useBotScripts';
@@ -17,7 +17,7 @@ import { lockSettingsInteraction } from './lockSettingsInteraction';
 import { circleButtonSx, ios } from '@/theme/appHomeStyle';
 import EditMark from './EditMark';
 import { NameSheet } from './Sheet';
-import { groupCardSx, groupLabelSx, settingsHeaderSx } from './SettingsGroup';
+import { groupCardSx, groupLabelSx } from './SettingsGroup';
 import { useFailureToast } from '@/hooks/useFailureToast';
 import { failureReason } from '@/services/operationFailure';
 
@@ -64,12 +64,10 @@ function ActionRow({ position, disabled, onDelete, children }) {
   );
 }
 export default function AppBotScript() {
-  const [params] = useSearchParams();
-  return <BotScript deviceUUID={params.get('deviceUUID') || ''} index={Number(params.get('index'))} />;
-}
-export function BotScript({ deviceUUID, index, onBack, embedded = false }) {
-  const [params] = useSearchParams();
-  const navigate = useNavigate();
+  const [params] = useSettingsSearchParams();
+  const deviceUUID = params.get('deviceUUID') || '';
+  const index = Number(params.get('index'));
+  const back = useSettingsBack();
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 350, tolerance: 8 } })
@@ -142,10 +140,15 @@ export function BotScript({ deviceUUID, index, onBack, embedded = false }) {
   // Cloud actions are display-only while disconnected; edits always start from the script read from the device.
   const shown = script ?? (bot.connected ? null : (bot.scriptData?.[index] ?? null));
   return (
-    <Box sx={{ ...lockSettingsInteraction, minHeight: embedded ? '100%' : '100dvh', bgcolor: ios.background }}>
+    <Box
+      sx={{
+        ...lockSettingsInteraction,
+        minHeight: 'var(--page-viewport-height)',
+      }}
+    >
       <PageHeader
-        sx={{ ...settingsHeaderSx, pr: 2, ...(embedded && { pl: 0 }) }}
-        onBack={onBack ?? (() => navigate(-1))}
+        sx={{ pr: 2 }}
+        onBack={back}
         centerTitle={
           <Button
             disableRipple

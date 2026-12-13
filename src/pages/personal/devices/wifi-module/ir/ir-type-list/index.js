@@ -1,8 +1,8 @@
 import PageHeader from '@/components/PageHeader';
-import { useRemotePageFrame } from '../hooks/useRemotePageFrame.js';
+import { useRemoteBack, remoteContentSx, remoteScrollSx } from '../hooks/useRemotePageFrame.js';
 // /biz/ir/ir-type-list/index.js
-import React, { useContext } from 'react';
-import { Card, CardContent, List } from '@mui/material';
+import React from 'react';
+import { Box, List } from '@mui/material';
 import { createSearchParams } from 'react-router-dom';
 import { useSettingsNavigate, useSettingsSearchParams } from '@/components/settingsSubPage';
 import { useTranslation } from 'react-i18next';
@@ -19,10 +19,8 @@ import ShowerIcon from '@mui/icons-material/Shower';
 import CleaningServicesIcon from '@mui/icons-material/CleaningServices';
 import { IR_TYPE } from '../utils/irTypes.js';
 import { deleteSearchCache } from '../utils/remoteListCache.js';
-import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { PATHS } from '@/routes/manifest';
-import { ios } from '@/theme/appHomeStyle';
-import { settingsHeaderSx } from '@/components/SettingsGroup';
+import { screenPageSx } from '@/components/SettingsGroup';
 import RemoteListRow, { remoteListCardSx } from '../components/RemoteListRow.js';
 
 export default function IrTypeList() {
@@ -30,8 +28,7 @@ export default function IrTypeList() {
   const { t } = useTranslation();
   const [searchParams] = useSettingsSearchParams();
   const hub3DeviceId = searchParams.get('hub3DeviceId') || '';
-  const { gStripe } = useContext(GlobalStateContext);
-  const { showBack, goBack, frameSx, scrollSx, contentSx } = useRemotePageFrame();
+  const goBack = useRemoteBack();
   // 新增品类的 MUI 图标尺寸，与既有 32x32 的 png 图标对齐
   const svgIconStyle = { width: 32, height: 32, color: 'text.primary' };
 
@@ -137,7 +134,6 @@ export default function IrTypeList() {
       search: createSearchParams({
         hub3DeviceId: hub3DeviceId,
         irType: selectedType.type,
-        ...(gStripe.isFromApp && { fromType: 'app' }),
       }).toString(),
     });
   };
@@ -150,20 +146,18 @@ export default function IrTypeList() {
   const [learn, ...categories] = irTypes;
 
   return (
-    <Card sx={{ height: '100dvh', display: 'flex', flexDirection: 'column', ...frameSx, bgcolor: ios.background }}>
-      <PageHeader
-        sx={settingsHeaderSx}
-        onBack={showBack ? goBack : undefined}
-        title={t('remoteControl.selectType', 'リモコンタイプを選択')}
-      />
-      <CardContent sx={{ flex: 1, minHeight: 0, overflowY: 'auto', ...scrollSx, ...contentSx, pt: '8px' }}>
+    <Box sx={screenPageSx}>
+      <PageHeader onBack={goBack} title={t('remoteControl.selectType', 'リモコンタイプを選択')} />
+      <Box
+        sx={{ flex: 1, minHeight: 0, overflowY: 'auto', ...remoteScrollSx, ...remoteContentSx, pt: '8px', pb: '24px' }}
+      >
         <List disablePadding sx={{ ...cardSx, mb: '24px' }}>
           {renderType(learn)}
         </List>
         <List disablePadding sx={cardSx}>
           {categories.map(renderType)}
         </List>
-      </CardContent>
-    </Card>
+      </Box>
+    </Box>
   );
 }

@@ -25,7 +25,7 @@ yarn install --frozen-lockfile
 yarn dev
 ```
 
-普通浏览器默认使用 PC 模式；App 页面预览：`http://localhost:3000/?appHome=1&fromType=app`。BLE、扫码及 NFC 需在 Web App 宿主中验证。
+普通浏览器默认使用 PC 模式；App 页面预览：`http://localhost:3000/?appHome=1`。BLE、扫码及 NFC 需在 Web App 宿主中验证。
 
 PC 界面语言的优先级：手动选择（`localStorage.bizLanguage`）> 浏览器语言 > `ja`；APP 跟随系统语言，不支持的语言回退到 `en`。
 
@@ -51,7 +51,7 @@ flowchart LR
   List --> BLE[Native BLE]
 ```
 
-宿主只加载一次入口 `/?appHome=1&fromType=app`，之后由 Biz 的 SPA 路由切换页面，不再按页面单独加载 URL。
+宿主只加载一次入口 `/?appHome=1`，之后由 Biz 的 SPA 路由切换页面，不再按页面单独加载 URL。
 
 首页优先通过 bridge 读取本地设备，使用同一套列表展示本地和线上数据。线上完整列表到达后更新界面，并通知宿主更新本地数据。完整钥匙支持本地 BLE 操作；云端操作、注册和受限钥匙签名需要网络。
 
@@ -67,7 +67,7 @@ flowchart LR
 | src/components/AppHomeRuntime.js                                | Cloud/BLE events, key handoff, navigation                                                       |
 | src/components/AppOfflineDevices.js                             | Local data + shared device list + BLE                                                           |
 | src/services/appBridge.js                                       | Trusted native bridge requests                                                                  |
-| src/services/appSession.js                                      | Web/legacy/guest session selection                                                              |
+| src/services/appSession.js                                      | Web/APP/guest session selection                                                                 |
 | src/services/appOperations.js                                   | Existing socket app-operation adapter                                                           |
 | src/services/deviceService.js + src/services/blePresentation.js | App mode, native device events and shared BLE status presentation                               |
 | src/services/appPageCache.js + public/app-worker.js             | Automatic public page cache                                                                     |

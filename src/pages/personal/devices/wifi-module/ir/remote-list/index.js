@@ -1,7 +1,7 @@
 import PageHeader from '@/components/PageHeader';
-import { useRemotePageFrame } from '../hooks/useRemotePageFrame.js';
+import { useRemoteBack, remoteContentSx, remoteScrollSx } from '../hooks/useRemotePageFrame.js';
 import React, { useContext, useState, useMemo, useRef, useEffect, useCallback } from 'react';
-import { Box, Button, Card, CardContent, Typography, List, CircularProgress } from '@mui/material';
+import { Box, Button, Typography, List, CircularProgress } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { createSearchParams } from 'react-router-dom';
 import { useSettingsNavigate, useSettingsSearchParams } from '@/components/settingsSubPage';
@@ -22,8 +22,7 @@ import {
   isRemoteListVerified,
 } from '../utils/remoteListCache.js';
 import { PATHS } from '@/routes/manifest';
-import { ios } from '@/theme/appHomeStyle';
-import { groupLabelSx, settingsHeaderSx } from '@/components/SettingsGroup';
+import { groupLabelSx, screenPageSx } from '@/components/SettingsGroup';
 import RemoteListRow, { remoteListCardSx } from '../components/RemoteListRow.js';
 
 // 列表和搜索结果都缓存在 IndexedDB（见 remoteListCache.js），只存列表页和遥控器页实际用到的字段
@@ -41,7 +40,7 @@ export default function RemoteList() {
   const formRemoteControlKey = 'formRemoteControlKey';
   console.info('RemoteList initialized with  irType:', irType);
   const [searchTerm, setSearchTerm] = useState('');
-  const { showBack, goBack, frameSx, scrollSx, contentSx } = useRemotePageFrame(() => {
+  const goBack = useRemoteBack(() => {
     localStorage.removeItem(formRemoteControlKey);
     deleteSearchCache(irType);
   });
@@ -379,7 +378,6 @@ export default function RemoteList() {
         search: createSearchParams({
           hub3DeviceId: hub3DeviceId,
           remote: JSON.stringify(remote),
-          ...(gStripe.isFromApp && { fromType: 'app' }),
         }).toString(),
       });
     },
@@ -398,42 +396,39 @@ export default function RemoteList() {
     [handleItemClick, t]
   );
   const cardSx = remoteListCardSx();
-  const pageSx = { height: '100dvh', display: 'flex', flexDirection: 'column', ...frameSx, bgcolor: ios.background };
   const title = t('pages.ir.remote.selectRemote');
 
   // Loading State
   if (restoring || (isLoading && !hasRestoredFromCache.current)) {
     return (
-      <Card sx={pageSx}>
-        <PageHeader sx={settingsHeaderSx} onBack={showBack ? goBack : undefined} title={title} />
-        <CardContent sx={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      <Box sx={screenPageSx}>
+        <PageHeader onBack={goBack} title={title} />
+        <Box sx={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
             <CircularProgress />
             <Typography variant="body2" color="text.secondary">
               {t('pages.ir.remote.loading')}
             </Typography>
           </Box>
-        </CardContent>
-      </Card>
+        </Box>
+      </Box>
     );
   }
 
   // Main Render
   return (
-    <Card sx={pageSx}>
-      <PageHeader sx={settingsHeaderSx} onBack={showBack ? goBack : undefined} title={title} />
+    <Box sx={screenPageSx}>
+      <PageHeader onBack={goBack} title={title} />
 
-      <CardContent
+      <Box
         sx={{
-          ...contentSx,
+          ...remoteContentSx,
           flex: 1,
           minHeight: 0,
           // 外层不滚动：标题、搜索框和提示固定在上方，只有下面的遥控器列表滚动
           overflow: 'hidden',
           display: 'flex',
           flexDirection: 'column',
-          pt: 0,
-          pb: '0 !important',
         }}
       >
         <Box sx={{ mb: '12px' }}>
@@ -454,7 +449,7 @@ export default function RemoteList() {
               flex: 1,
               overflowY: 'auto',
               minHeight: 0,
-              ...scrollSx,
+              ...remoteScrollSx,
               scrollbarWidth: 'none',
               '&::-webkit-scrollbar': {
                 display: 'none',
@@ -526,7 +521,7 @@ export default function RemoteList() {
             )}
           </Box>
         </Box>
-      </CardContent>
-    </Card>
+      </Box>
+    </Box>
   );
 }

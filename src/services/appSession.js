@@ -150,7 +150,7 @@ export async function currentAppToken() {
     return token;
   }
 }
-export async function retireLegacySession() {
+export async function retireAppSession() {
   sessionGeneration++;
   nativeState = undefined;
   guestToken = null;
@@ -164,7 +164,7 @@ export async function retireLegacySession() {
 export async function adoptUserSession(session) {
   try {
     claimGuestDevices(session.getIdToken().payload.sub);
-    await retireLegacySession();
+    await retireAppSession();
   } catch (error) {
     reportFailure('services/appSession.adoptUserSession', error);
   }

@@ -1,15 +1,16 @@
-import BackButton from '@/components/BackButton';
+import PageHeader from '@/components/PageHeader';
 import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
-import { Box, ListItem, ListItemText, Select, MenuItem } from '@mui/material';
-import { ios } from '@/theme/appHomeStyle';
+import { Box, ListItem, ListItemText } from '@mui/material';
+import Segmented from '@/components/Segmented';
 import MobileQRCodeDialog from './MobileQRCodeDialog';
 import { biz3utils } from '@/utils/biz3utils';
 import { useTranslation } from 'react-i18next';
 import { useSettingsBack, useSettingsSearchParams } from '@/components/settingsSubPage';
+import { isAppHome } from '@/services/deviceService';
 
 const MobileDeviceShareQRCode = () => {
-  const { gManageGroup, gStripe, gManageDevice } = useContext(GlobalStateContext);
+  const { gManageGroup, gManageDevice } = useContext(GlobalStateContext);
   const [searchParams] = useSettingsSearchParams();
   const deviceUUID = searchParams.get('deviceUUID');
   const deviceName = searchParams.get('deviceName');
@@ -110,10 +111,6 @@ const MobileDeviceShareQRCode = () => {
     });
   }, [selectedRole, currentDeviceKey, isQRCodeSecure, generateQRCode, writeQrcode]);
 
-  const handleRoleChange = useCallback((event) => {
-    setSelectedRole(event.target.value);
-  }, []);
-
   const handleQRCodeSecureChange = useCallback((event) => {
     qrCodeURLs.current = {};
     setIsQRCodeSecure(event.target.checked);
@@ -121,12 +118,8 @@ const MobileDeviceShareQRCode = () => {
 
   if (selectedRole === undefined) return null;
   return (
-    <Box sx={{ width: '100%', minHeight: '100vh', bgcolor: ios.background }}>
-      {!gStripe.isFromApp && (
-        <Box sx={{ display: 'flex', alignItems: 'center', pt: 1, pl: 2 }}>
-          <BackButton onClick={() => back()} disableRipple />
-        </Box>
-      )}
+    <Box>
+      {!isAppHome && <PageHeader onBack={back} />}
       <MobileQRCodeDialog
         qrCodeUrl={dataURL}
         userName={deviceName}
@@ -134,22 +127,10 @@ const MobileDeviceShareQRCode = () => {
         title={t('pages.sesameAccessControlDevice.index.AddDeviceKeyByScan')}
         onEncryptChange={handleQRCodeSecureChange}
       >
-        {/* 分享哪一级的钥匙：只能选自己这一级和更低的 */}
-        <ListItem>
+        {/* 分享哪一級的鑰匙：只能選自己這一級和更低的 */}
+        <ListItem sx={{ flexDirection: 'column', alignItems: 'stretch', gap: '8px' }}>
           <ListItemText primary={t('deviceMember.permission')} />
-          <Select
-            variant="standard"
-            disableUnderline
-            value={selectedRole}
-            onChange={handleRoleChange}
-            sx={{ fontSize: 17, color: ios.secondaryLabel, '& .MuiSelect-select': { py: 0, textAlign: 'right' } }}
-          >
-            {roleOptions.map((option) => (
-              <MenuItem key={option.value} value={option.value}>
-                {option.label}
-              </MenuItem>
-            ))}
-          </Select>
+          <Segmented fill value={selectedRole} options={roleOptions} onChange={setSelectedRole} />
         </ListItem>
       </MobileQRCodeDialog>
     </Box>

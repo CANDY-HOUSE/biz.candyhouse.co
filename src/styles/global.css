@@ -1,5 +1,18 @@
 @import 'react-datepicker/dist/react-datepicker.css';
 
+/* 一屏高和頂欄佔掉的高度：沒有任何欄佔位時是整個視窗、0；AppFrame 和 Layout 有欄時各自覆寫 */
+:root {
+  --page-viewport-height: 100vh;
+  --page-header-offset: 0px;
+}
+
+/* 不認得 dvh 的舊瀏覽器沿用 100vh，認得的才用 */
+@supports (height: 100dvh) {
+  :root {
+    --page-viewport-height: 100dvh;
+  }
+}
+
 html,
 body,
 #___gatsby,

@@ -25,7 +25,6 @@ const stuckCornersSx = {
 };
 
 const MobileDeviceHistory = ({
-  fullHeight = true,
   histories,
   loading = false,
   onLoadMore,
@@ -209,8 +208,7 @@ const MobileDeviceHistory = ({
       ref={containerRef}
       sx={{
         width: '100%',
-        height: fullHeight ? '100vh' : '100%',
-        bgcolor: inset ? ios.background : 'background.paper',
+        height: '100%',
         position: 'relative',
       }}
     >

@@ -1,18 +1,18 @@
 import ActionMenu, { ActionMenuItem } from './ActionMenu';
-import BackButton from '@/components/BackButton';
+import PageHeader from '@/components/PageHeader';
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Box, Card, Typography, Switch, List, ListItem, ListItemText } from '@mui/material';
+import { Box, Typography, Switch, List, ListItem, ListItemText } from '@mui/material';
 import { ACTION_TYPES } from '@constants/messageConstants';
 import { useWebSocket } from '@hooks/useWebSocket.ts';
 import { useCallbacks } from '@/hooks/useCallbacks';
 import MobileBatteryTrendChart from './MobileBatteryTrendChart';
 import { useTranslation } from 'react-i18next';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
-import { biz3utils } from '@/utils/biz3utils';
 import { gUtils } from '@/utils/gUtils';
 import { gConfig } from '@constants/gConfig';
 import { formatDateTime, formatNumericDate } from '@/utils/dateTime';
 import { useSettingsBack, useSettingsSearchParams } from '@/components/settingsSubPage';
+import { isAppHome } from '@/services/deviceService';
 
 const MobileBatteryChart = ({ deviceUUID: userDeviceUUID }) => {
   const { gManageDevice, gMediaType } = useContext(GlobalStateContext);
@@ -22,7 +22,6 @@ const MobileBatteryChart = ({ deviceUUID: userDeviceUUID }) => {
   const [menuState, setMenuState] = useState({ open: false, selectedPoint: null });
   const [searchParams] = useSettingsSearchParams();
   const deviceUUID = searchParams.get('deviceUUID') || userDeviceUUID;
-  const isFromApp = searchParams.get('fromType') === 'app';
   const back = useSettingsBack();
   const { t } = useTranslation();
   const isSettingPush = Boolean(searchParams.get('setting')) === true;
@@ -64,7 +63,7 @@ const MobileBatteryChart = ({ deviceUUID: userDeviceUUID }) => {
       action: ACTION_TYPES.BIZ3_GET_BATTERY_RECORD,
       deviceUUID,
       lastEvaluatedKey: lastKey,
-      pageSize: isFromApp ? 50 : 100,
+      pageSize: isAppHome ? 50 : 100,
       op: 'batch-get',
     };
     request(msgData, (reply) => {
@@ -109,15 +108,7 @@ const MobileBatteryChart = ({ deviceUUID: userDeviceUUID }) => {
       if (!res.success) {
         setIsRechargeableBattery(!newValue);
       } else {
-        // App 刷新首页
-        if (
-          !biz3utils.triggerBridge({
-            action: 'requestRefreshApp',
-          })
-        ) {
-          gManageDevice.getCompanyDevices();
-          console.log('not in app');
-        }
+        gManageDevice.getCompanyDevices();
         setChartData([]);
         getBatteryRecord();
       }
@@ -148,12 +139,8 @@ const MobileBatteryChart = ({ deviceUUID: userDeviceUUID }) => {
 
   return (
     <>
-      {!isFromApp && isSettingPush && (
-        <Box sx={{ display: 'flex', alignItems: 'center', pt: 1, pl: 2 }}>
-          <BackButton onClick={() => back()} disableRipple />
-        </Box>
-      )}
-      <Card>
+      {!isAppHome && isSettingPush && <PageHeader onBack={back} />}
+      <Box sx={{ p: '16px' }}>
         <MobileBatteryTrendChart
           showDeleteButton={gMediaType.isMobile}
           chartData={chartData}
@@ -161,12 +148,12 @@ const MobileBatteryChart = ({ deviceUUID: userDeviceUUID }) => {
           onLoadMore={(onFailed) => {
             lastKey && getBatteryRecord(lastKey, onFailed);
           }}
-          height={isFromApp ? 300 : 400}
+          height={isAppHome ? 300 : 400}
           onDeleteItemPress={({ payload }) => {
             setMenuState({ open: true, selectedPoint: payload });
           }}
           isMenuOpen={menuState.open}
-          enablePressDeleteTrigger={!gMediaType.isMobile && !isFromApp}
+          enablePressDeleteTrigger={!gMediaType.isMobile && !isAppHome}
         />
         {showRechargeableSwitch && (
           <List disablePadding>
@@ -189,7 +176,7 @@ const MobileBatteryChart = ({ deviceUUID: userDeviceUUID }) => {
             </ListItem>
           </List>
         )}
-      </Card>
+      </Box>
       <ActionMenu open={menuState.open} onClose={handleCloseMenu}>
         <ActionMenuItem danger onClick={handleDeleteRecord}>
           {t('pages.ir.remote.delete')}

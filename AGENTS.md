@@ -16,7 +16,7 @@ Biz 是 PC、Android Web APP、iOS Web APP 三端共用的 UI 与业务逻辑；
 
 - 任何改动三端同时生效：确认 PC、Android、iOS 都不受影响，包括按壳环境判断的分支。
 - Biz 发布即生效，壳需要用户更新：依赖新 Bridge 接口时，要考虑壳尚未更新的情况。
-- 只维护 PC、Android Web APP、iOS Web APP。旧版原生 APP 不再新增兼容；已有的兼容代码保留不删（如 `biz3utils.js` 的 `iOSHandler` / `AndroidHandler`）。
+- 只维护 PC、Android Web APP、iOS Web APP。旧版原生 APP 已停用，不保留兼容代码；判断是否在 APP 内只用 `isAppHome`。
 - OS2 设备（Sesame 3 / 4、Bot 1、Bike 1）和 WiFi Module 2：只修已发现的 bug，不新增功能。
 
 ## 约定
@@ -84,7 +84,7 @@ yarn verify
 
 界面改动除自动检查外，还要在浏览器里实际看：
 
-- 界面：PC 模式（`http://localhost:3000`）和 APP 预览（`/?appHome=1&fromType=app`），改到哪种看哪种，共用组件两种都看。
+- 界面：PC 模式（`http://localhost:3000`）和 APP 预览（`/?appHome=1`），改到哪种看哪种，共用组件两种都看。
 - 明显影响界面的改动（新页面或新组件、布局 / 样式 / 颜色调整、可能截断或溢出的长文案）：浅色、深色（`localStorage.bizAppearance`）都看；`ja`、`en`、`zh-CN`、`zh-TW` 都看，确认没有漏翻和写死的文案，长文案不截断、不溢出。`check-i18n` 只保证各语言 key 齐全、代码里写的 key 存在、每个 key 在 `src` 里有人用，不代表显示正确。
 - 沿用已有组件加一行、一个按钮，或增改短文案：在当前外观、当前语言下看一遍即可。
 

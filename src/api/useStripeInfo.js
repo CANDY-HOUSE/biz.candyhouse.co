@@ -5,7 +5,6 @@ import { ACTION_TYPES } from '@constants/messageConstants.js';
 import { useCallbacks } from '../hooks/useCallbacks.js';
 import { gUtils } from '@/utils/gUtils.js';
 import { collectEnvInfo, ensureIdentifyId, isEnvReportEnabled } from '@/utils/envIdentity.js';
-import { useSearchParams } from 'react-router-dom';
 
 const INIT_CUSTOMER = {
   name: '',
@@ -16,8 +15,6 @@ const INIT_CUSTOMER = {
   tag: [],
 };
 export const useStripeInfo = (gAuth) => {
-  const [searchParams] = useSearchParams();
-  const isFromApp = isAppHome || searchParams.get('fromType') === 'app';
   const [isPending, setIsPending] = useState(!isAppHome);
   const [customerInfo, setCustomerInfo] = useState(INIT_CUSTOMER);
   const [apiKey, setApiKey] = useState({ apiKeyValue: '', apiKeyId: '', usedCount: 0 });
@@ -73,7 +70,7 @@ export const useStripeInfo = (gAuth) => {
   }, [priorityCompany]);
 
   const getCompanies = useCallback(() => {
-    if (isFromApp) {
+    if (isAppHome) {
       return;
     }
     const message = {
@@ -81,18 +78,18 @@ export const useStripeInfo = (gAuth) => {
       op: 'get',
     };
     request(message);
-  }, [isFromApp, request]);
+  }, [request]);
 
   // 上报 web 环境信息，后端据此维护账户的 envId 与最近登录列表（仅正式域名）
   const reportEnv = useCallback(async () => {
-    if (isFromApp || !isEnvReportEnabled()) return;
+    if (isAppHome || !isEnvReportEnabled()) return;
     request({
       action: ACTION_TYPES.BIZ3_MANAGE_EMPLOYEE,
       op: 'reportEnv',
       appIdentifyId: await ensureIdentifyId(),
       env: collectEnvInfo(),
     });
-  }, [isFromApp, request]);
+  }, [request]);
 
   // 处理从 AWS API Gateway Hub3WebSocketAPI 响应的消息
   const handleBiz3GetCustomerInfoResponse = useCallback(
@@ -405,7 +402,6 @@ export const useStripeInfo = (gAuth) => {
   }, [gAuth.loginState]);
 
   return {
-    isFromApp,
     customerInfo,
     setCustomerInfo,
     getCustomerInfo,

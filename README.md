@@ -25,7 +25,7 @@ yarn install --frozen-lockfile
 yarn dev
 ```
 
-通常のブラウザーは PC モードです。App 画面のプレビュー：`http://localhost:3000/?appHome=1&fromType=app`。BLE・QR スキャン・NFC は Web App ホストで検証します。
+通常のブラウザーは PC モードです。App 画面のプレビュー：`http://localhost:3000/?appHome=1`。BLE・QR スキャン・NFC は Web App ホストで検証します。
 
 PC の表示言語は手動選択（`localStorage.bizLanguage`）> ブラウザー言語 > `ja` の順で決まり、APP は端末の言語に従います（未対応の言語は `en`）。
 
@@ -51,7 +51,7 @@ flowchart LR
   List --> BLE[Native BLE]
 ```
 
-ホストは入口 `/?appHome=1&fromType=app` を一度だけ読み込み、以降の画面遷移は Biz の SPA ルーティングで行います。画面ごとに URL を読み込み直すことはありません。
+ホストは入口 `/?appHome=1` を一度だけ読み込み、以降の画面遷移は Biz の SPA ルーティングで行います。画面ごとに URL を読み込み直すことはありません。
 
 ホーム画面は bridge 経由でローカルデバイスを先に取得し、ローカルとオンラインのデータを同じ一覧で表示します。オンライン一覧をすべて取得した後に画面を更新し、ホストへ渡してローカルに保存します。完全な鍵では BLE 操作が可能です。クラウド操作、登録、制限付き鍵の署名には通信が必要です。
 
@@ -67,7 +67,7 @@ flowchart LR
 | src/components/AppHomeRuntime.js                                | Cloud/BLE events, key handoff, navigation                                                       |
 | src/components/AppOfflineDevices.js                             | Local data + shared device list + BLE                                                           |
 | src/services/appBridge.js                                       | Trusted native bridge requests                                                                  |
-| src/services/appSession.js                                      | Web/legacy/guest session selection                                                              |
+| src/services/appSession.js                                      | Web/APP/guest session selection                                                                 |
 | src/services/appOperations.js                                   | Existing socket app-operation adapter                                                           |
 | src/services/deviceService.js + src/services/blePresentation.js | App mode, native device events and shared BLE status presentation                               |
 | src/services/appPageCache.js + public/app-worker.js             | Automatic public page cache                                                                     |

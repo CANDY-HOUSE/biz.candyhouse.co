@@ -12,7 +12,7 @@ import CmDropdownSelect from '@components/biz/device/CmDropdownSelect';
 import MobileDeviceHistory from '@components/MobileDeviceHistory';
 
 const HistoryList = () => {
-  const { gManageGroup, gManageDevice, gStripe } = useContext(GlobalStateContext);
+  const { gManageGroup, gManageDevice } = useContext(GlobalStateContext);
   const navigate = useNavigate();
   const { t } = useTranslation();
   const [deviceHistory, setDeviceHistory] = useState([]);
@@ -94,10 +94,10 @@ const HistoryList = () => {
         if (!resp.success) return;
         const raw = resp?.data ?? {};
         const json = typeof raw === 'string' ? raw : JSON.stringify(raw);
-        biz3utils.openEnvSnapshot(Buffer.from(json, 'utf8').toString('base64'), gStripe.isFromApp, navigate);
+        biz3utils.openEnvSnapshot(Buffer.from(json, 'utf8').toString('base64'), navigate);
       });
     },
-    [gManageGroup, gStripe.isFromApp, navigate]
+    [gManageGroup, navigate]
   );
 
   // The card fills the page only when it has rows to scroll. Until the first reply it holds the spinner, and with
@@ -109,7 +109,7 @@ const HistoryList = () => {
     <PcPage
       title={t('access.historys')}
       action={<CmDropdownSelect callSelect={handleSelectDevice} itemsSelect={gManageDevice.filteredSsmDevices} />}
-      sx={fill && { height: 'calc(100dvh - 68px)', display: 'flex', flexDirection: 'column', pb: '16px' }}
+      sx={fill && { height: 'var(--page-viewport-height)', display: 'flex', flexDirection: 'column', pb: '16px' }}
     >
       <PcSection
         sx={fill && { flex: 1, minHeight: 0, mb: 0, display: 'flex', flexDirection: 'column' }}
@@ -124,7 +124,6 @@ const HistoryList = () => {
         ) : (
           <MobileDeviceHistory
             key={selectedDeviceId}
-            fullHeight={false}
             histories={deviceHistory}
             onLoadMore={(cb) => {
               if (selectedDeviceId === '0') {

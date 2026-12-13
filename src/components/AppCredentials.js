@@ -18,7 +18,7 @@ import {
 } from '@mui/material';
 import { Add, Close, Fingerprint, CreditCard, Dialpad, Face, BackHand, Smartphone } from '@mui/icons-material';
 import { NameSheet, Sheet, SheetField, sheetCardSx } from '@/components/Sheet';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useSettingsBack, useSettingsSearchParams } from './settingsSubPage';
 import { useTranslation } from 'react-i18next';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
 import { deviceService, isAppHome } from '@/services/deviceService';
@@ -43,7 +43,7 @@ import BleStatusBar from './BleStatusBar';
 import AppPlusMenu from './AppPlusMenu';
 import DeviceLinkIcons from './DeviceLinkIcons';
 import { circleButtonSx, ios, illustrationSx } from '@/theme/appHomeStyle';
-import SettingsGroup, { emptyNoteSx, groupedRowsSx, settingsHeaderSx } from './SettingsGroup';
+import SettingsGroup, { emptyNoteSx, groupedRowsSx, scrollPageSx } from './SettingsGroup';
 import EditMark from './EditMark';
 import OtpPanel, { supportsOtp } from './biz/device/OtpPanel';
 import fingerImage from '@/assets/peripheral/gif_finger.gif';
@@ -56,20 +56,14 @@ import { useFailureToast, useOperationFailed } from '@/hooks/useFailureToast';
 import { biz3utils } from '@/utils/biz3utils';
 
 export default function AppCredentials() {
-  const [params] = useSearchParams();
-  return (
-    <Credentials
-      deviceUUID={params.get('deviceUUID') || ''}
-      kind={params.get('kind') || ''}
-      deviceModel={params.get('deviceModel')}
-    />
-  );
-}
-export function Credentials({ deviceUUID: id, kind, deviceModel, onBack, embedded = false }) {
+  const [params] = useSettingsSearchParams();
+  const id = params.get('deviceUUID') || '';
+  const kind = params.get('kind') || '';
+  const deviceModel = params.get('deviceModel');
+  const back = useSettingsBack();
   const { t } = useTranslation();
   const { gManageAuthData, gManageDevice, gStripe, setSnackbarValue } = useContext(GlobalStateContext);
   const operationFailed = useOperationFailed();
-  const navigate = useNavigate();
   const account = gStripe.customerInfo.subUUID;
   const device = gManageDevice.companyDevices.find((d) => d.deviceUUID?.toUpperCase() === id.toUpperCase());
   const model = device?.deviceModel || deviceModel;
@@ -458,10 +452,14 @@ export function Credentials({ deviceUUID: id, kind, deviceModel, onBack, embedde
           : null;
   if (!supported) return <Alert severity="warning">{t('peripheral.unsupported')}</Alert>;
   return (
-    <Box sx={{ height: embedded ? '100%' : '100vh', overflow: 'auto', bgcolor: ios.background, pb: '32px' }}>
+    <Box
+      sx={{
+        ...scrollPageSx,
+        pb: '32px',
+      }}
+    >
       <PageHeader
-        sx={{ ...settingsHeaderSx, ...(embedded && { pl: 0, pr: 2 }) }}
-        onBack={onBack ?? (() => navigate(-1))}
+        onBack={back}
         centerTitle={
           <Typography>
             {items.length}/{limit}

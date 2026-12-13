@@ -16,7 +16,6 @@ import { Refresh } from '@mui/icons-material';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
-import { isAppHome } from '@/services/deviceService';
 import { deviceDetailFor } from '@/services/deviceDetail';
 import { gConfig } from '@/constants/gConfig';
 import { getIotCallbacks, registerIotCallback, unregisterIotCallback } from '@/hooks/useIotCallbackRegistry';
@@ -260,7 +259,6 @@ const Hub3ProMaintDetail = () => {
   const { gManageDevice, gIot, setSnackbarValue } = useContext(GlobalStateContext);
   const [searchParams] = useSearchParams();
   const did = searchParams.get('deviceUUID') || '';
-  const isFromApp = searchParams.get('fromType') === 'app';
 
   const currentDevice = useMemo(
     () => (did ? deviceDetailFor(did, gManageDevice.deviceStatus, gManageDevice.companyDevices) : {}),
@@ -331,8 +329,8 @@ const Hub3ProMaintDetail = () => {
   };
 
   return (
-    <Box sx={{ width: '100%', minHeight: '100vh', bgcolor: 'background.paper', pb: 3 }}>
-      {(isAppHome || !isFromApp) && <PageHeader onBack={() => navigate(-1)} title={t('hub3ProMaint.title')} />}
+    <Box sx={{ pb: 3 }}>
+      <PageHeader onBack={() => navigate(-1)} title={t('hub3ProMaint.title')} />
 
       <SectionHeader
         title={t('hub3ProMaint.deviceInfo.title')}

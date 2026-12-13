@@ -1,14 +1,15 @@
 import PageHeader from '@/components/PageHeader';
-import SettingsGroup, { settingsHeaderSx, settingsPageSx } from '@/components/SettingsGroup';
+import SettingsGroup, { settingsPageSx } from '@/components/SettingsGroup';
 import { Box } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import UpgradeFirmware from './UpgradeFirmware';
 import { useContext, useMemo } from 'react';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
 import { useSettingsBack, useSettingsSearchParams } from '@/components/settingsSubPage';
+import { isAppHome } from '@/services/deviceService';
 
 const UpgradeSSMFirmware = () => {
-  const { gStripe, gManageDevice } = useContext(GlobalStateContext);
+  const { gManageDevice } = useContext(GlobalStateContext);
   const { t } = useTranslation();
   const back = useSettingsBack();
   const [searchParams] = useSettingsSearchParams();
@@ -23,8 +24,8 @@ const UpgradeSSMFirmware = () => {
   }, [ssmUUID, gManageDevice.companyDevices, gManageDevice.deviceStatus]);
 
   return (
-    <Box sx={{ minHeight: '100%', bgcolor: settingsPageSx.bgcolor }}>
-      {!gStripe.isFromApp && <PageHeader sx={settingsHeaderSx} onBack={back} title={device?.deviceName} />}
+    <Box>
+      {!isAppHome && <PageHeader onBack={back} title={device?.deviceName} />}
       <Box sx={settingsPageSx}>
         <SettingsGroup
           header={t('pages.sesameAccessControlDevice.index.UpgradeHint', { hub: 'Hub3', sesame: device?.deviceName })}

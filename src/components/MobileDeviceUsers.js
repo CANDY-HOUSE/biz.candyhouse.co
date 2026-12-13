@@ -1,5 +1,5 @@
 import ActionMenu, { ActionMenuItem } from './ActionMenu';
-import BackButton from '@/components/BackButton';
+import PageHeader from '@/components/PageHeader';
 import { isAppHome } from '@/services/deviceService';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -21,11 +21,11 @@ import { DataSearch } from '@components/biz/device/DataSearch';
 import { groupCardSx } from '@/components/SettingsGroup';
 import { useTranslation } from 'react-i18next';
 import useSearch from '@/hooks/useSearch';
-import { biz3utils } from '@/utils/biz3utils';
 import { SvgArrow } from '@/assets/svg/svgLock';
 import { gUtils } from '@/utils/gUtils';
 import { PATHS } from '@/routes/manifest';
 import { useSettingsBack, useSettingsNavigate, useSettingsSearchParams } from '@/components/settingsSubPage';
+import { appEvent } from '@/services/appNavigation';
 
 const MobileDeviceUsers = ({
   users,
@@ -36,7 +36,6 @@ const MobileDeviceUsers = ({
   onShareGuestQRCode,
   gStrip,
   gManageEmployee,
-  showType = 'widget',
   defaultManageMode = false,
   hasMore = false,
 }) => {
@@ -46,7 +45,6 @@ const MobileDeviceUsers = ({
   const [expandedItems, setExpandedItems] = useState(new Set());
   const { t } = useTranslation();
   const prevUsersCountRef = useRef();
-  const DeviceMemberChangedName = 'DeviceMemberChanged';
   const settingsNavigate = useSettingsNavigate();
   const back = useSettingsBack();
   const [searchParams] = useSettingsSearchParams();
@@ -125,39 +123,23 @@ const MobileDeviceUsers = ({
     const currentUsersCount = users?.length || 0;
     const prevUsersCount = prevUsersCountRef.current;
     if (prevUsersCount !== undefined && currentUsersCount !== prevUsersCount) {
-      const scheme = `ssm://UI/webview/notify?${new URLSearchParams({
-        notifyName: DeviceMemberChangedName,
-      })}`;
-      biz3utils.triggerScheme(scheme);
+      appEvent('app-refresh');
     }
     prevUsersCountRef.current = currentUsersCount;
   }, [users]);
 
   const handleOpenPage = () => {
-    if (!isAppHome && gStrip.isFromApp && showType === 'widget') {
-      const currentUrl = window.location.href;
-      const url = new URL(currentUrl);
-      url.searchParams.delete('displayType');
-      url.pathname = url.pathname.replace('/index', '/user');
-      const scheme = `ssm://UI/webview/open?${new URLSearchParams({
-        notifyName: DeviceMemberChangedName,
-        url: `${url.toString()}&type=manage`,
-      })}`;
-      biz3utils.triggerScheme(scheme);
-    } else {
-      const url = new URL(window.location.href);
-      const newSearchParams = new URLSearchParams(url.searchParams);
-      newSearchParams.delete('displayType');
-      newSearchParams.set('type', 'manage');
-      newSearchParams.set('setting', true);
-      const did = newSearchParams.get('did');
-      did && newSearchParams.set('deviceUUID', did);
-      newSearchParams.delete('did');
-      settingsNavigate({
-        pathname: PATHS.deviceSetting.user,
-        search: newSearchParams.toString(),
-      });
-    }
+    const url = new URL(window.location.href);
+    const newSearchParams = new URLSearchParams(url.searchParams);
+    newSearchParams.set('type', 'manage');
+    newSearchParams.set('setting', true);
+    const did = newSearchParams.get('did');
+    did && newSearchParams.set('deviceUUID', did);
+    newSearchParams.delete('did');
+    settingsNavigate({
+      pathname: PATHS.deviceSetting.user,
+      search: newSearchParams.toString(),
+    });
   };
 
   useEffect(() => {
@@ -181,12 +163,7 @@ const MobileDeviceUsers = ({
         },
       ],
       (resp) => {
-        resp.success &&
-          biz3utils.triggerScheme(
-            `ssm://UI/webview/notify?${new URLSearchParams({
-              notifyName: 'RefreshList',
-            })}`
-          );
+        resp.success && appEvent('app-refresh');
       }
     );
     setDrawerOpen(false);
@@ -197,12 +174,8 @@ const MobileDeviceUsers = ({
     // as the users tab of the PC detail panel (defaultManageMode) it lies flat on the panel.
     const inset = !defaultManageMode;
     return (
-      <Box sx={{ width: '100%', bgcolor: inset ? undefined : 'background.paper' }}>
-        {!isAppHome && !gStrip.isFromApp && isSettingPush && (
-          <Box sx={{ display: 'flex', alignItems: 'center', pt: 1, pl: 2 }}>
-            <BackButton onClick={back} disableRipple />
-          </Box>
-        )}
+      <Box sx={{ width: '100%' }}>
+        {!isAppHome && isSettingPush && <PageHeader onBack={back} />}
         <Box sx={{ p: 2, pb: 1, display: 'flex' }}>
           <DataSearch callSearch={setQuery} placeholder={t('search.users')} onAdd={onAddClickHandler} />
         </Box>

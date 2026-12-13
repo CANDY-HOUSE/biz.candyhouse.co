@@ -102,15 +102,6 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
     });
   }, []);
 
-  // 发送消息给 Hub3WebSocket
-  const handleSendMessage = (message, cb) => {
-    if (gStripe.isFromApp && !isAppHome) {
-      if (cb) refuse(message, cb, 'unsupported_host');
-      return;
-    }
-    request(message, cb);
-  };
-
   useEffect(() => {
     if (gAuth.loginState === gConfig.loginState.loginOut) {
       setUserDevices([]);
@@ -219,32 +210,26 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
     [filteredAccessControlDevices]
   );
 
-  const getUserDevices = useCallback(
-    (forceFetch = false) => {
-      let message = { action: ACTION_TYPES.BIZ3_MANAGE_DEVICE, op: 'getUserDevice' };
-      forceFetch ? request(message) : handleSendMessage(message);
-    },
-    [handleSendMessage]
-  );
+  const getUserDevices = useCallback(() => {
+    let message = { action: ACTION_TYPES.BIZ3_MANAGE_DEVICE, op: 'getUserDevice' };
+    request(message);
+  }, [request]);
 
-  const getCompanyDevices = useCallback(
-    (forceFetch = false) => {
-      const companyID = gStripe.customerInfo.companyID;
-      if (!companyID) return;
-      let message = { action: ACTION_TYPES.BIZ3_MANAGE_DEVICE, op: 'getCompanyDevice', companyID };
-      forceFetch ? request(message) : handleSendMessage(message);
-    },
-    [handleSendMessage, gStripe.customerInfo.companyID]
-  );
+  const getCompanyDevices = useCallback(() => {
+    const companyID = gStripe.customerInfo.companyID;
+    if (!companyID) return;
+    let message = { action: ACTION_TYPES.BIZ3_MANAGE_DEVICE, op: 'getCompanyDevice', companyID };
+    request(message);
+  }, [request, gStripe.customerInfo.companyID]);
 
   const removeSesameDevices = useCallback(
-    (items, cb, forceFetch = false) => {
+    (items, cb) => {
       const companyID = gStripe.customerInfo.companyID;
       let message = { action: ACTION_TYPES.BIZ3_MANAGE_DEVICE, op: 'del', companyID, items };
       if (!companyID) return refuse(message, cb, 'no_company');
-      forceFetch ? request(message, cb) : handleSendMessage(message, cb);
+      request(message, cb);
     },
-    [gStripe.customerInfo.companyID, handleSendMessage, request, refuse]
+    [gStripe.customerInfo.companyID, request, refuse]
   );
 
   const updateDeviceName = useCallback(
@@ -271,9 +256,9 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
         items,
         companyID: gStripe.customerInfo.companyID,
       };
-      handleSendMessage(message, cb);
+      request(message, cb);
     },
-    [gStripe.customerInfo.companyID, handleSendMessage]
+    [gStripe.customerInfo.companyID, request]
   );
 
   // Hub3 LTE 继电器使能：把 enable1/enable2 写入后台 hub3_status.relay_info
@@ -304,7 +289,7 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
         obj,
         op: 'updateDeviceOrderKey',
       };
-      handleSendMessage(message, (response) => {
+      request(message, (response) => {
         if (revision !== orderScope.current.revision || sessionRevision !== appSessionRevision()) return;
         if (response.success && orderedIds) {
           const positions = new Map(orderedIds.map((id, index) => [id, index]));
@@ -322,7 +307,7 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
         cb?.(response);
       });
     },
-    [gStripe.customerInfo.companyID, handleSendMessage, getCompanyDevices]
+    [gStripe.customerInfo.companyID, request, getCompanyDevices]
   );
 
   const getDevicesNotifyStatus = useCallback(
@@ -390,7 +375,7 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
       };
       request(messageData);
     },
-    [request, gStripe.isFromApp]
+    [request]
   );
 
   const getFactoryInfo = useCallback(

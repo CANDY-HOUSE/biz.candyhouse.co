@@ -240,7 +240,7 @@ function Face3DevicePanel({ deviceUUID: rawDeviceUUID, deviceName = '', keyLevel
   );
 
   return (
-    <Box sx={{ bgcolor: 'background.paper', height: fill ? '100%' : { xs: '100%', md: 'auto' } }}>
+    <Box sx={{ height: fill ? '100%' : { xs: '100%', md: 'auto' } }}>
       {/* 从上到下：画面框、事件录像；手机的详情页再加文字对话。
           一屏放得下是这一列的规矩：事件录像高度固定、必须看得见，剩下的高度全给画面框。
           画面框占满宽度，高度最多到 16:9；这一列的高度是定的（放在设备列表旁的面板里，或窄屏的详情页）而且

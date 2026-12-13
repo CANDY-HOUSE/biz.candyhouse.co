@@ -13,10 +13,11 @@ import { ContactsNavIcon } from '@/components/biz/layout/navIcons';
 import MobileContactList, { ContactsEmpty } from '@/components/MobileContactList';
 import EmployeeItem from '@/pages/biz/employees/list-item/EmployeeItem';
 import { ios } from '@/theme/appHomeStyle';
-import { biz3utils } from '@/utils/biz3utils';
+import { pageHostSx } from './SettingsGroup';
 import useSearch from '@/hooks/useSearch';
 import { PATHS } from '@/routes/manifest';
 import { useTranslation } from 'react-i18next';
+import { isAppHome } from '@/services/deviceService';
 
 // One member list for both spaces: the personal space shows contacts as cards, a company shows its users as a table.
 export default function MemberList() {
@@ -71,7 +72,7 @@ const UserTable = ({ rows, onSearch }) => {
 };
 
 const ContactCards = ({ items, rows, query, onSearch }) => {
-  const { gManageEmployee, gStripe } = useContext(GlobalStateContext);
+  const { gManageEmployee } = useContext(GlobalStateContext);
   const addSheetRef = useRef(null);
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -114,18 +115,8 @@ const ContactCards = ({ items, rows, query, onSearch }) => {
   );
 
   useEffect(() => {
-    if (gStripe.isFromApp) gManageEmployee.getEmployees();
+    if (isAppHome) gManageEmployee.getEmployees();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // The old native APP opens the contact in its own WebView.
-  const openInLegacyApp = (paramStr) => {
-    const { protocol, host } = new URL(window.location.href);
-    const scheme = `ssm://UI/webview/open?${new URLSearchParams({
-      notifyName: 'FriendChanged',
-      url: `${protocol}//${host}${PATHS.members.item}?${paramStr}`,
-    })}`;
-    biz3utils.triggerScheme(scheme);
-  };
 
   const handleRowClick = (index) => {
     const user = contacts[index];
@@ -136,12 +127,11 @@ const ContactCards = ({ items, rows, query, onSearch }) => {
     const params = new URLSearchParams(window.location.search);
     params.set('uid', user.subUUID);
     params.set('email', user.employeeEmail);
-    if (gStripe.isFromApp) openInLegacyApp(params.toString());
-    else navigate({ pathname: PATHS.members.item, search: params.toString() });
+    navigate({ pathname: PATHS.members.item, search: params.toString() });
   };
 
   // The APP adds contacts from its own screen, so the list has no add sheet (and no add button) there.
-  const addSheet = gStripe.isFromApp ? undefined : (
+  const addSheet = isAppHome ? undefined : (
     <ContactAdd onAdded={(res) => res.success && addSheetRef.current.handleClose()} />
   );
   const onAdd = addSheet && (() => addSheetRef.current.handleOpen());
@@ -187,7 +177,7 @@ const ContactCards = ({ items, rows, query, onSearch }) => {
       panel={
         selectedUUID && (
           <DetailPanelContext.Provider value={panel}>
-            <Box sx={{ height: '100%', overflow: 'auto', borderRadius: ios.cardRadius }}>
+            <Box sx={{ height: '100%', overflow: 'auto', borderRadius: ios.cardRadius, ...pageHostSx }}>
               <EmployeeItem key={selectedUUID} />
             </Box>
           </DetailPanelContext.Provider>

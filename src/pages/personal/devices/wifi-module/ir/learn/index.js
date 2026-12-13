@@ -1,6 +1,7 @@
+import { screenPageSx } from '@/components/SettingsGroup';
 import PageHeader, { pageHeaderTitleStyle } from '@/components/PageHeader';
 import React, { useState, useEffect, useContext, useCallback, useMemo } from 'react';
-import { Card, CardContent, Box, Typography, IconButton, CircularProgress } from '@mui/material';
+import { Box, Typography, IconButton, CircularProgress } from '@mui/material';
 import { SignalWifiConnectedNoInternet4Rounded } from '@mui/icons-material';
 import { useSettingsBack, useSettingsSearchParams } from '@/components/settingsSubPage';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
@@ -11,7 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { biz3utils } from '@/utils/biz3utils.js';
 import SortableKeyGrid from '../components/SortableKeyGrid.js';
 import { useKeyOrder } from '../hooks/useKeyOrder.js';
-import { useRemotePageFrame } from '../hooks/useRemotePageFrame.js';
+import { useRemoteBack, remoteScrollSx } from '../hooks/useRemotePageFrame.js';
 import { useRemoteKeys } from '../hooks/useRemoteKeys.js';
 import { useIrLearning } from '../hooks/useIrLearning.js';
 import { useKeyEditMenu } from '../components/KeyEditMenu.js';
@@ -40,10 +41,9 @@ const RemoteLearn = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [isError, setIsError] = useState(false);
   const [isRemoteSaved, setIsRemoteSaved] = useState(false);
-  const [shouldHideToggleButton, setShouldHideToggleButton] = useState(false);
   const { t } = useTranslation();
 
-  const { showBack, goBack, frameSx, scrollSx } = useRemotePageFrame();
+  const goBack = useRemoteBack();
 
   const operationFailed = useOperationFailed();
   const showError = useCallback(
@@ -85,8 +85,6 @@ const RemoteLearn = () => {
     persist: (uuid, keyOrder, cb) => setRemoteKeyOrder(hub3DeviceId, uuid, keyOrder, cb),
     onPersisted: (keyOrder) => updateLocalRemoteList(hub3DeviceId, { ...remote, keyOrder }),
   });
-  // 能学习（自学习页隐藏学习入口时不显示学习格）
-  const canLearn = !shouldHideToggleButton;
   const orderedIrCodes = useMemo(
     () => orderedIds.map((id) => irCodes.find((item) => item.id === id)).filter(Boolean),
     [orderedIds, irCodes]
@@ -96,13 +94,6 @@ const RemoteLearn = () => {
   useEffect(() => {
     const hub3DeviceIdParam = searchParams.get('hub3DeviceId');
     const remoteParam = searchParams.get('remote');
-    const fromType = searchParams.get('fromType');
-
-    // 判断是否应该隐藏模式切换按钮
-    // 当从 App 打开且为第一级页面时隐藏，避免用户在学习模式下退出导致模式未恢复
-    const isFromApp = fromType === 'app' || gStripe.isFromApp;
-    const isFirstLevel = window.history.length < 2;
-    setShouldHideToggleButton(isFromApp && isFirstLevel);
 
     if (!hub3DeviceIdParam) {
       console.error('hub3DeviceId 参数缺失');
@@ -304,84 +295,51 @@ const RemoteLearn = () => {
         items={orderedIrCodes}
         onReorder={handleReorder}
         onLongPress={openMenu}
-        trailing={
-          canLearn ? (
-            <LearnKeyCell learning={isLearnMode} onClick={toggleLearnMode} showGuide={irCodes.length > 0} />
-          ) : null
-        }
+        trailing={<LearnKeyCell learning={isLearnMode} onClick={toggleLearnMode} showGuide={irCodes.length > 0} />}
         renderItem={(item) => <KeyTile label={item.title} onClick={() => handleEmitIRCode(item.irCode)} />}
       />
       <KeyHints show={irCodes.length > 0} />
     </Box>
   );
 
-  // 如果正在加载
-  if (isLoading) {
+  // 讀取中、讀取失敗：同一個頁框，內容置中
+  if (isLoading || isError) {
     return (
-      <Card sx={{ height: '100dvh', display: 'flex', flexDirection: 'column', ...frameSx }}>
-        <PageHeader onBack={showBack ? goBack : undefined} title={remote?.alias} />
-        <CardContent
+      <Box sx={screenPageSx}>
+        <PageHeader onBack={goBack} title={remote?.alias} />
+        <Box
           sx={{
             flex: 1,
             display: 'flex',
+            flexDirection: 'column',
             alignItems: 'center',
             justifyContent: 'center',
+            gap: 2,
           }}
         >
-          <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
+          {isLoading ? (
             <CircularProgress />
-          </Box>
-        </CardContent>
-      </Card>
-    );
-  }
-
-  // 如果有错误
-  if (isError) {
-    return (
-      <Card sx={{ height: '100dvh', display: 'flex', flexDirection: 'column', ...frameSx }}>
-        <PageHeader onBack={showBack ? goBack : undefined} title={remote?.alias} />
-        <CardContent
-          sx={{
-            flex: 1,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
-            <IconButton onClick={handleRefresh}>
-              <SignalWifiConnectedNoInternet4Rounded sx={{ fontSize: 60 }} />
-            </IconButton>
-            <Typography variant="caption" color="text.secondary">
-              {t('pages.ir.remote.networkIssuePleaseRetry')}
-            </Typography>
-          </Box>
-        </CardContent>
-      </Card>
+          ) : (
+            <>
+              <IconButton onClick={handleRefresh}>
+                <SignalWifiConnectedNoInternet4Rounded sx={{ fontSize: 60 }} />
+              </IconButton>
+              <Typography variant="caption" color="text.secondary">
+                {t('pages.ir.remote.networkIssuePleaseRetry')}
+              </Typography>
+            </>
+          )}
+        </Box>
+      </Box>
     );
   }
 
   // 正常界面
   return (
     <>
-      <Card
-        sx={{
-          height: '100dvh',
-          width: '100%',
-          display: 'flex',
-          flexDirection: 'column',
-          overflowX: 'hidden',
-          padding: 0,
-          margin: 0,
-          '& .MuiCardContent-root': {
-            padding: 0,
-          },
-          ...frameSx,
-        }}
-      >
+      <Box sx={screenPageSx}>
         <PageHeader
-          onBack={showBack ? goBack : undefined}
+          onBack={goBack}
           title={
             <EditableText
               style={pageHeaderTitleStyle}
@@ -396,7 +354,7 @@ const RemoteLearn = () => {
               }}
             />
           }
-          action={<RemoteHeaderActions onExitLearn={canLearn && isLearnMode ? toggleLearnMode : undefined} />}
+          action={<RemoteHeaderActions onExitLearn={isLearnMode ? toggleLearnMode : undefined} />}
         />
         {!isConnected && <StatusBar text={t('pages.ir.remote.networkError')} top={0} />}
         <Box
@@ -408,10 +366,9 @@ const RemoteLearn = () => {
             minHeight: 0,
           }}
         >
-          <CardContent
+          <Box
             sx={{
               flex: 1,
-              pt: 0,
               display: 'flex',
               flexDirection: 'column',
               overflow: 'hidden',
@@ -423,7 +380,7 @@ const RemoteLearn = () => {
             }}
           >
             {/* 内容区域 */}
-            <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto', ...scrollSx }}>
+            <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto', ...remoteScrollSx }}>
               {/* 还没有按键：上方显示学习示意图和说明，下方网格里只有「学习新按键」一格 */}
               {irCodes.length === 0 && (
                 <Box
@@ -463,9 +420,9 @@ const RemoteLearn = () => {
               )}
               {renderIRCodeGrid()}
             </Box>
-          </CardContent>
+          </Box>
         </Box>
-      </Card>
+      </Box>
 
       {menuElement}
     </>

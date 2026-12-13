@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { Card, Box, IconButton, Popper } from '@mui/material';
+import { Box, IconButton, Popper } from '@mui/material';
 import Segmented from '@/components/Segmented';
 import { LoadingButton } from '@mui/lab';
 import DeleteIcon from '@mui/icons-material/Delete';
@@ -420,127 +420,125 @@ const MobileBatteryTrendChart = ({
         }
         `}
       </style>
-      <Card sx={{ p: 0, boxShadow: 'none', bgcolor: 'transparent', backgroundImage: 'none' }}>
-        <ChartHeader />
-        <div ref={containerRef} style={{ touchAction: 'pan-y', position: 'relative' }}>
-          {onLoadMore && (
-            <Box
-              data-loadmore-button="true"
+      <ChartHeader />
+      <div ref={containerRef} style={{ touchAction: 'pan-y', position: 'relative' }}>
+        {onLoadMore && (
+          <Box
+            data-loadmore-button="true"
+            sx={{
+              position: 'absolute',
+              left: 0,
+              top: chartInnerHeight - 45,
+              zIndex: 2,
+            }}
+          >
+            <LoadingButton
+              loading={loadingMore}
+              disabled={!lastKey}
+              disableElevation
+              size="small"
+              variant="outlined"
+              onClick={handleLoadMore}
               sx={{
-                position: 'absolute',
-                left: 0,
-                top: chartInnerHeight - 45,
-                zIndex: 2,
+                height: 30,
+                minWidth: 56,
+                p: 0,
+                fontSize: 12,
+                whiteSpace: 'nowrap',
+                borderRadius: '8px',
+                border: 0,
+                color: ios.tint,
+                bgcolor: ios.tintFill,
+                '&:hover': { border: 0, bgcolor: ios.tintFill },
+                '&.Mui-disabled': { border: 0 },
               }}
             >
-              <LoadingButton
-                loading={loadingMore}
-                disabled={!lastKey}
-                disableElevation
-                size="small"
-                variant="outlined"
-                onClick={handleLoadMore}
-                sx={{
-                  height: 30,
-                  minWidth: 56,
-                  p: 0,
-                  fontSize: 12,
-                  whiteSpace: 'nowrap',
-                  borderRadius: '8px',
-                  border: 0,
-                  color: ios.tint,
-                  bgcolor: ios.tintFill,
-                  '&:hover': { border: 0, bgcolor: ios.tintFill },
-                  '&.Mui-disabled': { border: 0 },
-                }}
-              >
-                {t('pages.sesameAccessControlDevice.index.LoadEarlier')}
-              </LoadingButton>
-            </Box>
-          )}
-          <ResponsiveContainer width="100%" height={chartInnerHeight}>
-            <LineChart
-              key={`${yAxisUnit}-${chartResetKey}`}
-              data={dataSource.main}
-              margin={{ left: 20, right: 0, top: 6, bottom: 0 }}
-            >
-              <CartesianGrid vertical={false} />
-              <XAxis
-                dataKey={xAxisDataKey}
-                tickFormatter={formatXAxis}
-                height={48}
-                minTickGap={100}
-                interval="preserveStartEnd"
-                tick={{ fontSize: 11 }}
-                tickLine={false}
-                padding={{ left: 0, right: 0 }}
-                axisLine={false}
-              />
-              <YAxis
-                unit={yAxisUnit}
-                tick={{ fontSize: 11 }}
-                tickLine={false}
-                domain={dataSource.yRange}
-                width={40}
-                axisLine={false}
-              />
-              <Tooltip content={<CustomTooltip />} wrapperStyle={{ display: 'none' }} />
-              <Line
-                dataKey={dataSource.high}
-                stroke={HIGH}
-                name={t(lightLoadString)}
-                dot={false}
-                activeDot={{ r: 4, strokeWidth: 2, stroke: ios.card }}
-                strokeWidth={2}
-                strokeLinejoin="round"
-                connectNulls={true}
-                animationDuration={1000}
-              />
-              <Line
-                dataKey={dataSource.low}
-                stroke={LOW}
-                name={t(heavyLoadString)}
-                dot={false}
-                activeDot={{ r: 4, strokeWidth: 2, stroke: ios.card }}
-                strokeWidth={2}
-                strokeLinejoin="round"
-                connectNulls={true}
-                animationDuration={1000}
-              />
-              <Brush
-                dataKey={xAxisDataKey}
-                alwaysShowText
-                height={30}
-                stroke={ios.tint}
-                travellerWidth={12}
-                startIndex={brushStartIndex}
-                endIndex={brushEndIndex}
-                onChange={handleBrushChange}
-                tickFormatter={formatXAxis}
-                y={chartInnerHeight - 45}
-              />
-            </LineChart>
-          </ResponsiveContainer>
-          <Popper
-            open={popperOpen && !!popperData}
-            anchorEl={virtualAnchorRef.current}
-            placement={popperPlacement}
-            modifiers={[
-              {
-                name: 'offset',
-                options: { offset: popperPlacement === 'top-end' ? [-12, -10] : [12, -10] },
-              },
-              {
-                name: 'preventOverflow',
-                options: { padding: 8 },
-              },
-            ]}
-            sx={{ zIndex: 1300, pointerEvents: 'auto' }}
+              {t('pages.sesameAccessControlDevice.index.LoadEarlier')}
+            </LoadingButton>
+          </Box>
+        )}
+        <ResponsiveContainer width="100%" height={chartInnerHeight}>
+          <LineChart
+            key={`${yAxisUnit}-${chartResetKey}`}
+            data={dataSource.main}
+            margin={{ left: 20, right: 0, top: 6, bottom: 0 }}
           >
-            <TooltipContent payloadData={popperData?.payload} payloadList={popperData?.payloadList || []} />
-          </Popper>
-        </div>
-      </Card>
+            <CartesianGrid vertical={false} />
+            <XAxis
+              dataKey={xAxisDataKey}
+              tickFormatter={formatXAxis}
+              height={48}
+              minTickGap={100}
+              interval="preserveStartEnd"
+              tick={{ fontSize: 11 }}
+              tickLine={false}
+              padding={{ left: 0, right: 0 }}
+              axisLine={false}
+            />
+            <YAxis
+              unit={yAxisUnit}
+              tick={{ fontSize: 11 }}
+              tickLine={false}
+              domain={dataSource.yRange}
+              width={40}
+              axisLine={false}
+            />
+            <Tooltip content={<CustomTooltip />} wrapperStyle={{ display: 'none' }} />
+            <Line
+              dataKey={dataSource.high}
+              stroke={HIGH}
+              name={t(lightLoadString)}
+              dot={false}
+              activeDot={{ r: 4, strokeWidth: 2, stroke: 'var(--page-surface)' }}
+              strokeWidth={2}
+              strokeLinejoin="round"
+              connectNulls={true}
+              animationDuration={1000}
+            />
+            <Line
+              dataKey={dataSource.low}
+              stroke={LOW}
+              name={t(heavyLoadString)}
+              dot={false}
+              activeDot={{ r: 4, strokeWidth: 2, stroke: 'var(--page-surface)' }}
+              strokeWidth={2}
+              strokeLinejoin="round"
+              connectNulls={true}
+              animationDuration={1000}
+            />
+            <Brush
+              dataKey={xAxisDataKey}
+              alwaysShowText
+              height={30}
+              stroke={ios.tint}
+              travellerWidth={12}
+              startIndex={brushStartIndex}
+              endIndex={brushEndIndex}
+              onChange={handleBrushChange}
+              tickFormatter={formatXAxis}
+              y={chartInnerHeight - 45}
+            />
+          </LineChart>
+        </ResponsiveContainer>
+        <Popper
+          open={popperOpen && !!popperData}
+          anchorEl={virtualAnchorRef.current}
+          placement={popperPlacement}
+          modifiers={[
+            {
+              name: 'offset',
+              options: { offset: popperPlacement === 'top-end' ? [-12, -10] : [12, -10] },
+            },
+            {
+              name: 'preventOverflow',
+              options: { padding: 8 },
+            },
+          ]}
+          sx={{ zIndex: 1300, pointerEvents: 'auto' }}
+        >
+          <TooltipContent payloadData={popperData?.payload} payloadList={popperData?.payloadList || []} />
+        </Popper>
+      </div>
     </>
   );
 };

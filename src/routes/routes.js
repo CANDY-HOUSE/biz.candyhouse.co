@@ -5,9 +5,7 @@ import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { isAppHome } from '@/services/deviceService';
 import AppCredentials from '@/components/AppCredentials';
 import AppBotScript from '@/components/AppBotScript';
-import DeviceHistory from '@/components/DeviceHistory';
 import DeviceUserList from '@/components/DeviceUserList';
-import MobileWifiModule from '@/components/MobileWifiModule';
 import AppRegistration from '@/components/AppRegistration';
 import DeviceSetting from '@/components/DeviceSetting';
 import AppAutoUnlock from '@/components/AppAutoUnlock';
@@ -17,9 +15,7 @@ import {
   SesameMobileBatteryChart,
   SesameMobileContactAdd,
   SesameMobileDeviceModifyName,
-  SesameMobileDeviceSetting,
   SesameMobileDeviceShareQRCode,
-  SesameMobileMeIndex,
   SesameMobileNotifyCenter,
   SesameMobileMyHomepage,
 } from '@/components/index';
@@ -70,8 +66,7 @@ const DoorList = () => <Devices category="doors" />;
 const RootPage = () => {
   const { gStripe } = useContext(GlobalStateContext);
   const location = useLocation();
-  const companySpace =
-    !isAppHome && !gStripe.isFromApp && gStripe.customerInfo.companyID && !gStripe.customerInfo.isSesameApp;
+  const companySpace = !isAppHome && gStripe.customerInfo.companyID && !gStripe.customerInfo.isSesameApp;
   if (companySpace && !location.search) return <Navigate to={P.bizHome} replace />;
   return <Devices />;
 };
@@ -91,7 +86,6 @@ const components = {
   [P.contacts]: MemberList,
   [P.contactAdd]: SesameMobileContactAdd,
   [P.me]: Me,
-  [P.meIndex]: SesameMobileMeIndex,
   [P.meHomepage]: SesameMobileMyHomepage,
   [P.market]: Market,
   [P.marketOrders]: MarketOrders,
@@ -127,14 +121,12 @@ const components = {
   [P.history.envSnapshot]: EnvSnapshotDetail,
   [P.scheduleList]: ScheduleList,
   [P.developer]: Developer,
-  [P.deviceHistory]: DeviceHistory,
   [P.deviceNotify]: SesameMobileNotifyCenter,
   [P.deviceSetting.index]: DeviceSetting,
   [P.deviceSetting.angle]: AppLockAngle,
   [P.deviceSetting.credentials]: AppCredentials,
   [P.deviceSetting.botScript]: AppBotScript,
   [P.deviceSetting.autoUnlock]: AppAutoUnlock,
-  [P.deviceSetting.legacyIndex]: SesameMobileDeviceSetting,
   [P.deviceSetting.user]: DeviceUserList,
   [P.deviceSetting.rename]: SesameMobileDeviceModifyName,
   [P.deviceSetting.share]: SesameMobileDeviceShareQRCode,
@@ -143,7 +135,6 @@ const components = {
   [P.deviceSetting.hub3ProDiag]: Hub3ProDiagDetail,
   [P.deviceSetting.hub3ProMaint]: Hub3ProMaintDetail,
   [P.deviceSetting.hub3ProOps]: Hub3ProOpsDetail,
-  [P.hub.legacyRoot]: MobileWifiModule,
   [P.hub.index]: HubDetailPage,
   [P.hub.ssmUpgrade]: UpgradeSSMFirmware,
 };

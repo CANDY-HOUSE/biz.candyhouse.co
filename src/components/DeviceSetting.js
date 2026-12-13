@@ -29,7 +29,7 @@ import SliderSetting from './SliderSetting';
 import { PATHS } from '@/routes/manifest';
 import { useOpenCredential } from '@/hooks/useOpenCredential';
 import { useSettingsNavigate } from '@/components/settingsSubPage';
-import SettingsGroup, { settingsHeaderSx, settingsPageSx } from './SettingsGroup';
+import SettingsGroup, { scrollPageSx, settingsPageSx } from './SettingsGroup';
 import { formatDateTime } from '@/utils/dateTime';
 
 export default function DeviceSetting(props) {
@@ -92,7 +92,7 @@ function ExistingDeviceSetting({ showBack = true }) {
 
   const subFunctionsComp = useMemo(() => {
     return gUtils.isLockModel(deviceModel) || isAppLockModel(deviceModel) ? (
-      isAppLockModel(deviceModel) && (isAppHome || !gStripe.isFromApp) ? (
+      isAppLockModel(deviceModel) ? (
         isGuest ? null : (
           <AppLockSettings key={`settings:${did}`} deviceUUID={did} deviceModel={deviceModel} />
         )
@@ -151,9 +151,7 @@ function ExistingDeviceSetting({ showBack = true }) {
   return (
     <Box
       sx={{
-        height: '100vh',
-        overflow: 'auto',
-        bgcolor: settingsPageSx.bgcolor,
+        ...scrollPageSx,
         '&::-webkit-scrollbar': {
           display: 'none',
         },
@@ -161,9 +159,7 @@ function ExistingDeviceSetting({ showBack = true }) {
         scrollbarWidth: 'none',
       }}
     >
-      {showBack && (
-        <PageHeader sx={settingsHeaderSx} onBack={() => navigate(-1)} title={currentDevice.deviceName || deviceName} />
-      )}
+      {showBack && <PageHeader onBack={() => navigate(-1)} title={currentDevice.deviceName || deviceName} />}
       {isAppHome && <BleStatusBar deviceUUID={did} top={showBack ? undefined : 0} />}
       <List disablePadding sx={settingsPageSx}>
         <MobileDeviceSetting />
@@ -174,7 +170,7 @@ function ExistingDeviceSetting({ showBack = true }) {
           </ListItem>
           <Divider variant="middle" sx={{ opacity: 0.4 }} />
           {deviceModel === 'ssmbot_1' &&
-            (isAppHome || (!gStripe.isFromApp && !isGuest) ? (
+            (isAppHome || !isGuest ? (
               <AppBotMode key={`botMode:${did}`} deviceUUID={did} />
             ) : (
               <>
@@ -184,32 +180,17 @@ function ExistingDeviceSetting({ showBack = true }) {
                 <Divider variant="middle" sx={{ opacity: 0.4 }} />
               </>
             ))}
-          {isScriptBotModel(deviceModel) ? (
-            isAppHome || !gStripe.isFromApp ? (
-              <AppBotSettings deviceUUID={did} />
-            ) : (
-              <>
-                <ListItem onClick={onClickSetAngle}>
-                  <ListItemText primary={t('botSettings.script')} />
-                </ListItem>
-                <Divider variant="middle" sx={{ opacity: 0.4 }} />
-              </>
-            )
-          ) : (
-            subFunctionsComp
+          {isScriptBotModel(deviceModel) ? <AppBotSettings deviceUUID={did} /> : subFunctionsComp}
+          {!isAppHome && isAppLockModel(deviceModel) && (
+            <>
+              <ListItem
+                onClick={() => setSnackbarValue({ open: true, msg: t('lockSettings.useApp'), severity: 'info' })}
+              >
+                <ListItemText primary={t('pages.sesameAccessControlDevice.index.SiriCustomPhrase')} />
+              </ListItem>
+              <Divider variant="middle" sx={{ opacity: 0.4 }} />
+            </>
           )}
-          {(!gStripe.isFromApp || /iPhone|iPad|iPod/.test(navigator.userAgent)) &&
-            !isAppHome &&
-            isAppLockModel(deviceModel) && (
-              <>
-                <ListItem
-                  onClick={() => setSnackbarValue({ open: true, msg: t('lockSettings.useApp'), severity: 'info' })}
-                >
-                  <ListItemText primary={t('pages.sesameAccessControlDevice.index.SiriCustomPhrase')} />
-                </ListItem>
-                <Divider variant="middle" sx={{ opacity: 0.4 }} />
-              </>
-            )}
           {isAppHome && appHostSupports('voiceShortcut') && (
             <AppVoiceShortcut deviceUUID={did} deviceModel={deviceModel} />
           )}

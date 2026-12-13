@@ -7,9 +7,7 @@ import { Trans, useTranslation } from 'react-i18next';
 import siteIcon from '@assets/site-icon.png';
 import { URLs } from '@constants/URLs';
 import { gUtils } from '@/utils/gUtils';
-import { biz3utils } from '@/utils/biz3utils';
 import LanguageMenu from '@/components/LanguageMenu';
-import { followsSystemLanguage } from '@/i18n';
 import { useOperationFailed } from '@/hooks/useFailureToast';
 import { SheetField } from '@/components/Sheet';
 import { ios } from '@/theme/appHomeStyle';
@@ -95,10 +93,6 @@ const LoginIndex = () => {
             );
             return;
           }
-          // App 内登录成功由 native 接管（关闭 webview + 刷新），无需 Web 侧跳转
-          if (resp && resp.appLogin) {
-            return;
-          }
           gStripe.getCustomerInfo(isAppHome ? 'ch_CandyhouseMobile' : loginMail);
           navigate(redirectPath);
         },
@@ -119,15 +113,8 @@ const LoginIndex = () => {
       event.preventDefault();
       deviceService
         .request('openWebPage', { url })
-        .catch(() => biz3utils.triggerBridge({ action: 'requestOpenExternalURL', url }));
-      return;
-    }
-    const openedByApp = biz3utils.triggerBridge({
-      action: 'requestOpenExternalURL',
-      url,
-    });
-    if (openedByApp) {
-      event.preventDefault();
+        .catch(() => deviceService.request('external', { url }))
+        .catch((error) => operationFailed('pages/login.openExternalUrl', error));
     }
   }, []);
 
@@ -143,8 +130,8 @@ const LoginIndex = () => {
   );
 
   return (
-    <Box sx={{ minHeight: '100dvh', display: 'flex', alignItems: 'center', bgcolor: 'background.default' }}>
-      {!followsSystemLanguage && (
+    <Box sx={{ minHeight: 'var(--page-viewport-height)', display: 'flex', alignItems: 'center' }}>
+      {!isAppHome && (
         <Box sx={{ position: 'absolute', top: 12, right: 12 }}>
           <LanguageMenu />
         </Box>

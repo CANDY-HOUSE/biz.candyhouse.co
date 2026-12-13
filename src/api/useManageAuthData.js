@@ -11,6 +11,7 @@ import { Buffer } from 'buffer';
 import { debounce } from 'lodash';
 import i18n from '@/i18n';
 import { credentialCountKey, credentialLimit } from '@/services/peripheralSettings';
+import { isAppHome } from '@/services/deviceService';
 
 const PubedCardLinkedDeviceIDs = 'pubCardLinkedIDs';
 const PubedPasscodeLinkedDeviceIDs = 'pubPasscodeLinkedIDs';
@@ -167,7 +168,7 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
 
   useEffect(() => {
     // 数量变化时，清理对应数据
-    if (gStripe.isFromApp) {
+    if (isAppHome) {
       return;
     }
     refreshAuthData();

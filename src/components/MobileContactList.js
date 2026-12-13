@@ -1,14 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { Box, List, ListItem, ListItemAvatar, ListItemText, Typography } from '@mui/material';
+import { Box, List, ListItem, Typography } from '@mui/material';
 import KeyboardArrowRightIcon from '@mui/icons-material/KeyboardArrowRight';
 import { useTranslation } from 'react-i18next';
 import { isAppHome } from '@/services/deviceService';
-import { ios, appSectionLabelSx, homeCards, hoverSx, hairline } from '@/theme/appHomeStyle';
+import { ios, appSectionLabelSx, hoverSx, hairline } from '@/theme/appHomeStyle';
 import ListEmpty from '@/components/ListEmpty';
 import { listSearchSx } from '@/services/appNavigation';
 import { DataSearch } from './biz/device/DataSearch';
 import Avatar from '@mui/material/Avatar';
-import { biz3utils } from '@/utils/biz3utils';
 import {
   DndContext,
   closestCenter,
@@ -51,69 +50,6 @@ const SortableContactItem = ({ index, user, callRowClick, enableDrag, selected }
     callRowClick(index);
   };
 
-  if (homeCards) {
-    return (
-      <ListItem
-        ref={setNodeRef}
-        {...attributes}
-        {...listeners}
-        onClick={handleItemClick}
-        style={style}
-        sx={{
-          minHeight: 64,
-          pl: '16px',
-          pr: '12px',
-          bgcolor: selected ? ios.tintFill : ios.card,
-          position: 'relative',
-          zIndex: isDragging ? 1 : undefined,
-          borderRadius: isDragging ? '14px' : 0,
-          boxShadow: isDragging ? '0 8px 24px rgba(0,0,0,0.14)' : 'none',
-          cursor: 'pointer',
-          '&:active': { bgcolor: isDragging ? ios.card : ios.pressedCard },
-          ...hoverSx({ bgcolor: isDragging ? ios.card : ios.background }),
-          '&:not(:last-of-type)::after': {
-            content: '""',
-            position: 'absolute',
-            left: 72,
-            right: 0,
-            bottom: 0,
-            height: '1px',
-            borderBottom: hairline,
-          },
-        }}
-      >
-        <Avatar
-          variant="circular"
-          sx={{
-            width: 42,
-            height: 42,
-            mr: '14px',
-            background: 'linear-gradient(180deg, #A5ABB8 0%, #858994 100%)',
-            color: '#fff',
-            fontSize: 18,
-            fontWeight: 600,
-          }}
-        >
-          {user.employeeName?.charAt(0)?.toUpperCase() ?? ''}
-        </Avatar>
-        <Typography
-          sx={{
-            flex: 1,
-            minWidth: 0,
-            fontSize: 17,
-            color: ios.label,
-            whiteSpace: 'nowrap',
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-          }}
-        >
-          {user.employeeName}
-        </Typography>
-        <KeyboardArrowRightIcon sx={{ fontSize: 22, color: ios.tertiaryLabel, flexShrink: 0 }} />
-      </ListItem>
-    );
-  }
-
   return (
     <ListItem
       ref={setNodeRef}
@@ -122,15 +58,56 @@ const SortableContactItem = ({ index, user, callRowClick, enableDrag, selected }
       onClick={handleItemClick}
       style={style}
       sx={{
-        ...style,
+        minHeight: 64,
+        pl: '16px',
+        pr: '12px',
+        bgcolor: selected ? ios.tintFill : ios.card,
+        position: 'relative',
+        zIndex: isDragging ? 1 : undefined,
+        borderRadius: isDragging ? '14px' : 0,
+        boxShadow: isDragging ? '0 8px 24px rgba(0,0,0,0.14)' : 'none',
+        cursor: 'pointer',
+        '&:active': { bgcolor: isDragging ? ios.card : ios.pressedCard },
+        ...hoverSx({ bgcolor: isDragging ? ios.card : ios.background }),
+        '&:not(:last-of-type)::after': {
+          content: '""',
+          position: 'absolute',
+          left: 72,
+          right: 0,
+          bottom: 0,
+          height: '1px',
+          borderBottom: hairline,
+        },
       }}
     >
-      <ListItemAvatar>
-        <Avatar variant="circular" sx={{ bgcolor: 'info.light' }}>
-          {user.employeeName?.charAt(0)?.toUpperCase() ?? ''}
-        </Avatar>
-      </ListItemAvatar>
-      <ListItemText primary={user.employeeName} />
+      <Avatar
+        variant="circular"
+        sx={{
+          width: 42,
+          height: 42,
+          mr: '14px',
+          background: 'linear-gradient(180deg, #A5ABB8 0%, #858994 100%)',
+          color: '#fff',
+          fontSize: 18,
+          fontWeight: 600,
+        }}
+      >
+        {user.employeeName?.charAt(0)?.toUpperCase() ?? ''}
+      </Avatar>
+      <Typography
+        sx={{
+          flex: 1,
+          minWidth: 0,
+          fontSize: 17,
+          color: ios.label,
+          whiteSpace: 'nowrap',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+        }}
+      >
+        {user.employeeName}
+      </Typography>
+      <KeyboardArrowRightIcon sx={{ fontSize: 22, color: ios.tertiaryLabel, flexShrink: 0 }} />
     </ListItem>
   );
 };
@@ -142,13 +119,6 @@ const MobileContactList = ({ contacts, callRowClick, callSearch, callAdd, onDrag
   useEffect(() => {
     setSortableData(contacts);
   }, [contacts]);
-
-  useEffect(() => {
-    const scheme = `ssm://UI/webview/registNotify?${new URLSearchParams({
-      notifyName: 'RefreshList',
-    })}`;
-    biz3utils.triggerScheme(scheme);
-  }, []);
 
   const sensors = useSensors(
     useSensor(MouseSensor, {
@@ -187,20 +157,14 @@ const MobileContactList = ({ contacts, callRowClick, callSearch, callAdd, onDrag
       modifiers={[restrictToVerticalAxis]}
     >
       <SortableContext items={sortableData.map((user) => user.subUUID)} strategy={verticalListSortingStrategy}>
-        <Box sx={{ width: '100%', bgcolor: homeCards ? undefined : 'background.paper' }}>
+        <Box sx={{ width: '100%' }}>
           <Box sx={listSearchSx}>
             <DataSearch callSearch={callSearch} placeholder={t('appHome.searchContacts')} onAdd={callAdd} />
           </Box>
-          {homeCards && (
-            <Typography sx={appSectionLabelSx}>{t('appHome.contactCount', { count: sortableData.length })}</Typography>
-          )}
+          <Typography sx={appSectionLabelSx}>{t('appHome.contactCount', { count: sortableData.length })}</Typography>
           <List
-            disablePadding={homeCards}
-            sx={
-              homeCards
-                ? { mx: '16px', mb: '16px', bgcolor: ios.card, borderRadius: ios.cardRadius, overflow: 'hidden' }
-                : undefined
-            }
+            disablePadding
+            sx={{ mx: '16px', mb: '16px', bgcolor: ios.card, borderRadius: ios.cardRadius, overflow: 'hidden' }}
             onTouchMoveCapture={() => {
               if (isAppHome && document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
             }}

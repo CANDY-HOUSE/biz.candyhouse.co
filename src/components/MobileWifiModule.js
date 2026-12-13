@@ -7,7 +7,7 @@ import { deviceDetailFor } from '@/services/deviceDetail';
 import { deviceService, isAppHome } from '@/services/deviceService';
 import BleStatusBar from './BleStatusBar';
 import MobileDeviceSetting from '@/components/MobileDeviceSetting';
-import SettingsGroup, { settingsHeaderSx, settingsPageSx } from './SettingsGroup';
+import SettingsGroup, { scrollPageSx, settingsPageSx } from './SettingsGroup';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
 import {
   Box,
@@ -21,15 +21,7 @@ import {
   Switch,
   Typography,
 } from '@mui/material';
-import React, {
-  useCallback,
-  useContext,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useState,
-  useSyncExternalStore,
-} from 'react';
+import React, { useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Error, QrCode } from '@mui/icons-material';
@@ -55,14 +47,14 @@ import { useAppOnlyNotice } from '@/hooks/useBleSnapshot';
 import { formatDateTime } from '@/utils/dateTime';
 import { useOperationFailed } from '@/hooks/useFailureToast';
 
-const MobileWifiModule = () => {
+const MobileWifiModule = (props) => {
   const { gManageDevice } = useContext(GlobalStateContext);
   const [params] = useSearchParams();
   const id = params.get('deviceUUID');
   const model =
     gManageDevice.companyDevices.find((d) => d.deviceUUID?.toUpperCase() === id?.toUpperCase())?.deviceModel ||
     params.get('deviceModel');
-  return model === 'wm_2' ? <PeripheralDeviceSetting /> : <ExistingWifiModule />;
+  return model === 'wm_2' ? <PeripheralDeviceSetting {...props} /> : <ExistingWifiModule />;
 };
 
 const ExistingWifiModule = () => {
@@ -70,7 +62,6 @@ const ExistingWifiModule = () => {
   const operationFailed = useOperationFailed();
   const [searchParams] = useSearchParams();
   const did = searchParams.get('deviceUUID') || '';
-  const isFromApp = searchParams.get('fromType') === 'app';
   const appOnly = useAppOnlyNotice();
   const nativeDevices = useSyncExternalStore(deviceService.subscribe, deviceService.getSnapshot);
   const nativeDevice = nativeDevices[did.toUpperCase()];
@@ -109,7 +100,6 @@ const ExistingWifiModule = () => {
     return () => clearTimeout(start);
   }, [did, watchedHub, nativeDevice?.bleConnected]);
   const [matterInfo, setMatterInfo] = useState({ manualCode: '', qrCode: '' });
-  const [bleStatus, setBleStatus] = useState(null);
   const [internetStatus, setInternetStatus] = useState({
     isAPWork: false,
     isNetwork: false,
@@ -158,9 +148,9 @@ const ExistingWifiModule = () => {
   // 来自 App 时 URL 没有 deviceModel，需要等后台返回 device 后才能确定设备类型，
   // 在确定之前不要渲染网络图标，避免先显示单 WiFi 再跳到 LAN/LTE/WiFi 的闪动。
   const isDeviceInfoResolved = useMemo(() => {
-    if (!isFromApp) return true;
+    if (!isAppHome) return true;
     return !!currentDevice.deviceModel;
-  }, [isFromApp, currentDevice.deviceModel]);
+  }, [currentDevice.deviceModel]);
 
   const hub3ProActiveNet = resolveNetSwitchInfo(currentDevice.stateInfo?.netSwitchInfo)?.active;
 
@@ -356,60 +346,6 @@ const ExistingWifiModule = () => {
     return getLEDBrightness();
   }, [currentDevice.secretKey, internetStatus.isIoTWork]);
 
-  const requestBLEConnectFromApp = useCallback(({ deviceUUID }) => {
-    const requestId = Date.now().toString();
-    window[`deviceListCallback_${requestId}`] = (data) => {
-      setBleStatus(data);
-    };
-    biz3utils.triggerBridge({
-      action: 'requestBLEConnect',
-      requestId: requestId,
-      callbackName: `deviceListCallback_${requestId}`,
-      deviceUUID,
-    });
-  }, []);
-
-  const requestMonitorInternetFromApp = useCallback(() => {
-    const requestId = Date.now().toString();
-    window[`deviceListCallback_${requestId}`] = (data) => {
-      const op = data['op'];
-      if (op === 'onAPSettingChanged') {
-        const { wifiSsid, wifiPwd } = data;
-        gManageDevice.updateDeviceState({
-          deviceUUID: did,
-          stateInfo: {
-            wifiSsid,
-            wifiPwd,
-          },
-        });
-      } else if (op === 'onMechStatus') {
-        // eslint-disable-next-line
-        const { op, ...others } = data;
-        setInternetStatus(others);
-      }
-    };
-    biz3utils.triggerBridge({
-      action: 'requestMonitorInternet',
-      requestId: requestId,
-      callbackName: `deviceListCallback_${requestId}`,
-    });
-  }, []);
-
-  const requestConfigureInternetFromApp = useCallback(({ deviceUUID }) => {
-    const requestId = Date.now().toString();
-    biz3utils.triggerBridge({
-      action: 'requestConfigureInternet',
-      requestId: requestId,
-      deviceUUID,
-    });
-  }, []);
-
-  const requestEnablePullRefresh = useCallback(() => {
-    biz3utils.triggerBridge({
-      action: 'requestEnablePullRefresh',
-    });
-  }, []);
-
   const handleDeleteWifiClick = useCallback(
     (e) => {
       e.stopPropagation();
@@ -418,37 +354,13 @@ const ExistingWifiModule = () => {
     [handleClearWiFiSSID]
   );
 
-  const showBleStatus = useMemo(() => {
-    if (!bleStatus) {
-      return false;
-    }
-    return !isAppHome && !!bleStatus['bleStatus'] && bleStatus['bleStatus'] !== 'logined' && isFromApp;
-  }, [bleStatus, isFromApp]);
-
-  useLayoutEffect(() => {
-    if (isAppHome) return;
-    isFromApp && did && requestEnablePullRefresh();
-    // 尝试连接 BLE
-    isFromApp && did && requestBLEConnectFromApp({ deviceUUID: did });
-  }, []);
-
-  const bleAvailable = useMemo(() => {
-    return isAppHome ? !!nativeDevice?.bleConnected : bleStatus && bleStatus['bleStatus'] === 'logined';
-  }, [bleStatus, nativeDevice?.bleConnected]);
-
-  useEffect(() => {
-    if (isAppHome || !bleAvailable) return;
-    // 监听配网变化
-    requestMonitorInternetFromApp();
-  }, [bleAvailable]);
+  const bleAvailable = isAppHome && !!nativeDevice?.bleConnected;
 
   return (
     <Box
       data-refresh-disabled={nativeDevice?.hub?.otaProgress >= 0 && nativeDevice?.hub?.otaProgress < 100}
       sx={{
-        height: '100dvh',
-        overflow: 'auto',
-        bgcolor: settingsPageSx.bgcolor,
+        ...scrollPageSx,
         '&::-webkit-scrollbar': {
           display: 'none',
         },
@@ -456,23 +368,8 @@ const ExistingWifiModule = () => {
         scrollbarWidth: 'none',
       }}
     >
-      {isAppHome && <PageHeader sx={settingsHeaderSx} onBack={() => navigate(-1)} title={currentDevice?.deviceName} />}
+      {isAppHome && <PageHeader onBack={() => navigate(-1)} title={currentDevice?.deviceName} />}
       {isAppHome && <BleStatusBar deviceUUID={did} />}
-      {showBleStatus && (
-        <Box
-          sx={{
-            bgcolor: 'error.main',
-            p: 1,
-            px: 2,
-            display: 'flex',
-            alignItems: 'center',
-            color: 'white',
-            fontWeight: 'bold',
-          }}
-        >
-          <Typography>{bleStatus['bleStatus']}</Typography>
-        </Box>
-      )}
       <List disablePadding sx={settingsPageSx}>
         <MobileDeviceSetting />
         <SettingsGroup>
@@ -495,8 +392,7 @@ const ExistingWifiModule = () => {
                     deviceService
                       .request('hubSettings', { deviceUUID: did, operation: 'scan' })
                       .catch((e) => operationFailed('components/MobileWifiModule.ExistingWifiModule', e));
-                  } else if (isFromApp) requestConfigureInternetFromApp({ deviceUUID: did });
-                  else appOnly();
+                  } else appOnly();
                 }}
               >
                 <ListItemText

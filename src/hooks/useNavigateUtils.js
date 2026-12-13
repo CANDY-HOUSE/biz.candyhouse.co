@@ -25,7 +25,6 @@ export const useNavigateUtils = () => {
     navigate({
       pathname: path,
       search: createSearchParams({
-        ...(isAppHome ? { appHome: '1', fromType: 'app' } : {}),
         deviceUUID: device.deviceUUID,
         keyLevel: device.keyLevel,
         deviceModel: device.deviceModel,
@@ -55,7 +54,6 @@ export const useNavigateUtils = () => {
     navigate({
       pathname: path,
       search: createSearchParams({
-        ...(isAppHome ? { appHome: '1', fromType: 'app' } : {}),
         deviceUUID: device.deviceUUID,
         keyLevel: device.keyLevel,
         deviceModel: device.deviceModel,

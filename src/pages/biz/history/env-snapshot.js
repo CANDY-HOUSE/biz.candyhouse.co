@@ -1,10 +1,10 @@
-import BackButton from '@/components/BackButton';
-import React, { useContext } from 'react';
+import PageHeader from '@/components/PageHeader';
+import React from 'react';
 import { Box, Divider, List, ListItem, Typography } from '@mui/material';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Buffer } from 'buffer';
-import { GlobalStateContext } from '@context/GlobalContextProvider';
+import { isAppHome } from '@/services/deviceService';
 
 const formatValue = (value) => {
   if (value === null || value === undefined) return '';
@@ -12,7 +12,7 @@ const formatValue = (value) => {
   return String(value);
 };
 
-// 从 URL query 的 base64 参数还原 envSnapshot（兼容 App 新开 webview / 刷新）
+// 從網址的 data 參數還原 envSnapshot，重新整理後仍可顯示
 const decodeSnapshot = (encoded) => {
   if (!encoded) return null;
   try {
@@ -37,23 +37,14 @@ const flattenSnapshot = (arr) => {
 const EnvSnapshotDetail = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { gStripe } = useContext(GlobalStateContext);
   const [searchParams] = useSearchParams();
   const envSnapshot = decodeSnapshot(searchParams.get('data'));
 
   const rows = envSnapshot ? flattenSnapshot(envSnapshot) : [];
 
   return (
-    <Box sx={{ width: '100%', minHeight: '100vh', bgcolor: 'background.paper' }}>
-      {!gStripe.isFromApp && (
-        <Box sx={{ display: 'flex', alignItems: 'center', pt: 1, pl: 2 }}>
-          <BackButton onClick={() => navigate(-1)} disableRipple>
-            <Typography variant="h3" sx={{ color: 'title.main' }}>
-              {searchParams.get('deviceName')}
-            </Typography>
-          </BackButton>
-        </Box>
-      )}
+    <Box>
+      {!isAppHome && <PageHeader onBack={() => navigate(-1)} title={searchParams.get('deviceName')} />}
 
       {rows.length === 0 ? (
         <Box sx={{ p: 3 }}>

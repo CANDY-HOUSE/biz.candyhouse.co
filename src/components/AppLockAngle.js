@@ -1,6 +1,6 @@
 import { useContext, useEffect, useRef, useState } from 'react';
 import { Box, Button, ButtonBase, Typography } from '@mui/material';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useSettingsBack, useSettingsSearchParams } from './settingsSubPage';
 import { useTranslation } from 'react-i18next';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
 import { deviceService, isAppHome } from '@/services/deviceService';
@@ -14,7 +14,7 @@ import PageHeader from './PageHeader';
 import locked from '@/assets/lock-settings/locked.svg';
 import unlocked from '@/assets/lock-settings/unlocked.svg';
 import { ios, hairline } from '@/theme/appHomeStyle';
-import { groupCardSx, groupLabelSx, settingsHeaderSx } from './SettingsGroup';
+import { groupCardSx, groupLabelSx, screenPageSx } from './SettingsGroup';
 import { cloudCallback } from '@/services/cloudCallback';
 
 const rowSx = {
@@ -43,12 +43,12 @@ const groupSx = { ...groupCardSx, mx: '16px' };
 
 const intervals = [0, 1000, 500, 300, 250, 200, 150, 100, 50];
 export default function AppLockAngle() {
-  const [params] = useSearchParams();
+  const [params] = useSettingsSearchParams();
   return <LockAngle key={params.get('deviceUUID')} deviceUUID={params.get('deviceUUID') || ''} />;
 }
-export function LockAngle({ deviceUUID, onBack, embedded = false }) {
+function LockAngle({ deviceUUID }) {
   const { t } = useTranslation();
-  const navigate = useNavigate();
+  const back = useSettingsBack();
   const { gManageDevice, setSnackbarValue } = useContext(GlobalStateContext);
   const { settings, connected, busy, readOnly, command } = useAppLockSettings(deviceUUID);
   const [frequencyOpen, setFrequencyOpen] = useState(false);
@@ -114,18 +114,11 @@ export function LockAngle({ deviceUUID, onBack, embedded = false }) {
     <Box
       sx={{
         ...lockSettingsInteraction,
-        height: embedded ? '100%' : '100dvh',
-        display: 'flex',
-        flexDirection: 'column',
-        bgcolor: ios.background,
+        ...screenPageSx,
         color: ios.label,
       }}
     >
-      <PageHeader
-        sx={{ ...settingsHeaderSx, ...(embedded && { px: 0 }) }}
-        onBack={onBack ?? (() => navigate(-1))}
-        title={t('pages.sesameAccessControlDevice.index.SetAngle')}
-      />
+      <PageHeader onBack={back} title={t('pages.sesameAccessControlDevice.index.SetAngle')} />
       <BleStatusBar deviceUUID={deviceUUID} />
       <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto', pb: '30px', overscrollBehavior: 'contain' }}>
         <Typography sx={{ mt: 2, px: 2, textAlign: 'center', fontSize: 17, color: ios.secondaryLabel }}>

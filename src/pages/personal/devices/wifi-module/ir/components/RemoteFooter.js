@@ -18,7 +18,6 @@ const RemoteFooter = ({ source, matchLabel, onMatch }) => (
       px: 2,
       pt: 1,
       pb: 'max(12px, env(safe-area-inset-bottom))',
-      bgcolor: 'background.paper',
       display: 'flex',
       flexDirection: 'column',
       alignItems: 'center',
