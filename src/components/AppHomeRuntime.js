@@ -17,7 +17,7 @@ import { onNativeEvent, requestNative, notifyNative, takeEarlyNavigate } from '@
 import { appQrScanner } from '@/services/appQrScanner';
 import { currentAppToken, isGuestAppSession } from '@/services/appSession';
 import { rememberBleSnapshotRows } from '@/services/bleSnapshot';
-import { modelNameByProductType } from '@/constants/sesameDeviceModel';
+import { biz3utils } from '@/utils/biz3utils';
 import { qrMode } from '@/constants/qrType';
 import WebSocketManager, { WS_STATUS } from '@/websocket/WebSocketManager.ts';
 import {
@@ -197,22 +197,9 @@ export default function AppHomeRuntime() {
           showError(response, t('appHome.qrRedeemFailed'));
           return;
         }
-        // Redemption now binds the device on the server; only inspect the model for navigation.
-        let model;
-        try {
-          const redeemed = new URL(response.data);
-          const payload = redeemed.searchParams.get('sk')?.replace(/ /g, '+');
-          model = modelNameByProductType[atob(payload).charCodeAt(0)];
-        } catch (error) {
-          // Invalid responses must not trigger a second client-side binding request.
-          showError(error);
-          return;
-        }
-        if (!model) {
-          showNotice(t('appHome.unsupportedQr'));
-          return;
-        }
+        // 兌換時伺服器已經把裝置綁好：重新讀裝置清單，機型只用來決定去哪一頁
         ctx.gManageDevice.getCompanyDevices(true);
+        const model = biz3utils.parseDeviceKeyFromUrl(response.data)?.deviceModel;
         if (model === gConfig.sesameDeviceModel.sesame_face_3) {
           go(PATHS.vision);
         } else go('/');

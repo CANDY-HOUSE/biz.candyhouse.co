@@ -113,7 +113,7 @@ const readUserQrcode = (imgUrl, call) => {
 // 从二维码 URL（含 sk 参数）解析出设备信息
 const parseDeviceKeyFromUrl = (urlString) => {
   try {
-    const urlParams = new URLSearchParams(urlString);
+    const urlParams = new URL(urlString).searchParams;
     const skRaw = urlParams.get('sk');
     if (!skRaw) return null;
     const sk = skRaw.replace(/ /g, '+');
