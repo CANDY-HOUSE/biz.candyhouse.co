@@ -109,6 +109,15 @@ export default function PeripheralDeviceSetting({ showBack = true }) {
       });
     }
   }, [id, native?.batteryPercentage]);
+  // 云端不推送 WM2 自己上线、离线的变化：蓝牙读到它连上云端与否时，把清单里的那一条跟上
+  const hubOnline = native?.bleConnected ? native.hub?.network?.isIoTWork : undefined;
+  useEffect(() => {
+    if (hubOnline == null) return;
+    const listed = gManageDevice.companyDevices.find((item) => item.deviceUUID?.toUpperCase() === id.toUpperCase());
+    if (listed && listed.stateInfo?.wm2State !== hubOnline) {
+      gManageDevice.updateDeviceState({ deviceUUID: listed.deviceUUID, stateInfo: { wm2State: hubOnline } });
+    }
+  }, [id, hubOnline]);
   const caps = peripheralCapabilities(model);
   // WM2 has to join WiFi before it is usable, so registration opens the network list first.
   const [wifiOpen, setWifiOpen] = useState(() => wifi && isAppHome && params.get('setup') === '1');

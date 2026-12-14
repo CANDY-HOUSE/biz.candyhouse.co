@@ -28,7 +28,7 @@ Biz 是 PC、Android Web APP、iOS Web APP 三端共用的 UI 与业务逻辑；
 - 需要蓝牙的设备设置项只按机型能力决定显示与否，不因蓝牙未连接或尚未读到值而隐藏；APP 蓝牙未连接时控件置灰（`disabled`），原因由页面顶部的 `BleStatusBar` 统一说明，控件自身不再弹提示。
 - 界面统一为苹果（iOS）风格：分组灰底、圆角卡片、分组列表、iOS 开关。新增页面按这个风格做，复用 `theme/appHomeStyle.js` 的 `ios` 和 `components/SettingsGroup.js` 的分组样式，不另起一套；排查页面时，不符合这个风格也算问题，在任务范围内的一并改，范围外的只提醒。
 - 颜色用主题色（MUI palette 的 `text.*` / `background.*`，或 `appHomeStyle.js` 的 `ios`），不写死色值，否则深色模式下不跟随；品牌色、二维码底色等固定色除外。`grey.*`、`common.black` 不随外观切换，不要用（lint）。
-- 本仓库推送 master 后同步到公开仓库：新增含密钥或内部配置的文件时，同一提交中在 `.github/workflows/sync-to-public.yml` 加排除规则。
+- 本仓库推送 master 后同步到公开仓库：新增含密钥或内部配置的文件时，同一提交中在 `.github/workflows/sync-to-public.yml` 加排除规则；公开仓库编译或运行要用到它时，在 `public-overlay/` 的同一路径放公开版，同步时覆盖过去；被排除的文件新增或改动配置项时，同一提交更新这份公开版。
 
 ### 组件
 

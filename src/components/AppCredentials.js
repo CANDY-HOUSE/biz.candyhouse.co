@@ -30,6 +30,7 @@ import {
   credentialLabels,
   credentialPrefix,
   credentialImport,
+  credentialName,
   credentialCountKey,
   credentialLimit,
   hubReachable,
@@ -376,7 +377,7 @@ export default function AppCredentials() {
           .then((added) => putName({ credentialId: value, type: 0 }, added.nameUUID, nameValue))
           .finally(() => alive.current && setReload((n) => n + 1));
       } else {
-        await request('credentialAdd', { value, name: nameValue });
+        await request('credentialAdd', { value, name: credentialName(nameValue) });
       }
       if (alive.current) setManual(false);
     });

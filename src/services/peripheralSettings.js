@@ -96,6 +96,7 @@ export const credentialLabels = {
   palm: 'managePalmVeins',
 };
 export const credentialPrefix = (kind) => (kind === 'card' ? 'nfc_card' : kind);
+// 设备不区分文字和名字 UUID：固件自己也按「16 字节且符合 v4 样式」认 UUID，这里与它一致，不再加别的判断
 export function credentialItem(item) {
   const raw = item.rawName || '';
   const hex = raw.replace(/-/g, '');
@@ -139,6 +140,18 @@ export const credentialCountKey = { card: 'cards_num', passcode: 'keyboards_num'
 export const credentialLimit = { card: 1000, passcode: 100 };
 // A passcode occupies 16 bytes on the device: 16 digits.
 export const passcodeMaxLength = 16;
+// 设备里一条名字的栏位是 20 字节，固件不检查长度，超出会写到栏位之外：按整字截到放得下为止
+export function credentialName(name) {
+  const encoder = new TextEncoder();
+  let size = 0;
+  let kept = '';
+  for (const char of name) {
+    size += encoder.encode(char).length;
+    if (size > 20) break;
+    kept += char;
+  }
+  return kept;
+}
 /** `{"nfc_cards": [{name, id}]}` or `{"passcodes": [{account, password}]}`; names keep their first 20 bytes. */
 export function credentialImport(kind, text) {
   const json = JSON.parse(text);
@@ -150,7 +163,7 @@ export function credentialImport(kind, text) {
     const value = kind === 'card' ? row?.id : row?.password;
     if (typeof name !== 'string' || typeof value !== 'string') throw new Error('Invalid entry');
     const valueBytes = kind === 'card' ? cardBytes(value) : passcodeBytes(value);
-    const nameBytes = new TextEncoder().encode(name).slice(0, 20);
+    const nameBytes = new TextEncoder().encode(credentialName(name));
     bytes.push(valueBytes.length, ...valueBytes, nameBytes.length, ...nameBytes);
   });
   if (!bytes.length) throw new Error('Empty list');

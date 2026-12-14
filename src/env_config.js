@@ -7,6 +7,8 @@ const getConfigStripKey = () => {
 };
 
 export const envConfig = {
+  isDev: false,
   getConfigAwsUrl,
+  getConfigAppApiUrl: () => 'https://app.candyhouse.co/prod',
   getConfigStripKey,
 };
