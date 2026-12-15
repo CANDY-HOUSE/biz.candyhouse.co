@@ -7,15 +7,11 @@ import XIcon from '@mui/icons-material/X';
    color is the mark's own brand color (a fixed color, the one exception to "theme colors only");
    without it the mark follows the text color, as the X mark must (black on light, white on dark). */
 
+export const assistantGradient = 'linear-gradient(158deg, #57e1da, #21c5c1 46%, #08a3a9)';
+
 export const AssistantIcon = (props) => (
-  <SvgIcon {...props}>
-    <path
-      fillRule="evenodd"
-      d="M12 2.5C5.92 2.5 1 6.42 1 11.3c0 2.63 1.45 5 3.75 6.61-.15 1.2-.76 2.35-1.7 3.29-.3.3-.08.8.35.77 2.06-.14 4.04-1 5.5-2.22 1 .23 2.03.35 3.1.35 6.08 0 11-3.92 11-8.8S18.08 2.5 12 2.5Z
-         M6 11.3a1.3 1.3 0 1 0 2.6 0 1.3 1.3 0 1 0-2.6 0
-         M10.7 11.3a1.3 1.3 0 1 0 2.6 0 1.3 1.3 0 1 0-2.6 0
-         M15.4 11.3a1.3 1.3 0 1 0 2.6 0 1.3 1.3 0 1 0-2.6 0"
-    />
+  <SvgIcon viewBox="-18 -18 36 36" {...props}>
+    <path d="M-16.1-1.15C-16.1-8.73-8.94-14.45 0-14.45S16.1-8.69 16.1-1.15C16.1 6.43 8.95 12.14 0 12.14c-1.56 0-3.23-.17-4.66-.52-2.63 1.94-6.29 3.36-9.45 3.29-.49.01-.72-.46-.33-.8 2.07-1.79 3.17-3.55 3.51-5.5C-14.12 6.19-16.1 2.72-16.1-1.15Z" />
   </SvgIcon>
 );
 

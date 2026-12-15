@@ -3,7 +3,6 @@ import {
   Box,
   ButtonBase,
   Drawer,
-  Fab,
   IconButton,
   InputBase,
   Tooltip,
@@ -20,7 +19,7 @@ import HistoryRoundedIcon from '@mui/icons-material/HistoryRounded';
 import NorthWestRoundedIcon from '@mui/icons-material/NorthWestRounded';
 import Bubble, { bubbleSx } from './Bubble';
 import { ChannelDetail, ChannelList } from './ChannelHistory';
-import { AssistantIcon, platformOf } from './platforms';
+import { AssistantIcon, assistantGradient, platformOf } from './platforms';
 import useAiAssistant from './useAiAssistant';
 
 /* 本目录只依赖 React 与 MUI，不 import 宿主项目的模块（见 README.md）。
@@ -72,9 +71,9 @@ const AssistantFab = ({ label, inset, onOpen, pos, setPos, onLayout }) => {
     setAt(null);
   };
   return (
-    <Fab
+    <ButtonBase
       ref={button}
-      color="primary"
+      disableRipple
       title={label}
       aria-label={label}
       onClick={(e) => {
@@ -108,10 +107,23 @@ const AssistantFab = ({ label, inset, onOpen, pos, setPos, onLayout }) => {
       sx={{
         position: 'fixed',
         zIndex: theme.zIndex.speedDial,
-        boxShadow: '0 6px 20px rgba(0,0,0,0.2)',
+        width: FAB_SIZE,
+        height: FAB_SIZE,
+        borderRadius: '50%',
+        backgroundImage: assistantGradient,
+        boxShadow: [
+          `inset 0 1px 1px ${alpha(theme.palette.common.white, 0.72)}`,
+          `inset 0 -1px 1px ${alpha(theme.palette.primary.dark, 0.32)}`,
+          `0 4px 12px ${alpha(theme.palette.primary.dark, 0.22)}`,
+        ].join(', '),
+        '&.Mui-focusVisible': { outline: '3px solid', outlineColor: 'primary.main', outlineOffset: 3 },
+        '@media (prefers-reduced-motion: no-preference)': {
+          transition: 'transform 360ms cubic-bezier(.18, 1.7, .38, 1)',
+          '&:active': { transform: 'scale(.91)', transitionDuration: '85ms' },
+        },
         touchAction: 'none',
         ...(at
-          ? { left: at.x - FAB_SIZE / 2, top: at.y - FAB_SIZE / 2, transition: 'none' }
+          ? { left: at.x - FAB_SIZE / 2, top: at.y - FAB_SIZE / 2 }
           : {
               [pos?.left ? 'left' : 'right']: 16,
               bottom: Number.isFinite(pos?.bottom)
@@ -121,7 +133,7 @@ const AssistantFab = ({ label, inset, onOpen, pos, setPos, onLayout }) => {
       }}
     >
       <AssistantIcon sx={{ fontSize: 36, color: 'common.white' }} />
-    </Fab>
+    </ButtonBase>
   );
 };
 
