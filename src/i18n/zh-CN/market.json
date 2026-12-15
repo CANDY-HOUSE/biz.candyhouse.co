@@ -147,6 +147,12 @@
       "processingNote": "正在转换和审核，通常不到 1 分钟。",
       "rejectedReason": "未通过审核：{{reason}}",
       "rejectedNote": "这件作品未通过审核。",
+      "edit": {
+        "action": "修改名称和简介",
+        "note": "保存后会重新审核，并自动翻译成其他语言；没通过审核的不会改动。",
+        "failed": "修改失败",
+        "reviewUnavailable": "审核服务暂时不可用，请稍后再试"
+      },
       "fail": {
         "badSource": "读不出这个文件的画面，请换一个视频或图片。",
         "tooLarge": "画面太复杂，转换后超出了门铃的容量。请换一段更短或更简洁的视频。",

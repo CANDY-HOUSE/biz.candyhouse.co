@@ -147,6 +147,12 @@
       "processingNote": "Converting and reviewing. This usually takes less than a minute.",
       "rejectedReason": "Rejected: {{reason}}",
       "rejectedNote": "This creation didn't pass review.",
+      "edit": {
+        "action": "Edit name and description",
+        "note": "Saving sends it for review again and translates it into the other languages. Nothing changes if it doesn't pass.",
+        "failed": "Couldn't save the changes",
+        "reviewUnavailable": "The review service is unavailable right now. Try again later."
+      },
       "fail": {
         "badSource": "Couldn't read this file. Try another video or image.",
         "tooLarge": "The picture is too complex to fit on the doorbell after conversion. Try a shorter or simpler video.",

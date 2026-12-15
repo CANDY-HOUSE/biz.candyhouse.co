@@ -19,6 +19,7 @@ import IrInstallDialog from './IrInstallDialog';
 import IrWorkPublishSheet from './IrWorkPublishSheet';
 import MarketItemCard, { gridSx } from './MarketItemCard';
 import WorkSale, { useSeller } from './WorkSale';
+import WorkTextSheet from './WorkTextSheet';
 import { IR_WORK_TYPE, irSummary } from './irLibrary';
 import { formatYen } from './price';
 
@@ -32,7 +33,7 @@ export default function IrWorks({ typeSwitch }) {
   const { t, i18n } = useTranslation();
   const back = usePageBack();
   const { gMediaType, setSnackbarValue } = useContext(GlobalStateContext);
-  const { createIrWork, listIrWorks, deleteIrWork, shelfIrWork, installIrWork } = useIrWork();
+  const { createIrWork, listIrWorks, editIrWork, deleteIrWork, shelfIrWork, installIrWork } = useIrWork();
   const { setPrice, getSeller } = useMarket();
   const seller = useSeller(getSeller);
   /* null：还没读到 */
@@ -41,6 +42,7 @@ export default function IrWorks({ typeSwitch }) {
   const [detailId, setDetailId] = useState(null);
   const [publishing, setPublishing] = useState(false);
   const [installing, setInstalling] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [busy, setBusy] = useState(false);
   const abortRef = useRef(null);
@@ -162,6 +164,9 @@ export default function IrWorks({ typeSwitch }) {
           <Box sx={sheetCardSx}>
             <SheetAction onClick={() => setInstalling(true)}>{t('market.ir.install.action')}</SheetAction>
           </Box>
+          <Box sx={sheetCardSx}>
+            <SheetAction onClick={() => setEditing(true)}>{t('market.works.edit.action')}</SheetAction>
+          </Box>
           <Box>
             <WorkSale
               work={detail}
@@ -190,6 +195,17 @@ export default function IrWorks({ typeSwitch }) {
           {t('market.works.delete')}
         </ActionMenuItem>
       </ActionMenu>
+      {detail && editing && (
+        <WorkTextSheet
+          work={detail}
+          save={(fields) => editIrWork(detail.workId, fields)}
+          onClose={() => setEditing(false)}
+          onSaved={(work) => {
+            replace(work);
+            setEditing(false);
+          }}
+        />
+      )}
       {detail && installing && (
         <IrInstallDialog workId={detail.workId} installIrWork={installIrWork} onClose={() => setInstalling(false)} />
       )}

@@ -147,6 +147,12 @@
       "processingNote": "正在轉換和審核，通常不到 1 分鐘。",
       "rejectedReason": "未通過審核：{{reason}}",
       "rejectedNote": "這件作品未通過審核。",
+      "edit": {
+        "action": "修改名稱和簡介",
+        "note": "儲存後會重新審核，並自動翻譯成其他語言；未通過審核的不會變更。",
+        "failed": "修改失敗",
+        "reviewUnavailable": "審核服務暫時無法使用，請稍後再試"
+      },
       "fail": {
         "badSource": "讀不出這個檔案的畫面，請換一個影片或圖片。",
         "tooLarge": "畫面太複雜，轉換後超出了門鈴的容量。請換一段更短或更簡潔的影片。",

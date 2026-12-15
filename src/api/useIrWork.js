@@ -14,6 +14,7 @@ const TIMEOUT_MS = 30000;
  * op:irWorkCreate   发布：{ hub3DeviceId, uuid, name, desc, lang, category } → { work }；发布时审核名称、简介和按键名，
  *                   没通过回 rejected（data.review.reason 是原因），其余失败见 IrWorkPublishSheet 的 REFUSALS
  * op:irWorkList     我的作品：{ items: [work], max }，新的在前
+ * op:irWorkEdit     改名称 / 简介：{ workId, name, desc, lang } → { work }；重新审核，没通过回 rejected，作品不变
  * op:irWorkDelete   删除：{ workId }；有人买过的回 has_buyers
  * op:irWorkShelf    上架 / 下架：{ workId, listed } → { work }
  * op:irShop         货架：{ source?, cursor?, limit? } → { items: [item], nextCursor }；source 为 usable 时是这个账号能装的全部
@@ -38,6 +39,7 @@ const useIrWork = () => {
 
   const createIrWork = useCallback((fields) => requests.current.request('irWorkCreate', fields), []);
   const listIrWorks = useCallback((signal) => requests.current.request('irWorkList', {}, signal), []);
+  const editIrWork = useCallback((workId, fields) => requests.current.request('irWorkEdit', { workId, ...fields }), []);
   const deleteIrWork = useCallback((workId) => requests.current.request('irWorkDelete', { workId }), []);
   const shelfIrWork = useCallback((workId, listed) => requests.current.request('irWorkShelf', { workId, listed }), []);
   const listIrShop = useCallback((fields, signal) => requests.current.request('irShop', fields, signal), []);
@@ -47,7 +49,7 @@ const useIrWork = () => {
     []
   );
 
-  return { createIrWork, listIrWorks, deleteIrWork, shelfIrWork, listIrShop, getIrItems, installIrWork };
+  return { createIrWork, listIrWorks, editIrWork, deleteIrWork, shelfIrWork, listIrShop, getIrItems, installIrWork };
 };
 
 export default useIrWork;

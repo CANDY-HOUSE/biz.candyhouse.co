@@ -14,6 +14,7 @@ import { useFailureToast, useOperationFailed } from '@/hooks/useFailureToast';
 import { isAppShell, requestNative } from '@/services/appBridge';
 import { failureReason } from '@/services/operationFailure';
 import { hairline, ios } from '@/theme/appHomeStyle';
+import { listAllFace3Works } from './face3Works';
 import { formatYen } from './price';
 
 const LOG_SCOPE = 'components/market/MarketEarnings';
@@ -59,10 +60,10 @@ export default function MarketEarnings() {
     abortRef.current = controller;
     setFailed(false);
     setNamesFailed(false);
-    const [account, sold, ...works] = await Promise.all([
+    const [account, sold, face3, ir] = await Promise.all([
       getSeller(controller.signal),
       listSales(controller.signal),
-      listFace3Works(controller.signal),
+      listAllFace3Works(listFace3Works, controller.signal),
       listIrWorks(controller.signal),
     ]);
     if (controller.signal.aborted) return;
@@ -73,11 +74,10 @@ export default function MarketEarnings() {
     }
     setSeller(account.data.seller);
     setSales(sold.data.items);
-    const unread = works.find((res) => !res?.success);
-    setNamesFailed(unread === undefined ? false : failureReason(unread));
-    setNames(
-      Object.fromEntries(works.flatMap((res) => res?.data?.items || []).map((work) => [work.workId, work.name]))
-    );
+    const namesRead = !!face3.works && !!ir?.success;
+    setNamesFailed(namesRead ? false : failureReason(face3.works ? ir : face3.failure));
+    const works = [...(face3.works?.items || []), ...(ir?.data?.items || [])];
+    setNames(Object.fromEntries(works.map((work) => [work.workId, work.name])));
   }, [getSeller, listSales, listFace3Works, listIrWorks]);
 
   useEffect(() => {

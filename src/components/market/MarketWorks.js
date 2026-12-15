@@ -18,6 +18,7 @@ import ApplyToDoorbellDialog from './ApplyToDoorbellDialog';
 import IrWorks from './IrWorks';
 import MarketItemCard, { gridSx } from './MarketItemCard';
 import WorkSale, { useSeller } from './WorkSale';
+import WorkTextSheet from './WorkTextSheet';
 import WorkUploadSheet, { megabytes } from './WorkUploadSheet';
 import { WORK_POLL_MS, listAllFace3Works, workProblemText } from './face3Works';
 import { formatYen } from './price';
@@ -50,7 +51,7 @@ function Face3Works({ typeSwitch }) {
   const { t, i18n } = useTranslation();
   const back = usePageBack();
   const { gFace3, gStripe, gMediaType } = useContext(GlobalStateContext);
-  const { listFace3Works, shelfFace3Work, deleteFace3Work } = gFace3;
+  const { listFace3Works, editFace3Work, shelfFace3Work, deleteFace3Work } = gFace3;
   const { setPrice, getSeller } = useMarket();
   /* null：还没读到 */
   const [list, setList] = useState(null);
@@ -62,6 +63,7 @@ function Face3Works({ typeSwitch }) {
   const [uploading, setUploading] = useState(false);
   const [replacing, setReplacing] = useState(false);
   const [applying, setApplying] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [busy, setBusy] = useState(false);
   const abortRef = useRef(null);
@@ -246,6 +248,9 @@ function Face3Works({ typeSwitch }) {
               <Box sx={sheetCardSx}>
                 <SheetAction onClick={() => setApplying(true)}>{t('market.apply.action')}</SheetAction>
               </Box>
+              <Box sx={sheetCardSx}>
+                <SheetAction onClick={() => setEditing(true)}>{t('market.works.edit.action')}</SheetAction>
+              </Box>
               {isDefault && <SheetNote>{t('market.works.defaultNote')}</SheetNote>}
               {!isDefault && (
                 <>
@@ -294,6 +299,17 @@ function Face3Works({ typeSwitch }) {
           {t('market.works.delete')}
         </ActionMenuItem>
       </ActionMenu>
+      {detail && editing && (
+        <WorkTextSheet
+          work={detail}
+          save={(fields) => editFace3Work(detail.workId, fields)}
+          onClose={() => setEditing(false)}
+          onSaved={(work) => {
+            replace(work);
+            setEditing(false);
+          }}
+        />
+      )}
       {detail && applying && <ApplyToDoorbellDialog welcomeVid={detail.workId} onClose={() => setApplying(false)} />}
       {uploading && (
         <WorkUploadSheet

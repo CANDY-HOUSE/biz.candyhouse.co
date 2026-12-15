@@ -5,7 +5,6 @@ const iosColors = {
   // 沒有分組卡片的一般頁面：淺色白、深色純黑
   page: ['#FFFFFF', '#000000'],
   label: ['#000000', '#FFFFFF'],
-  strongLabel: ['rgba(60,60,67,0.85)', 'rgba(235,235,245,0.85)'],
   secondaryLabel: ['rgba(60,60,67,0.6)', 'rgba(235,235,245,0.6)'],
   tertiaryLabel: ['rgba(60,60,67,0.3)', 'rgba(235,235,245,0.3)'],
   separator: ['rgba(60,60,67,0.18)', 'rgba(84,84,88,0.6)'],

@@ -93,7 +93,8 @@ const useFace3 = () => {
    * 用户自己做的动画（作品）：op:welcomeVidWorkCreate 登记并拿上传地址（S3 表单上传，≤10MB）→ 传完 op:welcomeVidWorkSubmit
    * 开始转码和 AI 审核 → op:welcomeVidWorkList 看结果。每件 { workId, status, failCode, review, name, desc, seconds,
    * listed, priceJpy, sold, preview, poster }，status：uploading / processing / approved / rejected / failed。
-   * 审核通过的可以用到门铃（workId 就是 welcomeVid）、上架到市场（op:welcomeVidWorkShelf；定价见 useMarket）。
+   * 审核通过的可以用到门铃（workId 就是 welcomeVid）、上架到市场（op:welcomeVidWorkShelf；定价见 useMarket）、
+   * 改名称和简介（op:welcomeVidWorkEdit { workId, name, desc, lang } → { work }；只重新审文字，没通过回 rejected，作品不变）。
    */
   const getFace3Settings = useCallback(
     (deviceUUID, signal) =>
@@ -170,6 +171,10 @@ const useFace3 = () => {
         { ...(official ? { official: true } : {}), ...(cursor ? { cursor } : {}) },
         signal
       ),
+    []
+  );
+  const editFace3Work = useCallback(
+    (workId, fields) => recordingRequests.current.request('welcomeVidWorkEdit', { workId, ...fields }),
     []
   );
   const deleteFace3Work = useCallback(
@@ -346,6 +351,7 @@ const useFace3 = () => {
     replaceFace3Work,
     submitFace3Work,
     listFace3Works,
+    editFace3Work,
     deleteFace3Work,
     shelfFace3Work,
     setFace3WelcomeVid,
