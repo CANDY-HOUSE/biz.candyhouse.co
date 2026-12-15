@@ -22,23 +22,40 @@ const given = (text) => text.trim() !== '';
 const promptBytes = (instructions) =>
   given(instructions) ? new TextEncoder().encode(JSON.stringify({ instructions })).length : 0;
 
+/**
+ * 接待指令里以「Memo:」单独起头的一段是备忘：管理员在门口对 AI 管家说「请记住……」时记下的做法，每行一条
+ * （Face3_qr 的 aiMemoSet 写入，会话服务 prompt.mjs 的 splitMemo 按同样的规则认它）。备忘永远是最后一段：
+ * 这里往输入框里放别的内容（并入开场白、「填入默认内容」）时都放在它前面；要改、要删备忘，直接在输入框里改。
+ * splitMemo 把文本拆成备忘段 memo（没有为空串）和其余各段 rest。
+ */
+const MEMO_HEADING = 'Memo:';
+const splitMemo = (text) => {
+  const paragraphs = text.split(/\n{2,}/);
+  const at = paragraphs.map((paragraph) => paragraph.trim().split('\n')[0].trim() === MEMO_HEADING).lastIndexOf(true);
+  return at < 0
+    ? { rest: paragraphs, memo: '' }
+    : { rest: paragraphs.filter((_, i) => i !== at), memo: paragraphs[at].trim() };
+};
+
 /* 内置文本里开场白单独成段、以它开头（会话服务 prompt.mjs 的 openingLine） */
 const OPENING_LINE = /^Opening line:/;
 
 /**
  * 云端单独存着开场白（Face3_qr 的 greeting 项，旧版设置页写入；旧版会话服务的默认内容也带这一项）时，
- * 把它作为一段并入接待指令显示，保存后开场白一项清空。接待指令为空时以内置文本为底：
+ * 把它作为一段并入接待指令显示，保存后开场白一项清空。接待指令除了备忘什么都没写时以内置文本为底：
  * 自定义文本会替换内置的身份设定，只写一句开场白会把它丢掉。
  * 底稿里有「Opening line:」开头的开场白段时用它替换那一段，不另加：两条开场白并存时模型会按内置的说。
+ * 备忘段留在最后，开场白并在它前面。
  */
 const mergeGreeting = (t, instructions, greeting, defaultText = '') => {
   if (!given(greeting || '')) return instructions;
   const line = t('face3.aiPrompt.legacyGreeting', { greeting: greeting.trim() });
-  const paragraphs = (given(instructions) ? instructions : defaultText).split('\n\n');
+  const { rest, memo } = splitMemo(instructions);
+  const paragraphs = rest.some(given) ? rest : defaultText.split('\n\n');
   const at = paragraphs.findIndex((paragraph) => OPENING_LINE.test(paragraph.trim()));
   if (at >= 0) paragraphs[at] = line;
   else paragraphs.push(line);
-  return paragraphs.filter(given).join('\n\n');
+  return [...paragraphs, memo].filter(given).join('\n\n');
 };
 
 const kb = (bytes) => (bytes / 1024).toFixed(1);
@@ -138,6 +155,7 @@ export default function Face3AiPromptSetting({ deviceUUID }) {
   const fits = !maxBytes || bytes <= maxBytes;
   const changed = current.status !== 'ok' || draft !== current.text;
   const empty = !given(draft);
+  const { memo } = splitMemo(draft);
 
   return (
     <>
@@ -168,9 +186,13 @@ export default function Face3AiPromptSetting({ deviceUUID }) {
             />
           </Box>
           <SheetNote>{t('face3.aiPrompt.instructionsNote')}</SheetNote>
+          {memo && <SheetNote>{t('face3.aiPrompt.memoNote')}</SheetNote>}
         </Box>
         <Box sx={sheetCardSx}>
-          <SheetAction disabled={saving || !current.defaults} onClick={() => edit(current.defaults)}>
+          <SheetAction
+            disabled={saving || !current.defaults}
+            onClick={() => edit([current.defaults, memo].filter(given).join('\n\n'))}
+          >
             {t('face3.aiPrompt.fillDefaults')}
           </SheetAction>
           <SheetAction disabled={saving || empty} onClick={() => edit('')}>

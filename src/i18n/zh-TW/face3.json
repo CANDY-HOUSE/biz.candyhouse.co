@@ -138,6 +138,7 @@
       "instructions": "接待指令",
       "instructionsPlaceholder": "留空則使用預設設定",
       "instructionsNote": "AI 的身分、說話方式、開場白、要介紹的內容和要遵守的規則。",
+      "memoNote": "「Memo:」開頭的一段是管理員在門口讓 AI 記住的事，每行一條，可以直接修改或刪除。",
       "legacyGreeting": "開場白：{{greeting}}",
       "fillDefaults": "填入預設內容",
       "useDefaults": "清空，使用預設設定",
