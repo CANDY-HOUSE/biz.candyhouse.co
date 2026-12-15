@@ -24,6 +24,7 @@ import { deviceModelDisplayName } from '@/constants/sesameDeviceModel';
 import {
   isBike,
   isSleepy,
+  connectsOverAppBle,
   peripheralCapabilities,
   credentialLabels,
   radarCommand,
@@ -278,7 +279,9 @@ export default function PeripheralDeviceSetting({ showBack = true }) {
   return (
     <Box sx={scrollPageSx}>
       {showBack && <PageHeader onBack={back} title={title} />}
-      {isAppHome && !sleeping && <BleStatusBar deviceUUID={id} top={showBack ? undefined : 0} />}
+      {isAppHome && !sleeping && connectsOverAppBle(model) && (
+        <BleStatusBar deviceUUID={id} top={showBack ? undefined : 0} />
+      )}
       <List disablePadding sx={settingsPageSx}>
         {!wifi && <MobileDeviceSetting />}
         <SettingsGroup>
@@ -413,7 +416,7 @@ export default function PeripheralDeviceSetting({ showBack = true }) {
                   }
                 />
                 <IconButton
-                  disabled={offline || busy || unbindingTarget === target}
+                  disabled={offline || unbindingTarget === target}
                   aria-label={t('peripheral.removeBinding')}
                   onClick={async () => {
                     if (busy) return;

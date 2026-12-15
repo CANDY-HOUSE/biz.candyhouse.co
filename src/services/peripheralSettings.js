@@ -29,6 +29,8 @@ export const peripheralCapabilities = (model) => profiles[model] || [];
 export const hubReachable = (device) => device?.stateInfo?.wm2State === true;
 export const isBike = (model) => ['bike_1', 'bike_2', 'bike_3'].includes(model);
 export const isSleepy = (model) => ['remote_nano', 'open_sensor_1'].includes(model);
+// Face3 不经 APP 的蓝牙连接，没有「蓝牙连不上」可提示。
+export const connectsOverAppBle = (model) => model !== 'sesame_face_3';
 const newRadar = ['sesame_face_2', 'ssm_face_2_pro', 'sesame_face_2_ai', 'sesame_face_2_pro_ai'];
 export const radarCommand = (model) => (newRadar.includes(model) ? 0x53 : 0x33);
 const radarTable = (model) =>

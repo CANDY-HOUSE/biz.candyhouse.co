@@ -33,6 +33,7 @@ import {
   credentialName,
   credentialCountKey,
   credentialLimit,
+  connectsOverAppBle,
   hubReachable,
   manualCredentialKinds,
   passcodeMaxLength,
@@ -530,7 +531,7 @@ export default function AppCredentials() {
           </>
         }
       />
-      {isAppHome && <BleStatusBar deviceUUID={id} />}
+      {isAppHome && connectsOverAppBle(model) && <BleStatusBar deviceUUID={id} />}
       {error && (
         <Button
           sx={{ mx: '16px', mt: '8px' }}
