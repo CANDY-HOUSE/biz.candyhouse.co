@@ -48,8 +48,9 @@ import AiAssistant from '@/components/ai-assistant';
 - `conversation`（可选）：`load()` 读取之前的对话编号，`save(id)` 在挂载和新对话时保存编号。不提供时，每次挂载均开启新对话。
 - `send({ requestId, sessionId, text })`：把请求发给服务端，失败时抛错或返回 rejected Promise（界面提示 `SEND_FAILED`，括号里附上抛出的 `message`）。宿主可以附加自己的字段（如时区、界面语言）。
 - `subscribe(cb, sync)`：服务端的回复交给 `cb`，返回取消订阅的函数。登录变更或当前画面已过时时，宿主调用 `sync()` 清除消息和草稿，重新读取当前对话编号。回复可在 `data` 中附加 `reset: true`，先清除旧消息和草稿再显示本次回复。成功时保留对话编号，失败时更换编号。
-  - `{ sessionId, requestId, op: 'reply', data: { text } }`
+  - `{ sessionId, requestId, op: 'reply', data: { text, support?: { cursor, paused } } }`。客服接手時 `text` 可為空字串，只結束等待，不顯示空白訊息。
   - `{ sessionId, requestId, op: 'error', data: { code, detail? } }`
+- `support({ sessionId, requestId, cursor })`（可選）唯讀查詢真人回覆，傳回 `{ messages: [{ id, text }], cursor, paused, closed? }`。僅在服務端已提供 `support` 且對話可見時查詢。開啟面板時立即補讀，活躍時每 3 秒一次，閒置或出錯降至 15 秒。`closed`、換人或新對話時停止。查詢不會重送聊天指令。
 - `request({ op, ...params })`（可选）：一次性的读请求，返回 Promise，由宿主按 `requestId` 配对回复并负责超时；失败时 reject（带 `code`、`detail` 的会附在「加载失败」后面的括号里）。组件用到两种：
   - `request({ op: 'channels' })` → `{ channels: [{ key, platform, updatedAt, count }] }`（服务端已按最近更新排好）
   - `request({ op: 'history', key, cursor? })` → `{ key, platform, updatedAt, messages: [{ role: 'user' | 'assistant', text?, media?: 'image' | 'video', mediaUrl?, ts? }], nextCursor }`
@@ -80,7 +81,7 @@ Biz3 的适配层是 `src/hooks/useBizAiAssistant.js`：经 WebSocket 路由 `bi
 
 日本站與 Global 共用 `?embed=assistant&lang=…` 和 `src/StorefrontAssistant.js`。依父視窗的實際來源決定店別，語言僅影響顯示。兩站共用登入，各自保存對話編號。查單依已驗證的信箱查詢所在商店，日本店使用 JP#，Global 使用 US#。父页和 iframe 通过 `postMessage` 相互校验来源和窗口。停靠或窗口尺寸改变时，助手通过 `biz-chat:layout` 报告按钮中心，父页只在该处显示 iframe。拖动和展开时中心为 `null`，父页解除裁切。开发环境可用 `REACT_APP_STOREFRONT_ORIGIN` 指定本地店铺来源。
 
-同一标签页内切换商品时，`sessionStorage` 在同一条记录内只保留对话编号和最后一次成功回复的请求编号。新对话会更换对话编号。前进或后退回到缓存页面时，若只浏览了商品就保留画面和草稿。若登录或任一编号已变更，清空过时的消息和草稿，沿用标签页当前的对话编号。这样在另一页查看更早的订单后，旧页不会再显示上一批选项，服务端仍能理解「第二笔」等追问。浏览器禁止存储时，对话只在当前页面延续。
+在同一分頁內切換商品時，`sessionStorage` 保存對話編號與最後一次成功回覆的請求編號。若有客服回覆，`conversation.saveSupport` 另存已讀游標，`loadSupport` 僅在店別、對話編號、請求編號和登入標記一致時沿用，不存正文。新對話更換編號。從快取恢復舊頁時，若登入或任一編號已變更，清空過時的訊息和草稿，沿用分頁目前的對話編號。這樣在另一頁查看更早的訂單後，舊頁不會再顯示上一批選項，服務端仍能理解「第二筆」等追問。瀏覽器禁止儲存時，對話只在當前頁面延續。
 
 两个入口共用 `src/hooks/useAiAssistantContent.js` 提供的文案和 LINE、X 链接。官網僅向同源的 `/storefront-chat` 提交 `{ text, sessionId, requestId, store, timezone?, lang?, contextTag? }`，回复为 `{ text, contextTag, expiresAt, reset? }`，出错时为 `{ code }`。`storefrontTransport.js` 原样透传 candyhouse-aws `storefrontHttp.mjs` 的 `code`，`detail` 附 HTTP 状态或网络错误原因。登录由服务端的私信流程处理，网页不加载 Biz3 的登录页或历史记录。
 

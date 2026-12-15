@@ -16,11 +16,10 @@ const send = (scope, message) => {
   return sendMessage({ action: ACTION_TYPES.BIZ3_AI_CHAT, ...message }, false);
 };
 
-/* 对话记录的一次请求：按 requestId 等对应的回推（op 为 channels / history / error），超时或发不出去就 reject。
-   参数原样发给服务端（history 的 key / all / cursor） */
+// 歷史與真人訊息共用唯讀請求，依 requestId 配對，逾時就取消訂閱。
 const request = (scope, params) =>
   new Promise((resolve, reject) => {
-    const requestId = biz3utils.generateUUID();
+    const requestId = params.requestId ?? biz3utils.generateUUID();
     let timer = null;
     const done = () => {
       clearTimeout(timer);
@@ -28,6 +27,7 @@ const request = (scope, params) =>
     };
     function handler(message) {
       if (message?.requestId !== requestId) return;
+      if (params.sessionId && message.sessionId !== params.sessionId) return;
       done();
       if (!scope.current()) reject(requestError('UNAUTHORIZED'));
       else if (message.op === 'error') reject(requestError(message.data?.code || 'INTERNAL_ERROR'));
@@ -69,6 +69,7 @@ export default function useBizAiAssistant(account) {
         return () => WebSocketManager.unsubscribe(ACTION_TYPES.BIZ3_AI_CHAT, handler);
       },
       request: (params) => request(scope, params),
+      support: (params) => request(scope, { ...params, op: 'support' }),
     }),
     [scope]
   );

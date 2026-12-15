@@ -192,30 +192,37 @@ test('切到新对话后，迟到的回复不能覆盖已保存的对话或标�
   assert.equal(sessionStorage.getItem('storefront.conversationId'), 'new-session');
 });
 
+async function mountChat(t, tab) {
+  const { JSDOM } = await import('jsdom');
+  const dom = new JSDOM('<div id="root"></div>', { url: 'https://store.invalid/', pretendToBeVisual: true });
+  globalThis.window = dom.window;
+  globalThis.document = window.document;
+  navigator.userAgent = window.navigator.userAgent;
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  const { act, createElement } = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  const useChat = await loadModule('../src/components/ai-assistant/useAiAssistant.js');
+  const root = createRoot(document.getElementById('root'));
+  const ui = {};
+  function Chat({ active }) {
+    Object.assign(ui, useChat({ transport: tab, active }));
+    return null;
+  }
+  t.after(async () => {
+    await act(async () => root.unmount());
+    dom.window.close();
+    delete globalThis.IS_REACT_ACT_ENVIRONMENT;
+  });
+  const show = (active) => act(async () => root.render(createElement(Chat, { active })));
+  await show(true);
+  return { ui, show, act, tick: (ms = 0) => act(async () => t.mock.timers.tick(ms)) };
+}
+
 // 保留旧页面的 React 状态，模拟同一标签页访问商品详情，再从浏览器前进后退缓存返回。
 for (const step of ['登录', '新对话', '只浏览商品', '同一对话翻页', '其他标签页换账号']) {
   test(`${step}后返回旧页面，继续标签页当前的对话`, async (t) => {
-    const { JSDOM } = await import('jsdom');
-    const dom = new JSDOM('<div id="root"></div>', { url: 'https://store.invalid/' });
-    globalThis.window = dom.window;
-    globalThis.document = window.document;
-    navigator.userAgent = window.navigator.userAgent;
-    globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-    const { act, createElement } = await import('react');
-    const { createRoot } = await import('react-dom/client');
-    const useChat = await loadModule('../src/components/ai-assistant/useAiAssistant.js');
-    const root = createRoot(document.getElementById('root'));
     const tab = transport();
-    let ui;
-    function Chat() {
-      ui = useChat({ transport: tab });
-      return null;
-    }
-    t.after(async () => {
-      await act(async () => root.unmount());
-      dom.window.close();
-      delete globalThis.IS_REACT_ACT_ENVIRONMENT;
-    });
+    const { ui, act } = await mountChat(t, tab);
     const posts = [];
     const nextTag = step === '登录' || step === '其他标签页换账号' ? b : a;
     const unchanged = step === '只浏览商品';
@@ -224,7 +231,6 @@ for (const step of ['登录', '新对话', '只浏览商品', '同一对话翻�
       posts.push(JSON.parse(body));
       return replies.shift();
     });
-    await act(async () => root.render(createElement(Chat)));
     await act(async () => {
       ui.send('show orders');
     });
@@ -464,4 +470,115 @@ test('日本站和 Global 共用登入，對話分開，送出店別、語言和
   } finally {
     stop();
   }
+});
+
+function supportReply({ cursor = 'c1', text = '', contextTag = a, reset = false } = {}) {
+  return Response.json({ text, contextTag, expiresAt, reset, support: { cursor, paused: !text } });
+}
+
+for (const store of ['jp', 'global']) {
+  test(`${store} 真人接手不顯示空白泡泡，重疊訊息只出現一次，交還 AI 不會跳過未讀訊息`, async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const tab = transport(store);
+    const { ui, act, tick, show } = await mountChat(t, tab);
+    const staff = { id: 'm1', text: '我先查一下' };
+    const replies = [
+      supportReply(),
+      Response.json({ messages: [staff], cursor: 'c2', paused: true }),
+      supportReply({ cursor: 'c3', text: 'AI 已回覆' }),
+      Response.json({ messages: [staff, { id: 'm2', text: '已確認' }], cursor: 'c4', paused: false }),
+      Response.json({ closed: true }),
+    ];
+    const posts = [];
+    t.mock.method(globalThis, 'fetch', (_, { body }) => {
+      posts.push(JSON.parse(body));
+      return replies.shift();
+    });
+    await act(async () => ui.send('hello'));
+    assert.equal(ui.pending, false);
+    assert.deepEqual(
+      ui.messages.map((m) => m.text),
+      ['hello']
+    );
+    await tick();
+    assert.equal(ui.messages.at(-1).text, staff.text);
+    const { requestId, ...read } = posts[1];
+    assert.ok(requestId && requestId !== posts[0].requestId);
+    assert.deepEqual(read, { op: 'support', store, sessionId: posts[0].sessionId, cursor: 'c1', contextTag: a });
+    await show(false);
+    await tick(30000);
+    assert.equal(posts.length, 2);
+    await show(true);
+    await act(async () => ui.send('follow up'));
+    await tick();
+    assert.equal(posts[3].cursor, 'c2');
+    assert.deepEqual(
+      ui.messages.map((m) => m.text),
+      ['hello', staff.text, 'follow up', 'AI 已回覆', '已確認']
+    );
+    await tick(3000);
+    await tick(30000);
+    assert.equal(posts.length, 5);
+    assert.equal(tab.conversation.loadSupport(), undefined);
+  });
+}
+
+for (const step of ['新對話', '登入', '其他分頁切換帳號']) {
+  test(`${step}時不顯示遲到的真人回覆`, async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const tab = transport();
+    const { ui, act, tick } = await mountChat(t, tab);
+    const pending = deferredReply();
+    const replies = [
+      supportReply(),
+      pending.promise,
+      supportReply({ contextTag: b, cursor: 'new', text: '登入成功', reset: true }),
+    ];
+    const posts = [];
+    t.mock.method(globalThis, 'fetch', (_, { body }) => {
+      posts.push(JSON.parse(body));
+      return replies.shift();
+    });
+    await act(async () => ui.send('hello'));
+    await tick();
+    await tick(3000);
+    assert.equal(posts.length, 2);
+    if (step === '新對話') await act(async () => ui.reset());
+    else if (step === '登入') await act(async () => ui.send('login'));
+    else {
+      window.localStorage.setItem('storefront.context', JSON.stringify({ contextTag: b, expiresAt }));
+      await act(async () => window.dispatchEvent(new window.Event('storage')));
+    }
+    await act(async () => pending.resolve(Response.json({ messages: [{ id: 'm1', text: '舊帳戶' }], cursor: 'c2' })));
+    assert.deepEqual(
+      ui.messages.map((m) => m.text),
+      step === '登入' ? ['登入成功'] : []
+    );
+    assert.equal(tab.conversation.loadSupport(), step === '登入' ? 'new' : undefined);
+  });
+}
+
+test('換商品沿用同一頁籤的客服已讀位置，背景暫停，回前景補讀', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const tab = transport();
+  const { ui, act, tick } = await mountChat(t, tab);
+  const replies = [
+    supportReply(),
+    Response.json({ messages: [{ id: 'm1', text: '收到' }], cursor: 'c2', paused: true }),
+  ];
+  const post = t.mock.method(globalThis, 'fetch', () => replies.shift());
+  Object.defineProperty(document, 'hidden', { writable: true, value: true });
+  await act(async () => ui.send('hello'));
+  await tick(30000);
+  assert.equal(post.mock.callCount(), 1);
+  document.hidden = false;
+  document.dispatchEvent(new window.Event('visibilitychange'));
+  await tick();
+  assert.equal(ui.messages.at(-1).text, '收到');
+  const next = transport();
+  t.after(next.subscribe(() => {}));
+  assert.equal(next.conversation.loadSupport(), 'c2');
+  const global = transport('global');
+  t.after(global.subscribe(() => {}));
+  assert.equal(global.conversation.loadSupport(), undefined);
 });

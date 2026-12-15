@@ -312,6 +312,7 @@ export default function AiAssistant({
   const [view, setView] = useState('chat');
   const { input, setInput, messages, pending, send, reset } = useAiAssistant({
     transport,
+    active: open && !hidden && view === 'chat',
     lang: labels.lang,
     timeoutMs,
     maxLength,

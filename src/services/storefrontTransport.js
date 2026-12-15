@@ -11,7 +11,8 @@ function readConversation(conversationKey) {
 
 function saveConversation(conversationKey, position) {
   try {
-    sessionStorage.setItem(conversationKey, position);
+    if (position === null) sessionStorage.removeItem(conversationKey);
+    else sessionStorage.setItem(conversationKey, position);
     return position;
   } catch {
     // 写满时不要在下一页恢复已放弃的旧对话。
@@ -39,7 +40,7 @@ function activeContext(value) {
 async function post(message) {
   // 允许迟到的回复，但断网挂起不能无限占用所有标签页共用的锁。中止等待不会重发请求。
   const controller = new AbortController();
-  const deadline = setTimeout(() => controller.abort(), 120000);
+  const deadline = setTimeout(() => controller.abort(), message.op === 'support' ? 15000 : 120000);
   try {
     const response = await fetch('/storefront-chat', {
       signal: controller.signal,
@@ -55,9 +56,11 @@ async function post(message) {
       const code = data?.code || 'INTERNAL_ERROR';
       return { code, detail, reset: code === 'CHAT_SESSION_CHANGED' || response.status >= 500 };
     }
+    if (message.op === 'support') return data;
     const context = activeContext(data);
-    if (context && typeof data.text === 'string' && data.text.trim()) {
-      return { text: data.text, context, reset: data.reset === true };
+    const support = typeof data?.support?.cursor === 'string' ? data.support : null;
+    if (context && typeof data.text === 'string' && (data.text.trim() || support)) {
+      return { text: data.text, context, reset: data.reset === true, ...(support && { support }) };
     }
     return { code: 'INTERNAL_ERROR', detail, reset: true };
   } catch (error) {
@@ -70,6 +73,7 @@ async function post(message) {
 
 export default function storefrontTransport(store = 'jp') {
   const conversationKey = store === 'jp' ? 'storefront.conversationId' : 'storefront.global.conversationId';
+  const supportKey = conversationKey + '.support';
   let receive;
   let sync;
   let timer;
@@ -142,6 +146,39 @@ export default function storefrontTransport(store = 'jp') {
         // 换页挂载相同对话时，不改写上一轮的请求编号。
         if (sessionId !== sessionOf(displayed)) displayed = saveConversation(conversationKey, sessionId);
       },
+      // 切換商品後可補讀真人回覆。只保存已讀位置，且必須與本頁最後一輪及登入標記一致。
+      loadSupport() {
+        if (!displayed || !context) return;
+        try {
+          const saved = JSON.parse(sessionStorage.getItem(supportKey));
+          if (saved?.position === displayed && saved.contextTag === context.contextTag) return saved.cursor;
+        } catch {
+          // 無法讀取時從下一輪開始接收。
+        }
+      },
+      saveSupport(cursor) {
+        if (!displayed || !context) return;
+        if (cursor === null) saveConversation(supportKey, null);
+        else
+          saveConversation(supportKey, JSON.stringify({ position: displayed, contextTag: context.contextTag, cursor }));
+      },
+    },
+    async support({ sessionId, requestId, cursor }) {
+      // 讀取不佔聊天鎖，也不能寫入登入狀態。若期間換頁、換人或完成另一輪，保留原游標重查。
+      if (refresh() || !activeContext(context) || (displayed && sessionOf(displayed) !== sessionId))
+        return { closed: true };
+      const started = revision;
+      const page = await post({ op: 'support', sessionId, requestId, cursor, store, contextTag: context.contextTag });
+      if (
+        refresh() ||
+        started !== revision ||
+        !activeContext(context) ||
+        (displayed && sessionOf(displayed) !== sessionId)
+      )
+        return;
+      if (page?.code === 'CHAT_SESSION_CHANGED') return { closed: true };
+      if (page?.code) throw Object.assign(new Error(page.code), page);
+      return page;
     },
     subscribe(callback, syncConversation) {
       receive = callback;

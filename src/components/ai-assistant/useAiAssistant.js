@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 /* 本目录只依赖 React 与 MUI，不 import 宿主项目的模块：传输层、文案都由调用方传入，
    这样整个目录可以原样搬到别的页面或项目。用法见同目录 README.md。 */
@@ -20,6 +20,77 @@ const newId = () => {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
 };
 
+// 真人回覆獨立於一問一答。只在對話可見時讀取，同時最多一個請求。
+function supportInbox(transport, append) {
+  let current;
+  let timer;
+  let active = false;
+
+  function schedule(delay = 0) {
+    clearTimeout(timer);
+    if (active && current && !current.pending && !document.hidden) timer = setTimeout(read, delay);
+  }
+
+  async function read() {
+    const inbox = current;
+    if (!active || !inbox || inbox.pending || document.hidden) return;
+    inbox.pending = true;
+    const { sessionId, cursor } = inbox;
+    let delay = 15000;
+    try {
+      const page = await transport.support({ sessionId, cursor, requestId: newId() });
+      if (current !== inbox || !active || document.hidden || !page) return;
+      if (page.closed) {
+        current = null;
+        transport.conversation?.saveSupport?.(null);
+        return;
+      }
+      if (!Array.isArray(page.messages) || typeof page.cursor !== 'string') throw new Error('INVALID_SUPPORT_REPLY');
+      for (const { id, text } of page.messages) {
+        if (!id || typeof text !== 'string' || !text.trim() || inbox.seen.has(id)) continue;
+        inbox.seen.add(id);
+        inbox.lastActivity = Date.now();
+        append({ role: 'assistant', text });
+      }
+      if (cursor !== page.cursor) transport.conversation?.saveSupport?.(page.cursor);
+      inbox.cursor = page.cursor;
+      if (Date.now() - inbox.lastActivity < (page.paused ? 300000 : 60000)) delay = 3000;
+    } catch (error) {
+      // 唯讀查詢失敗，保留已讀位置稍後再查，絕不重送客人的指令。
+      if (current === inbox) console.error('support', error);
+    } finally {
+      inbox.pending = false;
+      if (current === inbox) schedule(delay);
+    }
+  }
+
+  return {
+    reset() {
+      current = null;
+      clearTimeout(timer);
+    },
+    start(sessionId, cursor) {
+      if (!transport.support || typeof cursor !== 'string') return;
+      // 連續聊天時沿用已讀位置，不能跳過前一輪尚未收到的客服回覆。
+      if (current?.sessionId !== sessionId) current = { sessionId, cursor, seen: new Set() };
+      current.lastActivity = Date.now();
+      transport.conversation?.saveSupport?.(current.cursor);
+      schedule();
+    },
+    listen() {
+      active = true;
+      const wake = () => schedule();
+      document.addEventListener('visibilitychange', wake);
+      wake();
+      return () => {
+        active = false;
+        clearTimeout(timer);
+        document.removeEventListener('visibilitychange', wake);
+      };
+    },
+  };
+}
+
 /* 客户端自己产生的错误码；服务端的错误码原样透传（如 TEXT_TOO_LONG、INTERNAL_ERROR） */
 export const CLIENT_ERRORS = { TIMEOUT: 'TIMEOUT', SEND_FAILED: 'SEND_FAILED' };
 
@@ -37,12 +108,20 @@ export const CLIENT_ERRORS = { TIMEOUT: 'TIMEOUT', SEND_FAILED: 'SEND_FAILED' };
  *   conversation 可选，仅通过 load() 和 save(id) 让宿主在换页后沿用对话编号；
  *   对不上当前会话与在途请求的（如对话记录 request 的回复）直接忽略。
  *   transport 对象应保持引用稳定（useMemo），否则每次渲染都会重新订阅。
+ * @param {boolean} [options.active]  對話是否可見
  * @param {string} [options.lang]  介面語言
  * @param {number} [options.timeoutMs=60000]
  * @param {number} [options.maxLength=500]  与服务端的单条上限一致
  * @param {(data: object) => void} [options.onReply]  收到回复后调用（如刷新页面列表）
  */
-export default function useAiAssistant({ transport, lang, timeoutMs = 60000, maxLength = 500, onReply }) {
+export default function useAiAssistant({
+  transport,
+  active = true,
+  lang,
+  timeoutMs = 60000,
+  maxLength = 500,
+  onReply,
+}) {
   const [input, setInput] = useState('');
   const [messages, setMessages] = useState([]);
   const [pending, setPending] = useState(false);
@@ -59,6 +138,7 @@ export default function useAiAssistant({ transport, lang, timeoutMs = 60000, max
     const id = seqRef.current;
     setMessages((prev) => [...prev, { id, ...message }]);
   }, []);
+  const inbox = useMemo(() => supportInbox(transport, append), [transport, append]);
 
   const finish = useCallback(() => {
     clearTimeout(inflightRef.current?.timer);
@@ -69,6 +149,7 @@ export default function useAiAssistant({ transport, lang, timeoutMs = 60000, max
   // 只有主动新建或没有可恢复的对话时才写入编号。缓存页面不能覆盖同一标签页的新对话。
   const reset = useCallback(
     (sessionId) => {
+      inbox.reset();
       finish();
       lateRef.current.clear();
       setInput('');
@@ -76,7 +157,7 @@ export default function useAiAssistant({ transport, lang, timeoutMs = 60000, max
       sessionRef.current = sessionId || newId();
       if (!sessionId) transport.conversation?.save(sessionRef.current);
     },
-    [finish, transport]
+    [finish, transport, inbox]
   );
 
   useEffect(() => {
@@ -94,14 +175,30 @@ export default function useAiAssistant({ transport, lang, timeoutMs = 60000, max
       else if (inflight) finish();
       lateRef.current.delete(res.requestId);
       if (res.op === 'reply') {
-        append({ role: 'assistant', text: res.data?.text ?? '' });
-        onReplyRef.current?.(res.data);
+        inbox.start(res.sessionId, res.data?.support?.cursor);
+        if (typeof res.data?.text === 'string' && res.data.text.trim()) {
+          append({ role: 'assistant', text: res.data.text });
+          onReplyRef.current?.(res.data);
+        }
       } else {
         append({ role: 'error', code: res.data?.code || 'INTERNAL_ERROR', detail: res.data?.detail });
       }
     };
-    return transport.subscribe(receive, () => reset(transport.conversation?.load()));
-  }, [transport, append, finish, reset]);
+    const restore = () => inbox.start(sessionRef.current, transport.conversation?.loadSupport?.());
+    const unsubscribe = transport.subscribe(receive, () => {
+      reset(transport.conversation?.load());
+      restore();
+    });
+    restore();
+    return () => {
+      inbox.reset();
+      unsubscribe();
+    };
+  }, [transport, append, finish, reset, inbox]);
+
+  useEffect(() => {
+    if (active) return inbox.listen();
+  }, [active, inbox]);
 
   useEffect(() => () => clearTimeout(inflightRef.current?.timer), []);
 
