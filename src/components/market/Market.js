@@ -14,11 +14,12 @@ import { GlobalStateContext } from '@context/GlobalContextProvider';
 import useMarket from '@/api/useMarket';
 import { hairline, ios } from '@/theme/appHomeStyle';
 import Face3AnimShelf from './Face3AnimShelf';
+import IrLibraryShelf from './IrLibraryShelf';
 
 /* 商品类型。Shelf 为空的还没开卖，先占位。每类商品的货架自己取目录，购买都走 useMarket */
 const TYPES = [
   { key: 'face3Anim', Shelf: Face3AnimShelf },
-  { key: 'irLibrary', Shelf: null },
+  { key: 'irLibrary', Shelf: IrLibraryShelf },
   { key: 'faceAlgo', Shelf: null },
 ];
 
@@ -50,7 +51,7 @@ const mineTileSx = {
   '&:not(:last-of-type)': { borderRight: hairline },
 };
 
-/** 擴展市場：給設備添加內容的地方。現在賣 Face3 AI 管家的形象（官方的和用戶自己做了上架的），紅外碼庫、識別算法等類型預留。只對已登錄的賬號開放。 */
+/** 擴展市場：給設備添加內容的地方。現在賣 Face3 AI 管家的形象（官方的和用戶自己做了上架的）和紅外碼庫（用戶用 Hub 3 自學習做了上架的遙控器），識別算法等類型預留。只對已登錄的賬號開放。 */
 export default function Market() {
   const { t } = useTranslation();
   const navigate = useNavigate();

@@ -6,21 +6,28 @@ import PageHeader from '@/components/PageHeader';
 import { emptyNoteSx, groupCardSx } from '@/components/SettingsGroup';
 import { pickText } from '@/components/vision/welcomeVidText';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
+import useIrWork from '@/api/useIrWork';
 import useMarket from '@/api/useMarket';
 import { useFailureToast } from '@/hooks/useFailureToast';
 import { failureReason } from '@/services/operationFailure';
 import { hairline, ios } from '@/theme/appHomeStyle';
+import irCover from '@/assets/market/ir-library.svg';
+import { IR_WORK_TYPE } from './irLibrary';
 import { formatYen } from './price';
 
 /* 一次最多按 id 取这么多项（云端上限） */
 const ITEMS_PER_REQUEST = 20;
 
-/** 購買記錄：在擴展市場裡付過錢的商品，新的在前。名稱和封面按商品 id 另取（形象問 Face3_qr）。 */
+/* 红外码库的商品没有各自的画面，共用一张图 */
+const posterOf = (order, item) => (order.type === IR_WORK_TYPE ? irCover : item?.poster);
+
+/** 購買記錄：在擴展市場裡付過錢的商品，新的在前。名稱和封面按商品 id 另取（形象問 Face3_qr，紅外碼庫問 Hub3WebSocketAPI_biz3IRRemote）。 */
 export default function MarketOrders() {
   const { t, i18n } = useTranslation();
   const back = usePageBack();
   const { gFace3, gMediaType } = useContext(GlobalStateContext);
   const { getFace3Items } = gFace3;
+  const { getIrItems } = useIrWork();
   const { listOrders } = useMarket();
   /* null：还没读到 */
   const [orders, setOrders] = useState(null);
@@ -43,15 +50,19 @@ export default function MarketOrders() {
       return;
     }
     setOrders(res.data.items);
-    const ids = res.data.items.filter((order) => order.type === 'face3Anim').map((order) => order.itemId);
-    for (let at = 0; at < ids.length; at += ITEMS_PER_REQUEST) {
-      const found = await getFace3Items(ids.slice(at, at + ITEMS_PER_REQUEST), controller.signal);
-      if (controller.signal.aborted) return;
-      if (!found?.success) setGoodsFailed(failureReason(found));
-      const items = found?.data?.items || [];
-      setGoods((prev) => ({ ...prev, ...Object.fromEntries(items.map((item) => [item.welcomeVid, item])) }));
-    }
-  }, [listOrders, getFace3Items]);
+    const readGoods = async (type, getItems, idField) => {
+      const ids = res.data.items.filter((order) => order.type === type).map((order) => order.itemId);
+      for (let at = 0; at < ids.length; at += ITEMS_PER_REQUEST) {
+        const found = await getItems(ids.slice(at, at + ITEMS_PER_REQUEST), controller.signal);
+        if (controller.signal.aborted) return;
+        if (!found?.success) setGoodsFailed(failureReason(found));
+        const items = found?.data?.items || [];
+        setGoods((prev) => ({ ...prev, ...Object.fromEntries(items.map((item) => [item[idField], item])) }));
+      }
+    };
+    await readGoods('face3Anim', getFace3Items, 'welcomeVid');
+    await readGoods(IR_WORK_TYPE, getIrItems, 'workId');
+  }, [listOrders, getFace3Items, getIrItems]);
 
   useEffect(() => {
     load();
@@ -97,10 +108,10 @@ export default function MarketOrders() {
                       bgcolor: '#2A2A2E',
                     }}
                   >
-                    {item?.poster && (
+                    {posterOf(order, item) && (
                       <Box
                         component="img"
-                        src={item.poster}
+                        src={posterOf(order, item)}
                         alt=""
                         loading="lazy"
                         sx={{ display: 'block', width: '100%', height: '100%', objectFit: 'cover' }}

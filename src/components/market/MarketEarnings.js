@@ -8,6 +8,7 @@ import { emptyNoteSx, groupCardSx, groupLabelSx } from '@/components/SettingsGro
 import { pickText } from '@/components/vision/welcomeVidText';
 import { PATHS } from '@/routes/manifest';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
+import useIrWork from '@/api/useIrWork';
 import useMarket from '@/api/useMarket';
 import { useFailureToast, useOperationFailed } from '@/hooks/useFailureToast';
 import { isAppShell, requestNative } from '@/services/appBridge';
@@ -35,6 +36,7 @@ export default function MarketEarnings() {
   const back = usePageBack();
   const { gFace3, gMediaType, setSnackbarValue } = useContext(GlobalStateContext);
   const { listFace3Works } = gFace3;
+  const { listIrWorks } = useIrWork();
   const { getSeller, onboardSeller, listSales, refundSale } = useMarket();
   /* undefined：还没读到；null：还没开通 */
   const [seller, setSeller] = useState(undefined);
@@ -57,10 +59,11 @@ export default function MarketEarnings() {
     abortRef.current = controller;
     setFailed(false);
     setNamesFailed(false);
-    const [account, sold, works] = await Promise.all([
+    const [account, sold, ...works] = await Promise.all([
       getSeller(controller.signal),
       listSales(controller.signal),
       listFace3Works(controller.signal),
+      listIrWorks(controller.signal),
     ]);
     if (controller.signal.aborted) return;
     if (!account?.success || !Array.isArray(sold?.data?.items)) {
@@ -70,9 +73,12 @@ export default function MarketEarnings() {
     }
     setSeller(account.data.seller);
     setSales(sold.data.items);
-    setNamesFailed(works?.success ? false : failureReason(works));
-    setNames(Object.fromEntries((works?.data?.items || []).map((work) => [work.workId, work.name])));
-  }, [getSeller, listSales, listFace3Works]);
+    const unread = works.find((res) => !res?.success);
+    setNamesFailed(unread === undefined ? false : failureReason(unread));
+    setNames(
+      Object.fromEntries(works.flatMap((res) => res?.data?.items || []).map((work) => [work.workId, work.name]))
+    );
+  }, [getSeller, listSales, listFace3Works, listIrWorks]);
 
   useEffect(() => {
     load();
@@ -208,7 +214,7 @@ export default function MarketEarnings() {
                 >
                   <Box sx={{ flex: 1, minWidth: 0 }}>
                     <Typography noWrap sx={{ fontSize: 16, color: ios.label }}>
-                      {pickText(names[sale.workId], i18n.language) || t('market.types.face3Anim')}
+                      {pickText(names[sale.workId], i18n.language) || t(`market.types.${sale.type}`)}
                     </Typography>
                     <Typography noWrap sx={{ fontSize: 13, color: ios.secondaryLabel }}>
                       {dateOf(sale.paidAt)}

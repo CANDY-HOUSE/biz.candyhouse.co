@@ -219,9 +219,12 @@ export default function MobileHub3RemoteList({ deviceUUID, editable = true, devi
         onClose={() => setDrawerOpen(false)}
       >
         <ActionMenuItem onClick={() => gotoRemoteControl(selectedRemote)}>{t('pages.ir.remote.detail')}</ActionMenuItem>
-        <ActionMenuItem onClick={() => duplicateRemote(selectedRemote)}>
-          {t('pages.ir.remote.duplicate')}
-        </ActionMenuItem>
+        {/* 从扩展功能装来的遥控器不能复制（云端也拒绝）：退款时要按安装记录收回 */}
+        {!selectedRemote?.marketWorkId && (
+          <ActionMenuItem onClick={() => duplicateRemote(selectedRemote)}>
+            {t('pages.ir.remote.duplicate')}
+          </ActionMenuItem>
+        )}
         <ActionMenuItem danger onClick={() => deleteRemote(selectedRemote)}>
           {t('pages.ir.remote.delete')}
         </ActionMenuItem>

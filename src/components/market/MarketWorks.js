@@ -1,24 +1,23 @@
 import { usePageBack } from '@/hooks/usePageBack';
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Box, Button, ButtonBase, Chip, CircularProgress, IconButton, Stack, Switch, Typography } from '@mui/material';
+import { Box, Button, Chip, CircularProgress, IconButton, Stack, Typography } from '@mui/material';
 import AddRoundedIcon from '@mui/icons-material/AddRounded';
-import KeyboardArrowRightIcon from '@mui/icons-material/KeyboardArrowRight';
 import { useTranslation } from 'react-i18next';
 import ActionMenu, { ActionMenuItem } from '@/components/ActionMenu';
 import PageHeader from '@/components/PageHeader';
+import Segmented from '@/components/Segmented';
 import { Sheet, SheetAction, SheetNote, SheetText, sheetCardSx } from '@/components/Sheet';
-import { emptyNoteSx, groupLabelSx, iosSwitchSx } from '@/components/SettingsGroup';
+import { emptyNoteSx, groupLabelSx } from '@/components/SettingsGroup';
 import { pickText, sortByName } from '@/components/vision/welcomeVidText';
-import { PATHS } from '@/routes/manifest';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import useMarket from '@/api/useMarket';
 import { useFailureToast, useOperationFailed } from '@/hooks/useFailureToast';
 import { failureReason, withFailureReason } from '@/services/operationFailure';
 import { ios } from '@/theme/appHomeStyle';
 import ApplyToDoorbellDialog from './ApplyToDoorbellDialog';
+import IrWorks from './IrWorks';
 import MarketItemCard, { gridSx } from './MarketItemCard';
-import PriceSheet from './PriceSheet';
+import WorkSale, { useSeller } from './WorkSale';
 import WorkUploadSheet, { megabytes } from './WorkUploadSheet';
 import { WORK_POLL_MS, listAllFace3Works, workProblemText } from './face3Works';
 import { formatYen } from './price';
@@ -43,23 +42,12 @@ const stateOf = (work) => {
   return work.listed ? 'listed' : 'unlisted';
 };
 
-const rowSx = {
-  width: '100%',
-  minHeight: 52,
-  px: '16px',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  gap: 1,
-};
-
 /**
  * 我的作品：自己上傳的形象。傳上去後雲端轉成門鈴能播的格式並做審核，通過的可以用到自己的門鈴、上架到擴展市場。
  * 運營賬號還能切到官方動畫，管法相同；另外能替換畫面，收費不用開通收款（收入歸平台）。
  */
-export default function MarketWorks() {
+function Face3Works({ typeSwitch }) {
   const { t, i18n } = useTranslation();
-  const navigate = useNavigate();
   const back = usePageBack();
   const { gFace3, gStripe, gMediaType } = useContext(GlobalStateContext);
   const { listFace3Works, shelfFace3Work, deleteFace3Work } = gFace3;
@@ -67,21 +55,17 @@ export default function MarketWorks() {
   /* null：还没读到 */
   const [list, setList] = useState(null);
   const [failed, setFailed] = useState(false);
-  const [canCharge, setCanCharge] = useState(false);
-  /* 收款账户没读到：不当成「还没开通」 */
-  const [sellerFailed, setSellerFailed] = useState(false);
+  const seller = useSeller(getSeller);
   const [detailId, setDetailId] = useState(null);
   const [scope, setScope] = useState('mine');
   const [state, setState] = useState('all');
   const [uploading, setUploading] = useState(false);
   const [replacing, setReplacing] = useState(false);
   const [applying, setApplying] = useState(false);
-  const [pricing, setPricing] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [busy, setBusy] = useState(false);
   const abortRef = useRef(null);
   useFailureToast(failed, LOG_SCOPE, t('market.works.loadFailed'));
-  useFailureToast(sellerFailed, `${LOG_SCOPE}.seller`, t('market.earnings.loadFailed'));
   const operationFailed = useOperationFailed();
 
   const official = scope === 'official';
@@ -106,16 +90,6 @@ export default function MarketWorks() {
     load();
     return () => abortRef.current?.abort();
   }, [load]);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    getSeller(controller.signal).then((res) => {
-      if (controller.signal.aborted) return;
-      setCanCharge(!!res?.data?.seller?.chargesEnabled);
-      setSellerFailed(res?.success ? false : failureReason(res));
-    });
-    return () => controller.abort();
-  }, [getSeller]);
 
   const works = list?.items || [];
   const shown = sortByName(
@@ -188,6 +162,7 @@ export default function MarketWorks() {
         }
       />
       <Box sx={{ px: gMediaType.isMobile ? 2 : 4, pt: 1 }}>
+        {typeSwitch}
         {!!gStripe.customerInfo?.isCS && (
           <Stack direction="row" spacing={1} sx={{ mb: 1.5 }}>
             {Object.keys(SCOPES).map((key) => (
@@ -274,31 +249,16 @@ export default function MarketWorks() {
               {isDefault && <SheetNote>{t('market.works.defaultNote')}</SheetNote>}
               {!isDefault && (
                 <>
-                  <Box sx={sheetCardSx}>
-                    <Box sx={{ ...rowSx, ...iosSwitchSx }}>
-                      <Typography sx={{ fontSize: 17, color: ios.label }}>{t('market.works.shelf')}</Typography>
-                      <Switch
-                        checked={detail.listed}
-                        disabled={busy}
-                        onChange={(event) => shelf(event.target.checked)}
-                        inputProps={{ 'aria-label': t('market.works.shelf') }}
-                      />
-                    </Box>
-                    <ButtonBase
-                      onClick={() => {
-                        if (!official && sellerFailed)
-                          operationFailed(`${LOG_SCOPE}.seller`, sellerFailed, t('market.earnings.loadFailed'));
-                        else setPricing(true);
-                      }}
-                      sx={{ ...rowSx, '&:active': { bgcolor: ios.pressed } }}
-                    >
-                      <Typography sx={{ fontSize: 17, color: ios.label }}>{t('market.price.label')}</Typography>
-                      <Box sx={{ display: 'flex', alignItems: 'center', gap: '4px', color: ios.secondaryLabel }}>
-                        <Typography sx={{ fontSize: 17 }}>{priceOf(detail)}</Typography>
-                        <KeyboardArrowRightIcon sx={{ fontSize: 22, color: ios.tertiaryLabel }} />
-                      </Box>
-                    </ButtonBase>
-                  </Box>
+                  <WorkSale
+                    work={detail}
+                    type={TYPE}
+                    seller={seller}
+                    free={official}
+                    busy={busy}
+                    setPrice={setPrice}
+                    onShelf={shelf}
+                    onPriced={(priceJpy) => replace({ ...detail, priceJpy })}
+                  />
                   <SheetNote>{t(official ? 'market.works.shelfNoteOfficial' : 'market.works.shelfNote')}</SheetNote>
                 </>
               )}
@@ -335,29 +295,6 @@ export default function MarketWorks() {
         </ActionMenuItem>
       </ActionMenu>
       {detail && applying && <ApplyToDoorbellDialog welcomeVid={detail.workId} onClose={() => setApplying(false)} />}
-      {detail && pricing && (official || canCharge) && (
-        <PriceSheet
-          item={{ itemId: detail.workId, priceJpy: detail.priceJpy }}
-          type={TYPE}
-          setPrice={setPrice}
-          onClose={() => setPricing(false)}
-          onSaved={(priceJpy) => {
-            replace({ ...detail, priceJpy });
-            setPricing(false);
-          }}
-        />
-      )}
-      {detail && pricing && !official && !canCharge && (
-        <Sheet
-          open
-          title={t('market.price.title')}
-          confirmLabel={t('market.works.openEarnings')}
-          onClose={() => setPricing(false)}
-          onConfirm={() => navigate(PATHS.marketEarnings)}
-        >
-          <SheetText>{t('market.works.needSeller')}</SheetText>
-        </Sheet>
-      )}
       {uploading && (
         <WorkUploadSheet
           maxBytes={list.uploadMaxBytes}
@@ -381,5 +318,27 @@ export default function MarketWorks() {
         />
       )}
     </Box>
+  );
+}
+
+const TYPES = { face3Anim: Face3Works, irLibrary: IrWorks };
+
+/** 我的作品：按作品类型分开看，各类自己一页（形象、红外码库），页面标题下面切换 */
+export default function MarketWorks() {
+  const { t } = useTranslation();
+  const [type, setType] = useState('face3Anim');
+  const Works = TYPES[type];
+  return (
+    <Works
+      typeSwitch={
+        <Box sx={{ mb: 1.5 }}>
+          <Segmented
+            value={type}
+            options={Object.keys(TYPES).map((key) => ({ value: key, label: t(`market.types.${key}`) }))}
+            onChange={setType}
+          />
+        </Box>
+      }
+    />
   );
 }

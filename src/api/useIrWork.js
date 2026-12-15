@@ -1,0 +1,53 @@
+import { ACTION_TYPES } from '@constants/messageConstants';
+import { sendMessage, useWebSocket } from '@hooks/useWebSocket.ts';
+import { useCallback, useEffect, useRef } from 'react';
+import { createEventRecordingRequests } from '../utils/eventRecordingRequests';
+
+/* 发布时云端同步做文字审核，比别的请求慢 */
+const TIMEOUT_MS = 30000;
+
+/**
+ * 扩展功能里的红外码库（云端函数 Hub3WebSocketAPI_biz3IRRemote 的 irWork 部分）。只对已登录的账号开放。
+ * 一件作品 = 一台自学习遥控器的快照：作者从自己管理的 Hub 3 上选一台发布；别人拿到后装到自己管理的 Hub 3 上，
+ * 装好的是一台独立的自学习遥控器。定价和购买走 useMarket。
+ *
+ * op:irWorkCreate   发布：{ hub3DeviceId, uuid, name, desc, lang, category } → { work }；发布时审核名称、简介和按键名，
+ *                   没通过回 rejected（data.review.reason 是原因），其余失败见 IrWorkPublishSheet 的 REFUSALS
+ * op:irWorkList     我的作品：{ items: [work], max }，新的在前
+ * op:irWorkDelete   删除：{ workId }；有人买过的回 has_buyers
+ * op:irWorkShelf    上架 / 下架：{ workId, listed } → { work }
+ * op:irShop         货架：{ source?, cursor?, limit? } → { items: [item], nextCursor }；source 为 usable 时是这个账号能装的全部
+ * op:irItems        按 id 取几件：{ ids } → { items: [item] }
+ * op:irWorkInstall  装到一台 Hub 3 上：{ workId, hub3DeviceId, lang } → { remote }（与遥控器列表的一项相同）
+ *
+ * work: { workId, lang, name, desc, category, keys, createdAt, listed, priceJpy, sold }
+ * item: { workId, name, desc, category, keys, author, priceJpy, owned, mine }
+ * name / desc 按语言给；category 是电器类别（同遥控器的 irType，0 = 其他）；keys 是按键名
+ */
+const useIrWork = () => {
+  const requests = useRef(null);
+  if (!requests.current) {
+    requests.current = createEventRecordingRequests(
+      (message) => sendMessage(message, false),
+      ACTION_TYPES.BIZ3_IR_REMOTE,
+      TIMEOUT_MS
+    );
+  }
+  useEffect(() => () => requests.current.dispose(), []);
+  useWebSocket(ACTION_TYPES.BIZ3_IR_REMOTE, requests.current.handle);
+
+  const createIrWork = useCallback((fields) => requests.current.request('irWorkCreate', fields), []);
+  const listIrWorks = useCallback((signal) => requests.current.request('irWorkList', {}, signal), []);
+  const deleteIrWork = useCallback((workId) => requests.current.request('irWorkDelete', { workId }), []);
+  const shelfIrWork = useCallback((workId, listed) => requests.current.request('irWorkShelf', { workId, listed }), []);
+  const listIrShop = useCallback((fields, signal) => requests.current.request('irShop', fields, signal), []);
+  const getIrItems = useCallback((ids, signal) => requests.current.request('irItems', { ids }, signal), []);
+  const installIrWork = useCallback(
+    (workId, hub3DeviceId, lang) => requests.current.request('irWorkInstall', { workId, hub3DeviceId, lang }),
+    []
+  );
+
+  return { createIrWork, listIrWorks, deleteIrWork, shelfIrWork, listIrShop, getIrItems, installIrWork };
+};
+
+export default useIrWork;

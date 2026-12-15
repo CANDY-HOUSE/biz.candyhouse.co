@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2FBFC2"/>
+      <stop offset="1" stop-color="#17757C"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="300" fill="url(#bg)"/>
+  <circle cx="340" cy="30" r="130" fill="#fff" opacity="0.06"/>
+  <circle cx="50" cy="290" r="120" fill="#fff" opacity="0.05"/>
+
+  <g fill="#fff" fill-opacity="0.14" stroke="#fff" stroke-opacity="0.4" stroke-width="1.5">
+    <rect x="224" y="86" width="68" height="68" rx="18"/>
+    <rect x="304" y="86" width="68" height="68" rx="18"/>
+    <rect x="224" y="166" width="68" height="68" rx="18"/>
+    <rect x="304" y="166" width="68" height="68" rx="18"/>
+  </g>
+  <g fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="translate(226 88)">
+      <rect x="12" y="20" width="40" height="16" rx="5"/>
+      <path d="M19 30h26M22 43l-2 6M32 43v7M42 43l2 6"/>
+    </g>
+    <g transform="translate(306 88)">
+      <rect x="11" y="16" width="42" height="28" rx="5"/>
+      <path d="M24 51h16"/>
+    </g>
+    <g transform="translate(226 168)">
+      <circle cx="32" cy="27" r="12"/>
+      <path d="M27 45h10M29 51h6"/>
+    </g>
+    <g transform="translate(306 168)">
+      <circle cx="32" cy="28" r="14"/>
+      <path d="M32 28V18M32 28l-8.5 5M32 28l8.5 5M32 42v9M24 51h16"/>
+    </g>
+  </g>
+
+  <g transform="translate(118 192) rotate(22) scale(0.88)">
+    <g fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round">
+      <path d="M-15.6 -105.6A22 22 0 0 1 15.6 -105.6"/>
+      <path d="M-26.9 -116.9A38 38 0 0 1 26.9 -116.9" opacity="0.7"/>
+      <path d="M-38.2 -128.2A54 54 0 0 1 38.2 -128.2" opacity="0.4"/>
+    </g>
+    <rect x="-34" y="-84" width="68" height="168" rx="22" fill="#fff"/>
+    <rect x="-11" y="-80" width="22" height="5" rx="2.5" fill="#17757C" opacity="0.5"/>
+    <circle cx="0" cy="-54" r="9" fill="#E5484D"/>
+    <circle cx="-15" cy="-27" r="7" fill="#28AEB1"/>
+    <circle cx="15" cy="-27" r="7" fill="#28AEB1"/>
+    <circle cx="0" cy="10" r="19" fill="none" stroke="#28AEB1" stroke-width="5"/>
+    <circle cx="0" cy="10" r="6" fill="#FFCB47"/>
+    <g fill="#28AEB1" opacity="0.3">
+      <rect x="-24" y="42" width="20" height="10" rx="5"/>
+      <rect x="4" y="42" width="20" height="10" rx="5"/>
+      <rect x="-24" y="60" width="20" height="10" rx="5"/>
+      <rect x="4" y="60" width="20" height="10" rx="5"/>
+    </g>
+  </g>
+</svg>

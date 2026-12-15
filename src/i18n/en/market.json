@@ -8,7 +8,6 @@
       "faceAlgo": "Algorithms"
     },
     "typeDesc": {
-      "irLibrary": "Add IR remote codes for more brands and models to Hub 3.",
       "faceAlgo": "Add more recognition algorithms to the Face series."
     },
     "comingSoon": "Coming soon",
@@ -27,6 +26,51 @@
     "anim": {
       "hint": "The AI Concierge character that appears on the Face 3 doorbell screen.",
       "hintPaid": "The AI Concierge character that appears on the Face 3 doorbell screen. Buy once and use it on every doorbell you manage."
+    },
+    "ir": {
+      "loadFailed": "Couldn't load IR codes",
+      "other": "Other",
+      "keyCount": "Buttons: {{count}}",
+      "keys": "Buttons",
+      "category": "Category",
+      "author": "Creator",
+      "hint": "A remote another user made with Hub 3's learning feature. Adding it creates a new remote on the Hub 3 you choose.",
+      "hintPaid": "A remote another user made with Hub 3's learning feature. Buy once and add it to every Hub 3 you manage. If the purchase is refunded, the remotes you added are removed.",
+      "install": {
+        "action": "Add to Hub 3",
+        "title": "Choose a Hub 3",
+        "empty": "You don't have a Hub 3 to add this to yet. Only owners and managers can add remotes.",
+        "note": "A new remote is added to this Hub 3. You can use it from the device page.",
+        "done": "Added to {{hub}}",
+        "failed": "Couldn't add the remote",
+        "noPermission": "Only an owner or manager of this Hub 3 can do this",
+        "notOwned": "You haven't bought this item yet"
+      },
+      "publish": {
+        "title": "Publish a remote",
+        "confirm": "Publish",
+        "remote": "Learned remote",
+        "empty": "You don't have a remote to publish yet. Add one on your Hub 3 with Learn and name every button first.",
+        "noHub": "You don't have a Hub 3 to publish from. Only owners and managers of a Hub 3 can publish its remotes.",
+        "marketNote": "Remotes added to your Hub 3 from IR codes come from published creations and aren't listed here.",
+        "note": "This publishes all the buttons the remote has right now. Later changes to the remote don't affect the creation. The name, description and button names are reviewed.",
+        "done": "Published",
+        "failed": "Couldn't publish",
+        "badRemote": "This remote can't be published",
+        "noKeys": "This remote has no buttons yet",
+        "unnamedKeys": "Some buttons have no name. Name every button first",
+        "keyNoData": "Some buttons have no IR data in the cloud. Learn them again, then publish",
+        "tooLarge": "Too many buttons or too much IR data to publish",
+        "tooManyWorks": "You've reached the limit. Delete a creation you no longer need first",
+        "reviewUnavailable": "Review is temporarily unavailable. Try again later"
+      },
+      "works": {
+        "empty": "No IR creations yet. Tap + at the top right to publish a learned remote.",
+        "limits": "{{count}} of {{max}}.",
+        "snapshotNote": "A creation keeps the buttons it had when published and can't be edited. Publish again to update it.",
+        "shelfNote": "Once listed, other users can find it under IR codes in Extensions and add it to their Hub 3. To charge for it, set up payouts in Earnings first. The platform fee is 20%.",
+        "deleteNote": "This can't be undone. Remotes already added to a Hub 3 are not affected."
+      }
     },
     "apply": {
       "action": "Use on doorbell",
