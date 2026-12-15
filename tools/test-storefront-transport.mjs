@@ -15,6 +15,9 @@ const transport = await loadModule('../src/services/storefrontTransport.js');
 const a = 'a'.repeat(64);
 const b = 'b'.repeat(64);
 const expiresAt = Math.floor(Date.now() / 1000) + 600;
+const open = (contextTag = a) => Response.json({ contextTag, expiresAt });
+const knownVisitor = () =>
+  window.localStorage.setItem('storefront.context', JSON.stringify({ contextTag: a, expiresAt }));
 const answer = (contextTag, reset = false, text = 'ok') => Response.json({ text, contextTag, expiresAt, reset });
 const message = { sessionId: 'test-chat', requestId: 'test-request', text: 'hello' };
 const storage = () => {
@@ -28,6 +31,7 @@ const storage = () => {
 
 beforeEach(() => {
   globalThis.window = Object.assign(new EventTarget(), { localStorage: storage() });
+  knownVisitor();
   globalThis.document = new EventTarget();
   globalThis.sessionStorage = storage();
   Object.defineProperty(globalThis, 'navigator', { configurable: true, value: {} });
@@ -117,6 +121,7 @@ test('挂起的网络请求有截止时间，超时释放跨页锁但不自动�
   const held = trackLocks();
   let expire;
   const timer = t.mock.method(globalThis, 'setTimeout', (fn, ms) => {
+    if (ms > 120000) return;
     assert.ok(ms > 60000 && ms <= 120000);
     expire = fn;
   });
@@ -131,7 +136,7 @@ test('挂起的网络请求有截止时间，超时释放跨页锁但不自动�
   expire();
   const { data } = await pending;
   assert.match(data.detail, /^AbortError: /);
-  assert.deepEqual({ ...data, detail: '' }, { code: 'NETWORK_ERROR', detail: '', reset: true });
+  assert.deepEqual({ ...data, detail: '' }, { code: 'NETWORK_ERROR', detail: '', uncertain: true });
   assert.equal(held.size, 0);
   assert.equal(post.mock.callCount(), 1);
   timer.mock.restore();
@@ -150,8 +155,9 @@ test('没有 Web Locks 时只发送一次，409 提示先核实结果', async (t
 });
 
 test('登录成功只回传确认文字与重置标记，换页沿用对话和服务端标记，登出再清一次', async (t) => {
+  window.localStorage.removeItem('storefront.context');
   const posts = [];
-  const replies = [answer(a), answer(b, true), answer(b), answer(a, true)];
+  const replies = [open(), answer(a), answer(b, true), answer(b), answer(a, true)];
   t.mock.method(globalThis, 'fetch', (_, { body }) => {
     posts.push(JSON.parse(body));
     return replies.shift();
@@ -164,7 +170,7 @@ test('登录成功只回传确认文字与重置标记，换页沿用对话和�
   assert.deepEqual((await send(message.sessionId)).data, { text: 'ok', reset: true });
   assert.deepEqual(
     posts.map((p) => p.contextTag),
-    [undefined, a, b, b]
+    [undefined, a, a, b, b]
   );
   assert.ok(posts.every((p) => p.sessionId === message.sessionId));
 });
@@ -192,10 +198,11 @@ test('切到新对话后，迟到的回复不能覆盖已保存的对话或标�
   assert.equal(sessionStorage.getItem('storefront.conversationId'), 'new-session');
 });
 
-async function mountChat(t, tab) {
+async function mountChat(t, tab, { fresh = false } = {}) {
   const { JSDOM } = await import('jsdom');
   const dom = new JSDOM('<div id="root"></div>', { url: 'https://store.invalid/', pretendToBeVisual: true });
   globalThis.window = dom.window;
+  if (!fresh) knownVisitor();
   globalThis.document = window.document;
   navigator.userAgent = window.navigator.userAgent;
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -301,7 +308,13 @@ function watchBroadcasts() {
       channels.push(this);
     }
   };
-  return () => once(channels[0], 'message', { signal: AbortSignal.timeout(2000) });
+  return async () => {
+    const signal = AbortSignal.timeout(2000);
+    while (true) {
+      const [event] = await once(channels[0], 'message', { signal });
+      if (event.data.contextTag === b) return event;
+    }
+  };
 }
 
 for (const mode of ['正常', '禁用', '写入超限', '写入和删除均失败']) {
@@ -314,9 +327,12 @@ for (const mode of ['正常', '禁用', '写入超限', '写入和删除均失�
     t.after(first.subscribe(receive, clear));
     const pending = deferredReply();
     const replies = [answer(a), pending.promise, answer(b, true), answer(b), answer(b)];
+    let current = a;
     const tags = [];
     t.mock.method(globalThis, 'fetch', (_, { body }) => {
-      tags.push(JSON.parse(body).contextTag);
+      const request = JSON.parse(body);
+      if (request.op === 'open') return open(current);
+      tags.push(request.contextTag);
       return replies.shift();
     });
     await first.send(message);
@@ -329,7 +345,8 @@ for (const mode of ['正常', '禁用', '写入超限', '写入和删除均失�
     const late = first.send({ ...message, requestId: 'old-order' });
     const changed = broadcast();
     await send('other-tab');
-    const [event] = await changed;
+    const event = await changed;
+    current = b;
     assert.deepEqual(event.data, { synced: mode === '正常' || mode === '写入超限', contextTag: b });
     assert.equal(clear.mock.callCount(), 1);
     window.dispatchEvent(new Event('storage'));
@@ -341,7 +358,7 @@ for (const mode of ['正常', '禁用', '写入超限', '写入和删除均失�
     await first.send({ ...message, requestId: 'follow-up' });
     assert.equal(clear.mock.callCount(), 1);
     assert.equal(receive.mock.callCount(), 3);
-    assert.deepEqual(tags, [undefined, a, mode === '禁用' ? undefined : a, mode === '正常' ? b : undefined, b]);
+    assert.deepEqual(tags, [a, a, a, b, b]);
   });
 }
 
@@ -364,6 +381,7 @@ test('写入超限时删除旧标记，缓存页即使漏掉跨页通知也会�
 for (const method of ['getItem', 'setItem']) {
   test(`网页存储 ${method} 失败且首轮还没有标记时，其他标签页登出也能阻止旧回复`, async (t) => {
     const broadcast = watchBroadcasts();
+    window.localStorage.removeItem('storefront.context');
     window.localStorage[method] = () => {
       throw new Error('denied');
     };
@@ -372,7 +390,7 @@ for (const method of ['getItem', 'setItem']) {
     const clear = t.mock.fn();
     t.after(first.subscribe(receive, clear));
     const pending = deferredReply();
-    const replies = [pending.promise, answer(b, true)];
+    const replies = [pending.promise, open(b), answer(b, true)];
     t.mock.method(globalThis, 'fetch', () => replies.shift());
     const late = first.send(message);
     const changed = broadcast();
@@ -412,7 +430,7 @@ test('禁用网页存储时只在当前页续聊，恢复缓存页面时不复�
   });
   await tab.send(message);
   await tab.send({ ...message, requestId: 'second-request' });
-  assert.deepEqual(tags, [undefined, a]);
+  assert.deepEqual(tags, [undefined, a, a]);
   window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
   assert.equal(clear.mock.callCount(), 1);
   await tab.send(message);
@@ -424,29 +442,68 @@ test('禁用网页存储时只在当前页续聊，恢复缓存页面时不复�
   assert.equal(clear.mock.callCount(), 2);
 });
 
-test('服务端拒绝旧标记或无法确认结果时清除旧会话，不重发，不把回包丢失当成未送出', async (t) => {
-  const replies = [
-    Response.json({ code: 'CHAT_SESSION_CHANGED' }, { status: 409 }),
-    Response.json({ code: 'CHAT_UNAVAILABLE' }, { status: 503 }),
-    new Response('', { status: 502 }),
-    new Error('response lost'),
-  ];
-  const post = t.mock.method(globalThis, 'fetch', () => {
-    const item = replies.shift();
-    if (item instanceof Error) throw item;
-    return item;
+test('伺服器拒絕舊身分時清除舊會話，不重發', async (t) => {
+  const post = t.mock.method(globalThis, 'fetch', () =>
+    Response.json({ code: 'CHAT_SESSION_CHANGED' }, { status: 409 })
+  );
+  assert.deepEqual((await send('stale-tab')).data, { code: 'CHAT_SESSION_CHANGED', detail: 'HTTP 409', reset: true });
+  assert.equal(window.localStorage.getItem('storefront.context'), null);
+  assert.equal(post.mock.callCount(), 1);
+});
+
+for (const [stage, lost, code] of [
+  ['匿名首輪', new Error('response lost'), 'NETWORK_ERROR'],
+  ['新對話', Response.json({ code: 'CHAT_UNAVAILABLE' }, { status: 503 }), 'CHAT_UNAVAILABLE'],
+  ['續聊', new Response(''), 'INTERNAL_ERROR'],
+]) {
+  test(`${stage}回包不明時繼續收件，保留對話且不重送`, async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const tab = transport('global');
+    const { ui, act, tick } = await mountChat(t, tab, { fresh: stage === '匿名首輪' });
+    const sessionId = tab.conversation.load();
+    const posts = [];
+    t.mock.method(globalThis, 'fetch', (_, { body }) => {
+      const req = JSON.parse(body);
+      posts.push(req);
+      if (req.op === 'open') return open();
+      if (req.op === 'support') return Response.json({ messages: [{ id: 'm1', text: '客服收到' }], cursor: 'c2' });
+      if (req.text === 'hello') return supportReply({ text: 'hi' });
+      if (lost instanceof Error) throw lost;
+      return lost;
+    });
+    if (stage === '續聊') await act(async () => ui.send('hello'));
+    await act(async () => ui.send('我的訂單'));
+    assert.equal(ui.messages.at(-1).code, code);
+    await tick(3000);
+    const [chat, poll] = posts.slice(-2);
+    if (stage === '匿名首輪')
+      assert.deepEqual(posts[0], { op: 'open', sessionId, requestId: `open-${chat.requestId}`, store: 'global' });
+    assert.equal(posts.filter((p) => p.text === '我的訂單').length, 1);
+    assert.equal(chat.contextTag, a);
+    assert.equal(poll.op, 'support');
+    assert.equal(poll.sessionId, sessionId);
+    assert.equal(poll.cursor, stage === '續聊' ? 'c1' : '');
+    assert.equal(ui.messages.at(-1).text, '客服收到');
+    assert.equal(tab.conversation.loadSupport(), 'c2');
   });
-  for (const [code, detail] of [
-    ['CHAT_SESSION_CHANGED', 'HTTP 409'],
-    ['CHAT_UNAVAILABLE', 'HTTP 503'],
-    ['INTERNAL_ERROR', 'HTTP 502'],
-    ['NETWORK_ERROR', 'Error: response lost'],
-  ]) {
-    window.localStorage.setItem('storefront.context', JSON.stringify({ contextTag: a, expiresAt }));
-    assert.deepEqual((await send('stale-tab')).data, { code, detail, reset: true });
-    assert.equal(window.localStorage.getItem('storefront.context'), null);
-  }
-  assert.equal(post.mock.callCount(), 4);
+}
+
+test('匿名首輪未取得訪客標記或已換對話，正文都不能送出', async (t) => {
+  const tab = transport();
+  const { ui, act } = await mountChat(t, tab, { fresh: true });
+  const pending = deferredReply();
+  const replies = [new Response('', { status: 502 }), pending.promise];
+  const post = t.mock.method(globalThis, 'fetch', () => replies.shift());
+  await act(async () => ui.send('hello'));
+  assert.equal(ui.messages.at(-1).detail, 'HTTP 502');
+  await act(async () => ui.send('hello'));
+  await act(async () => ui.reset());
+  await act(async () => pending.resolve(open()));
+  assert.deepEqual(
+    post.mock.calls.map((c) => JSON.parse(c.arguments[1].body).op),
+    ['open', 'open']
+  );
+  assert.deepEqual(ui.messages, []);
 });
 
 test('日本站和 Global 共用登入，對話分開，送出店別、語言和當地時區', async () => {
@@ -456,7 +513,6 @@ test('日本站和 Global 共用登入，對話分開，送出店別、語言和
   global.conversation.save('shop-global');
   assert.equal(transport('jp').conversation.load(), 'shop-japan');
   assert.equal(transport('global').conversation.load(), 'shop-global');
-  window.localStorage.setItem('storefront.context', JSON.stringify({ contextTag: a, expiresAt }));
   const stop = global.subscribe(() => {});
   let posted;
   globalThis.fetch = async (_, { body }) => {
@@ -588,8 +644,6 @@ test('同一頁首輪尚未回覆時就能收到客服訊息，聊天回包不�
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const tab = transport('global');
   const { ui, act, tick } = await mountChat(t, tab);
-  window.localStorage.setItem('storefront.context', JSON.stringify({ contextTag: a, expiresAt }));
-  await act(async () => window.dispatchEvent(new window.Event('storage')));
   const chat = deferredReply();
   const calls = [];
   t.mock.method(globalThis, 'fetch', (_, { body }) => {
@@ -619,8 +673,6 @@ test('首輪未獲受理不持續空查，也不自動重送', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const tab = transport();
   const { ui, act, tick } = await mountChat(t, tab);
-  window.localStorage.setItem('storefront.context', JSON.stringify({ contextTag: a, expiresAt }));
-  await act(async () => window.dispatchEvent(new window.Event('storage')));
   const post = t.mock.method(globalThis, 'fetch', () => Response.json({ code: 'CHAT_BUSY' }, { status: 429 }));
   await act(async () => ui.send('幫我查單'));
   await tick(30000);
@@ -632,8 +684,6 @@ test('首輪未獲受理不持續空查，也不自動重送', async (t) => {
 test('已登入後首次送出即換商品，尚未收到回包也能補讀，單純開頁不查詢', async (t) => {
   const first = transport('global');
   const { ui, act, unmount } = await mountChat(t, first);
-  window.localStorage.setItem('storefront.context', JSON.stringify({ contextTag: a, expiresAt }));
-  await act(async () => window.dispatchEvent(new window.Event('storage')));
   assert.equal(first.conversation.loadSupport(), undefined);
   const pending = deferredReply();
   t.mock.method(globalThis, 'fetch', () => pending.promise);
@@ -647,12 +697,12 @@ test('已登入後首次送出即換商品，尚未收到回包也能補讀，�
   assert.equal(next.conversation.loadSupport(), undefined);
 });
 
-test('日本店登出後在寫入標記前關頁，Global 收件時清除舊畫面，不覆寫共用標記', async (t) => {
+test('日本店登出後在寫入標記前關頁，Global 只清本頁，下一次送出先取得新身分', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const tab = transport('global');
   const { ui, act, tick } = await mountChat(t, tab);
   const invalid = Response.json({ code: 'CHAT_SESSION_CHANGED' }, { status: 409 });
-  const replies = [supportReply({ text: '訂單' }), invalid];
+  const replies = [supportReply({ text: '訂單' }), invalid, open(b), supportReply({ contextTag: b, text: '收到' })];
   const post = t.mock.method(globalThis, 'fetch', () => replies.shift());
   await act(async () => ui.send('我的訂單'));
   await act(async () => ui.setInput('草稿'));
@@ -663,6 +713,14 @@ test('日本店登出後在寫入標記前關頁，Global 收件時清除舊畫�
   assert.equal(JSON.parse(window.localStorage.getItem('storefront.context')).contextTag, a);
   await tick(30000);
   assert.equal(post.mock.callCount(), 2);
+  await act(async () => ui.send('新問題'));
+  const [opened, sent] = post.mock.calls.slice(2).map((call) => JSON.parse(call.arguments[1].body));
+  assert.equal(opened.op, 'open');
+  assert.equal(sent.contextTag, b);
+  assert.deepEqual(
+    ui.messages.map((m) => m.text),
+    ['新問題', '收到']
+  );
 });
 
 test('登入回包前收到原帳號的收件失效通知，仍能收到登入結果', async (t) => {

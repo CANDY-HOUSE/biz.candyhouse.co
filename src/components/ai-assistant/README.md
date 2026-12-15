@@ -49,7 +49,7 @@ import AiAssistant from '@/components/ai-assistant';
 - `send({ requestId, sessionId, text }, startSupport)` 將請求送到伺服器，失敗時拋錯或回傳 rejected Promise，介面顯示 `SEND_FAILED` 與錯誤訊息。宿主可附加時區、語言等欄位。已能確認收件身分的宿主可在送出時呼叫 `startSupport()`，等候首輪回覆期間即可收件。面板會在首輪未獲受理或未啟用客服時停止收件。
 - `subscribe(cb, sync)`：服务端的回复交给 `cb`，返回取消订阅的函数。登录变更或当前画面已过时时，宿主调用 `sync()` 清除消息和草稿，重新读取当前对话编号。回复可在 `data` 中附加 `reset: true`，先清除旧消息和草稿再显示本次回复。成功时保留对话编号，失败时更换编号。
   - `{ sessionId, requestId, op: 'reply', data: { text, support?: { cursor, paused } } }`。客服接手時 `text` 可為空字串，只結束等待，不顯示空白訊息。
-  - `{ sessionId, requestId, op: 'error', data: { code, detail? } }`
+  - `{ sessionId, requestId, op: 'error', data: { code, detail?, uncertain? } }`。當送達結果不明時，`uncertain: true` 保留原收件地址與已讀位置。
 - `support({ sessionId, requestId, cursor }, signal)`（可選）唯讀查詢真人回覆，傳回 `{ messages: [{ id, text }], cursor, paused, hasMore?, closed? }`。對話可見且有收件游標時才查詢。空字串從頭補讀。有下一頁且游標已前進時連續讀取。活躍時每 3 秒一次，閒置或出錯降至 15 秒。`closed`、換人或新對話時停止。收起聊天、進入背景或收到新一輪回覆時，透過 AbortSignal 取消上一筆查詢，保留同一對話的已讀位置。查詢不會重送聊天指令。
 - `request({ op, ...params })`（可选）：一次性的读请求，返回 Promise，由宿主按 `requestId` 配对回复并负责超时；失败时 reject（带 `code`、`detail` 的会附在「加载失败」后面的括号里）。组件用到两种：
   - `request({ op: 'channels' })` → `{ channels: [{ key, platform, updatedAt, count }] }`（服务端已按最近更新排好）
@@ -83,9 +83,9 @@ Biz3 的适配层是 `src/hooks/useBizAiAssistant.js`：经 WebSocket 路由 `bi
 
 在同一分頁內切換商品時，`sessionStorage` 保存對話編號與最後一次成功回覆的請求編號。已有登入標記時，送出首輪就記下尚未讀取，讓客人在收到回覆前切換商品也能補讀。`conversation.saveSupport` 另存已讀游標，`loadSupport` 僅在店別、對話編號、請求編號和登入標記一致時沿用，不存正文。新對話更換編號。從快取恢復舊頁時，若登入或任一編號已變更，清空過時的訊息和草稿，沿用分頁目前的對話編號。這樣在另一頁查看更早的訂單後，舊頁不會再顯示上一批選項，服務端仍能理解「第二筆」等追問。瀏覽器禁止儲存時，對話只在當前頁面延續。
 
-两个入口共用 `src/hooks/useAiAssistantContent.js` 提供的文案和 LINE、X 链接。官網僅向同源的 `/storefront-chat` 提交 `{ text, sessionId, requestId, store, timezone?, lang?, contextTag? }`，回复为 `{ text, contextTag, expiresAt, reset? }`，出错时为 `{ code }`。`storefrontTransport.js` 原样透传 candyhouse-aws `storefrontHttp.mjs` 的 `code`，`detail` 附 HTTP 状态或网络错误原因。登录由服务端的私信流程处理，网页不加载 Biz3 的登录页或历史记录。
+两个入口共用 `src/hooks/useAiAssistantContent.js` 提供的文案和 LINE、X 链接。官網向同源的 `/storefront-chat` 送出訊息。沒有訪客標記時，在同一把鎖內先送 `{ op: 'open', sessionId, requestId, store }`，取得 `{ contextTag, expiresAt }` 和訪客 Cookie 後才啟動收件，再以獨立的請求編號送出 `{ text, sessionId, requestId, store, timezone?, lang?, contextTag }`。回覆為 `{ text, contextTag, expiresAt, reset?, support? }`，出錯時為 `{ code }`。`storefrontTransport.js` 原样透传 candyhouse-aws `storefrontHttp.mjs` 的 `code`，`detail` 附 HTTP 状态或网络错误原因。登录由服务端的私信流程处理，网页不加载 Biz3 的登录页或历史记录。
 
-同源标签页通过 `localStorage` 同步服务端签发的登录标记和过期时间（Unix 秒）。标记只用于检查登录状态是否改变，不能用于登录。登录和登出后只保留本轮确认，其他标签页清空旧画面。恢复页面、收发消息和到期时也会核对标记。服务端拒绝过期标记（`CHAT_SESSION_CHANGED`）、服务异常或网络中断导致无法确认账号时，清除原对话和草稿，丢弃迟到的回复。
+同源标签页通过 `localStorage` 同步服务端签发的登录标记和过期时间（Unix 秒）。标记只用于检查登录状态是否改变，不能用于登录。登录和登出后只保留本轮确认，其他标签页清空旧画面。恢复页面、收发消息和到期时也会核对标记。伺服器拒絕舊標記（`CHAT_SESSION_CHANGED`）時清除舊畫面與草稿，丟棄遲到的回覆。斷網、伺服器異常或無法解析聊天回覆時，只繼續以原身分收件，不重送訊息。
 
 存储不可用时，同源标签页通过 `BroadcastChannel` 通知彼此清理旧对话，广播不包含对话正文。写入超限时会尝试移除旧标记，方便从浏览器缓存恢复的页面发现变化。两种机制都不可用时，切回页面会清空原对话和草稿。
 

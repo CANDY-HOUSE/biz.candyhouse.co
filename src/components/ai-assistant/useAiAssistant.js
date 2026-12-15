@@ -99,6 +99,7 @@ function supportInbox(transport, append, inflight) {
       if (opening && (current || inflight.current?.requestId !== opening)) return;
       // 連續聊天時沿用已讀位置，不能跳過前一輪尚未收到的客服回覆。
       if (current?.sessionId !== sessionId) current = { sessionId, cursor, seen: new Set() };
+      else if (current.opening && !current.cursor) current.cursor = cursor;
       current.opening = opening;
       current.lastActivity = Date.now();
       transport.conversation?.saveSupport?.(current.cursor);
@@ -201,7 +202,7 @@ export default function useAiAssistant({
       if (res.data?.reset) reset(res.op === 'reply' ? res.sessionId : null);
       else if (inflight) finish();
       lateRef.current.delete(res.requestId);
-      if (!res.data?.support) inbox.reject(res.requestId);
+      if (!res.data?.support && !res.data?.uncertain) inbox.reject(res.requestId);
       if (res.op === 'reply') {
         inbox.start(res.sessionId, res.data?.support?.cursor);
         if (typeof res.data?.text === 'string' && res.data.text.trim()) {
