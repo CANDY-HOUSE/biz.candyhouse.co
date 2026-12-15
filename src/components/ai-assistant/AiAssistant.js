@@ -518,8 +518,8 @@ export default function AiAssistant({
                     fullWidth
                     autoFocus={!compact}
                     inputProps={{ maxLength, 'aria-label': labels.placeholder }}
-                    /* 16px：再小的话 iOS 聚焦输入框时会把整页放大 */
-                    sx={{ py: '3px', fontSize: 16, lineHeight: 1.4 }}
+                    /* 16px 避免 iOS 聚焦时放大。整像素行高稳定多行测量，24px 加上下各 3px 与发送按钮等高。 */
+                    sx={{ py: '3px', fontSize: 16, lineHeight: 1.5 }}
                   />
                   <Tooltip title={labels.send}>
                     <span>
