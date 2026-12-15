@@ -208,14 +208,15 @@ async function mountChat(t, tab) {
     Object.assign(ui, useChat({ transport: tab, active }));
     return null;
   }
+  const unmount = () => act(async () => root.unmount());
   t.after(async () => {
-    await act(async () => root.unmount());
+    await unmount();
     dom.window.close();
     delete globalThis.IS_REACT_ACT_ENVIRONMENT;
   });
   const show = (active) => act(async () => root.render(createElement(Chat, { active })));
   await show(true);
-  return { ui, show, act, tick: (ms = 0) => act(async () => t.mock.timers.tick(ms)) };
+  return { ui, show, act, unmount, tick: (ms = 0) => act(async () => t.mock.timers.tick(ms)) };
 }
 
 // 保留旧页面的 React 状态，模拟同一标签页访问商品详情，再从浏览器前进后退缓存返回。
@@ -581,4 +582,187 @@ test('換商品沿用同一頁籤的客服已讀位置，背景暫停，回前�
   const global = transport('global');
   t.after(global.subscribe(() => {}));
   assert.equal(global.conversation.loadSupport(), undefined);
+});
+
+test('同一頁首輪尚未回覆時就能收到客服訊息，聊天回包不覆寫已讀位置', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const tab = transport('global');
+  const { ui, act, tick } = await mountChat(t, tab);
+  window.localStorage.setItem('storefront.context', JSON.stringify({ contextTag: a, expiresAt }));
+  await act(async () => window.dispatchEvent(new window.Event('storage')));
+  const chat = deferredReply();
+  const calls = [];
+  t.mock.method(globalThis, 'fetch', (_, { body }) => {
+    const { op, cursor } = JSON.parse(body);
+    calls.push(op === 'support' ? cursor : 'chat');
+    if (op !== 'support') return chat.promise;
+    // Biz3 的第一筆查詢可能比聊天的收件地址更早到達。
+    if (calls.length === 2) return Response.json({ closed: true });
+    const messages = cursor ? [] : [{ id: 'm1', text: '客服已接手' }];
+    return Response.json({ messages, cursor: 'c1', paused: true });
+  });
+  await act(async () => ui.send('幫我查單'));
+  await tick(3000);
+  assert.equal(ui.messages.length, 1);
+  await tick(3000);
+  assert.equal(ui.pending, true);
+  assert.equal(ui.messages.at(-1).text, '客服已接手');
+  await act(async () => chat.resolve(supportReply({ cursor: '' })));
+  await tick();
+  assert.equal(ui.pending, false);
+  assert.equal(tab.conversation.loadSupport(), 'c1');
+  assert.deepEqual(calls, ['chat', '', '', 'c1']);
+  assert.equal(ui.messages.length, 2);
+});
+
+test('首輪未獲受理不持續空查，也不自動重送', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const tab = transport();
+  const { ui, act, tick } = await mountChat(t, tab);
+  window.localStorage.setItem('storefront.context', JSON.stringify({ contextTag: a, expiresAt }));
+  await act(async () => window.dispatchEvent(new window.Event('storage')));
+  const post = t.mock.method(globalThis, 'fetch', () => Response.json({ code: 'CHAT_BUSY' }, { status: 429 }));
+  await act(async () => ui.send('幫我查單'));
+  await tick(30000);
+  assert.equal(ui.messages.at(-1).code, 'CHAT_BUSY');
+  assert.equal(post.mock.callCount(), 1);
+  assert.equal(tab.conversation.loadSupport(), undefined);
+});
+
+test('已登入後首次送出即換商品，尚未收到回包也能補讀，單純開頁不查詢', async (t) => {
+  const first = transport('global');
+  const { ui, act, unmount } = await mountChat(t, first);
+  window.localStorage.setItem('storefront.context', JSON.stringify({ contextTag: a, expiresAt }));
+  await act(async () => window.dispatchEvent(new window.Event('storage')));
+  assert.equal(first.conversation.loadSupport(), undefined);
+  const pending = deferredReply();
+  t.mock.method(globalThis, 'fetch', () => pending.promise);
+  await act(async () => ui.send('請幫忙'));
+  await unmount();
+  pending.resolve(supportReply());
+  const next = transport('global');
+  t.after(next.subscribe(() => {}));
+  assert.equal(next.conversation.loadSupport(), '');
+  next.conversation.save('new-session');
+  assert.equal(next.conversation.loadSupport(), undefined);
+});
+
+test('日本店登出後在寫入標記前關頁，Global 收件時清除舊畫面，不覆寫共用標記', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const tab = transport('global');
+  const { ui, act, tick } = await mountChat(t, tab);
+  const invalid = Response.json({ code: 'CHAT_SESSION_CHANGED' }, { status: 409 });
+  const replies = [supportReply({ text: '訂單' }), invalid];
+  const post = t.mock.method(globalThis, 'fetch', () => replies.shift());
+  await act(async () => ui.send('我的訂單'));
+  await act(async () => ui.setInput('草稿'));
+  await tick();
+  assert.deepEqual(ui.messages, []);
+  assert.equal(ui.input, '');
+  assert.equal(tab.conversation.loadSupport(), undefined);
+  assert.equal(JSON.parse(window.localStorage.getItem('storefront.context')).contextTag, a);
+  await tick(30000);
+  assert.equal(post.mock.callCount(), 2);
+});
+
+test('登入回包前收到原帳號的收件失效通知，仍能收到登入結果', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const tab = transport();
+  const { ui, act, tick } = await mountChat(t, tab);
+  const login = deferredReply();
+  const previous = deferredReply();
+  const replies = [supportReply(), previous.promise, login.promise];
+  t.mock.method(globalThis, 'fetch', () => replies.shift());
+  await act(async () => ui.send('登入'));
+  await tick();
+  await act(async () => ui.send('驗證'));
+  await act(async () => previous.resolve(Response.json({ code: 'CHAT_SESSION_CHANGED' }, { status: 409 })));
+  assert.equal(ui.pending, true);
+  await act(async () => login.resolve(supportReply({ contextTag: b, reset: true, cursor: '', text: '登入成功' })));
+  assert.deepEqual(
+    ui.messages.map((m) => m.text),
+    ['登入成功']
+  );
+  assert.equal(tab.conversation.loadSupport(), '');
+  assert.equal(JSON.parse(window.localStorage.getItem('storefront.context')).contextTag, b);
+});
+
+test('新一輪已接手，仍在途的舊查詢不能讓客服停止收件', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const tab = transport();
+  const old = deferredReply();
+  const cursors = [];
+  tab.support = async ({ cursor }) => {
+    cursors.push(cursor);
+    if (cursors.length === 1) return old.promise;
+    return { messages: [{ id: 'reply', text: '客服已回覆' }], cursor: 'c3', paused: true };
+  };
+  const { ui, act, tick } = await mountChat(t, tab);
+  const turns = [supportReply(), supportReply({ cursor: 'c2' })];
+  t.mock.method(globalThis, 'fetch', () => turns.shift());
+  await act(async () => ui.send('第一題'));
+  await tick();
+  await act(async () => ui.send('第二題'));
+  await act(async () => old.resolve({ closed: true }));
+  await tick();
+  assert.deepEqual(cursors, ['c1', 'c1']);
+  assert.equal(ui.messages.at(-1).text, '客服已回覆');
+  assert.equal(tab.conversation.loadSupport(), 'c3');
+});
+
+test('暫停收件會取消掛起的唯讀查詢，回到聊天立即從原游標接收', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const tab = transport();
+  const { ui, act, tick, show } = await mountChat(t, tab);
+  const polls = [];
+  const post = t.mock.method(globalThis, 'fetch', (_, { signal, body }) => {
+    const request = JSON.parse(body);
+    if (request.op !== 'support') return supportReply();
+    polls.push({ signal, cursor: request.cursor });
+    if (polls.length === 2) {
+      return Response.json({ messages: [{ id: 'reply', text: '收到' }], cursor: 'c2', paused: true });
+    }
+    return new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason)));
+  });
+  await act(async () => ui.send('請幫忙看看'));
+  await tick();
+  await show(false);
+  assert.equal(polls[0].signal.aborted, true);
+  await show(true);
+  await tick();
+  assert.equal(ui.messages.at(-1).text, '收到');
+  await tick(3000);
+  await act(async () => ui.reset());
+  assert.equal(polls[2].signal.aborted, true);
+  await tick(30000);
+  assert.deepEqual(
+    polls.map((p) => p.cursor),
+    ['c1', 'c1', 'c2']
+  );
+  assert.equal(post.mock.callCount(), 4);
+});
+
+test('積壓回覆分頁連續補讀，游標不再前進時恢復正常查詢間隔', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const tab = transport();
+  const { ui, act, tick } = await mountChat(t, tab);
+  const replies = [
+    supportReply(),
+    Response.json({ messages: [{ id: 'm1', text: '第一頁' }], cursor: 'c2', hasMore: true }),
+    Response.json({ messages: [{ id: 'm2', text: '第二頁' }], cursor: 'c3', hasMore: true }),
+    Response.json({ messages: [], cursor: 'c3', hasMore: true }),
+    Response.json({ closed: true }),
+  ];
+  const post = t.mock.method(globalThis, 'fetch', () => replies.shift());
+  await act(async () => ui.send('請問進度'));
+  // 第三頁的游標沒有前進，第四次排程應等待三秒。
+  for (let i = 0; i < 4; i++) await tick();
+  assert.equal(post.mock.callCount(), 4);
+  assert.deepEqual(
+    ui.messages.map((m) => m.text),
+    ['請問進度', '第一頁', '第二頁']
+  );
+  assert.equal(tab.conversation.loadSupport(), 'c3');
+  await tick(3000);
+  assert.equal(post.mock.callCount(), 5);
 });

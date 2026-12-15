@@ -37,10 +37,12 @@ function activeContext(value) {
     : null;
 }
 
-async function post(message) {
+async function post(message, signal) {
   // 允许迟到的回复，但断网挂起不能无限占用所有标签页共用的锁。中止等待不会重发请求。
   const controller = new AbortController();
-  const deadline = setTimeout(() => controller.abort(), message.op === 'support' ? 15000 : 120000);
+  const abort = () => controller.abort();
+  signal?.addEventListener('abort', abort, { once: true });
+  const deadline = setTimeout(abort, message.op === 'support' ? 15000 : 120000);
   try {
     const response = await fetch('/storefront-chat', {
       signal: controller.signal,
@@ -68,6 +70,7 @@ async function post(message) {
     return { code: 'NETWORK_ERROR', detail: `${error.name}: ${error.message}`, reset: true };
   } finally {
     clearTimeout(deadline);
+    signal?.removeEventListener('abort', abort);
   }
 }
 
@@ -139,7 +142,7 @@ export default function storefrontTransport(store = 'jp') {
     channel?.postMessage({ synced, contextTag: next?.contextTag });
   }
 
-  return {
+  const transport = {
     conversation: {
       load: () => sessionOf(readConversation(conversationKey)),
       save(sessionId) {
@@ -163,12 +166,16 @@ export default function storefrontTransport(store = 'jp') {
           saveConversation(supportKey, JSON.stringify({ position: displayed, contextTag: context.contextTag, cursor }));
       },
     },
-    async support({ sessionId, requestId, cursor }) {
+    async support({ sessionId, requestId, cursor }, signal) {
       // 讀取不佔聊天鎖，也不能寫入登入狀態。若期間換頁、換人或完成另一輪，保留原游標重查。
       if (refresh() || !activeContext(context) || (displayed && sessionOf(displayed) !== sessionId))
         return { closed: true };
       const started = revision;
-      const page = await post({ op: 'support', sessionId, requestId, cursor, store, contextTag: context.contextTag });
+      const page = await post(
+        { op: 'support', sessionId, requestId, cursor, store, contextTag: context.contextTag },
+        signal
+      );
+      if (signal?.aborted) return;
       if (
         refresh() ||
         started !== revision ||
@@ -176,7 +183,13 @@ export default function storefrontTransport(store = 'jp') {
         (displayed && sessionOf(displayed) !== sessionId)
       )
         return;
-      if (page?.code === 'CHAT_SESSION_CHANGED') return { closed: true };
+      if (page?.code === 'CHAT_SESSION_CHANGED') {
+        // 另一店登出後可能在更新標記前就關頁。只清本頁，不能覆寫其他分頁正在取得的新登入。
+        if (pendingRevision !== undefined) return;
+        transport.conversation.saveSupport(null);
+        sync?.();
+        return { closed: true };
+      }
       if (page?.code) throw Object.assign(new Error(page.code), page);
       return page;
     },
@@ -210,7 +223,7 @@ export default function storefrontTransport(store = 'jp') {
         sync = undefined;
       };
     },
-    async send({ requestId, sessionId, text, timezone, lang }) {
+    async send({ requestId, sessionId, text, timezone, lang }, startSupport) {
       const reply = (data) => receive?.({ sessionId, requestId, op: data.code ? 'error' : 'reply', data });
       const busy = () => reply({ code: 'CHAT_BUSY' });
       // 新对话或界面超时只结束等待，上一轮 HTTP 仍可能在途。没有 Web Locks 时本页也要互斥。
@@ -220,13 +233,15 @@ export default function storefrontTransport(store = 'jp') {
       pendingRevision = revision;
       const submit = async () => {
         if (refresh() || pendingRevision !== revision) return;
+        // 已有登入標記才能在回包前收件。首輪、續讀與取消由共用面板管理。
+        if (before) startSupport?.();
         const {
           context: next,
           reset,
           ...data
         } = await post({ text, sessionId, requestId, store, timezone, lang, contextTag: before?.contextTag });
         if (refresh() || pendingRevision !== revision) return;
-        // 等待回复期间可能已经新建对话。旧回复仍可更新登录，但不能恢复旧选项。
+        // 只更新原對話，另一個商品頁面可能已經切換對話。
         if (next && sessionOf(displayed) === sessionId)
           displayed = saveConversation(conversationKey, `${sessionId}.${requestId}`);
         if (next || reset) {
@@ -248,4 +263,5 @@ export default function storefrontTransport(store = 'jp') {
       }
     },
   };
+  return transport;
 }

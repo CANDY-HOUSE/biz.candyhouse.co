@@ -20,71 +20,98 @@ const newId = () => {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
 };
 
+const ACTIVE_POLL_MS = 3000;
+
 // 真人回覆獨立於一問一答。只在對話可見時讀取，同時最多一個請求。
-function supportInbox(transport, append) {
+function supportInbox(transport, append, inflight) {
   let current;
   let timer;
   let active = false;
+  let pending;
 
-  function schedule(delay = 0) {
+  // 只取消收件，不中斷送出的聊天。新一輪不能被前一輪遲到的 closed 停掉。
+  function stop() {
     clearTimeout(timer);
-    if (active && current && !current.pending && !document.hidden) timer = setTimeout(read, delay);
+    pending?.abort();
+    pending = null;
+  }
+
+  function close() {
+    stop();
+    current = null;
+    transport.conversation?.saveSupport?.(null);
+  }
+
+  function schedule(delay) {
+    stop();
+    if (active && current && !document.hidden) timer = setTimeout(read, delay);
   }
 
   async function read() {
     const inbox = current;
-    if (!active || !inbox || inbox.pending || document.hidden) return;
-    inbox.pending = true;
+    if (!active || !inbox || pending || document.hidden) return;
+    pending = new AbortController();
+    const { signal } = pending;
     const { sessionId, cursor } = inbox;
     let delay = 15000;
     try {
-      const page = await transport.support({ sessionId, cursor, requestId: newId() });
-      if (current !== inbox || !active || document.hidden || !page) return;
+      const page = await transport.support({ sessionId, cursor, requestId: newId() }, signal);
+      if (signal.aborted || document.hidden || !page) return;
       if (page.closed) {
-        current = null;
-        transport.conversation?.saveSupport?.(null);
+        // 首輪可能還在建立收件地址。只在這筆聊天仍等待回覆時繼續查詢。
+        if (!inbox.opening || inbox.opening !== inflight.current?.requestId) return close();
+        delay = ACTIVE_POLL_MS;
         return;
       }
       if (!Array.isArray(page.messages) || typeof page.cursor !== 'string') throw new Error('INVALID_SUPPORT_REPLY');
       for (const { id, text } of page.messages) {
         if (!id || typeof text !== 'string' || !text.trim() || inbox.seen.has(id)) continue;
         inbox.seen.add(id);
+        inbox.opening = undefined;
         inbox.lastActivity = Date.now();
         append({ role: 'assistant', text });
       }
       if (cursor !== page.cursor) transport.conversation?.saveSupport?.(page.cursor);
       inbox.cursor = page.cursor;
-      if (Date.now() - inbox.lastActivity < (page.paused ? 300000 : 60000)) delay = 3000;
+      if (page.hasMore && cursor !== page.cursor) delay = 0;
+      else if (Date.now() - inbox.lastActivity < (page.paused ? 300000 : 60000)) delay = ACTIVE_POLL_MS;
     } catch (error) {
       // 唯讀查詢失敗，保留已讀位置稍後再查，絕不重送客人的指令。
-      if (current === inbox) console.error('support', error);
+      if (!signal.aborted) console.error('support', error);
     } finally {
-      inbox.pending = false;
-      if (current === inbox) schedule(delay);
+      if (!signal.aborted) {
+        pending = null;
+        schedule(delay);
+      }
     }
   }
 
   return {
     reset() {
       current = null;
-      clearTimeout(timer);
+      stop();
     },
-    start(sessionId, cursor) {
+    reject(requestId) {
+      if (current?.opening === requestId) close();
+    },
+    start(sessionId, cursor, opening) {
       if (!transport.support || typeof cursor !== 'string') return;
+      if (opening && (current || inflight.current?.requestId !== opening)) return;
       // 連續聊天時沿用已讀位置，不能跳過前一輪尚未收到的客服回覆。
       if (current?.sessionId !== sessionId) current = { sessionId, cursor, seen: new Set() };
+      current.opening = opening;
       current.lastActivity = Date.now();
       transport.conversation?.saveSupport?.(current.cursor);
-      schedule();
+      schedule(opening ? ACTIVE_POLL_MS : 0);
     },
     listen() {
+      const wake = () => schedule(0);
       active = true;
-      const wake = () => schedule();
       document.addEventListener('visibilitychange', wake);
       wake();
       return () => {
         active = false;
-        clearTimeout(timer);
+        stop();
         document.removeEventListener('visibilitychange', wake);
       };
     },
@@ -102,7 +129,7 @@ export const CLIENT_ERRORS = { TIMEOUT: 'TIMEOUT', SEND_FAILED: 'SEND_FAILED' };
  * - 超时只结束等待、提示用户，不撤销请求：服务端可能已经执行了操作，所以同一会话里迟到的回复仍然显示出来。
  *
  * @param {object} options
- * @param {{ send: (req: object) => (void|Promise<void>), subscribe: (cb: (res: object) => void, sync: () => void) => () => void }} options.transport
+ * @param {{ send: (req: object, startSupport: () => void) => (void|Promise<void>), subscribe: (cb: (res: object) => void, sync: () => void) => () => void }} options.transport
  *   send 收到 { requestId, sessionId, text, timezone, lang }，失敗時拋錯或回傳 rejected Promise。
  *   subscribe 收到的 res 形如 { sessionId, requestId, op: 'reply' | 'error', data }，会话失效时可调用 sync；
  *   conversation 可选，仅通过 load() 和 save(id) 让宿主在换页后沿用对话编号；
@@ -138,7 +165,7 @@ export default function useAiAssistant({
     const id = seqRef.current;
     setMessages((prev) => [...prev, { id, ...message }]);
   }, []);
-  const inbox = useMemo(() => supportInbox(transport, append), [transport, append]);
+  const inbox = useMemo(() => supportInbox(transport, append, inflightRef), [transport, append]);
 
   const finish = useCallback(() => {
     clearTimeout(inflightRef.current?.timer);
@@ -174,6 +201,7 @@ export default function useAiAssistant({
       if (res.data?.reset) reset(res.op === 'reply' ? res.sessionId : null);
       else if (inflight) finish();
       lateRef.current.delete(res.requestId);
+      if (!res.data?.support) inbox.reject(res.requestId);
       if (res.op === 'reply') {
         inbox.start(res.sessionId, res.data?.support?.cursor);
         if (typeof res.data?.text === 'string' && res.data.text.trim()) {
@@ -218,15 +246,20 @@ export default function useAiAssistant({
       }, timeoutMs);
       inflightRef.current = { requestId, timer };
       Promise.resolve()
-        .then(() => transport.send({ requestId, sessionId, text: value, timezone: browserTimeZone(), lang }))
+        .then(() =>
+          transport.send({ requestId, sessionId, text: value, timezone: browserTimeZone(), lang }, () =>
+            inbox.start(sessionId, '', requestId)
+          )
+        )
         .catch((error) => {
           if (inflightRef.current?.requestId !== requestId) return;
+          inbox.reject(requestId);
           finish();
           append({ role: 'error', code: CLIENT_ERRORS.SEND_FAILED, detail: error?.message });
         });
       return true;
     },
-    [transport, lang, timeoutMs, maxLength, append, finish]
+    [transport, lang, timeoutMs, maxLength, append, finish, inbox]
   );
 
   return { input, setInput, messages, pending, send, reset, maxLength };

@@ -17,14 +17,19 @@ const send = (scope, message) => {
 };
 
 // 歷史與真人訊息共用唯讀請求，依 requestId 配對，逾時就取消訂閱。
-const request = (scope, params) =>
+const request = (scope, params, signal) =>
   new Promise((resolve, reject) => {
     const requestId = params.requestId ?? biz3utils.generateUUID();
     let timer = null;
     const done = () => {
       clearTimeout(timer);
       WebSocketManager.unsubscribe(ACTION_TYPES.BIZ3_AI_CHAT, handler);
+      signal?.removeEventListener('abort', cancel);
     };
+    function cancel() {
+      done();
+      resolve();
+    }
     function handler(message) {
       if (message?.requestId !== requestId) return;
       if (params.sessionId && message.sessionId !== params.sessionId) return;
@@ -34,12 +39,13 @@ const request = (scope, params) =>
       else resolve(message.data);
     }
     WebSocketManager.subscribe(ACTION_TYPES.BIZ3_AI_CHAT, handler);
+    signal?.addEventListener('abort', cancel, { once: true });
     timer = setTimeout(() => {
       done();
       reject(requestError('TIMEOUT'));
     }, REQUEST_TIMEOUT_MS);
     Promise.resolve()
-      .then(() => send(scope, { ...params, requestId }))
+      .then(() => !signal?.aborted && send(scope, { ...params, requestId }))
       .catch((error) => {
         done();
         reject(requestError('SEND_FAILED', error?.message));
@@ -62,14 +68,17 @@ export default function useBizAiAssistant(account) {
 
   const transport = useMemo(
     () => ({
-      send: (req) => send(scope, req),
+      async send(req, startSupport) {
+        await send(scope, req);
+        startSupport?.();
+      },
       subscribe: (callback) => {
         const handler = (message) => scope.current() && callback(message);
         WebSocketManager.subscribe(ACTION_TYPES.BIZ3_AI_CHAT, handler);
         return () => WebSocketManager.unsubscribe(ACTION_TYPES.BIZ3_AI_CHAT, handler);
       },
       request: (params) => request(scope, params),
-      support: (params) => request(scope, { ...params, op: 'support' }),
+      support: (params, signal) => request(scope, { ...params, op: 'support' }, signal),
     }),
     [scope]
   );
