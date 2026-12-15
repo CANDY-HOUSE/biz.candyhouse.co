@@ -38,7 +38,7 @@ import AiAssistant from '@/components/ai-assistant';
 ### labels
 
 - 对话：`open`、`title`、`newChat`、`close`、`placeholder`、`send`、`thinking`、`intro`、`examples: string[]`（还没有对话时列出的示例句，点一句填进输入框，不自动发送）、`alsoOn`（接在 `intro` 后面的半句，如「{LINE}・{X} の DM でも…」：花括号里的渠道换成 `links` 里对应的带标志链接，名称取自 `platforms`）。
-- 错误：`errors: { TIMEOUT, SEND_FAILED, TEXT_TOO_LONG, UNAUTHORIZED, INVALID_REQUEST, CHAT_BUSY, CHAT_CONFLICT, CHAT_UNAVAILABLE, INTERNAL_ERROR }`，未知错误码按 `INTERNAL_ERROR` 显示；句子后面用括号附上错误码和底层给的原因。
+- 错误：`errors: { [code]: 句子 }`，键为客户端错误码（`TIMEOUT`、`SEND_FAILED`）与宿主透传的服务端错误码，未知错误码按 `INTERNAL_ERROR` 显示；句子后面用括号附上错误码和 `detail`（如 HTTP 状态、异常原文）。
 - 对话记录（提供 `request` 时用到）：`history`（入口与列表标题）、`back`、`loading`、`loadFailed`、`retry`、`empty`（列表或对话里什么都没有时的一句）、`readOnly`（详情底部的说明）、`all`（列表底部「全部」的名称与标题）、`earlier`（没有时间的旧消息上方的分隔）、`platforms: { [platform]: 名称 }`、`media: { image, video, play, download }`（`play` 是视频块的无障碍名称，`download` 是视频放不了时的下载链接文字）、`messageCount(count) => string`、`formatTime(isoString) => string`（列表里的更新时间）、`formatDate(isoString) => string`（消息之间的日期分隔）。
 
 只要状态和收发逻辑、自己画界面时，用 `useAiAssistant({ transport, timeoutMs, maxLength, onReply })`，返回 `{ input, setInput, messages, pending, send, reset, maxLength }`。
@@ -49,7 +49,7 @@ import AiAssistant from '@/components/ai-assistant';
 - `send({ requestId, sessionId, text })`：把请求发给服务端，失败时抛错或返回 rejected Promise（界面提示 `SEND_FAILED`，括号里附上抛出的 `message`）。宿主可以附加自己的字段（如时区、界面语言）。
 - `subscribe(cb, sync)`：服务端的回复交给 `cb`，返回取消订阅的函数。登录变更或当前画面已过时时，宿主调用 `sync()` 清除消息和草稿，重新读取当前对话编号。回复可在 `data` 中附加 `reset: true`，先清除旧消息和草稿再显示本次回复。成功时保留对话编号，失败时更换编号。
   - `{ sessionId, requestId, op: 'reply', data: { text } }`
-  - `{ sessionId, requestId, op: 'error', data: { code } }`
+  - `{ sessionId, requestId, op: 'error', data: { code, detail? } }`
 - `request({ op, ...params })`（可选）：一次性的读请求，返回 Promise，由宿主按 `requestId` 配对回复并负责超时；失败时 reject（带 `code`、`detail` 的会附在「加载失败」后面的括号里）。组件用到两种：
   - `request({ op: 'channels' })` → `{ channels: [{ key, platform, updatedAt, count }] }`（服务端已按最近更新排好）
   - `request({ op: 'history', key, cursor? })` → `{ key, platform, updatedAt, messages: [{ role: 'user' | 'assistant', text?, media?: 'image' | 'video', mediaUrl?, ts? }], nextCursor }`
@@ -74,7 +74,7 @@ Biz3 的适配层是 `src/hooks/useBizAiAssistant.js`：经 WebSocket 路由 `bi
 
 面板和对话记录按登录账号 `subUUID` 区分。页面资料与连接账号不一致、访客、网页其他分页登出清空存储时，卸下整个面板。切换空间、同账号重连保留草稿和对话。收发前的账号核对只保护页面显示，后端始终以连接身份授权。
 
-两个入口在工具执行后仍可能遇到服务异常或网络中断。这类错误保留原始错误码，使用 `CHAT_CONFLICT` 的提示，请用户先确认结果。仅在明确未送出时提示 `SEND_FAILED`。
+两个入口在工具执行后仍可能遇到服务异常或网络中断。这类错误保留原始错误码，使用 `INTERNAL_ERROR` 的提示，请用户先确认结果。仅在明确未送出时提示 `SEND_FAILED`。
 
 ## 在日本官网中
 
@@ -82,7 +82,7 @@ Biz3 的适配层是 `src/hooks/useBizAiAssistant.js`：经 WebSocket 路由 `bi
 
 同一标签页内切换商品时，`sessionStorage` 在同一条记录内只保留对话编号和最后一次成功回复的请求编号。新对话会更换对话编号。前进或后退回到缓存页面时，若只浏览了商品就保留画面和草稿。若登录或任一编号已变更，清空过时的消息和草稿，沿用标签页当前的对话编号。这样在另一页查看更早的订单后，旧页不会再显示上一批选项，服务端仍能理解「第二笔」等追问。浏览器禁止存储时，对话只在当前页面延续。
 
-两个入口共用 `src/hooks/useAiAssistantContent.js` 提供的文案和 LINE、X 链接。网页只向同源的 `/storefront-chat` 提交 `{ text, sessionId, requestId, contextTag? }`，回复为 `{ text, contextTag, expiresAt, reset? }`，出错时为 `{ code }`。登录由服务端的私信流程处理，网页不加载 Biz3 的登录页或历史记录。
+两个入口共用 `src/hooks/useAiAssistantContent.js` 提供的文案和 LINE、X 链接。网页只向同源的 `/storefront-chat` 提交 `{ text, sessionId, requestId, contextTag? }`，回复为 `{ text, contextTag, expiresAt, reset? }`，出错时为 `{ code }`。`storefrontTransport.js` 原样透传 candyhouse-aws `storefrontHttp.mjs` 的 `code`，`detail` 附 HTTP 状态或网络错误原因。登录由服务端的私信流程处理，网页不加载 Biz3 的登录页或历史记录。
 
 同源标签页通过 `localStorage` 同步服务端签发的登录标记和过期时间（Unix 秒）。标记只用于检查登录状态是否改变，不能用于登录。登录和登出后只保留本轮确认，其他标签页清空旧画面。恢复页面、收发消息和到期时也会核对标记。服务端拒绝过期标记（`CHAT_SESSION_CHANGED`）、服务异常或网络中断导致无法确认账号时，清除原对话和草稿，丢弃迟到的回复。
 
@@ -90,4 +90,4 @@ Biz3 的适配层是 `src/hooks/useBizAiAssistant.js`：经 WebSocket 路由 `bi
 
 `src/services/storefrontTransport.js` 在本页有请求在途时直接返回 `CHAT_BUSY`，包括等待超时或已经切到新对话的情况。支持 Web Locks 时，多个标签页也共用一把锁。消息不会排队或自动重发。
 
-服务端按 cookie 检查重复请求和并发。没有 Web Locks 且尚未领取 cookie 时，两个标签页同时首次发送可能分别创建会话，使其中一条回复失效。后续请求携带的标记与 cookie 不符时，服务端在调用模型前返回 HTTP 409，界面显示 `CHAT_CONFLICT`。
+服务端按 cookie 检查重复请求和并发。没有 Web Locks 且尚未领取 cookie 时，两个标签页同时首次发送可能分别创建会话，使其中一条回复失效。后续请求携带的标记与 cookie 不符时，服务端在调用模型前返回 HTTP 409，界面显示 `CHAT_SESSION_CHANGED`。

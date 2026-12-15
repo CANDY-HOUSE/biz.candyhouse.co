@@ -1,5 +1,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
+import './i18n';
+import deferredComponent, { PageLoading } from './components/deferredComponent';
 import { registerAppPageCache } from './services/appPageCache';
 import { storefront } from './services/storefront';
 
@@ -33,5 +35,6 @@ if (storefront) {
 } else {
   loadBizAnalytics();
   window.addEventListener('load', registerAppPageCache, { once: true });
-  import('./App').then(({ default: App }) => mount(<App />));
+  const App = deferredComponent(() => import('./App'), <PageLoading />);
+  mount(<App />);
 }

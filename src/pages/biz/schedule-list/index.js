@@ -10,7 +10,8 @@ import SmartToyOutlinedIcon from '@mui/icons-material/SmartToyOutlined';
 import { useTranslation } from 'react-i18next';
 import { PcPage, PcRow, PcSection } from '@/components/PcGrouped';
 import { ios } from '@/theme/appHomeStyle';
-import { emptyNoteSx } from '@/components/SettingsGroup';
+import ListEmpty from '@/components/ListEmpty';
+import { FailureRetry } from '@/components/deferredComponent';
 import CircularProgress from '@mui/material/CircularProgress';
 import { useCallback, useContext, useEffect } from 'react';
 import { ACTION_TYPES } from '@constants/messageConstants';
@@ -47,8 +48,11 @@ const ScheduleList = () => {
 
   useEffect(() => {
     // 订阅时立即收到当前状态。断线期间可能错过推送，恢复后重新拉取。
+    // 進頁時未連線也發一次：連不上會以離線或逾時收場並顯示原因，不會一直轉圈。
+    let entered = false;
     return WebSocketManager.onStatusChange((status) => {
-      if (status === WS_STATUS.CONNECTED) getScheduleList();
+      if (status === WS_STATUS.CONNECTED || !entered) getScheduleList();
+      entered = true;
     });
   }, [getScheduleList]);
 
@@ -71,10 +75,20 @@ const ScheduleList = () => {
 
   const items = gSchedule.schedules.Items;
 
+  if (items.length === 0)
+    return (
+      <PcPage title={t('access.scheduleList')}>
+        {gSchedule.schedulesFailed ? (
+          <FailureRetry error={gSchedule.schedulesFailed} onRetry={getScheduleList} />
+        ) : (
+          <ListEmpty loading={!gSchedule.schedulesLoaded}>{t('bizui.table.empty')}</ListEmpty>
+        )}
+      </PcPage>
+    );
+
   return (
     <PcPage title={t('access.scheduleList')}>
       <PcSection>
-        {items.length === 0 && <Box sx={emptyNoteSx}>{t('bizui.table.empty')}</Box>}
         {items.map((item) => {
           const action = String(item.action || '')
             .trim()

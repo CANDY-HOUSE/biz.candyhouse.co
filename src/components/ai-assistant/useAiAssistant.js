@@ -88,7 +88,7 @@ export default function useAiAssistant({ transport, timeoutMs = 60000, maxLength
         append({ role: 'assistant', text: res.data?.text ?? '' });
         onReplyRef.current?.(res.data);
       } else {
-        append({ role: 'error', code: res.data?.code || 'INTERNAL_ERROR' });
+        append({ role: 'error', code: res.data?.code || 'INTERNAL_ERROR', detail: res.data?.detail });
       }
     };
     return transport.subscribe(receive, () => reset(transport.conversation?.load()));

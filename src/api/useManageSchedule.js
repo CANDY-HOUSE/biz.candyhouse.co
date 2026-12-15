@@ -10,14 +10,13 @@ const EMPTY = { count: 0, Items: [] };
 
 const useManageSchedule = (gStripe) => {
   const scope = useAccountScope(gStripe.customerInfo.subUUID);
-  const { request, refuse, settleReply } = useCallbacks();
+  const { request, refuse, cancel, settleReply } = useCallbacks();
   const [list, setList] = useState(null);
   const session = useMemo(() => ({ scope, items: new Map(), pending: new Set(), changes: new Map() }), [scope]);
 
   // 离线期间其他设备可能取消了任务。保留当前画面，但重连后的首次查询可以替换上条连接的新增项。
   useEffect(() => {
     return WebSocketManager.onSocketLost(() => {
-      session.latest = null;
       for (const [id, item] of session.changes) {
         if (!item) continue;
         session.items.set(id, item);
@@ -29,7 +28,7 @@ const useManageSchedule = (gStripe) => {
   // 变更只覆盖自己的 UUID。null 表示已取消，迟到的新增、旧索引和重复通知都不能让它再出现。
   const publish = useCallback(
     ({ added, removed } = {}) => {
-      if (!session.scope?.current()) return;
+      if (session.scope && !session.scope.current()) return;
       const { changes, pending } = session;
       if (removed) changes.set(removed, null);
       if (added?.scheduleId && !changes.has(added.scheduleId)) changes.set(added.scheduleId, added);
@@ -50,16 +49,42 @@ const useManageSchedule = (gStripe) => {
     [session]
   );
 
+  // 同一時間只有一筆查詢在途：期間再要求刷新就記下來，回包後重查。沒有被取代的舊請求，每個回包（含逾時、離線）都算數。
+  // 沒有網路時當場按 offline 結算；連線中則排隊，30 秒內連不上按逾時結算。畫面不會一直轉圈。
+  // 帳號還沒確認（scope 為 null）時照樣發：身份由伺服器取自連線，這裡只在帳號確認後才採用資料，確認不了就顯示失敗原因。
   const getScheduleList = useCallback(() => {
-    if (!scope?.current()) return;
-    session.latest = biz3utils.generateUUID();
-    request({
+    if (scope && !scope.current()) return;
+    if (session.loading) {
+      // 還在排隊等連線的請求送出時讀到的就是最新資料，不必再查一次。
+      if (!WebSocketManager.isQueued(session.loading)) session.again = true;
+      return;
+    }
+    session.loading = {
       action: ACTION_TYPES.BIZ3_SCHEDULE,
-      userId: scope.account,
-      requestId: session.latest,
+      userId: scope?.account,
+      requestId: biz3utils.generateUUID(),
       op: 'getScheduleList',
+    };
+    request(session.loading, (reply) => {
+      session.loading = null;
+      if (scope && !scope.current()) return;
+      // 連線有回覆但帳號未確認（例如其他分頁已登出）：資料不能採用，以 no_user 收場。
+      if (!scope && reply.success) reply = { success: false, code: 'no_user' };
+      const loaded = reply.success && Array.isArray(reply.data);
+      if (loaded) session.items = new Map(reply.data.map((item) => [item.scheduleId, item]));
+      session.loaded ||= loaded;
+      session.failed = loaded ? null : reply;
+      publish();
+      if (session.again) {
+        session.again = false;
+        getScheduleList();
+      }
     });
-  }, [scope, session, request]);
+    if (session.failed) publish();
+  }, [scope, session, request, publish]);
+
+  // 換帳號後由新的 session 重查，舊查詢整筆撤銷：不送、不計時、不留 callback。
+  useEffect(() => () => session.loading && cancel(session.loading), [session, cancel]);
 
   const cancelSchedule = useCallback(
     (scheduleId, cb) => {
@@ -86,27 +111,25 @@ const useManageSchedule = (gStripe) => {
 
   const handleScheduleResponse = useCallback(
     (message) => {
-      const isList = message.op === 'getScheduleList';
-      if (isList) {
-        const requestId = message.local ? message.request.requestId : message.requestId;
-        if (!requestId || requestId !== session.latest) return;
-        session.latest = null;
-      }
+      // 已結算（逾時）的查詢遲到的回包不再提示：畫面以在途那一筆為準。
+      const listId = message.op === 'getScheduleList' && (message.local ? message.request : message).requestId;
+      if (listId && listId !== session.loading?.requestId) return;
       settleReply(message, `api/useManageSchedule.${message.op}`);
-      if (!scope?.current() || !message.success) return;
-      if (isList && Array.isArray(message.data)) {
-        session.items = new Map(message.data.map((item) => [item.scheduleId, item]));
-        publish();
-      } else if (message.op === 'scheduleChanged') {
-        publish(message.data);
-      }
+      if (message.op === 'scheduleChanged' && message.success && scope?.current()) publish(message.data);
     },
     [scope, session, publish, settleReply]
   );
 
   useWebSocket(ACTION_TYPES.BIZ3_SCHEDULE, handleScheduleResponse);
 
-  return { schedules: list?.session === session ? list.schedules : EMPTY, getScheduleList, cancelSchedule };
+  return {
+    schedules: list?.session === session ? list.schedules : EMPTY,
+    // 讀到過一次才知道「沒有任務」。還沒讀到、也不在重試中的失敗交給頁面原處顯示；讀到之後的刷新失敗只跳提示。
+    schedulesLoaded: Boolean(session.loaded),
+    schedulesFailed: session.loaded || session.loading ? null : (session.failed ?? null),
+    getScheduleList,
+    cancelSchedule,
+  };
 };
 
 export default useManageSchedule;

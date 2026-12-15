@@ -73,7 +73,6 @@ export default function useAiAssistantContent() {
       UNAUTHORIZED: t('aiAssistant.errors.UNAUTHORIZED'),
       INVALID_REQUEST: t('aiAssistant.errors.INVALID_REQUEST'),
       CHAT_BUSY: t('aiAssistant.errors.CHAT_BUSY'),
-      CHAT_CONFLICT: resultUnknown,
       CHAT_UNAVAILABLE: resultUnknown,
       INTERNAL_ERROR: resultUnknown,
     },

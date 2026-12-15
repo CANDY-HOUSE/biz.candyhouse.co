@@ -129,7 +129,9 @@ test('挂起的网络请求有截止时间，超时释放跨页锁但不自动�
   assert.equal(held.size, 1);
   assert.equal((await send('waiting-tab')).data.code, 'CHAT_BUSY');
   expire();
-  assert.deepEqual((await pending).data, { code: 'CHAT_CONFLICT', reset: true });
+  const { data } = await pending;
+  assert.match(data.detail, /^AbortError: /);
+  assert.deepEqual({ ...data, detail: '' }, { code: 'NETWORK_ERROR', detail: '', reset: true });
   assert.equal(held.size, 0);
   assert.equal(post.mock.callCount(), 1);
   timer.mock.restore();
@@ -138,10 +140,12 @@ test('挂起的网络请求有截止时间，超时释放跨页锁但不自动�
 });
 
 test('没有 Web Locks 时只发送一次，409 提示先核实结果', async (t) => {
-  const post = t.mock.method(globalThis, 'fetch', () => Response.json({ code: 'INVALID_REQUEST' }, { status: 409 }));
+  const post = t.mock.method(globalThis, 'fetch', () =>
+    Response.json({ code: 'REQUEST_IN_PROGRESS' }, { status: 409 })
+  );
   const result = await send('other-tab');
   assert.equal(result.op, 'error');
-  assert.equal(result.data.code, 'CHAT_CONFLICT');
+  assert.deepEqual(result.data, { code: 'REQUEST_IN_PROGRESS', detail: 'HTTP 409' });
   assert.equal(post.mock.callCount(), 1);
 });
 
@@ -425,9 +429,14 @@ test('服务端拒绝旧标记或无法确认结果时清除旧会话，不重�
     if (item instanceof Error) throw item;
     return item;
   });
-  for (const code of ['CHAT_CONFLICT', 'CHAT_UNAVAILABLE', 'INTERNAL_ERROR', 'CHAT_CONFLICT']) {
+  for (const [code, detail] of [
+    ['CHAT_SESSION_CHANGED', 'HTTP 409'],
+    ['CHAT_UNAVAILABLE', 'HTTP 503'],
+    ['INTERNAL_ERROR', 'HTTP 502'],
+    ['NETWORK_ERROR', 'Error: response lost'],
+  ]) {
     window.localStorage.setItem('storefront.context', JSON.stringify({ contextTag: a, expiresAt }));
-    assert.deepEqual((await send('stale-tab')).data, { code, reset: true });
+    assert.deepEqual((await send('stale-tab')).data, { code, detail, reset: true });
     assert.equal(window.localStorage.getItem('storefront.context'), null);
   }
   assert.equal(post.mock.callCount(), 4);

@@ -51,18 +51,19 @@ async function post(message) {
       body: JSON.stringify(message),
     });
     const data = await response.json().catch(() => null);
-    if (response.status === 409) {
-      return { code: 'CHAT_CONFLICT', reset: data?.code === 'CHAT_SESSION_CHANGED' };
+    const detail = `HTTP ${response.status}`;
+    if (!response.ok) {
+      const code = data?.code || 'INTERNAL_ERROR';
+      return { code, detail, reset: code === 'CHAT_SESSION_CHANGED' || response.status >= 500 };
     }
-    if (!response.ok) return { code: data?.code || 'INTERNAL_ERROR', reset: response.status >= 500 };
     const context = activeContext(data);
     if (context && typeof data.text === 'string' && data.text.trim()) {
       return { text: data.text, context, reset: data.reset === true };
     }
-    return { code: 'CHAT_CONFLICT', reset: true };
-  } catch {
+    return { code: 'INTERNAL_ERROR', detail, reset: true };
+  } catch (error) {
     // 请求可能已经执行，网络异常只表示没有收到结果。清除旧画面，不重发。
-    return { code: 'CHAT_CONFLICT', reset: true };
+    return { code: 'NETWORK_ERROR', detail: `${error.name}: ${error.message}`, reset: true };
   } finally {
     clearTimeout(deadline);
   }
