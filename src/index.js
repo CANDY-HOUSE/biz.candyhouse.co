@@ -3,7 +3,7 @@ import ReactDOM from 'react-dom/client';
 import './i18n';
 import deferredComponent, { PageLoading } from './components/deferredComponent';
 import { registerAppPageCache } from './services/appPageCache';
-import { storefront } from './services/storefront';
+import { storefront, storeForOrigin } from './services/storefront';
 
 function loadBizAnalytics() {
   const id = 'G-TBR6WVCZZW';
@@ -24,11 +24,12 @@ const mount = (element) => root.render(<React.StrictMode>{element}</React.Strict
 
 if (storefront) {
   const connect = (event) => {
-    if (event.source !== window.parent || event.origin !== storefront.origin || event.data !== 'biz-chat:connect')
-      return;
+    if (event.source !== window.parent || event.data !== 'biz-chat:connect') return;
+    const store = storeForOrigin(event.origin);
+    if (!store) return;
     window.removeEventListener('message', connect);
     import('./StorefrontAssistant').then(({ default: StorefrontAssistant }) => {
-      mount(<StorefrontAssistant />);
+      mount(<StorefrontAssistant store={store} origin={event.origin} />);
     });
   };
   if (window.parent !== window) window.addEventListener('message', connect);

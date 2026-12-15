@@ -1,21 +1,20 @@
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { CssBaseline, GlobalStyles, ThemeProvider } from '@mui/material';
 import './i18n';
 import AiAssistant from '@/components/ai-assistant';
 import useAiAssistantContent from '@/hooks/useAiAssistantContent';
 import { themeFor } from '@/theme/theme';
 import { useAppearance } from '@/theme/appearance';
-import { storefront } from '@/services/storefront';
 import storefrontTransport from '@/services/storefrontTransport';
 
-function reportLayout(center) {
-  window.parent.postMessage({ type: 'biz-chat:layout', center }, storefront.origin);
-}
-
-export default function StorefrontAssistant() {
+export default function StorefrontAssistant({ store, origin }) {
+  const reportLayout = useCallback(
+    (center) => window.parent.postMessage({ type: 'biz-chat:layout', center }, origin),
+    [origin]
+  );
   const appearance = useAppearance();
   const { labels, links } = useAiAssistantContent();
-  const transport = useMemo(storefrontTransport, []);
+  const transport = useMemo(() => storefrontTransport(store), [store]);
 
   return (
     <ThemeProvider theme={themeFor(appearance)}>

@@ -1,7 +1,6 @@
 // 标签页只保存 sessionId 或 sessionId.requestId。收到回复才推进位置，不保存正文或账号。
-const conversationKey = 'storefront.conversationId';
 const sessionOf = (position) => position?.split('.', 1)[0] ?? null;
-function readConversation() {
+function readConversation(conversationKey) {
   try {
     const position = sessionStorage.getItem(conversationKey);
     return position && /^[A-Za-z0-9_-]{8,80}(?:\.[A-Za-z0-9_-]{8,80})?$/.test(position) ? position : null;
@@ -10,7 +9,7 @@ function readConversation() {
   }
 }
 
-function saveConversation(position) {
+function saveConversation(conversationKey, position) {
   try {
     sessionStorage.setItem(conversationKey, position);
     return position;
@@ -69,7 +68,8 @@ async function post(message) {
   }
 }
 
-export default function storefrontTransport() {
+export default function storefrontTransport(store = 'jp') {
+  const conversationKey = store === 'jp' ? 'storefront.conversationId' : 'storefront.global.conversationId';
   let receive;
   let sync;
   let timer;
@@ -78,7 +78,7 @@ export default function storefrontTransport() {
   let channel;
   let revision = 0;
   let pendingRevision;
-  let displayed = readConversation();
+  let displayed = readConversation(conversationKey);
 
   function track(next) {
     revision++;
@@ -91,7 +91,7 @@ export default function storefrontTransport() {
   function refresh(event) {
     const signal = event?.type === 'message' ? event.data : null;
     // 在另一商品页继续同一对话后，旧页面的订单选项也会过时。
-    const saved = readConversation();
+    const saved = readConversation(conversationKey);
     const changed = saved !== displayed || (event?.persisted && !saved);
     let next = context;
     try {
@@ -137,10 +137,10 @@ export default function storefrontTransport() {
 
   return {
     conversation: {
-      load: () => sessionOf(readConversation()),
+      load: () => sessionOf(readConversation(conversationKey)),
       save(sessionId) {
         // 换页挂载相同对话时，不改写上一轮的请求编号。
-        if (sessionId !== sessionOf(displayed)) displayed = saveConversation(sessionId);
+        if (sessionId !== sessionOf(displayed)) displayed = saveConversation(conversationKey, sessionId);
       },
     },
     subscribe(callback, syncConversation) {
@@ -173,7 +173,7 @@ export default function storefrontTransport() {
         sync = undefined;
       };
     },
-    async send({ requestId, sessionId, text }) {
+    async send({ requestId, sessionId, text, timezone, lang }) {
       const reply = (data) => receive?.({ sessionId, requestId, op: data.code ? 'error' : 'reply', data });
       const busy = () => reply({ code: 'CHAT_BUSY' });
       // 新对话或界面超时只结束等待，上一轮 HTTP 仍可能在途。没有 Web Locks 时本页也要互斥。
@@ -187,10 +187,11 @@ export default function storefrontTransport() {
           context: next,
           reset,
           ...data
-        } = await post({ text, sessionId, requestId, contextTag: before?.contextTag });
+        } = await post({ text, sessionId, requestId, store, timezone, lang, contextTag: before?.contextTag });
         if (refresh() || pendingRevision !== revision) return;
         // 等待回复期间可能已经新建对话。旧回复仍可更新登录，但不能恢复旧选项。
-        if (next && sessionOf(displayed) === sessionId) displayed = saveConversation(`${sessionId}.${requestId}`);
+        if (next && sessionOf(displayed) === sessionId)
+          displayed = saveConversation(conversationKey, `${sessionId}.${requestId}`);
         if (next || reset) {
           track(next || null);
           if (reset || before?.contextTag !== context?.contextTag || before?.expiresAt !== context?.expiresAt)

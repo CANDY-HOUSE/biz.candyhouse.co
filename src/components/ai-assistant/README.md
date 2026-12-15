@@ -78,11 +78,11 @@ Biz3 的适配层是 `src/hooks/useBizAiAssistant.js`：经 WebSocket 路由 `bi
 
 ## 在日本官网中
 
-官网通过 `?embed=assistant&lang=ja` 嵌入 `src/StorefrontAssistant.js`。店铺语言沿用 Biz3 的语言识别，默认日文。父页和 iframe 通过 `postMessage` 相互校验来源和窗口。停靠或窗口尺寸改变时，助手通过 `biz-chat:layout` 报告按钮中心，父页只在该处显示 iframe。拖动和展开时中心为 `null`，父页解除裁切。开发环境可用 `REACT_APP_STOREFRONT_ORIGIN` 指定本地店铺来源。
+日本站與 Global 共用 `?embed=assistant&lang=…` 和 `src/StorefrontAssistant.js`。依父視窗的實際來源決定店別，語言僅影響顯示。兩站共用登入，各自保存對話編號。查單依已驗證的信箱查詢所在商店，日本店使用 JP#，Global 使用 US#。父页和 iframe 通过 `postMessage` 相互校验来源和窗口。停靠或窗口尺寸改变时，助手通过 `biz-chat:layout` 报告按钮中心，父页只在该处显示 iframe。拖动和展开时中心为 `null`，父页解除裁切。开发环境可用 `REACT_APP_STOREFRONT_ORIGIN` 指定本地店铺来源。
 
 同一标签页内切换商品时，`sessionStorage` 在同一条记录内只保留对话编号和最后一次成功回复的请求编号。新对话会更换对话编号。前进或后退回到缓存页面时，若只浏览了商品就保留画面和草稿。若登录或任一编号已变更，清空过时的消息和草稿，沿用标签页当前的对话编号。这样在另一页查看更早的订单后，旧页不会再显示上一批选项，服务端仍能理解「第二笔」等追问。浏览器禁止存储时，对话只在当前页面延续。
 
-两个入口共用 `src/hooks/useAiAssistantContent.js` 提供的文案和 LINE、X 链接。网页只向同源的 `/storefront-chat` 提交 `{ text, sessionId, requestId, contextTag? }`，回复为 `{ text, contextTag, expiresAt, reset? }`，出错时为 `{ code }`。`storefrontTransport.js` 原样透传 candyhouse-aws `storefrontHttp.mjs` 的 `code`，`detail` 附 HTTP 状态或网络错误原因。登录由服务端的私信流程处理，网页不加载 Biz3 的登录页或历史记录。
+两个入口共用 `src/hooks/useAiAssistantContent.js` 提供的文案和 LINE、X 链接。官網僅向同源的 `/storefront-chat` 提交 `{ text, sessionId, requestId, store, timezone?, lang?, contextTag? }`，回复为 `{ text, contextTag, expiresAt, reset? }`，出错时为 `{ code }`。`storefrontTransport.js` 原样透传 candyhouse-aws `storefrontHttp.mjs` 的 `code`，`detail` 附 HTTP 状态或网络错误原因。登录由服务端的私信流程处理，网页不加载 Biz3 的登录页或历史记录。
 
 同源标签页通过 `localStorage` 同步服务端签发的登录标记和过期时间（Unix 秒）。标记只用于检查登录状态是否改变，不能用于登录。登录和登出后只保留本轮确认，其他标签页清空旧画面。恢复页面、收发消息和到期时也会核对标记。服务端拒绝过期标记（`CHAT_SESSION_CHANGED`）、服务异常或网络中断导致无法确认账号时，清除原对话和草稿，丢弃迟到的回复。
 

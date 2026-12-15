@@ -12,6 +12,7 @@ export default function useAiAssistantContent() {
   // 两个入口都可能在工具执行完毕后才报错。保留原错误码，统一提示先确认结果。
   const resultUnknown = t('aiAssistant.errors.CHAT_CONFLICT');
   const labels = {
+    lang: i18n.language,
     open: t('aiAssistant.open'),
     title: t('aiAssistant.title'),
     newChat: t('aiAssistant.newChat'),

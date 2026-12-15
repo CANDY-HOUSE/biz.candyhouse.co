@@ -1,5 +1,4 @@
-import { useMemo, useRef } from 'react';
-import { useTranslation } from 'react-i18next';
+import { useMemo } from 'react';
 import { ACTION_TYPES } from '@constants/messageConstants';
 import { sendMessage } from '@hooks/useWebSocket.ts';
 import WebSocketManager from '@/websocket/WebSocketManager.ts';
@@ -9,14 +8,6 @@ import useAiAssistantContent from './useAiAssistantContent';
 
 /* 对话记录只是读一次库，等不了太久；超时只算这次没取到，可以重试 */
 const REQUEST_TIMEOUT_MS = 15000;
-
-const browserTimeZone = () => {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
-  } catch {
-    return undefined;
-  }
-};
 
 const requestError = (code, detail) => Object.assign(new Error(code), { code, detail });
 
@@ -66,15 +57,12 @@ const request = (scope, params) =>
  * @returns {{ transport: object, labels: object, links: object[] } | null}  账号一致时展开给 <AiAssistant />
  */
 export default function useBizAiAssistant(account) {
-  const { i18n } = useTranslation();
   const content = useAiAssistantContent();
-  const langRef = useRef(i18n.language);
-  langRef.current = i18n.language;
   const scope = useAccountScope(account);
 
   const transport = useMemo(
     () => ({
-      send: (req) => send(scope, { ...req, timezone: browserTimeZone(), lang: langRef.current }),
+      send: (req) => send(scope, req),
       subscribe: (callback) => {
         const handler = (message) => scope.current() && callback(message);
         WebSocketManager.subscribe(ACTION_TYPES.BIZ3_AI_CHAT, handler);

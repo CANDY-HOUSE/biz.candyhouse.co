@@ -441,3 +441,27 @@ test('服务端拒绝旧标记或无法确认结果时清除旧会话，不重�
   }
   assert.equal(post.mock.callCount(), 4);
 });
+
+test('日本站和 Global 共用登入，對話分開，送出店別、語言和當地時區', async () => {
+  const jp = transport('jp');
+  const global = transport('global');
+  jp.conversation.save('shop-japan');
+  global.conversation.save('shop-global');
+  assert.equal(transport('jp').conversation.load(), 'shop-japan');
+  assert.equal(transport('global').conversation.load(), 'shop-global');
+  window.localStorage.setItem('storefront.context', JSON.stringify({ contextTag: a, expiresAt }));
+  const stop = global.subscribe(() => {});
+  let posted;
+  globalThis.fetch = async (_, { body }) => {
+    posted = JSON.parse(body);
+    return answer(a);
+  };
+  try {
+    const turn = { ...message, sessionId: 'shop-global', lang: 'en', timezone: 'America/Los_Angeles' };
+    await global.send(turn);
+    assert.deepEqual(posted, { ...turn, store: 'global', contextTag: a });
+    assert.equal(transport('jp').conversation.load(), 'shop-japan');
+  } finally {
+    stop();
+  }
+});

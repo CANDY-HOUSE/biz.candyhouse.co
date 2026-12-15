@@ -59,7 +59,7 @@ const clearLegacyCache = () => {
 };
 
 // The embedded assistant follows the storefront, independently of this browser's Biz language.
-const storeLanguage = storefront && (normalizeLanguage(storefront.language) || 'ja');
+const storeLanguage = storefront && (normalizeLanguage(storefront.language) || 'en');
 if (!isAppHome && !storefront) clearLegacyCache();
 
 i18n.use(initReactI18next).init({
