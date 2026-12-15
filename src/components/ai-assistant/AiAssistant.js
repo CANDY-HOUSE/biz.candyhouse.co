@@ -157,7 +157,7 @@ const Thinking = ({ label }) => (
 );
 
 /**
- * 接在说明后面的半句：同一个助手在别处的入口（LINE、X 的官方账号）。不另起一段 —— 欢迎页的文字越少越好。
+ * 欢迎说明下方的 LINE、X 官方账号入口。
  * template 形如「{LINE}・{X} の DM でも…」，花括号里的渠道换成带标志的链接（新页面打开），其余原样是文字
  */
 function AlsoOn({ template, links, names }) {
@@ -217,6 +217,7 @@ function Welcome({ labels, links, onPick }) {
           lineHeight: 1.45,
           color: 'text.secondary',
           textAlign: 'center',
+          whiteSpace: 'pre-line',
           textWrap: 'balance',
         }}
       >
