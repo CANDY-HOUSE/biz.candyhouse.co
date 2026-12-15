@@ -1,5 +1,6 @@
 const { override, addBabelPlugin, addWebpackAlias } = require('customize-cra');
 const path = require('path');
+const { pathToFileURL } = require('url');
 const { DefinePlugin } = require('webpack');
 
 const plugins = [
@@ -59,7 +60,25 @@ module.exports.devServer = (createConfig) => (proxy, allowedHost) => {
   const config = createConfig(proxy, allowedHost);
   const setup = config.setupMiddlewares;
   const versionMiddleware = require('./dev-version-middleware')(__dirname);
+  // Explicit opt-in for the storefront preview. Never bundle server code or credentials with the UI.
+  const storefront = process.env.REACT_APP_STOREFRONT_ORIGIN;
+  const chatHandler = process.env.STOREFRONT_CHAT_MIDDLEWARE;
+  const chat = [];
+  if (storefront && chatHandler) {
+    const origin = new URL(storefront).origin;
+    config.headers = { ...config.headers, 'Content-Security-Policy': `frame-ancestors ${origin}` };
+    const entry = pathToFileURL(path.resolve(chatHandler)).href;
+    chat.push({
+      name: 'storefront-chat',
+      path: '/storefront-chat',
+      middleware: (req, res) =>
+        import(entry)
+          .then(({ handle }) => handle(req, res))
+          .catch(() => res.status(503).json({ code: 'CHAT_UNAVAILABLE' })),
+    });
+  }
   config.setupMiddlewares = (middlewares, server) => [
+    ...chat,
     { name: 'biz3-live-version', path: '/version.json', middleware: versionMiddleware },
     ...(setup ? setup(middlewares, server) : middlewares),
   ];

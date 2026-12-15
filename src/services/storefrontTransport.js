@@ -1,0 +1,212 @@
+// 标签页只保存 sessionId 或 sessionId.requestId。收到回复才推进位置，不保存正文或账号。
+const conversationKey = 'storefront.conversationId';
+const sessionOf = (position) => position?.split('.', 1)[0] ?? null;
+function readConversation() {
+  try {
+    const position = sessionStorage.getItem(conversationKey);
+    return position && /^[A-Za-z0-9_-]{8,80}(?:\.[A-Za-z0-9_-]{8,80})?$/.test(position) ? position : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveConversation(position) {
+  try {
+    sessionStorage.setItem(conversationKey, position);
+    return position;
+  } catch {
+    // 写满时不要在下一页恢复已放弃的旧对话。
+    try {
+      sessionStorage.removeItem(conversationKey);
+    } catch {
+      // 浏览器禁用存储时仍可在本页对话。
+    }
+    return null;
+  }
+}
+
+// 同源标签页共用登录 cookie。这里只同步不可用于登录的标记与截止时间。
+const contextKey = 'storefront.context';
+function activeContext(value) {
+  const { contextTag, expiresAt } = value || {};
+  return typeof contextTag === 'string' &&
+    /^[a-f0-9]{64}$/.test(contextTag) &&
+    Number.isSafeInteger(expiresAt) &&
+    expiresAt * 1000 > Date.now()
+    ? { contextTag, expiresAt }
+    : null;
+}
+
+async function post(message) {
+  // 允许迟到的回复，但断网挂起不能无限占用所有标签页共用的锁。中止等待不会重发请求。
+  const controller = new AbortController();
+  const deadline = setTimeout(() => controller.abort(), 120000);
+  try {
+    const response = await fetch('/storefront-chat', {
+      signal: controller.signal,
+      method: 'POST',
+      credentials: 'same-origin',
+      redirect: 'error',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(message),
+    });
+    const data = await response.json().catch(() => null);
+    if (response.status === 409) {
+      return { code: 'CHAT_CONFLICT', reset: data?.code === 'CHAT_SESSION_CHANGED' };
+    }
+    if (!response.ok) return { code: data?.code || 'INTERNAL_ERROR', reset: response.status >= 500 };
+    const context = activeContext(data);
+    if (context && typeof data.text === 'string' && data.text.trim()) {
+      return { text: data.text, context, reset: data.reset === true };
+    }
+    return { code: 'CHAT_CONFLICT', reset: true };
+  } catch {
+    // 请求可能已经执行，网络异常只表示没有收到结果。清除旧画面，不重发。
+    return { code: 'CHAT_CONFLICT', reset: true };
+  } finally {
+    clearTimeout(deadline);
+  }
+}
+
+export default function storefrontTransport() {
+  let receive;
+  let sync;
+  let timer;
+  let context;
+  let storage;
+  let channel;
+  let revision = 0;
+  let pendingRevision;
+  let displayed = readConversation();
+
+  function track(next) {
+    revision++;
+    clearTimeout(timer);
+    context = next;
+    if (context && receive) timer = setTimeout(refresh, context.expiresAt * 1000 - Date.now());
+  }
+
+  // 页面可能从浏览器缓存恢复，或在后台错过定时器和 storage 事件。收发前也核对一次。
+  function refresh(event) {
+    const signal = event?.type === 'message' ? event.data : null;
+    // 在另一商品页继续同一对话后，旧页面的订单选项也会过时。
+    const saved = readConversation();
+    const changed = saved !== displayed || (event?.persisted && !saved);
+    let next = context;
+    try {
+      if (storage) next = JSON.parse(storage.getItem(contextKey));
+    } catch {
+      storage = undefined;
+    }
+    // 广播只负责清空旧画面，不能提供登录状态。写入失败时，其他标签页也不能再读旧标记。
+    if (signal && (!storage || !signal.synced)) {
+      if (!changed && signal.contextTag && signal.contextTag === context?.contextTag) return false;
+      storage = undefined;
+      next = null;
+    } else if (!storage && (event?.persisted || (!channel && event?.type === 'visibilitychange' && !document.hidden))) {
+      next = null;
+    } else {
+      next = activeContext(next);
+      // 写满时删除空键不会触发 storage 事件，首轮仍可能有旧回复在路上。
+      if (!changed && next?.contextTag === context?.contextTag && !(signal && !next && pendingRevision === revision))
+        return false;
+    }
+    displayed = saved;
+    track(next);
+    sync?.();
+    return true;
+  }
+
+  function publish(next) {
+    let synced = Boolean(storage);
+    try {
+      if (next) storage?.setItem(contextKey, JSON.stringify(next));
+      else storage?.removeItem(contextKey);
+    } catch {
+      // 写满时通常仍可删除旧值，让错过广播的缓存页面恢复后也能察觉变更。
+      try {
+        storage.removeItem(contextKey);
+      } catch {
+        synced = false;
+      }
+      storage = undefined;
+    }
+    channel?.postMessage({ synced, contextTag: next?.contextTag });
+  }
+
+  return {
+    conversation: {
+      load: () => sessionOf(readConversation()),
+      save(sessionId) {
+        // 换页挂载相同对话时，不改写上一轮的请求编号。
+        if (sessionId !== sessionOf(displayed)) displayed = saveConversation(sessionId);
+      },
+    },
+    subscribe(callback, syncConversation) {
+      receive = callback;
+      try {
+        storage = window.localStorage;
+      } catch {
+        // 禁止存储时只在当前页面记住标记，服务端仍会核对每次请求。
+      }
+      try {
+        channel = new window.BroadcastChannel(contextKey);
+        channel.onmessage = refresh;
+      } catch {
+        // 两种跨页通知都不可用时，切回页面就清理。
+      }
+      if (!refresh()) track(context);
+      sync = syncConversation;
+      window.addEventListener('storage', refresh);
+      window.addEventListener('pageshow', refresh);
+      document.addEventListener('visibilitychange', refresh);
+      return () => {
+        window.removeEventListener('storage', refresh);
+        window.removeEventListener('pageshow', refresh);
+        document.removeEventListener('visibilitychange', refresh);
+        channel?.close();
+        channel = undefined;
+        revision++;
+        clearTimeout(timer);
+        receive = undefined;
+        sync = undefined;
+      };
+    },
+    async send({ requestId, sessionId, text }) {
+      const reply = (data) => receive?.({ sessionId, requestId, op: data.code ? 'error' : 'reply', data });
+      const busy = () => reply({ code: 'CHAT_BUSY' });
+      // 新对话或界面超时只结束等待，上一轮 HTTP 仍可能在途。没有 Web Locks 时本页也要互斥。
+      if (pendingRevision !== undefined) return busy();
+      const before = context;
+      // 首次请求还没有标记；收到清理通知后，即使两次标记都为空也要丢弃旧回复。
+      pendingRevision = revision;
+      const submit = async () => {
+        if (refresh() || pendingRevision !== revision) return;
+        const {
+          context: next,
+          reset,
+          ...data
+        } = await post({ text, sessionId, requestId, contextTag: before?.contextTag });
+        if (refresh() || pendingRevision !== revision) return;
+        // 等待回复期间可能已经新建对话。旧回复仍可更新登录，但不能恢复旧选项。
+        if (next && sessionOf(displayed) === sessionId) displayed = saveConversation(`${sessionId}.${requestId}`);
+        if (next || reset) {
+          track(next || null);
+          if (reset || before?.contextTag !== context?.contextTag || before?.expiresAt !== context?.expiresAt)
+            publish(context);
+        }
+        if (reset || (before && before.contextTag !== context?.contextTag)) data.reset = true;
+        reply(data);
+      };
+      // 同源标签页共用登录 cookie，首次发送也要互斥。忙时不排队，避免稍后才执行设备指令。
+      try {
+        if (!navigator.locks?.request) return await submit();
+        return await navigator.locks.request('storefront.chat', { ifAvailable: true }, (lock) =>
+          lock ? submit() : busy()
+        );
+      } finally {
+        pendingRevision = undefined;
+      }
+    },
+  };
+}

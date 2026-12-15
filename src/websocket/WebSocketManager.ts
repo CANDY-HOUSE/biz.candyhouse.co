@@ -40,6 +40,7 @@ class WebSocketManager {
   // 断线期间的待发消息。owner 记排队时的账号，换账号后不能替新账号补发。
   private messageQueue: { owner: string; message: any }[] = [];
   private authenticatedToken: string = '';
+  private accountListeners = new Set<() => void>();
   private connectionId: string = '';
   private connectionFailureCallback: ((_token: string) => Promise<boolean>) | null = null;
   private readonly MAX_RETRIES_BEFORE_TOKEN_CHECK = 3;
@@ -132,6 +133,23 @@ class WebSocketManager {
     return this.currentStatus;
   }
 
+  /** 只供页面核对当前连接和已加载资料是否属于同一账号，授权仍由服务端判断。 */
+  public getAccountSubject() {
+    return tokenSubject(this.authenticatedToken);
+  }
+
+  // 离线时登出，连接状态仍是 DISCONNECTED，账号变化不能依赖状态回调。
+  public onAccountChange(callback: () => void) {
+    this.accountListeners.add(callback);
+    return () => this.accountListeners.delete(callback);
+  }
+
+  private setAuthenticatedToken(token: string) {
+    const previous = this.getAccountSubject();
+    this.authenticatedToken = token;
+    if (previous !== this.getAccountSubject()) this.accountListeners.forEach((notify) => notify());
+  }
+
   public wakeUpConnection() {
     if (this.ws?.readyState === WebSocket.CONNECTING) return;
     this.updateStatus(WS_STATUS.CONNECTING);
@@ -171,7 +189,7 @@ class WebSocketManager {
     if (this.ws) {
       this.closeConnection();
     }
-    this.authenticatedToken = token;
+    this.setAuthenticatedToken(token);
     this.retryCount = 0;
     this.initWebSocket(token);
   }
@@ -189,7 +207,7 @@ class WebSocketManager {
       this.socketLost();
     }
     this.ws = null;
-    this.authenticatedToken = '';
+    this.setAuthenticatedToken('');
     this.updateStatus(WS_STATUS.DISCONNECTED);
   }
 
@@ -294,8 +312,11 @@ class WebSocketManager {
   }
 
   private setupWebSocketHandlers() {
-    if (!this.ws) return;
-    this.ws.onopen = (_event) => {
+    // 回包不一定带账号。只让当前连接的事件更新状态、分发数据或触发重连。
+    const socket = this.ws;
+    if (!socket) return;
+    socket.onopen = (_event) => {
+      if (socket !== this.ws) return;
       this.updateStatus(WS_STATUS.CONNECTED);
       console.log('【WS】WebSocket连接成功', new Date().toLocaleString());
       if (this.connectionTimeoutTimer) {
@@ -307,7 +328,8 @@ class WebSocketManager {
       this.startHeartbeat();
       this.processMessageQueue();
     };
-    this.ws.onmessage = (event) => {
+    socket.onmessage = (event) => {
+      if (socket !== this.ws) return;
       let message;
       try {
         message = JSON.parse(event.data);
@@ -320,14 +342,16 @@ class WebSocketManager {
       this.lastActiveTime = Date.now();
       this.notifySubscribers(message);
     };
-    this.ws.onclose = (event) => {
+    socket.onclose = (event) => {
+      if (socket !== this.ws) return;
       this.updateStatus(WS_STATUS.DISCONNECTED);
       this.socketLost();
       console.log('【WS】WebSocket连接关闭', event, new Date().toLocaleString());
       this.clearAllTimers();
       this.handleReconnect();
     };
-    this.ws.onerror = (event) => {
+    socket.onerror = (event) => {
+      if (socket !== this.ws) return;
       console.error('【WS】WebSocket错误:', event);
     };
   }

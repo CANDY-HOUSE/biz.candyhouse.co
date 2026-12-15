@@ -1,6 +1,7 @@
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import { isAppHome } from './services/deviceService';
+import { storefront } from './services/storefront';
 
 // Each language is the namespace files under <lang>/; a file holds only the namespace it is named after.
 const bundle = (files) => Object.assign({}, ...files.keys().map((file) => files(file)));
@@ -57,7 +58,9 @@ const clearLegacyCache = () => {
   document.cookie = 'i18next=; path=/; max-age=0';
 };
 
-if (!isAppHome) clearLegacyCache();
+// The embedded assistant follows the storefront, independently of this browser's Biz language.
+const storeLanguage = storefront && (normalizeLanguage(storefront.language) || 'ja');
+if (!isAppHome && !storefront) clearLegacyCache();
 
 i18n.use(initReactI18next).init({
   resources: {
@@ -66,7 +69,7 @@ i18n.use(initReactI18next).init({
     'zh-CN': { translation: bundle(require.context('./i18n/zh-CN', false, /\.json$/)) },
     'zh-TW': { translation: bundle(require.context('./i18n/zh-TW', false, /\.json$/)) },
   },
-  lng: isAppHome ? systemLanguage('en') : browserLanguage(),
+  lng: storeLanguage || (isAppHome ? systemLanguage('en') : browserLanguage()),
   fallbackLng: isAppHome ? 'en' : 'ja',
   supportedLngs: supported,
   interpolation: {
@@ -79,9 +82,9 @@ i18n.on('languageChanged', (language) => {
   document.documentElement.lang = language;
 });
 
-if (isAppHome) {
+if (!storefront && isAppHome) {
   window.addEventListener('languagechange', () => i18n.changeLanguage(systemLanguage('en')));
-} else {
+} else if (!storefront) {
   window.addEventListener('storage', (event) => {
     if (event.key === languageKey) i18n.changeLanguage(browserLanguage());
   });

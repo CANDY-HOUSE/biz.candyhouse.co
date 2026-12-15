@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   Box,
   ButtonBase,
@@ -13,7 +13,6 @@ import {
   useTheme,
 } from '@mui/material';
 import ArrowUpwardRoundedIcon from '@mui/icons-material/ArrowUpwardRounded';
-import AutoAwesomeRoundedIcon from '@mui/icons-material/AutoAwesomeRounded';
 import ChevronLeftRoundedIcon from '@mui/icons-material/ChevronLeftRounded';
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
 import EditNoteRoundedIcon from '@mui/icons-material/EditNoteRounded';
@@ -21,7 +20,7 @@ import HistoryRoundedIcon from '@mui/icons-material/HistoryRounded';
 import NorthWestRoundedIcon from '@mui/icons-material/NorthWestRounded';
 import Bubble, { bubbleSx } from './Bubble';
 import { ChannelDetail, ChannelList } from './ChannelHistory';
-import { platformOf } from './platforms';
+import { AssistantIcon, platformOf } from './platforms';
 import useAiAssistant from './useAiAssistant';
 
 /* 本目录只依赖 React 与 MUI，不 import 宿主项目的模块（见 README.md）。
@@ -34,7 +33,7 @@ const isComposing = (event) => event.nativeEvent?.isComposing || event.keyCode =
 
 /* 悬浮按钮：贴在左边或右边，可以拖，松手后贴到较近的一侧并记住位置（只记在这台设备上）；移动不到几像素算点击。
    能停的高度由 inset 定：离底部、离顶部都至少这么远，所以不会被宿主的顶栏、底栏盖住；初始停在最低处。
-   拖动的状态都在这个组件里：面板打开、宿主隐藏时它被卸下，状态跟着没了，不会留下拖到一半的位置。 */
+   面板保留停靠位置，按钮只保留本次拖动。即使浏览器不允许存储，开关面板也不会重置位置。 */
 const FAB_SIZE = 56;
 const FAB_KEY = 'aiAssistantFab';
 /* 浏览器不给用 localStorage（无痕模式等）或存的内容坏了时，当作没存过 */
@@ -45,61 +44,84 @@ const stored = (run) => {
     return null;
   }
 };
-const AssistantFab = ({ label, inset, onOpen }) => {
+const AssistantFab = ({ label, inset, onOpen, pos, setPos, onLayout }) => {
   const theme = useTheme();
-  const [pos, setPos] = useState(() => stored((store) => JSON.parse(store.getItem(FAB_KEY))));
   const [at, setAt] = useState(null);
+  const button = useRef(null);
+  const dragging = Boolean(at);
+  // 快速拖放时 React 可能把移动和松手合并渲染。停靠位置变化也要重新测量。
+  useLayoutEffect(() => {
+    if (!onLayout) return;
+    if (dragging) {
+      onLayout(null);
+      return;
+    }
+    const report = () => {
+      const rect = button.current.getBoundingClientRect();
+      onLayout({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
+    };
+    report();
+    window.addEventListener('resize', report);
+    return () => window.removeEventListener('resize', report);
+  }, [onLayout, dragging, pos]);
+
   const drag = useRef(null);
-  const end = () => {
+  const end = (e) => {
+    if (drag.current?.pointerId !== e.pointerId) return;
+    drag.current.pointerId = null; // 保留 moved 以忽略松手后紧跟的 click，下一次按下时重置
     setAt(null);
-    setTimeout(() => (drag.current = null)); // 松手后紧跟的那次 click 还要看 moved
   };
   return (
-    <Tooltip title={label} placement="left" disableTouchListener>
-      <Fab
-        color="primary"
-        aria-label={label}
-        onClick={onOpen}
-        onClickCapture={(e) => drag.current?.moved && e.stopPropagation()}
-        onPointerDown={(e) => {
-          drag.current = { x: e.clientX, y: e.clientY };
-          e.currentTarget.setPointerCapture(e.pointerId);
-        }}
-        onPointerMove={(e) => {
-          const from = drag.current;
-          if (from && (from.moved ||= Math.hypot(e.clientX - from.x, e.clientY - from.y) > 6))
-            setAt({ x: e.clientX, y: e.clientY });
-        }}
-        onPointerUp={(e) => {
-          if (drag.current?.moved) {
-            const next = {
-              left: e.clientX < window.innerWidth / 2,
-              bottom: window.innerHeight - e.clientY - FAB_SIZE / 2,
-            };
-            setPos(next);
-            stored((store) => store.setItem(FAB_KEY, JSON.stringify(next)));
-          }
-          end();
-        }}
-        onPointerCancel={end}
-        sx={{
-          position: 'fixed',
-          zIndex: theme.zIndex.speedDial,
-          boxShadow: '0 6px 20px rgba(0,0,0,0.2)',
-          touchAction: 'none',
-          ...(at
-            ? { left: at.x - FAB_SIZE / 2, top: at.y - FAB_SIZE / 2, transition: 'none' }
-            : {
-                [pos?.left ? 'left' : 'right']: 16,
-                bottom: Number.isFinite(pos?.bottom)
-                  ? `clamp(${inset}, ${pos.bottom}px, calc(100dvh - ${FAB_SIZE}px - ${inset}))`
-                  : inset,
-              }),
-        }}
-      >
-        <AutoAwesomeRoundedIcon />
-      </Fab>
-    </Tooltip>
+    <Fab
+      ref={button}
+      color="primary"
+      title={label}
+      aria-label={label}
+      onClick={(e) => {
+        if (!e.detail || !drag.current?.moved) onOpen();
+      }}
+      onPointerDown={(e) => {
+        if (!e.isPrimary || e.button !== 0) return;
+        drag.current = { pointerId: e.pointerId, x: e.clientX, y: e.clientY };
+        e.currentTarget.setPointerCapture(e.pointerId);
+      }}
+      onPointerMove={(e) => {
+        const from = drag.current;
+        if (from?.pointerId !== e.pointerId) return;
+        if ((from.moved ||= Math.hypot(e.clientX - from.x, e.clientY - from.y) > 6))
+          setAt({ x: e.clientX, y: e.clientY });
+      }}
+      onPointerUp={(e) => {
+        if (drag.current?.pointerId !== e.pointerId) return;
+        if (drag.current.moved) {
+          const next = {
+            left: e.clientX < window.innerWidth / 2,
+            bottom: window.innerHeight - e.clientY - FAB_SIZE / 2,
+          };
+          setPos(next);
+          stored((store) => store.setItem(FAB_KEY, JSON.stringify(next)));
+        }
+        end(e);
+      }}
+      onPointerCancel={end}
+      onLostPointerCapture={end}
+      sx={{
+        position: 'fixed',
+        zIndex: theme.zIndex.speedDial,
+        boxShadow: '0 6px 20px rgba(0,0,0,0.2)',
+        touchAction: 'none',
+        ...(at
+          ? { left: at.x - FAB_SIZE / 2, top: at.y - FAB_SIZE / 2, transition: 'none' }
+          : {
+              [pos?.left ? 'left' : 'right']: 16,
+              bottom: Number.isFinite(pos?.bottom)
+                ? `clamp(${inset}, ${pos.bottom}px, calc(100dvh - ${FAB_SIZE}px - ${inset}))`
+                : inset,
+            }),
+      }}
+    >
+      <AssistantIcon sx={{ fontSize: 36, color: 'common.white' }} />
+    </Fab>
   );
 };
 
@@ -179,17 +201,31 @@ function Welcome({ labels, links, onPick }) {
           height: 56,
           borderRadius: '50%',
           display: 'flex',
+          '@media (max-height: 720px)': { display: 'none' },
           alignItems: 'center',
           justifyContent: 'center',
           bgcolor: alpha(theme.palette.primary.main, 0.14),
           color: 'primary.main',
         }}
       >
-        <AutoAwesomeRoundedIcon sx={{ fontSize: 28 }} />
+        <AssistantIcon sx={{ fontSize: 32 }} />
       </Box>
-      <Typography sx={{ maxWidth: 300, fontSize: 15, lineHeight: 1.45, color: 'text.secondary', textAlign: 'center' }}>
+      <Typography
+        sx={{
+          maxWidth: 344,
+          fontSize: 15,
+          lineHeight: 1.45,
+          color: 'text.secondary',
+          textAlign: 'center',
+          textWrap: 'balance',
+        }}
+      >
         {labels.intro}
-        {links?.length > 0 && <AlsoOn template={labels.alsoOn} links={links} names={labels.platforms} />}
+        {links?.length > 0 && (
+          <Box component="span" sx={{ display: 'block' }}>
+            <AlsoOn template={labels.alsoOn} links={links} names={labels.platforms} />
+          </Box>
+        )}
       </Typography>
       {labels.examples?.length > 0 && (
         <Box
@@ -238,6 +274,7 @@ function Welcome({ labels, links, onPick }) {
  * @param {number} [props.maxLength=500]
  * @param {number} [props.timeoutMs]
  * @param {string} [props.fabInset]  悬浮按钮离底部、离顶部至少多远（CSS 长度）；初始停在离底部这么远的地方，之后用户可以拖
+ * @param {function} [props.onFabLayout] 嵌入时通知宿主按钮中心，拖动和面板显示期间为 null
  * @param {boolean} [props.hidden=false]  暂时不显示（按钮和面板都收起），对话保留；要清空对话就卸载组件
  */
 export default function AiAssistant({
@@ -249,14 +286,23 @@ export default function AiAssistant({
   timeoutMs,
   fabInset = 'calc(16px + env(safe-area-inset-bottom))',
   hidden = false,
+  onFabLayout,
 }) {
   const theme = useTheme();
   const compact = useMediaQuery(theme.breakpoints.down('sm'));
-  const [open, setOpen] = useState(false);
-  const [input, setInput] = useState('');
+  // 抽屉滑出前不能恢复按钮，否则宿主会把仍在屏幕上的面板裁成一个白色圆点。
+  const [panel, setPanel] = useState('closed');
+  const open = panel === 'open';
+  const close = () => setPanel('closing');
+  const [fabPosition, setFabPosition] = useState(() => stored((store) => JSON.parse(store.getItem(FAB_KEY))));
   /* 'chat' | 'channels' | { key, platform, label }（某个渠道的记录）| { all: true, label, channels }（所有渠道合在一起） */
   const [view, setView] = useState('chat');
-  const { messages, pending, send, reset } = useAiAssistant({ transport, timeoutMs, maxLength, onReply });
+  const { input, setInput, messages, pending, send, reset } = useAiAssistant({
+    transport,
+    timeoutMs,
+    maxLength,
+    onReply,
+  });
   const browsable = typeof transport.request === 'function';
   const listRef = useRef(null);
   const inputRef = useRef(null);
@@ -278,7 +324,6 @@ export default function AiAssistant({
 
   const handleNewChat = () => {
     reset();
-    setInput('');
     inputRef.current?.focus();
   };
 
@@ -293,11 +338,24 @@ export default function AiAssistant({
 
   return (
     <>
-      {!open && !hidden && <AssistantFab label={labels.open} inset={fabInset} onOpen={() => setOpen(true)} />}
+      {panel === 'closed' && !hidden && (
+        <AssistantFab
+          onLayout={onFabLayout}
+          pos={fabPosition}
+          setPos={setFabPosition}
+          label={labels.open}
+          inset={fabInset}
+          onOpen={() => {
+            onFabLayout?.(null);
+            setPanel('open');
+          }}
+        />
+      )}
       <Drawer
         anchor={compact ? 'bottom' : 'right'}
         open={open && !hidden}
-        onClose={() => setOpen(false)}
+        onClose={close}
+        ModalProps={{ onTransitionExited: () => setPanel((state) => (state === 'closing' ? 'closed' : state)) }}
         slotProps={{ backdrop: { sx: { bgcolor: 'rgba(0,0,0,0.3)' } } }}
         PaperProps={{
           sx: {
@@ -354,7 +412,7 @@ export default function AiAssistant({
                     <IconButton
                       aria-label={labels.newChat}
                       onClick={handleNewChat}
-                      disabled={messages.length === 0 && !pending}
+                      disabled={!transport.conversation && messages.length === 0 && !pending}
                       sx={{ color: 'primary.main' }}
                     >
                       <EditNoteRoundedIcon sx={{ fontSize: 26 }} />
@@ -389,7 +447,7 @@ export default function AiAssistant({
             <Tooltip title={labels.close}>
               <IconButton
                 aria-label={labels.close}
-                onClick={() => setOpen(false)}
+                onClick={close}
                 sx={{
                   justifySelf: 'end',
                   width: 30,

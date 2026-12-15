@@ -9,8 +9,8 @@ const REPLY_TIMEOUT_MS = 30000;
  *
  * request(message, callback)：发送；发不出去、带 callback 而 30 秒内没有回包，都合成失败回包。
  * refuse(message, callback, code)：条件不够、根本不发的请求，同样合成失败回包，不让页面一直等。
- * settleReply(reply, logScope, msg)：收到回包时调用。交给等它的那一个 callback（云端回包不带请求编号，同一
- *   action + op 先发的先得）；失败而 callback 没有自己提示的，按标准格式「句子 (code 原因)」提示，句子默认是
+ * settleReply(reply, logScope, msg)：收到回包时调用。按 action + op + requestId 匹配 callback。
+ *   只有不带编号的请求才按发送顺序匹配；失败而 callback 没有自己提示的，按标准格式「句子 (code 原因)」提示，句子默认是
  *   通用的「操作失败」，要更具体就传 msg（已翻译）。返回是否有 callback 接了。 */
 export const useCallbacks = () => {
   const pending = useRef([]);
@@ -72,7 +72,9 @@ export const useCallbacks = () => {
     const index = pending.current.findIndex((entry) =>
       reply.local
         ? entry.message === reply.request
-        : entry.message.action === reply.action && entry.message.op === reply.op
+        : entry.message.action === reply.action &&
+          entry.message.op === reply.op &&
+          (entry.message.requestId ?? null) === (reply.requestId ?? null)
     );
     const entry = index === -1 ? null : pending.current.splice(index, 1)[0];
     const shown = notificationCount();

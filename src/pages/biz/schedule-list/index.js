@@ -15,6 +15,7 @@ import CircularProgress from '@mui/material/CircularProgress';
 import { useCallback, useContext, useEffect } from 'react';
 import { ACTION_TYPES } from '@constants/messageConstants';
 import { useWebSocket } from '@hooks/useWebSocket.ts';
+import WebSocketManager, { WS_STATUS } from '@/websocket/WebSocketManager.ts';
 import { useOperationFailed } from '@/hooks/useFailureToast';
 
 const formatActionText = (action = '') => {
@@ -39,39 +40,31 @@ const actionIcons = {
 };
 
 const ScheduleList = () => {
-  const { gStripe, gSchedule } = useContext(GlobalStateContext);
+  const { gSchedule } = useContext(GlobalStateContext);
+  const { getScheduleList } = gSchedule;
   const { t } = useTranslation();
   const operationFailed = useOperationFailed();
 
   useEffect(() => {
-    gSchedule.getScheduleList();
-  }, [gStripe.customerInfo]);
+    // 订阅时立即收到当前状态。断线期间可能错过推送，恢复后重新拉取。
+    return WebSocketManager.onStatusChange((status) => {
+      if (status === WS_STATUS.CONNECTED) getScheduleList();
+    });
+  }, [getScheduleList]);
 
-  /* AI 对话框挂在 Layout 上。服务端建好或取消任务后会主动推送列表；推送没到（如连接未登记）时，
-     收到 AI 回复后再拉一次兜底 */
+  // 创建、取消只推送单项变更。收到 AI 回复时同步列表，补上订阅登记前错过的变化。
   const refreshOnAiReply = useCallback(
     (message) => {
-      if (message?.op === 'reply') gSchedule.getScheduleList();
+      if (message?.op === 'reply') getScheduleList();
     },
-    [gSchedule]
+    [getScheduleList]
   );
   useWebSocket(ACTION_TYPES.BIZ3_AI_CHAT, refreshOnAiReply);
 
   const handleCancelSchedule = (scheduleId) => {
-    gSchedule.setSchedules((prev) => ({
-      ...prev,
-      Items: prev.Items.map((item) => (item.scheduleId === scheduleId ? { ...item, isCancelling: true } : item)),
-    }));
     gSchedule.cancelSchedule(scheduleId, (res) => {
-      const cancelled = res.success && res.data?.ok;
-      gSchedule.setSchedules((prev) => ({
-        ...prev,
-        Items: cancelled
-          ? prev.Items.filter((item) => item.scheduleId !== scheduleId)
-          : prev.Items.map((item) => (item.scheduleId === scheduleId ? { ...item, isCancelling: false } : item)),
-      }));
       // The backend answers success: true even when the cancel failed; the reason is in data.
-      if (res.success && !cancelled)
+      if (res.success && !res.data?.ok)
         operationFailed('pages/biz/schedule-list.cancelSchedule', { code: res.data?.reason, message: res.data?.error });
     });
   };
