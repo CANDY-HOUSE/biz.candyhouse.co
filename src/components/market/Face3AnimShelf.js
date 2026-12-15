@@ -1,5 +1,5 @@
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { Box, Button, ButtonBase, Chip, CircularProgress, Stack, Typography } from '@mui/material';
+import { Box, Button, ButtonBase, Chip, CircularProgress, Typography } from '@mui/material';
 import KeyboardArrowRightIcon from '@mui/icons-material/KeyboardArrowRight';
 import { useTranslation } from 'react-i18next';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
@@ -12,13 +12,10 @@ import MarketItemCard, { gridSx } from './MarketItemCard';
 import PurchaseDialog from './PurchaseDialog';
 import PriceSheet from './PriceSheet';
 import ApplyToDoorbellDialog from './ApplyToDoorbellDialog';
+import ChargeFilter, { ALL_CHARGES, matchesCharge } from './ChargeFilter';
 import { formatYen } from './price';
 
 const TYPE = 'face3Anim';
-/* official：上架中的官方动画；community：用户上架的作品；usable：这个账号能用的全部（免费的、买了的、自己做的） */
-const FILTERS = ['official', 'community', 'usable'];
-/* 再按价格筛一道：买了的收费动画仍算收费 */
-const CHARGES = { all: 'market.filter.all', free: 'market.free', paid: 'market.filter.paid' };
 const PAGE_SIZE = 20;
 
 /* Face3 AI 管家的形象：識別成功後門鈴屏幕播放的那段。免費的和買了的可以直接設到自己的門鈴上 */
@@ -31,45 +28,49 @@ export default function Face3AnimShelf({ market }) {
   const [items, setItems] = useState(null);
   const [failed, setFailed] = useState(false);
   useFailureToast(failed, 'components/market/Face3AnimShelf', t('face3.unlockClip.loadFailed'));
-  const [filter, setFilter] = useState(FILTERS[0]);
-  const [charge, setCharge] = useState('all');
+  const [charge, setCharge] = useState(ALL_CHARGES);
   const [defaultVid, setDefaultVid] = useState(null);
   const [detailId, setDetailId] = useState(null);
   const [buying, setBuying] = useState(false);
   const [applying, setApplying] = useState(false);
   const [pricing, setPricing] = useState(false);
   const abortRef = useRef(null);
-  const source = filter === 'official' ? undefined : filter;
 
-  /* 云端一页最多 20 件，这里一页页取完再筛选、排序 */
+  /* 平台上架的和用户上架的在云端是两个货架（source 不带 / community），一页最多 20 件：各自一页页取完，合成一个列表再筛选、排序 */
   const load = useCallback(async () => {
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
     setItems(null);
     setFailed(false);
-    const all = [];
-    let page;
-    do {
-      const res = await listFace3Shop({
-        source,
-        cursor: page?.nextCursor,
-        limit: PAGE_SIZE,
-        signal: controller.signal,
-      });
-      if (controller.signal.aborted) return;
-      if (!res?.success || !Array.isArray(res.data?.items)) {
-        setFailed(failureReason(res));
-        return;
-      }
-      page = res.data;
-      /* 翻页途中有动画被撤掉时，服务端会从头再给一遍：按 id 去重 */
-      const seen = new Set(all.map((item) => item.welcomeVid));
-      all.push(...page.items.filter((item) => !seen.has(item.welcomeVid)));
-    } while (page.nextCursor);
-    setDefaultVid(page.defaultVid);
-    setItems(all);
-  }, [listFace3Shop, source]);
+    const readShelf = async (source) => {
+      const all = [];
+      let page;
+      do {
+        const res = await listFace3Shop({
+          source,
+          cursor: page?.nextCursor,
+          limit: PAGE_SIZE,
+          signal: controller.signal,
+        });
+        if (controller.signal.aborted || !res?.success || !Array.isArray(res.data?.items)) return { failure: res };
+        page = res.data;
+        /* 翻页途中有动画被撤掉时，服务端会从头再给一遍：按 id 去重 */
+        const seen = new Set(all.map((item) => item.welcomeVid));
+        all.push(...page.items.filter((item) => !seen.has(item.welcomeVid)));
+      } while (page.nextCursor);
+      return { items: all, defaultVid: page.defaultVid };
+    };
+    const shelves = await Promise.all([readShelf(), readShelf('community')]);
+    if (controller.signal.aborted) return;
+    const unread = shelves.find((shelf) => !shelf.items);
+    if (unread) {
+      setFailed(failureReason(unread.failure));
+      return;
+    }
+    setDefaultVid(shelves[0].defaultVid);
+    setItems(shelves.flatMap((shelf) => shelf.items));
+  }, [listFace3Shop]);
 
   useEffect(() => {
     load();
@@ -82,11 +83,10 @@ export default function Face3AnimShelf({ market }) {
     item.priceJpy ? (item.owned && !item.mine ? t('market.purchased') : formatYen(item.priceJpy)) : t('market.free');
   const tagOf = (item) => {
     if (item.welcomeVid === defaultVid) return t('face3.unlockClip.defaultTag');
-    if (item.mine) return t('market.works.mine');
-    return item.official ? t('market.filter.official') : item.author || t('market.filter.community');
+    return item.mine ? t('market.works.mine') : item.author;
   };
   const shown = sortByName(
-    (items || []).filter((item) => charge === 'all' || charge === (item.priceJpy > 0 ? 'paid' : 'free')),
+    (items || []).filter((item) => matchesCharge(item, charge)),
     i18n.language,
     (item) => item.welcomeVid === defaultVid
   );
@@ -112,29 +112,7 @@ export default function Face3AnimShelf({ market }) {
 
   return (
     <>
-      <Stack direction="row" spacing={1} sx={{ mb: 1.5 }}>
-        {FILTERS.map((key) => (
-          <Chip
-            key={key}
-            label={t(`market.filter.${key}`)}
-            color={filter === key ? 'primary' : 'default'}
-            variant={filter === key ? 'filled' : 'outlined'}
-            onClick={() => setFilter(key)}
-          />
-        ))}
-      </Stack>
-      <Stack direction="row" spacing={1} sx={{ mb: 2 }}>
-        {Object.keys(CHARGES).map((key) => (
-          <Chip
-            key={key}
-            size="small"
-            label={t(CHARGES[key])}
-            color={charge === key ? 'primary' : 'default'}
-            variant={charge === key ? 'filled' : 'outlined'}
-            onClick={() => setCharge(key)}
-          />
-        ))}
-      </Stack>
+      <ChargeFilter value={charge} onChange={setCharge} sx={{ mb: 2 }} />
       <Box sx={gridSx}>
         {shown.map((item) => (
           <MarketItemCard
@@ -191,7 +169,7 @@ export default function Face3AnimShelf({ market }) {
           </Box>
           <SheetNote>{t(detail.priceJpy > 0 ? 'market.anim.hintPaid' : 'market.anim.hint')}</SheetNote>
           {/* 运营给官方动画定价。默认那段是固件内置的，不能收费；用户作品由作者自己定价 */}
-          {gStripe.customerInfo?.isCS && filter === 'official' && detail.welcomeVid !== defaultVid && (
+          {gStripe.customerInfo?.isCS && detail.official && detail.welcomeVid !== defaultVid && (
             <Box sx={sheetCardSx}>
               <ButtonBase
                 onClick={() => setPricing(true)}

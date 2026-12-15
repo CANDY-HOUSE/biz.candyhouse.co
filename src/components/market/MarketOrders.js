@@ -1,6 +1,7 @@
 import { usePageBack } from '@/hooks/usePageBack';
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { Box, Button, CircularProgress, Typography } from '@mui/material';
+import { Box, Button, ButtonBase, CircularProgress, Typography } from '@mui/material';
+import KeyboardArrowRightIcon from '@mui/icons-material/KeyboardArrowRight';
 import { useTranslation } from 'react-i18next';
 import PageHeader from '@/components/PageHeader';
 import { emptyNoteSx, groupCardSx } from '@/components/SettingsGroup';
@@ -12,6 +13,8 @@ import { useFailureToast } from '@/hooks/useFailureToast';
 import { failureReason } from '@/services/operationFailure';
 import { hairline, ios } from '@/theme/appHomeStyle';
 import irCover from '@/assets/market/ir-library.svg';
+import ApplyToDoorbellDialog from './ApplyToDoorbellDialog';
+import IrInstallDialog from './IrInstallDialog';
 import { IR_WORK_TYPE } from './irLibrary';
 import { formatYen } from './price';
 
@@ -21,18 +24,20 @@ const ITEMS_PER_REQUEST = 20;
 /* 红外码库的商品没有各自的画面，共用一张图 */
 const posterOf = (order, item) => (order.type === IR_WORK_TYPE ? irCover : item?.poster);
 
-/** 購買記錄：在擴展市場裡付過錢的商品，新的在前。名稱和封面按商品 id 另取（形象問 Face3_qr，紅外碼庫問 Hub3WebSocketAPI_biz3IRRemote）。 */
+/** 購買記錄：在擴展市場裡付過錢的商品，新的在前。名稱和封面按商品 id 另取（形象問 Face3_qr，紅外碼庫問 Hub3WebSocketAPI_biz3IRRemote）。
+ * 沒退款的點一條就能用（設到門鈴 / 添加到 Hub 3）：作者下架後貨架上找不到它，這裡是買家唯一的入口。 */
 export default function MarketOrders() {
   const { t, i18n } = useTranslation();
   const back = usePageBack();
   const { gFace3, gMediaType } = useContext(GlobalStateContext);
   const { getFace3Items } = gFace3;
-  const { getIrItems } = useIrWork();
+  const { getIrItems, installIrWork } = useIrWork();
   const { listOrders } = useMarket();
   /* null：还没读到 */
   const [orders, setOrders] = useState(null);
   const [failed, setFailed] = useState(false);
   const [goods, setGoods] = useState({});
+  const [usingId, setUsingId] = useState(null);
   const abortRef = useRef(null);
   useFailureToast(failed, 'components/market/MarketOrders', t('market.orders.loadFailed'));
   const [goodsFailed, setGoodsFailed] = useState(false);
@@ -69,6 +74,7 @@ export default function MarketOrders() {
     return () => abortRef.current?.abort();
   }, [load]);
 
+  const using = orders?.find((order) => order.itemId === usingId);
   const dateOf = (ms) =>
     new Date(ms).toLocaleDateString(i18n.language, { year: 'numeric', month: 'numeric', day: 'numeric' });
 
@@ -86,16 +92,22 @@ export default function MarketOrders() {
             {orders.length === 0 && <Box sx={emptyNoteSx}>{t('bizui.table.empty')}</Box>}
             {orders.map((order, index) => {
               const item = goods[order.itemId];
+              const usable = !!item && order.status !== 'refunded';
               return (
-                <Box
+                <ButtonBase
                   key={order.itemId}
+                  component="div"
+                  disabled={!usable}
+                  onClick={() => setUsingId(order.itemId)}
                   sx={{
                     display: 'flex',
                     alignItems: 'center',
                     gap: '12px',
                     px: '16px',
                     py: '10px',
+                    textAlign: 'left',
                     borderTop: index ? hairline : 0,
+                    '&:active': { bgcolor: ios.pressedCard },
                   }}
                 >
                   <Box
@@ -123,9 +135,7 @@ export default function MarketOrders() {
                       {pickText(item?.name, i18n.language) || t(`market.types.${order.type}`)}
                     </Typography>
                     <Typography noWrap sx={{ fontSize: 13, color: ios.secondaryLabel }}>
-                      {dateOf(order.paidAt)}
-                      {' · '}
-                      {order.official ? t('market.filter.official') : item?.author || t('market.filter.community')}
+                      {[dateOf(order.paidAt), item?.author].filter(Boolean).join(' · ')}
                     </Typography>
                   </Box>
                   <Box sx={{ flexShrink: 0, textAlign: 'right' }}>
@@ -134,12 +144,19 @@ export default function MarketOrders() {
                       <Typography sx={{ fontSize: 13, color: ios.secondaryLabel }}>{t('market.refunded')}</Typography>
                     )}
                   </Box>
-                </Box>
+                  {usable && <KeyboardArrowRightIcon sx={{ flexShrink: 0, fontSize: 22, color: ios.tertiaryLabel }} />}
+                </ButtonBase>
               );
             })}
           </Box>
         )}
       </Box>
+      {using?.type === 'face3Anim' && (
+        <ApplyToDoorbellDialog welcomeVid={using.itemId} onClose={() => setUsingId(null)} />
+      )}
+      {using?.type === IR_WORK_TYPE && (
+        <IrInstallDialog workId={using.itemId} installIrWork={installIrWork} onClose={() => setUsingId(null)} />
+      )}
     </Box>
   );
 }

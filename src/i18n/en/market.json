@@ -11,10 +11,8 @@
       "faceAlgo": "Add more recognition algorithms to the Face series."
     },
     "comingSoon": "Coming soon",
+    "platform": "Platform",
     "filter": {
-      "official": "Official",
-      "community": "Community",
-      "usable": "Available",
       "all": "All",
       "paid": "Paid"
     },
@@ -137,8 +135,8 @@
       "limitsOfficial": "{{count}} items. Up to {{size}} per file.",
       "full": "You can keep up to {{max}} creations. Delete one you no longer need first.",
       "shelf": "List in Extensions",
-      "shelfNote": "Once listed, other users can find it under Community in Extensions. To charge for it, set up payouts in Earnings first. The platform fee is 20%.",
-      "shelfNoteOfficial": "Once listed, all users can find it under Official in Extensions. Revenue from paid items goes to the platform.",
+      "shelfNote": "Once listed, other users can find it in Extensions. To charge for it, set up payouts in Earnings first. The platform fee is 20%.",
+      "shelfNoteOfficial": "Once listed, all users can find it in Extensions. Revenue from paid items goes to the platform.",
       "defaultNote": "This is the doorbell's built-in default character. It can't be unlisted, priced, replaced or deleted.",
       "replace": "Replace video",
       "replacingNote": "Converting the new video. This usually takes less than a minute. The current one stays in use until it finishes.",
@@ -198,10 +196,10 @@
     },
     "revenue": {
       "loadFailed": "Couldn't load revenue",
-      "official": "Official sales",
-      "fee": "Community fees",
+      "official": "Platform item sales",
+      "fee": "User item fees",
       "total": "Total",
-      "note": "Covers purchases in Extensions only, not Biz subscriptions. Refunded payments are excluded. Official sales are before Stripe processing fees. Months follow Japan time.",
+      "note": "Covers purchases in Extensions only, not Biz subscriptions. Refunded payments are excluded. Platform item sales are before Stripe processing fees. Months follow Japan time.",
       "monthly": "By month",
       "soldFor": "Sold for {{price}}",
       "buyer": "Buyer: {{buyer}}",

@@ -29,7 +29,7 @@ const TYPE = 'face3Anim';
 const REPLACE_FAIL_KEYS = { bad_source: 'market.works.fail.badSource', too_large: 'market.works.fail.tooLarge' };
 const DELETE_REFUSALS = { busy: 'market.works.deleteBusy', has_buyers: 'market.works.deleteSold' };
 /* 运营多一个「官方」：官方动画也是作品，在这里上传、上下架、定价、替换 */
-const SCOPES = { mine: 'market.works.mine', official: 'market.filter.official' };
+const SCOPES = { mine: 'market.works.mine', official: 'market.platform' };
 /* 再按状态筛一道；没传完、没通过审核、处理失败的只在「全部」里 */
 const STATES = {
   all: 'market.filter.all',
@@ -347,13 +347,13 @@ export default function MarketWorks() {
   return (
     <Works
       typeSwitch={
-        <Box sx={{ mb: 1.5 }}>
-          <Segmented
-            value={type}
-            options={Object.keys(TYPES).map((key) => ({ value: key, label: t(`market.types.${key}`) }))}
-            onChange={setType}
-          />
-        </Box>
+        <Segmented
+          large
+          value={type}
+          options={Object.keys(TYPES).map((key) => ({ value: key, label: t(`market.types.${key}`) }))}
+          onChange={setType}
+          sx={{ mb: 2 }}
+        />
       }
     />
   );

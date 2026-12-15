@@ -76,13 +76,13 @@ export default function Market() {
             </ButtonBase>
           ))}
         </Box>
-        <Box sx={{ mb: 2, overflowX: 'auto' }}>
-          <Segmented
-            value={type}
-            options={TYPES.map(({ key }) => ({ value: key, label: t(`market.types.${key}`) }))}
-            onChange={setType}
-          />
-        </Box>
+        <Segmented
+          large
+          value={type}
+          options={TYPES.map(({ key }) => ({ value: key, label: t(`market.types.${key}`) }))}
+          onChange={setType}
+          sx={{ mt: 1, mb: 2 }}
+        />
         {Shelf ? (
           <Shelf market={market} />
         ) : (

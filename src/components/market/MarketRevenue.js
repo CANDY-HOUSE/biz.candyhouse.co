@@ -157,9 +157,9 @@ export default function MarketRevenue() {
                     {pickText(item.name, i18n.language) || t('market.types.face3Anim')}
                   </Typography>
                   <Typography sx={{ fontSize: 13, color: ios.secondaryLabel, wordBreak: 'break-word' }}>
-                    {timeLabel(item.paidAt, i18n.language)}
-                    {' · '}
-                    {item.official ? t('market.filter.official') : item.seller || t('market.filter.community')}
+                    {[timeLabel(item.paidAt, i18n.language), item.official ? t('market.platform') : item.seller]
+                      .filter(Boolean)
+                      .join(' · ')}
                   </Typography>
                   {item.buyer && (
                     <Typography sx={{ fontSize: 13, color: ios.secondaryLabel, wordBreak: 'break-word' }}>

@@ -1,5 +1,5 @@
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { Box, Button, Chip, CircularProgress, Stack, Typography } from '@mui/material';
+import { Box, Button, Chip, CircularProgress, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import useIrWork from '@/api/useIrWork';
@@ -9,14 +9,13 @@ import { useFailureToast } from '@/hooks/useFailureToast';
 import { failureReason } from '@/services/operationFailure';
 import { hairline, ios } from '@/theme/appHomeStyle';
 import irCover from '@/assets/market/ir-library.svg';
+import ChargeFilter, { ALL_CHARGES, matchesCharge } from './ChargeFilter';
 import IrInstallDialog from './IrInstallDialog';
 import MarketItemCard, { gridSx } from './MarketItemCard';
 import PurchaseDialog from './PurchaseDialog';
 import { IR_CATEGORIES, categoryKey } from './irLibrary';
 import { formatYen } from './price';
 
-/* shelf：上架中的全部；usable：这个账号能装的全部（免费的、买了的、自己做的） */
-const FILTERS = { shelf: 'market.filter.community', usable: 'market.filter.usable' };
 const PAGE_SIZE = 20;
 
 /* 红外码库：别的用户用 Hub 3 的自学习做出来的遥控器。免费的和买了的可以装到自己管理的 Hub 3 上 */
@@ -29,7 +28,7 @@ export default function IrLibraryShelf({ market }) {
   const [items, setItems] = useState(null);
   const [failed, setFailed] = useState(false);
   useFailureToast(failed, 'components/market/IrLibraryShelf', t('market.ir.loadFailed'));
-  const [filter, setFilter] = useState('shelf');
+  const [charge, setCharge] = useState(ALL_CHARGES);
   /* null：不按类别筛 */
   const [category, setCategory] = useState(null);
   const [detailId, setDetailId] = useState(null);
@@ -47,10 +46,7 @@ export default function IrLibraryShelf({ market }) {
     const all = [];
     let page;
     do {
-      const res = await listIrShop(
-        { source: filter === 'usable' ? filter : undefined, cursor: page?.nextCursor, limit: PAGE_SIZE },
-        controller.signal
-      );
+      const res = await listIrShop({ cursor: page?.nextCursor, limit: PAGE_SIZE }, controller.signal);
       if (controller.signal.aborted) return;
       if (!res?.success || !Array.isArray(res.data?.items)) {
         setFailed(failureReason(res));
@@ -60,7 +56,7 @@ export default function IrLibraryShelf({ market }) {
       all.push(...page.items);
     } while (page.nextCursor);
     setItems(all);
-  }, [listIrShop, filter]);
+  }, [listIrShop]);
 
   useEffect(() => {
     load();
@@ -73,7 +69,7 @@ export default function IrLibraryShelf({ market }) {
     item.priceJpy ? (item.owned && !item.mine ? t('market.purchased') : formatYen(item.priceJpy)) : t('market.free');
   const categories = IR_CATEGORIES.filter(([value]) => items?.some((item) => item.category === value));
   const shown = sortByName(
-    (items || []).filter((item) => category === null || item.category === category),
+    (items || []).filter((item) => matchesCharge(item, charge) && (category === null || item.category === category)),
     i18n.language
   );
   const detail = items?.find((item) => item.workId === detailId) || null;
@@ -86,17 +82,7 @@ export default function IrLibraryShelf({ market }) {
 
   return (
     <>
-      <Stack direction="row" spacing={1} sx={{ mb: 1.5 }}>
-        {Object.keys(FILTERS).map((key) => (
-          <Chip
-            key={key}
-            label={t(FILTERS[key])}
-            color={filter === key ? 'primary' : 'default'}
-            variant={filter === key ? 'filled' : 'outlined'}
-            onClick={() => setFilter(key)}
-          />
-        ))}
-      </Stack>
+      <ChargeFilter value={charge} onChange={setCharge} sx={{ mb: categories.length > 1 ? 1.5 : 2 }} />
       {categories.length > 1 && (
         <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mb: 2 }}>
           {[[null, 'market.filter.all'], ...categories].map(([value, label]) => (
@@ -117,7 +103,7 @@ export default function IrLibraryShelf({ market }) {
             key={item.workId}
             poster={irCover}
             name={nameOf(item)}
-            tag={item.mine ? t('market.works.mine') : item.author || t('market.filter.community')}
+            tag={item.mine ? t('market.works.mine') : item.author}
             subtitle={priceText(item)}
             highlight={!item.owned}
             onClick={() => setDetailId(item.workId)}
