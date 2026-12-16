@@ -12,6 +12,7 @@ const x = 'https://x.com/candy_house_jp';
 
 export const URLs = {
   url,
+  globalShop: 'https://candyhouse.co',
   intro,
   plans,
   terms,

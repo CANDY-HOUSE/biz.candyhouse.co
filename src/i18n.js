@@ -90,11 +90,12 @@ if (!storefront && isAppHome) {
   });
 }
 
-// The server localizes history texts per WebSocket connection, so a new language starts a fresh page.
-export const chooseLanguage = (language) => {
+// 保留進行中的對話時即時切換介面語言。伺服器產生的紀錄文字會在下一次連線切換。
+export const chooseLanguage = (language, { reload = true } = {}) => {
   if (!supported.includes(language) || language === i18n.language) return;
   storage.set(language);
-  window.location.reload();
+  if (reload) window.location.reload();
+  else return i18n.changeLanguage(language);
 };
 
 export default i18n;

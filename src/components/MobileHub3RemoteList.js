@@ -1,3 +1,4 @@
+import useAssistantControl from '@/hooks/useAssistantControl';
 // Hub3RemoteList.js
 import ActionMenu, { ActionMenuItem } from './ActionMenu';
 import React, { useState, useContext, useEffect } from 'react';
@@ -161,9 +162,11 @@ export default function MobileHub3RemoteList({ deviceUUID, editable = true, devi
     });
     setDrawerOpen(false);
   };
+  const remotes = useAssistantControl(editable ? 'irRemotes' : null);
   const remoteList = device.stateInfo?.remoteList || [];
   return (
     <Box
+      ref={remotes}
       sx={{
         width: '100%',
       }}

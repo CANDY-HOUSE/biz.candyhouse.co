@@ -1,5 +1,5 @@
 import { useContext, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Box, Typography } from '@mui/material';
 import Segmented from '@/components/Segmented';
@@ -60,7 +60,9 @@ export default function DeviceDetailPanel({ onBack }) {
   const model = device.deviceModel || searchParams.get('deviceModel') || '';
   const keyLevel = device.keyLevel ?? searchParams.get('keyLevel');
   const sections = sectionsFor(model, keyLevel);
-  const [picked, setTab] = useState(null);
+  const { key, state } = useLocation();
+  const [selection, setSelection] = useState(null);
+  const picked = state?.deviceTab && selection?.key !== key ? state.deviceTab : selection?.tab;
   const tab = sections.includes(picked) ? picked : sections[0];
 
   return (
@@ -97,7 +99,7 @@ export default function DeviceDetailPanel({ onBack }) {
             fill
             value={tab}
             options={sections.map((key) => ({ value: key, label: tabLabels[key](t) }))}
-            onChange={setTab}
+            onChange={(tab) => setSelection({ key, tab })}
             sx={{ mt: '18px' }}
           />
         )}
@@ -138,7 +140,7 @@ const PanelBody = ({ did, device, model, keyLevel, tab }) => {
       {pane(
         'settings',
         <SettingsSubPageHost>
-          {hub ? <MobileWifiModule showBack={false} /> : <DeviceSetting showBack={false} />}
+          {hub ? <MobileWifiModule showBack={false} active={tab === 'settings'} /> : <DeviceSetting showBack={false} />}
         </SettingsSubPageHost>,
         groupedSurfaceSx
       )}

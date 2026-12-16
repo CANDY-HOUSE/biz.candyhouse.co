@@ -215,7 +215,7 @@ export default function Bubble({ message, labels, channel, onMediaExpired }) {
   const showOriginal = Boolean(message.media && message.mediaUrl && !mediaFailed);
   const showMarker = Boolean(message.media) && !showOriginal;
   const bubble =
-    showMarker || message.text ? (
+    showMarker || message.text || message.href ? (
       <Box sx={bubbleSx(mine)}>
         {showMarker && (
           <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: '6px', opacity: 0.85 }}>
@@ -232,6 +232,11 @@ export default function Bubble({ message, labels, channel, onMediaExpired }) {
               </Link>
             )}
           </Box>
+        )}
+        {message.href && (
+          <Link href={message.href} target="_top" rel="noreferrer" sx={{ fontWeight: 600 }}>
+            {labels.continueBiz}
+          </Link>
         )}
         {message.text && <LinkifiedText text={message.text} mine={mine} />}
       </Box>

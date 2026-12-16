@@ -20,13 +20,24 @@ import { setAppearance, useAppearance } from '@/theme/appearance';
 import { iosSwitchSx } from '@/components/SettingsGroup';
 import { Sheet, SheetText } from '@/components/Sheet';
 import { isAppHome } from '@/services/deviceService';
+import { chooseLanguage } from '@/i18n';
+import useAssistantControl from '@/hooks/useAssistantControl';
 
 export default function Settings() {
   const { gStripe, setCustomModalOpen, setModalContent } = useContext(GlobalStateContext);
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const operationFailed = useOperationFailed();
   const navigate = useNavigate();
   const appearance = useAppearance();
+  const appearanceRef = useAssistantControl('appearance', undefined, appearance, setAppearance);
+  const paymentRef = useAssistantControl('paymentMethods');
+  const planRef = useAssistantControl('subscriptionPlan');
+  const languageRef = useAssistantControl(
+    'language',
+    undefined,
+    i18n.language,
+    isAppHome ? null : (value) => chooseLanguage(value, { reload: false })
+  );
   const [paymentConfig, setPaymentConfig] = useState({
     config: {},
     isYear: false,
@@ -178,6 +189,7 @@ export default function Settings() {
       <PcSection>
         <PcRow label={t('admin.settings.company')}>
           <EditableText
+            assistantTarget="companyName"
             style={{ fontSize: '16px', color: ios.secondaryLabel }}
             initialValue={gStripe.priorityCompany.name}
             onSave={
@@ -187,7 +199,7 @@ export default function Settings() {
                   return;
                 }
                 gStripe.updateCompanyName(newValue, (res) => {
-                  callback(res.success);
+                  callback(res.success, res);
                   if (res.success && !gStripe.customerInfo.isSesameApp) {
                     gStripe.setCustomerInfo((prev) => {
                       return {
@@ -224,6 +236,7 @@ export default function Settings() {
       <PcSection sx={iosSwitchSx}>
         <PcRow label={t('setting.darkMode')}>
           <Switch
+            ref={appearanceRef}
             checked={appearance === 'dark'}
             onChange={(event) => setAppearance(event.target.checked ? 'dark' : 'light')}
             inputProps={{ 'aria-label': t('setting.darkMode') }}
@@ -233,7 +246,7 @@ export default function Settings() {
       {!isAppHome && (
         <PcSection>
           <PcRow label={t('language.title')}>
-            <Box sx={{ mr: '-12px' }}>
+            <Box ref={languageRef} sx={{ mr: '-12px' }}>
               <LanguageMenu />
             </Box>
           </PcRow>
@@ -242,7 +255,7 @@ export default function Settings() {
       {isShowPaymentPlan && (
         <>
           <PcSection
-            title={t('admin.settings.paymentInfo')}
+            title={<span ref={paymentRef}>{t('admin.settings.paymentInfo')}</span>}
             action={
               <IconButton size="small" aria-label={t('admin.settings.paymentInfo')} onClick={() => openCmPay()}>
                 <AddCircleIcon sx={{ color: ios.tint }} />
@@ -259,7 +272,7 @@ export default function Settings() {
             )}
           </PcSection>
           <PcSection
-            title={t('admin.settings.plan')}
+            title={<span ref={planRef}>{t('admin.settings.plan')}</span>}
             footer={t('admin.settings.priceNote')}
             cardSx={{ bgcolor: 'transparent', borderRadius: 0, overflow: 'visible' }}
           >

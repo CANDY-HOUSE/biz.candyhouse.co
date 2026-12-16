@@ -8,6 +8,6 @@ export const storefront = params.get('embed') === 'assistant' ? { language: para
 export function storeForOrigin(origin) {
   if (previewOrigin) return origin === previewOrigin ? 'jp' : null;
   if (origin === URLs.url) return 'jp';
-  if (origin === 'https://candyhouse.co') return 'global';
+  if (origin === URLs.globalShop) return 'global';
   return null;
 }

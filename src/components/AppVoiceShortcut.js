@@ -1,3 +1,4 @@
+import useAssistantControl from '@/hooks/useAssistantControl';
 import React, { useState } from 'react';
 import { Box, Divider, ListItem, ListItemText } from '@mui/material';
 import { useTranslation } from 'react-i18next';
@@ -31,6 +32,7 @@ export default function AppVoiceShortcut({ deviceUUID, deviceModel }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const operationFailed = useOperationFailed();
+  const row = useAssistantControl('voiceShortcut');
   const operations = voiceShortcutOperations(deviceModel);
   if (!operations.length) return null;
 
@@ -43,7 +45,7 @@ export default function AppVoiceShortcut({ deviceUUID, deviceModel }) {
 
   return (
     <>
-      <ListItem onClick={() => setOpen(true)}>
+      <ListItem ref={row} onClick={() => setOpen(true)}>
         <ListItemText primary={t('pages.sesameAccessControlDevice.index.SiriCustomPhrase')} />
       </ListItem>
       <Divider variant="middle" sx={{ opacity: 0.4 }} />

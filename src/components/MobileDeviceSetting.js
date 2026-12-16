@@ -1,3 +1,4 @@
+import useAssistantControl from '@/hooks/useAssistantControl';
 import React, { useContext, useEffect, useState } from 'react';
 import { Box, List, ListItem, ListItemText, ListItemIcon, Typography, SvgIcon, Divider } from '@mui/material';
 import DeviceUserList from './DeviceUserList';
@@ -19,6 +20,7 @@ const MobileDeviceSetting = () => {
   const { t } = useTranslation();
   const navigate = useSettingsNavigate();
 
+  const shareRow = useAssistantControl('deviceShare');
   const handleOpenPage = (pathname) => {
     const url = new URL(window.location.href);
     url.searchParams.set('deviceName', deviceName);
@@ -62,7 +64,7 @@ const MobileDeviceSetting = () => {
           {parseInt(keyLevel) < 2 && (
             <>
               <Divider variant="middle" sx={{ opacity: 0.4 }} />
-              <ListItem onClick={() => handleOpenPage(PATHS.deviceSetting.share)}>
+              <ListItem ref={shareRow} onClick={() => handleOpenPage(PATHS.deviceSetting.share)}>
                 <ListItemText primary={t('deviceMember.shareManagement')} />
                 <ListItemIcon sx={{ minWidth: 'auto' }}>
                   <QrCode />

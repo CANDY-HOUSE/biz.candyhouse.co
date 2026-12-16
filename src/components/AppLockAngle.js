@@ -6,6 +6,8 @@ import { useTranslation } from 'react-i18next';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
 import { isAppHome } from '@/services/deviceService';
 import { useOperationFailed } from '@/hooks/useFailureToast';
+import useAssistantControl from '@/hooks/useAssistantControl';
+import { sensorIntervals } from '@/services/appLockSettings';
 import { useAppLockSettings } from '@/hooks/useAppLockSettings';
 import LockSettingWheel from './LockSettingWheel';
 import LockCalibrationGraphic from './LockCalibrationGraphic';
@@ -42,7 +44,6 @@ const rowSx = {
 };
 const groupSx = { ...groupCardSx, mx: '16px' };
 
-const intervals = [0, 1000, 500, 300, 250, 200, 150, 100, 50];
 export default function AppLockAngle() {
   const [params] = useSettingsSearchParams();
   return <LockAngle key={params.get('deviceUUID')} deviceUUID={params.get('deviceUUID') || ''} />;
@@ -70,6 +71,19 @@ function LockAngle({ deviceUUID }) {
   const frequency = (ms) =>
     ms === 0 ? t('lockSettings.stopped') : t('lockSettings.hertz', { count: Math.round(1000 / ms) });
   const disabled = !connected || busy || syncing;
+  const setIntervalValue = async (value, options) => {
+    const result = await command('sensorInterval', value, options);
+    if (result) setFrequencyOpen(false);
+    return result;
+  };
+  const frequencyRow = useAssistantControl(
+    'sensorInterval',
+    deviceUUID,
+    settings.sensorInterval,
+    !disabled && !readOnly && settings.sensorInterval !== undefined
+      ? (value) => setIntervalValue(value, { throwOnError: true })
+      : null
+  );
   // All entries stay visible; firmware without the capability answers with Coming soon.
   const coming = () => setSnackbarValue({ open: true, msg: t('bizui.credential.comingSoon'), severity: 'info' });
   const syncModel = async (model) => {
@@ -167,6 +181,7 @@ function LockAngle({ deviceUUID }) {
         <Typography sx={{ ...groupLabelSx, mx: '16px', pb: '6px' }}>{t('lockSettings.frequencyHint')}</Typography>
         <Box sx={groupSx}>
           <ButtonBase
+            ref={frequencyRow}
             disabled={disabled}
             onClick={() =>
               readOnly
@@ -191,15 +206,13 @@ function LockAngle({ deviceUUID }) {
             <Box ref={wheel}>
               <LockSettingWheel
                 title={t('lockSettings.frequency')}
-                values={intervals}
-                value={intervals.reduce((a, b) =>
+                values={sensorIntervals}
+                value={sensorIntervals.reduce((a, b) =>
                   Math.abs(b - settings.sensorInterval) < Math.abs(a - settings.sensorInterval) ? b : a
                 )}
                 label={frequency}
                 disabled={disabled}
-                onChange={async (value) => {
-                  if (await command('sensorInterval', value)) setFrequencyOpen(false);
-                }}
+                onChange={setIntervalValue}
               />
             </Box>
           )}

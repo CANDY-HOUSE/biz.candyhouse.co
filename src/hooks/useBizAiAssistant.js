@@ -1,9 +1,12 @@
-import { useMemo } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import { ACTION_TYPES } from '@constants/messageConstants';
 import { sendMessage } from '@hooks/useWebSocket.ts';
-import WebSocketManager from '@/websocket/WebSocketManager.ts';
+import WebSocketManager, { WS_STATUS } from '@/websocket/WebSocketManager.ts';
+import { takeAssistantLink } from '@/services/assistantHandoff';
+import { reportFailure } from '@/services/operationFailure';
 import { biz3utils } from '@/utils/biz3utils';
 import useAccountScope from './useAccountScope';
+import useAssistantActions from './useAssistantActions';
 import useAiAssistantContent from './useAiAssistantContent';
 
 /* 对话记录只是读一次库，等不了太久；超时只算这次没取到，可以重试 */
@@ -62,12 +65,46 @@ const request = (scope, params, signal) =>
  *
  * @returns {{ transport: object, labels: object, links: object[] } | null}  账号一致时展开给 <AiAssistant />
  */
-export default function useBizAiAssistant(account) {
+export default function useBizAiAssistant(account, code) {
   const content = useAiAssistantContent();
+  const expired = content.labels.errors.HANDOFF_INVALID;
   const scope = useAccountScope(account);
+  const [imported, setImported] = useState();
+  const initialConversation = scope && imported?.scope === scope ? imported : undefined;
+  const store = initialConversation?.store || (content.labels.lang?.startsWith('ja') ? 'jp' : 'global');
+  const prepareUi = useAssistantActions(scope, store);
+  useEffect(() => {
+    if (!code || !scope) return;
+    return WebSocketManager.onStatusChange(async (status) => {
+      // 背景的連線狀態可能已過時。回前景後由 WebSocketManager 探測或重連，再兌換一次性交接碼。
+      if (document.hidden || status !== WS_STATUS.CONNECTED || !scope.current() || !takeAssistantLink(code)) return;
+      const sessionId = biz3utils.generateUUID();
+      const { apply, isCurrent } = prepareUi(undefined, sessionId);
+      try {
+        const data = await request(scope, { op: 'handoff', sessionId, code });
+        if (!isCurrent()) return;
+        // 只接續導覽及提議。確認必須來自客人在新畫面上的下一句話。
+        const { target, deviceName, itemName, value } = data.uiAction;
+        const result = await apply({ target, deviceName, itemName, value });
+        if (!isCurrent()) return;
+        const messages = [...data.messages];
+        if (result) messages.push({ role: 'assistant', text: result.text ?? result });
+        setImported({ scope, sessionId, store: data.store, messages, followUp: result?.followUp });
+      } catch (error) {
+        if (!isCurrent()) return;
+        // 拒絕的連結沒有建立新對話，保留目前的訊息、草稿和客服收件位置。
+        reportFailure(
+          'assistant.handoff',
+          error.detail || error.code || error.message,
+          error.code === 'HANDOFF_INVALID' ? expired : undefined
+        );
+      }
+    });
+  }, [code, scope, prepareUi, expired]);
 
   const transport = useMemo(
     () => ({
+      prepareUi,
       async send(req, startSupport) {
         await send(scope, req);
         startSupport?.();
@@ -80,8 +117,8 @@ export default function useBizAiAssistant(account) {
       request: (params) => request(scope, params),
       support: (params, signal) => request(scope, { ...params, op: 'support' }, signal),
     }),
-    [scope]
+    [scope, prepareUi]
   );
 
-  return scope ? { transport, ...content } : null;
+  return scope ? { transport, initialConversation, ...content } : null;
 }

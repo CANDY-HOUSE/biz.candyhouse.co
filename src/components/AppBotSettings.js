@@ -1,3 +1,4 @@
+import useAssistantControl from '@/hooks/useAssistantControl';
 import { useState } from 'react';
 import { Box, Divider, IconButton, ListItem, ListItemText, SvgIcon } from '@mui/material';
 import { useLocation } from 'react-router-dom';
@@ -16,6 +17,7 @@ import { useSettingsNavigate } from '@/components/settingsSubPage';
 const clapperSx = { width: '1.5em', flexShrink: 0 };
 
 export default function AppBotSettings({ deviceUUID }) {
+  const scriptRow = useAssistantControl('botScript');
   const bot = useBotScripts(deviceUUID, undefined, false, true);
   const appOnly = useAppOnlyNotice();
   const [open, setOpen] = useState(false);
@@ -86,7 +88,10 @@ export default function AppBotSettings({ deviceUUID }) {
   return (
     <Box sx={lockSettingsInteraction}>
       {/* 标签按自己的字宽、不折行；中间的脚本名占剩下的地方，太长就截断 */}
-      <ListItem sx={{ display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr) auto', columnGap: '12px' }}>
+      <ListItem
+        ref={scriptRow}
+        sx={{ display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr) auto', columnGap: '12px' }}
+      >
         <ListItemText primary={t('botSettings.script')} sx={{ whiteSpace: 'nowrap' }} />
         <Box
           component="button"

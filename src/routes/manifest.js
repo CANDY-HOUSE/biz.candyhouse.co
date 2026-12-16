@@ -104,6 +104,7 @@ export const PATHS = {
  *   'app'    – fixed, but only inside the APP shell
  *   pageNames key – registered when the space grants that page (gUtils.isContainPage)
  * appForced: also registered inside the APP shell regardless of access.
+ * entry 指定詳情頁的資料識別欄位，預設取自網址，state. 開頭則取自導覽狀態。
  * Flags: nativeTheme (NativePageTheme), appHeader (page draws its own APP header), pullRefresh (APP pull to refresh),
  * pcCard（瀏覽器裡是卡片版面：灰底，頂欄下多留 8px；APP 裡無作用）, guestGate (APP guests see a sign-in prompt),
  * grouped（任何平台都在灰底上：整頁和它的標題列都是這個顏色）,
@@ -113,6 +114,10 @@ export const PATHS = {
  * pages it shares with a company, so without this flag these would open there by typing their address).
  */
 const P = PATHS;
+// 設備頁第一欄是正在操作的設備。韌體更新的對象是待更新的裝置，連線的 Hub 是第二欄。
+const deviceEntry = (...entry) => ({ entry, deviceEntry: true });
+const devicePage = { access: 'always', nativeTheme: true, ...deviceEntry('deviceUUID') };
+const irPage = { access: 'always', appHeader: true, settingsSubPage: true, ...deviceEntry('hub3DeviceId') };
 export const ROUTES = [
   { path: P.root, access: 'fixed', nativeTheme: true, pcCard: true },
   { path: P.appRegister, access: 'app', nativeTheme: true },
@@ -131,103 +136,90 @@ export const ROUTES = [
   { path: P.vision, access: 'always', nativeTheme: true, pcCard: true },
 
   { path: P.members.list, access: 'members', pcCard: true, companyOnly: true },
-  { path: P.members.item, access: 'members', grouped: true },
+  { path: P.members.item, entry: ['uid'], access: 'members', grouped: true },
   { path: P.members.group, access: 'members', pcCard: true, companyOnly: true },
-  { path: P.members.groupItem, access: 'members', pcCard: true, companyOnly: true },
+  { path: P.members.groupItem, entry: ['gid'], access: 'members', pcCard: true, companyOnly: true },
   { path: P.members.role, access: 'members', pcCard: true, companyOnly: true },
 
   { path: P.doors.list, access: 'ssmDevices', pcCard: true, companyOnly: true },
-  { path: P.doors.item, access: 'ssmDevices', nativeTheme: true, appHeader: true, grouped: true, pcCard: true },
-  { path: P.doors.share, access: 'ssmDevices', pcCard: true },
-  { path: P.doors.groupShare, access: 'ssmDevices', pcCard: true, companyOnly: true },
+  {
+    path: P.doors.item,
+    ...deviceEntry('deviceUUID'),
+    access: 'ssmDevices',
+    nativeTheme: true,
+    appHeader: true,
+    grouped: true,
+    pcCard: true,
+  },
+  { path: P.doors.share, ...deviceEntry('dids'), access: 'ssmDevices', pcCard: true },
+  { path: P.doors.groupShare, entry: ['gids'], access: 'ssmDevices', pcCard: true, companyOnly: true },
   { path: P.doors.group, access: 'ssmDevices', pcCard: true, companyOnly: true },
-  { path: P.doors.groupItem, access: 'ssmDevices', pcCard: true, companyOnly: true },
+  { path: P.doors.groupItem, entry: ['gid'], access: 'ssmDevices', pcCard: true, companyOnly: true },
 
   { path: P.accessControl.index, access: 'touchDevices', pcCard: true, companyOnly: true },
   {
     path: P.accessControl.region,
+    ...deviceEntry('deviceUUID'),
     access: 'touchDevices',
     nativeTheme: true,
     appHeader: true,
     grouped: true,
     pcCard: true,
   },
-  { path: P.accessControl.cards, access: 'always', settingsSubPage: true },
-  { path: P.accessControl.passwords, access: 'always', settingsSubPage: true },
-  { path: P.accessControl.passwordDetails, access: 'always', settingsSubPage: true },
+  { path: P.accessControl.cards, ...deviceEntry('state.uuid'), access: 'always', settingsSubPage: true },
+  { path: P.accessControl.passwords, ...deviceEntry('state.uuid'), access: 'always', settingsSubPage: true },
+  { path: P.accessControl.passwordDetails, ...deviceEntry('uuid', 'did'), access: 'always', settingsSubPage: true },
 
   { path: P.cards.index, access: 'cards', pcCard: true },
-  { path: P.cards.details, access: 'always', settingsSubPage: true },
+  { path: P.cards.details, entry: ['did'], access: 'always', settingsSubPage: true },
   { path: P.history.index, access: 'historys', pcCard: true },
   { path: P.history.envSnapshot, access: 'historys' },
   // In the APP it is opened from the Me tab, so it is always registered there; guests see the sign-in prompt.
   { path: P.scheduleList, access: 'scheduleList', appForced: true, pcCard: true, guestGate: true, grouped: true },
   { path: P.developer, access: 'developer', pcCard: true },
 
-  { path: P.deviceNotify, access: 'app', nativeTheme: true, grouped: true },
-  { path: P.deviceSetting.index, access: 'always', nativeTheme: true, appHeader: true, grouped: true },
-  {
-    path: P.deviceSetting.angle,
-    access: 'always',
-    nativeTheme: true,
-    appHeader: true,
-    grouped: true,
-    settingsSubPage: true,
-  },
+  { path: P.deviceNotify, ...deviceEntry('deviceUUID'), access: 'app', nativeTheme: true, grouped: true },
+  { path: P.deviceSetting.index, ...devicePage, appHeader: true, grouped: true },
+  { path: P.deviceSetting.angle, ...devicePage, appHeader: true, grouped: true, settingsSubPage: true },
   {
     path: P.deviceSetting.credentials,
-    access: 'always',
-    nativeTheme: true,
+    ...devicePage,
+    entry: ['deviceUUID', 'kind'],
     appHeader: true,
     grouped: true,
     settingsSubPage: true,
   },
   {
     path: P.deviceSetting.botScript,
-    access: 'always',
-    nativeTheme: true,
+    ...devicePage,
+    entry: ['deviceUUID', 'index'],
     appHeader: true,
     grouped: true,
     settingsSubPage: true,
   },
-  { path: P.deviceSetting.autoUnlock, access: 'always', nativeTheme: true, appHeader: true, grouped: true },
-  { path: P.deviceSetting.user, access: 'always', nativeTheme: true, grouped: true, settingsSubPage: true },
+  { path: P.deviceSetting.autoUnlock, ...devicePage, appHeader: true, grouped: true },
+  { path: P.deviceSetting.user, ...devicePage, grouped: true, settingsSubPage: true },
+  { path: P.deviceSetting.rename, ...devicePage, appHeader: true, grouped: true, settingsSubPage: true },
+  { path: P.deviceSetting.share, ...devicePage, grouped: true, settingsSubPage: true },
+  { path: P.deviceSetting.batteryTrend, ...devicePage, settingsSubPage: true },
+  { path: P.deviceSetting.factoryInfo, ...devicePage, grouped: true, settingsSubPage: true },
+  { path: P.deviceSetting.hub3ProDiag, ...devicePage, appHeader: true },
+  { path: P.deviceSetting.hub3ProMaint, ...devicePage, appHeader: true },
+  { path: P.deviceSetting.hub3ProOps, ...devicePage, appHeader: true, grouped: true },
+  { path: P.hub.index, ...devicePage, appHeader: true, grouped: true, pullRefresh: true, pcCard: true },
   {
-    path: P.deviceSetting.rename,
+    path: P.hub.ssmUpgrade,
+    ...deviceEntry('ssmUUID', 'deviceUUID'),
     access: 'always',
-    nativeTheme: true,
-    appHeader: true,
     grouped: true,
     settingsSubPage: true,
   },
-  {
-    path: P.deviceSetting.share,
-    access: 'always',
-    nativeTheme: true,
-    grouped: true,
-    settingsSubPage: true,
-  },
-  { path: P.deviceSetting.batteryTrend, access: 'always', nativeTheme: true, settingsSubPage: true },
-  { path: P.deviceSetting.factoryInfo, access: 'always', nativeTheme: true, grouped: true, settingsSubPage: true },
-  { path: P.deviceSetting.hub3ProDiag, access: 'always', nativeTheme: true, appHeader: true },
-  { path: P.deviceSetting.hub3ProMaint, access: 'always', nativeTheme: true, appHeader: true },
-  { path: P.deviceSetting.hub3ProOps, access: 'always', nativeTheme: true, appHeader: true, grouped: true },
-  {
-    path: P.hub.index,
-    access: 'always',
-    nativeTheme: true,
-    appHeader: true,
-    grouped: true,
-    pullRefresh: true,
-    pcCard: true,
-  },
-  { path: P.hub.ssmUpgrade, access: 'always', grouped: true, settingsSubPage: true },
-  { path: P.ir.type, access: 'always', appHeader: true, grouped: true, settingsSubPage: true },
-  { path: P.ir.remotes, access: 'always', appHeader: true, grouped: true, settingsSubPage: true },
-  { path: P.ir.air, access: 'always', appHeader: true, settingsSubPage: true },
-  { path: P.ir.nonAir, access: 'always', appHeader: true, settingsSubPage: true },
-  { path: P.ir.match, access: 'always', appHeader: true, settingsSubPage: true },
-  { path: P.ir.learn, access: 'always', appHeader: true, settingsSubPage: true },
+  { path: P.ir.type, ...irPage, grouped: true },
+  { path: P.ir.remotes, ...irPage, grouped: true },
+  { path: P.ir.air, ...irPage },
+  { path: P.ir.nonAir, ...irPage },
+  { path: P.ir.match, ...irPage },
+  { path: P.ir.learn, ...irPage },
 ];
 
 // Sidebar entries, keyed by permission; Navigator orders them by customerInfo.access.
@@ -281,3 +273,8 @@ export const PERMANENT_PATHS = [
 ];
 
 export const routeOf = (path) => ROUTES.find((route) => route.path === path);
+
+export function entryValues(entry, { search, state }) {
+  const params = new URLSearchParams(search);
+  return entry.map((key) => (key.startsWith('state.') ? state?.[key.slice(6)] : params.get(key)));
+}

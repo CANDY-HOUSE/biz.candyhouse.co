@@ -17,6 +17,7 @@ import { URLs } from '@/constants/URLs';
 import { ios, hoverSx, hairline } from '@/theme/appHomeStyle';
 import { PATHS } from '@/routes/manifest';
 import { appEvent } from '@/services/appNavigation';
+import useAssistantControl from '@/hooks/useAssistantControl';
 
 const cardSx = { bgcolor: ios.card, borderRadius: ios.cardRadius, overflow: 'hidden' };
 const rowSx = {
@@ -32,11 +33,14 @@ const rowSx = {
 const Me = () => {
   const { gStripe, gManageEmployee } = useContext(GlobalStateContext);
   const navigate = useNavigate();
-  const [currentUserInfo, setCurrentUserInfo] = useState({});
+  const [currentUserInfo, setCurrentUserInfo] = useState(null);
   const [dataURL, setDataURL] = useState('');
   const [qrDialogOpen, setQrDialogOpen] = useState(false);
   const location = useLocation();
   const [loginsOpen, setLoginsOpen] = useState(Boolean(location.state?.loginsOpen));
+  useEffect(() => {
+    if (location.state?.loginsOpen) setLoginsOpen(true);
+  }, [location.key, location.state]);
   const [promotion, setPromotion] = useState(null);
   const qrCodeURL = biz3utils.generateUserQRCodeBySubUUID(gStripe.customerInfo.subUUID);
   const { t } = useTranslation();
@@ -52,7 +56,7 @@ const Me = () => {
     return found ? found[key] : undefined;
   };
 
-  const recentLogins = (currentUserInfo.recentLogins || [])
+  const recentLogins = (currentUserInfo?.recentLogins || [])
     .map((item) => JSON.parse(item))
     .sort((a, b) => new Date(getLoginValue(b, 'collectedAt')) - new Date(getLoginValue(a, 'collectedAt')));
 
@@ -65,8 +69,11 @@ const Me = () => {
 
   const saveName = (newValue, callback) => {
     gManageEmployee.updateCurrentUserName(newValue, (res) => {
-      callback(res.success);
-      res.success && appEvent('app-refresh');
+      callback(res.success, res);
+      if (res.success) {
+        setCurrentUserInfo((prev) => ({ ...prev, name: newValue }));
+        appEvent('app-refresh');
+      }
     });
   };
 
@@ -74,7 +81,7 @@ const Me = () => {
     <MobileQRCodeDialog
       open={qrDialogOpen}
       qrCodeUrl={dataURL}
-      userName={currentUserInfo.name || gStripe.customerInfo.employeeName}
+      userName={currentUserInfo?.name || gStripe.customerInfo.employeeName}
       onClose={() => setQrDialogOpen(false)}
     />
   );
@@ -104,8 +111,9 @@ const Me = () => {
     }
   };
 
-  const displayName = currentUserInfo.name || currentUserInfo.email || '';
+  const displayName = currentUserInfo?.name || currentUserInfo?.email || '';
   const latestLogin = recentLogins[0];
+  const loginHistoryRef = useAssistantControl(latestLogin && 'loginHistory');
   return (
     <Box
       sx={{
@@ -146,13 +154,14 @@ const Me = () => {
         </Avatar>
         <Box sx={{ mt: '14px', maxWidth: '100%' }}>
           <EditableText
+            assistantTarget={currentUserInfo && 'profileName'}
             style={{ fontSize: '22px', fontWeight: 700, lineHeight: '30px' }}
             initialValue={displayName}
             onSave={saveName}
           />
         </Box>
         <Typography sx={{ mt: '2px', fontSize: 15, color: ios.secondaryLabel, wordBreak: 'break-all' }}>
-          {currentUserInfo.email}
+          {currentUserInfo?.email}
         </Typography>
         <Box
           component="img"
@@ -173,7 +182,7 @@ const Me = () => {
         <Box sx={{ mt: '20px', pt: '14px', width: '100%', borderTop: hairline }}>
           <Typography sx={{ fontSize: 12, color: ios.secondaryLabel }}>sub UUID</Typography>
           <Typography sx={{ mt: '2px', fontSize: 13, color: ios.label, wordBreak: 'break-all', userSelect: 'all' }}>
-            {currentUserInfo.sub}
+            {currentUserInfo?.sub}
           </Typography>
         </Box>
       </Box>
@@ -249,6 +258,7 @@ const Me = () => {
         {latestLogin && (
           <Box sx={cardSx}>
             <Box
+              ref={loginHistoryRef}
               onClick={() => setLoginsOpen(!loginsOpen)}
               sx={{
                 ...rowSx,

@@ -1,3 +1,4 @@
+import useAssistantControl from '@/hooks/useAssistantControl';
 import ActionMenu, { ActionMenuItem } from './ActionMenu';
 import { useEffect, useState } from 'react';
 import { Box, Divider, ListItem, ListItemText, Switch, Typography, SvgIcon } from '@mui/material';
@@ -25,8 +26,29 @@ export default function LockSettingsExtras({ deviceUUID, autoUnlock = true, show
   const nfc = nativePreferences && appHostSupports('nfc');
   const widget = nativePreferences && appHostSupports('widget');
   const error = (e) => operationFailed('components/LockSettingsExtras.error', e);
-  const request = (operation, extra = {}) =>
-    requestNative('devicePreferences', { deviceUUID, operation, ...extra }).then(({ data }) => setPreferences(data));
+  const request = async (operation, extra = {}) => {
+    const { data } = await requestNative('devicePreferences', { deviceUUID, operation, ...extra });
+    if (data) setPreferences(data);
+    return data;
+  };
+  const [writingWidget, setWritingWidget] = useState(false);
+  const writeWidget = async (value) => {
+    setWritingWidget(true);
+    try {
+      const result = await request('widget', { value });
+      if (result?.widget !== value) throw new Error('WIDGET_NOT_CONFIRMED');
+    } finally {
+      setWritingWidget(false);
+    }
+  };
+  const nfcRow = useAssistantControl('nfc');
+  const autoUnlockRow = useAssistantControl('autoUnlock');
+  const widgetRow = useAssistantControl(
+    'widget',
+    deviceUUID,
+    preferences.widget,
+    widget && !writingWidget && typeof preferences.widget === 'boolean' ? writeWidget : null
+  );
   useEffect(() => {
     if (!nativePreferences) return;
     request(nfc ? 'watchNfc' : 'read').catch(error);
@@ -48,7 +70,7 @@ export default function LockSettingsExtras({ deviceUUID, autoUnlock = true, show
       <SettingsGroup sx={{ mb: 0 }}>
         {nfc && (
           <>
-            <ListItem onClick={() => preferences.nfc && setReset(true)}>
+            <ListItem ref={nfcRow} onClick={() => preferences.nfc && setReset(true)}>
               <ListItemText primary="NFC" sx={{ flex: '0 0 auto', mr: 2 }} />
               <Typography
                 sx={{
@@ -67,7 +89,7 @@ export default function LockSettingsExtras({ deviceUUID, autoUnlock = true, show
         )}
         {widget && (
           <>
-            <ListItem onClick={() => requestNative('notificationSettings').catch(error)}>
+            <ListItem ref={widgetRow} onClick={() => requestNative('notificationSettings').catch(error)}>
               <ListItemText
                 primary={t('lockExtras.widget')}
                 secondary={
@@ -85,8 +107,9 @@ export default function LockSettingsExtras({ deviceUUID, autoUnlock = true, show
               <Switch
                 disableRipple
                 checked={!!preferences.widget}
+                disabled={writingWidget}
                 onClick={(event) => event.stopPropagation()}
-                onChange={(_, value) => request('widget', { value }).catch(error)}
+                onChange={(_, value) => writeWidget(value).catch(error)}
               />
             </ListItem>
             {divider}
@@ -94,7 +117,10 @@ export default function LockSettingsExtras({ deviceUUID, autoUnlock = true, show
         )}
         {autoUnlock && (
           <>
-            <ListItem onClick={() => navigate({ pathname: PATHS.deviceSetting.autoUnlock, search: location.search })}>
+            <ListItem
+              ref={autoUnlockRow}
+              onClick={() => navigate({ pathname: PATHS.deviceSetting.autoUnlock, search: location.search })}
+            >
               <ListItemText primary={t('lockExtras.autoUnlock')} />
               <Typography sx={{ color: 'title.other' }}>
                 {preferences.autoUnlock ? t('lockExtras.on') : t('lockSettings.off')}

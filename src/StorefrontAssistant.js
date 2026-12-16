@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CssBaseline, GlobalStyles, ThemeProvider } from '@mui/material';
 import './i18n';
 import AiAssistant from '@/components/ai-assistant';
@@ -6,6 +6,10 @@ import useAiAssistantContent from '@/hooks/useAiAssistantContent';
 import { themeFor } from '@/theme/theme';
 import { useAppearance } from '@/theme/appearance';
 import storefrontTransport from '@/services/storefrontTransport';
+import { assistantDestinations } from '@/routes/assistantCatalog';
+import { assistantSettings } from '@/services/assistantSettings';
+
+const biz = { pages: assistantDestinations, settings: assistantSettings };
 
 export default function StorefrontAssistant({ store, origin }) {
   const reportLayout = useCallback(
@@ -14,7 +18,18 @@ export default function StorefrontAssistant({ store, origin }) {
   );
   const appearance = useAppearance();
   const { labels, links } = useAiAssistantContent();
-  const transport = useMemo(() => storefrontTransport(store), [store]);
+  const transport = useMemo(() => storefrontTransport(store, origin, biz), [store, origin]);
+  const [ready, setReady] = useState();
+  useEffect(() => {
+    let current = true;
+    transport.connect().then(() => {
+      if (current) setReady(transport);
+    });
+    return () => {
+      current = false;
+    };
+  }, [transport]);
+  if (ready !== transport) return null;
 
   return (
     <ThemeProvider theme={themeFor(appearance)}>

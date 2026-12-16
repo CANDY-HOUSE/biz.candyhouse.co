@@ -15,6 +15,7 @@ import StorefrontRoundedIcon from '@mui/icons-material/StorefrontRounded';
 import DarkModeRoundedIcon from '@mui/icons-material/DarkModeRounded';
 import { ios, hairline } from '@/theme/appHomeStyle';
 import { setAppearance, useAppearance } from '@/theme/appearance';
+import useAssistantControl from '@/hooks/useAssistantControl';
 import { iosSwitchSx } from './SettingsGroup';
 import { useTranslation } from 'react-i18next';
 import { useOperationFailed } from '@/hooks/useFailureToast';
@@ -118,6 +119,7 @@ const MobileMyHomepage = () => {
   const [appVersion, setAppVersion] = useState(null); // { versionName, versionCode, display }
   const [pendingConfirm, setPendingConfirm] = useState(null); // { title, onConfirm }
   const appearance = useAppearance();
+  const appearanceRef = useAssistantControl('appearance', undefined, appearance, setAppearance);
 
   const { getCurrentUserInfo } = gManageEmployee;
   const { subUUID, isAnonymous } = gStripe.customerInfo;
@@ -344,7 +346,7 @@ const MobileMyHomepage = () => {
             onClick={handleShopClick}
           />
         </Box>
-        <Box sx={{ ...appCardSx, mt: '24px' }}>
+        <Box ref={appearanceRef} sx={{ ...appCardSx, mt: '24px' }}>
           <AppSwitchRow
             icon={<DarkModeRoundedIcon />}
             iconBg="#5856D6"

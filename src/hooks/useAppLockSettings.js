@@ -2,6 +2,7 @@ import { requestNative } from '@/services/appBridge';
 import { useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
 import { deviceService, isAppHome } from '@/services/deviceService';
+import { lockSettings } from '@/services/appLockSettings';
 import { rememberBleSnapshot } from '@/services/bleSnapshot';
 import { biz3utils } from '@/utils/biz3utils.js';
 import { useAppOnlyNotice, useBleSnapshot } from './useBleSnapshot';
@@ -55,8 +56,13 @@ export function useAppLockSettings(deviceUUID) {
       active = false;
     };
   }, [deviceUUID, connected, refresh]);
-  const command = async (operation, value) => {
-    if (pending.current || !connected) return null;
+  const command = async (operation, value, { throwOnError = false } = {}) => {
+    const ready =
+      connected && (!throwOnError || deviceService.getSnapshot()[deviceUUID.toUpperCase()]?.bleConnected === true);
+    if (pending.current || !ready) {
+      if (throwOnError) throw new Error(pending.current ? 'DEVICE_BUSY' : 'BLE_DISCONNECTED');
+      return null;
+    }
     pending.current = true;
     setBusy(true);
     setError(false);
@@ -67,12 +73,17 @@ export function useAppLockSettings(deviceUUID) {
         value,
       });
       if (operation !== 'toggle') {
+        if (throwOnError) {
+          const setting = lockSettings[operation];
+          if (setting && data?.[setting.field] !== value) throw new Error(setting.error);
+        }
         cached.current = { ...cached.current, ...data };
         setRead((previous) => ({ ...previous, ...data }));
         rememberBleSnapshot(deviceUUID, 'settings', data);
       }
       return data || {};
     } catch (e) {
+      if (throwOnError) throw e;
       setError(failureReason(e));
       return null;
     } finally {

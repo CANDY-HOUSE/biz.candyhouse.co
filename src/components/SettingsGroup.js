@@ -140,9 +140,10 @@ export default function SettingsGroup({ header, footer, children, sx, cardSx }) 
  * 點了在原地展開的列給 open（現在是否展開），箭頭換成會轉的那個。
  * disabled：現在不能點（藍牙未連接），整列變淡，箭頭照畫。
  * 值最多佔 65% 寬、放不下就換行；不能換行的值（UUID）用 valueSx 自己定 */
-export function SettingsRow({ label, value, valueSx, open, onClick, disabled }) {
+export function SettingsRow({ label, value, valueSx, open, onClick, disabled, rowRef }) {
   return (
     <ListItem
+      ref={rowRef}
       onClick={onClick}
       aria-disabled={disabled || undefined}
       sx={{ cursor: onClick ? 'pointer' : 'default', ...(disabled && disabledRowSx) }}

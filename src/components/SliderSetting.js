@@ -7,9 +7,9 @@ import LockSettingsSlider from './LockSettingsSlider';
 // like every other note on the settings pages.
 // label: the setting's name (also the slider's accessible name); valueText: what it is set to.
 // Everything else goes to the slider.
-export default function SliderSetting({ label, valueText, ...slider }) {
+export default function SliderSetting({ label, valueText, rowRef, ...slider }) {
   return (
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, px: 2, minHeight: 56 }}>
+    <Box ref={rowRef} sx={{ display: 'flex', alignItems: 'center', gap: 2, px: 2, minHeight: 56 }}>
       <Typography sx={{ flexShrink: 0, color: 'text.primary', whiteSpace: 'nowrap' }}>{label}</Typography>
       {/* The thumb overhangs the track by half its width; the margins keep it off the name and the value. */}
       <LockSettingsSlider sx={{ flex: 1, minWidth: 0, mx: 1.5 }} aria-label={label} {...slider} />

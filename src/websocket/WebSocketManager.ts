@@ -6,6 +6,13 @@ import { appUpdateEnabled } from '@/services/appBuildVersion';
 import { reportFailure } from '@/services/operationFailure';
 import { tokenSubject } from '@/services/appSession';
 
+// 聊天會夾帶短效交接碼，收發及佇列都只記錄操作與關聯編號。
+function logMessage(message: any) {
+  if (message.action !== ACTION_TYPES.BIZ3_AI_CHAT) return message;
+  const { action, op, requestId, data } = message;
+  return { action, op, requestId, code: data?.code };
+}
+
 export enum WS_STATUS {
   DISCONNECTED = 0, // 未连接
   CONNECTING = 1, // 连接中
@@ -336,7 +343,7 @@ class WebSocketManager {
         return;
       }
       if (message.action !== 'biz3AppOperations' && message.op !== 'eventRecPlay')
-        console.log(`【WS 收到消息⬇${new Date().toLocaleString()}】`, message.action, message);
+        console.log(`【WS 收到消息⬇${new Date().toLocaleString()}】`, message.action, logMessage(message));
       this.lastActiveTime = Date.now();
       this.notifySubscribers(message);
     };
@@ -464,13 +471,13 @@ class WebSocketManager {
 
   private transmit(message: any) {
     if (message.action !== 'biz3AppOperations' && message.op !== 'eventRecPlay')
-      console.log(`【WS 发送消息⬆${new Date().toLocaleString()}】`, message.action, message);
+      console.log(`【WS 发送消息⬆${new Date().toLocaleString()}】`, message.action, logMessage(message));
     this.ws!.send(JSON.stringify(message));
   }
 
   private processMessageQueue() {
     if (this.messageQueue.length > 0) {
-      console.log({ '【WS】检查队列消息': JSON.stringify(this.messageQueue.map((item) => item.message)) });
+      console.log({ '【WS】检查队列消息': JSON.stringify(this.messageQueue.map((item) => logMessage(item.message))) });
     }
     const owner = tokenSubject(this.authenticatedToken);
     while (this.messageQueue.length > 0 && this.ws?.readyState === WebSocket.OPEN) {

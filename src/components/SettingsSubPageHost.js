@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Box } from '@mui/material';
 import { PATHS, routeOf } from '@/routes/manifest';
 import deferredComponent from '@/components/deferredComponent';
@@ -50,13 +51,16 @@ const pages = {
 
 // Wraps a device's settings in the PC detail panel; pages open here one level at a time and back returns a level.
 export default function SettingsSubPageHost({ children }) {
+  const { key } = useLocation();
   const [stack, setStack] = useState([]);
+  // 新的站內導覽只清掉舊入口開啟的子頁，不重掛仍在使用中的設備設定畫面。
   const page = stack[stack.length - 1];
+  if (page && page.key !== key) setStack([]);
   const value = useMemo(
     () => ({
       page,
       open: (pathname, search, state) =>
-        setStack((current) => [...current, { pathname, params: new URLSearchParams(search), state }]),
+        setStack((current) => [...current, { key, pathname, params: new URLSearchParams(search), state }]),
       close: () => setStack((current) => current.slice(0, -1)),
       replaceParams: (params) =>
         setStack((current) => [
@@ -64,7 +68,7 @@ export default function SettingsSubPageHost({ children }) {
           { ...current[current.length - 1], params: new URLSearchParams(params) },
         ]),
     }),
-    [page]
+    [page, key]
   );
   const Page = page && pages[page.pathname];
   return (

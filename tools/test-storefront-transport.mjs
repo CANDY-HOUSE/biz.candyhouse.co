@@ -1,16 +1,9 @@
 import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { loadAssistant } from './load-assistant.mjs';
 import { once } from 'node:events';
 
-async function loadModule(file) {
-  const source = readFileSync(new URL(file, import.meta.url), 'utf8').replace(
-    "from 'react'",
-    `from '${import.meta.resolve('react')}'`
-  );
-  return (await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`)).default;
-}
-const transport = await loadModule('../src/services/storefrontTransport.js');
+const { default: transport } = loadAssistant('@/services/storefrontTransport');
 
 const a = 'a'.repeat(64);
 const b = 'b'.repeat(64);
@@ -208,7 +201,7 @@ async function mountChat(t, tab, { fresh = false } = {}) {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   const { act, createElement } = await import('react');
   const { createRoot } = await import('react-dom/client');
-  const useChat = await loadModule('../src/components/ai-assistant/useAiAssistant.js');
+  const { default: useChat } = loadAssistant('@/components/ai-assistant/useAiAssistant');
   const root = createRoot(document.getElementById('root'));
   const ui = {};
   function Chat({ active }) {
@@ -225,6 +218,107 @@ async function mountChat(t, tab, { fresh = false } = {}) {
   await show(true);
   return { ui, show, act, unmount, tick: (ms = 0) => act(async () => t.mock.timers.tick(ms)) };
 }
+
+// 共用氣泡的介面操作只屬於發問的這一輪，客服信箱游標會隨正常回覆一起送達。
+async function mountBiz(t, apply) {
+  let receive, request, input;
+  const chat = await mountChat(t, {
+    subscribe: (handler) => {
+      receive = handler;
+      return () => {
+        receive = null;
+      };
+    },
+    prepareUi: (followUp, requestId, text) => {
+      input = text;
+      return { ui: { pages: ['autoLock'], offer: followUp }, apply };
+    },
+    send: (req) => {
+      assert.equal(input, req.text);
+      request = req;
+    },
+  });
+  const reply = (data) => receive({ ...request, op: 'reply', data });
+  return { ...chat, reply, request: () => request };
+}
+
+test('Biz3 操作等待裝置回條，重複訊息只處理一次，保留排程通知', async (t) => {
+  let complete;
+  const action = { target: 'autoLock', value: '30', apply: true };
+  const apply = t.mock.fn(
+    () =>
+      new Promise((resolve) => {
+        complete = resolve;
+      })
+  );
+  const { ui, act, request, reply } = await mountBiz(t, apply);
+  await act(async () => {
+    ui.send('幫我設定 30 秒後自動上鎖');
+  });
+  assert.deepEqual(request().ui.pages, ['autoLock']);
+  const data = { text: '交給 App 設定。\n\n排程通知', uiAction: action, support: { cursor: '', paused: false } };
+  await act(async () => {
+    void reply(data);
+    await reply(data);
+  });
+  assert.equal(ui.pending, true);
+  assert.equal(ui.messages.at(-1).text, data.text);
+  await act(async () => complete('裝置已確認'));
+  await act(async () => reply(data));
+  assert.equal(ui.pending, false);
+  assert.equal(ui.messages.at(-1).text, '裝置已確認');
+  assert.deepEqual(
+    apply.mock.calls.map((c) => c.arguments[0]),
+    [action]
+  );
+});
+
+test('導覽後的代設提問只承接緊接的回覆，離開面板或新對話即失效', async (t) => {
+  const followUp = { target: 'autoLock', hasValue: true };
+  const { ui, act, show, request, reply } = await mountBiz(t, () => ({ text: '要設成 30 秒嗎？', followUp }));
+  for (const step of ['accept', 'closed', 'new', 'another']) {
+    await act(async () => ui.send('30 秒自動上鎖在哪設定？'));
+    assert.equal(request().ui.offer, undefined);
+    await act(async () => reply({ text: '正在開啟頁面。', uiAction: { target: 'autoLock', value: '30' } }));
+    assert.equal(ui.messages.at(-1).text, '要設成 30 秒嗎？');
+    if (step === 'closed') {
+      await show(false);
+      await show(true);
+    }
+    if (step === 'new') await act(async () => ui.reset());
+    if (step === 'another') {
+      await act(async () => ui.send('電量多少？'));
+      await act(async () => reply({ text: '90%' }));
+    }
+    await act(async () => ui.send('好'));
+    assert.deepEqual(request().ui.offer, step === 'accept' ? followUp : undefined, step);
+    await act(async () => reply({ text: '收到' }));
+  }
+});
+
+test('氣泡已收起、客服接手、逾時或重設後回覆不得改設定', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const apply = t.mock.fn();
+  const { ui, act, show, tick, reply } = await mountBiz(t, apply);
+  for (const step of ['closed', 'paused', 'timeout', 'reset', 'uncertain', 'new']) {
+    await show(true);
+    await act(async () => {
+      assert.equal(ui.send('設定自動上鎖'), true);
+    });
+    if (step === 'closed') await show(false);
+    if (step === 'timeout') await tick(60001);
+    if (step === 'new') await act(async () => ui.reset());
+    const data = {
+      text: '正在確認',
+      uiAction: { target: 'autoLock', value: '30', apply: true },
+      support: { cursor: '', paused: step === 'paused' },
+      reset: step === 'reset',
+      uncertain: step === 'uncertain',
+    };
+    await act(async () => reply(data));
+    assert.equal(apply.mock.calls.length, 0, step);
+  }
+});
 
 // 保留旧页面的 React 状态，模拟同一标签页访问商品详情，再从浏览器前进后退缓存返回。
 for (const step of ['登录', '新对话', '只浏览商品', '同一对话翻页', '其他标签页换账号']) {

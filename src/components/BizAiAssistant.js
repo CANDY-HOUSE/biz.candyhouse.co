@@ -1,5 +1,6 @@
-import { useContext } from 'react';
-import { useLocation } from 'react-router-dom';
+import { pendingAssistantLink, subscribeAssistantLink } from '@/services/assistantHandoff';
+import { useContext, useEffect, useRef, useSyncExternalStore } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import AiAssistant from '@/components/ai-assistant';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
 import useBizAiAssistant from '@hooks/useBizAiAssistant';
@@ -17,23 +18,31 @@ import { isAppHome } from '@/services/deviceService';
  * - 按钮可以拖动（见 AiAssistant）：挡到页面上的东西时由用户自己挪开，所以这里不再按页面隐藏或让位。
  */
 export default function BizAiAssistant() {
-  const { gStripe } = useContext(GlobalStateContext);
+  const { gStripe, gManageDevice } = useContext(GlobalStateContext);
   const { pathname } = useLocation();
   const account = gStripe.customerInfo?.subUUID;
-  const aiAssistant = useBizAiAssistant(account);
-
-  if (
-    !aiAssistant ||
-    !gStripe.customerInfo?.companyID ||
-    isGuestAppSession() ||
-    gStripe.customerInfo.isAnonymous === true
-  )
-    return null;
-
+  const guest = isGuestAppSession() || gStripe.customerInfo?.isAnonymous === true;
+  const eligible = gStripe.customerInfo?.companyID && !guest;
   const hidden = pathname === PATHS.login || (!isAppHome && gStripe.isPending);
+  const code = useSyncExternalStore(subscribeAssistantLink, pendingAssistantLink);
+  const navigate = useNavigate();
+  const prompted = useRef();
+  useEffect(() => {
+    if (!code || !guest || !isAppHome || gStripe.isPending || prompted.current === code) return;
+    prompted.current = code;
+    if (pathname !== PATHS.login) navigate(PATHS.login);
+  }, [code, guest, gStripe.isPending, pathname, navigate]);
+  const ready = eligible && !hidden && !gStripe.isPending && gManageDevice.devicesLoaded;
+  const aiAssistant = useBizAiAssistant(account, ready ? code : null);
+  if (!eligible || !aiAssistant) return null;
 
   // Clear of the APP tab bar (and, by the same distance, of the top bars).
   return (
-    <AiAssistant key={account} {...aiAssistant} hidden={hidden} fabInset="calc(96px + env(safe-area-inset-bottom))" />
+    <AiAssistant
+      key={aiAssistant.initialConversation?.sessionId || account}
+      {...aiAssistant}
+      hidden={hidden}
+      fabInset="calc(96px + env(safe-area-inset-bottom))"
+    />
   );
 }

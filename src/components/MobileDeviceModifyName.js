@@ -24,6 +24,8 @@ const MobileDeviceModifyName = () => {
           <ListItem>
             <ListItemText primary={t('deviceMember.editName')} />
             <EditableText
+              assistantTarget="deviceRename"
+              deviceUUID={deviceUUID}
               key={deviceUUID}
               initialValue={deviceName}
               onSave={async (newValue, callback) => {
@@ -37,7 +39,7 @@ const MobileDeviceModifyName = () => {
                     deviceName: newValue,
                   },
                   (res) => {
-                    callback(res.success);
+                    callback(res.success, res);
                     res.success && appEvent('app-refresh');
                   }
                 );

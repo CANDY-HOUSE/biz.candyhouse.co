@@ -1,3 +1,12 @@
+// 滑桿與助理共用同一份數值範圍。
+export const bluetoothPowerRange = { min: -4, max: 20 };
+export const radarDistanceRange = { min: 0, max: 100 };
+export const hubLedRange = { min: 0, max: 100 };
+
+// 遙控器以 0.3 秒為一格，畫面和助理使用相同的選項。
+export const triggerDelayTicks = [0, 10];
+export const triggerDelaySeconds = (ticks) => ticks * 0.3;
+
 // Keep these capabilities aligned with CHProductModel / DeviceProfiles in sesameSdk.
 const profiles = {
   wm_2: [],
@@ -22,7 +31,6 @@ const profiles = {
   open_sensor_1: [],
   open_sensor_2: [],
 };
-export const peripheralModels = Object.keys(profiles);
 export const isPeripheralModel = (model) => Object.hasOwn(profiles, model);
 export const peripheralCapabilities = (model) => profiles[model] || [];
 // Hub 回报这台设备已登录到它：经云端发的指令到得了设备。

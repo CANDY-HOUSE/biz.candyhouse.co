@@ -29,9 +29,12 @@ import {
   credentialLabels,
   radarCommand,
   radarDistance,
+  radarDistanceRange,
   radarValue,
   radarMaximumDistanceValue,
   shouldFixLegacyRadarValue,
+  triggerDelayTicks,
+  triggerDelaySeconds,
 } from '@/services/peripheralSettings';
 import { isAppLockModel } from '@/services/appLockSettings';
 import { isBotModel } from '@/services/botScripts';
@@ -66,6 +69,8 @@ import SettingsGroup, {
   settingsPageSx,
   SettingsRow,
 } from './SettingsGroup';
+import useAssistantControl from '@/hooks/useAssistantControl';
+import useSliderWrite from '@/hooks/useSliderWrite';
 import { useOperationFailed } from '@/hooks/useFailureToast';
 
 export default function PeripheralDeviceSetting({ showBack = true }) {
@@ -125,11 +130,9 @@ export default function PeripheralDeviceSetting({ showBack = true }) {
   const [bindingTarget, setBindingTarget] = useState(null);
   const [unbindingTarget, setUnbindingTarget] = useState(null);
   const [delayOpen, setDelayOpen] = useState(false);
-  const trackingRadar = useRef(false);
   const fixingRadar = useRef(null);
   const lastBindingWarning = useRef(null);
-  const [distance, setDistance] = useState(0);
-  const [busy, setBusy] = useState(false);
+  const [otherBusy, setBusy] = useState(false);
   const listedBound = (device.stateInfo?.sesameDevices || []).map((d) => d.deviceUUID).filter(Boolean);
   // Before the first connection the APP reports an empty list, so the last uploaded one is shown instead.
   const bound =
@@ -147,19 +150,53 @@ export default function PeripheralDeviceSetting({ showBack = true }) {
     }
     return !!native?.bleConnected;
   };
-  const run = async (op, body) => {
-    if (busy || !available()) return false;
+  const radar = useSliderWrite(
+    id,
+    peripheral?.radar === undefined ? 0 : radarDistance(model, peripheral.radar),
+    isAppHome && !offline && !otherBusy && caps.includes('face'),
+    (cm) => request('radar', { value: radarValue(model, cm), command: radarCommand(model) }),
+    fail
+  );
+  const busy = otherBusy || radar.editing;
+  const send = async (op, body) => {
     setBusy(true);
     try {
-      await request(op, body);
-      return true;
-    } catch (e) {
-      fail(e);
-      return false;
+      return await request(op, body);
     } finally {
       setBusy(false);
     }
   };
+  const run = async (op, body) => {
+    if (busy || !available()) return false;
+    try {
+      await send(op, body);
+      return true;
+    } catch (e) {
+      fail(e);
+      return false;
+    }
+  };
+  const writeDelay = async (value) => {
+    const result = await send('triggerDelay', { value });
+    setDelayOpen(false);
+    return result;
+  };
+  const writable = isAppHome && ready && !offline && !sleeping && !busy;
+  const radarRow = useAssistantControl(
+    'radarDistance',
+    id,
+    peripheral?.radar,
+    writable && peripheral?.radar !== undefined ? radar.save : null,
+    radar.editing
+  );
+  const delayRow = useAssistantControl(
+    'triggerDelay',
+    id,
+    peripheral?.triggerDelay,
+    writable && model === 'remote_nano' && peripheral?.triggerDelay !== undefined
+      ? (seconds) => writeDelay(triggerDelayTicks.find((ticks) => triggerDelaySeconds(ticks) === seconds))
+      : null
+  );
   useEffect(() => {
     if (!offline) return;
     setDelayOpen(false);
@@ -178,7 +215,7 @@ export default function PeripheralDeviceSetting({ showBack = true }) {
   useEffect(() => {
     const value = peripheral?.radar;
     if (value === undefined || !caps.includes('face')) return;
-    if (isAppHome && shouldFixLegacyRadarValue(model, value)) {
+    if (isAppHome && !location.state?.focusSetting && shouldFixLegacyRadarValue(model, value)) {
       if (native?.bleConnected && fixingRadar.current !== `${id}:${value}`) {
         fixingRadar.current = `${id}:${value}`;
         request('radar', { value: radarMaximumDistanceValue(model), command: radarCommand(model) }).catch(fail);
@@ -186,15 +223,15 @@ export default function PeripheralDeviceSetting({ showBack = true }) {
       return;
     }
     fixingRadar.current = null;
-    if (!trackingRadar.current) setDistance(radarDistance(model, value));
-  }, [id, model, peripheral?.radar, native?.bleConnected]);
+  }, [id, model, peripheral?.radar, native?.bleConnected, location.state?.focusSetting]);
   useEffect(() => {
     if (!wifi || !ready || !native?.bleConnected) return;
     requestNative('hubSettings', { deviceUUID: id, operation: 'scan' }).catch(fail);
   }, [wifi, ready, native?.bleConnected, id]);
-  const row = (label, value, click, valueSx, disabled) => (
+  const wifiRow = useAssistantControl(wifi && wifiCredentialsVisible ? 'wifi' : null);
+  const row = (label, value, click, valueSx, disabled, rowRef) => (
     <React.Fragment key={label}>
-      <SettingsRow label={label} value={value} valueSx={valueSx} onClick={click} disabled={disabled} />
+      <SettingsRow rowRef={rowRef} label={label} value={value} valueSx={valueSx} onClick={click} disabled={disabled} />
       <Divider />
     </React.Fragment>
   );
@@ -246,23 +283,19 @@ export default function PeripheralDeviceSetting({ showBack = true }) {
   const title = device.deviceName || params.get('deviceName') || model;
   const radarSetting = caps.includes('face') && (
     <SliderSetting
+      rowRef={radarRow}
       label={t('accessCtl.auth.radarDetectionDistance')}
-      valueText={peripheral?.radar === undefined ? '—' : `${distance}cm`}
-      min={0}
-      max={100}
-      value={distance}
-      disabled={isAppHome && !native?.bleConnected}
+      valueText={peripheral?.radar === undefined ? '—' : `${radar.value}cm`}
+      {...radarDistanceRange}
+      value={radar.value}
+      disabled={otherBusy || offline}
       onChange={(_, value) => {
         if (!isAppHome) return;
-        trackingRadar.current = true;
-        if (value !== distance && isAppHome) notifyNative('haptic');
-        setDistance(value);
+        if (value !== radar.value) notifyNative('haptic');
+        radar.preview(value);
       }}
       onChangeCommitted={(_, value) => {
-        trackingRadar.current = false;
-        run('radar', { value: radarValue(model, value), command: radarCommand(model) }).then((sent) => {
-          if (!sent && peripheral?.radar !== undefined) setDistance(radarDistance(model, peripheral.radar));
-        });
+        if (available()) radar.commit(value);
       }}
     />
   );
@@ -281,8 +314,11 @@ export default function PeripheralDeviceSetting({ showBack = true }) {
           {model === 'remote_nano' && (
             <>
               <SettingsRow
+                rowRef={delayRow}
                 label={t('peripheral.triggerDelay')}
-                value={t('peripheral.delayValue', { value: ((peripheral?.triggerDelay || 0) * 0.3).toFixed(1) })}
+                value={t('peripheral.delayValue', {
+                  value: triggerDelaySeconds(peripheral?.triggerDelay || 0).toFixed(1),
+                })}
                 open={delayOpen}
                 disabled={offline || sleeping}
                 onClick={() => {
@@ -292,13 +328,13 @@ export default function PeripheralDeviceSetting({ showBack = true }) {
               <Divider />
               {delayOpen && (
                 <LockSettingWheel
-                  values={[0, 10]}
+                  values={triggerDelayTicks}
                   value={peripheral?.triggerDelay || 0}
-                  label={(value) => t('peripheral.delayValue', { value: (value * 0.3).toFixed(1) })}
+                  label={(value) => t('peripheral.delayValue', { value: triggerDelaySeconds(value).toFixed(1) })}
                   title={t('peripheral.triggerDelay')}
                   disabled={busy || !native?.bleConnected}
-                  onChange={async (value) => {
-                    if (await run('triggerDelay', { value })) setDelayOpen(false);
+                  onChange={(value) => {
+                    if (!busy && available()) writeDelay(value).catch(fail);
                   }}
                 />
               )}
@@ -314,7 +350,8 @@ export default function PeripheralDeviceSetting({ showBack = true }) {
                     if (available()) setWifiOpen(true);
                   },
                   undefined,
-                  offline
+                  offline,
+                  wifiRow
                 )}
               {wifiCredentialsVisible &&
                 row(
@@ -436,9 +473,9 @@ export default function PeripheralDeviceSetting({ showBack = true }) {
             </ListItem>
           </SettingsGroup>
         )}
-        {!wifi && <BleTxPowerSetting deviceUUID={id} settingsAction="peripheralSettings" />}
+        {!wifi && <BleTxPowerSetting deviceUUID={id} settingsAction="peripheralSettings" ready={writable} />}
         <MobileRemoveDevice deviceUUID={id} subUUID={gStripe.customerInfo.subUUID} deviceName={title} named />
-        {!wifi && <LockSettingsExtras deviceUUID={id} autoUnlock={false} showPreferences={isBike(model)} />}
+        {!wifi && <LockSettingsExtras key={id} deviceUUID={id} autoUnlock={false} showPreferences={isBike(model)} />}
       </List>
       {wifiOpen && <AppHubWifi connectAfterPassword deviceUUID={id} onClose={() => setWifiOpen(false)} />}
       <Drawer

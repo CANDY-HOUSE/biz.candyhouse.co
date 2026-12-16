@@ -47,6 +47,9 @@ import { PATHS } from '@/routes/manifest';
 import { useSettingsNavigate } from '@/components/settingsSubPage';
 import { useAppOnlyNotice } from '@/hooks/useBleSnapshot';
 import { formatDateTime } from '@/utils/dateTime';
+import { hubLedRange } from '@/services/peripheralSettings';
+import useAssistantControl from '@/hooks/useAssistantControl';
+import useSliderWrite from '@/hooks/useSliderWrite';
 import { useOperationFailed } from '@/hooks/useFailureToast';
 
 const MobileWifiModule = (props) => {
@@ -56,10 +59,14 @@ const MobileWifiModule = (props) => {
   const model =
     gManageDevice.companyDevices.find((d) => d.deviceUUID?.toUpperCase() === id?.toUpperCase())?.deviceModel ||
     params.get('deviceModel');
-  return model === 'wm_2' ? <PeripheralDeviceSetting {...props} /> : <ExistingWifiModule />;
+  return model === 'wm_2' ? (
+    <PeripheralDeviceSetting {...props} />
+  ) : (
+    <ExistingWifiModule key={id} active={props.active} />
+  );
 };
 
-const ExistingWifiModule = () => {
+const ExistingWifiModule = ({ active = true }) => {
   const { gManageDevice, gIot, gMediaType, gStripe } = useContext(GlobalStateContext);
   const operationFailed = useOperationFailed();
   const [searchParams] = useSearchParams();
@@ -283,27 +290,30 @@ const ExistingWifiModule = () => {
     }
   }, [currentDevice, t]);
 
-  const handleChangeLEDBrightness = useCallback(
-    (newValue) => {
-      // 转为 0-255 范围, 传给 Hub3
-      const ledDuty = new Uint8ClampedArray([(newValue * 255) / 100.0])[0];
-      gIot
-        .sendCommandToHub3WithConnectionId({
-          device_id: did,
-          cmd: gConfig.cmdCode.HUB3_ITEM_CODE_LED_DUTY,
-          secretKey: currentDevice.secretKey,
-          iotPayload: {
-            op: gConfig.hub3LedDutyOp.set,
-            duty: ledDuty,
-          },
-        })
-        .then(() => saveHub3LedPercent(did, newValue))
-        .catch((e) => {
-          setLEDBrightness(loadHub3LedPercent(did));
-          operationFailed('components/MobileWifiModule.handleChangeLEDBrightness', e);
-        });
+  const led = useSliderWrite(
+    did,
+    LEDBrightness ?? loadHub3LedPercent(did),
+    active && !!currentDevice.secretKey && internetStatus.isIoTWork,
+    async (value) => {
+      const duty = new Uint8ClampedArray([(value * 255) / 100])[0];
+      await gIot.sendCommandToHub3WithConnectionId({
+        device_id: did,
+        cmd: gConfig.cmdCode.HUB3_ITEM_CODE_LED_DUTY,
+        secretKey: currentDevice.secretKey,
+        iotPayload: { op: gConfig.hub3LedDutyOp.set, duty },
+      });
+      saveHub3LedPercent(did, value);
     },
-    [currentDevice]
+    (error) => operationFailed('components/MobileWifiModule.handleChangeLEDBrightness', error)
+  );
+  const wifiRow = useAssistantControl(wifiCredentialsVisible && active ? 'wifi' : null);
+  const matterRow = useAssistantControl(!isHub3Pro && active ? 'hubMatter' : null);
+  const ledRow = useAssistantControl(
+    active ? 'hubLed' : null,
+    did,
+    led.value,
+    wifiCredentialsVisible ? led.save : null,
+    led.editing
   );
 
   const handleClearWiFiSSID = useCallback(() => {
@@ -386,6 +396,7 @@ const ExistingWifiModule = () => {
             <>
               {/* 蓝牙没连上时这一行置灰、点了不动：原因由页面顶部的状态条说明 */}
               <ListItem
+                ref={wifiRow}
                 aria-disabled={isAppHome && !bleAvailable}
                 sx={isAppHome && !bleAvailable ? { opacity: 0.38 } : undefined}
                 onClick={() => {
@@ -460,11 +471,14 @@ const ExistingWifiModule = () => {
           <UpgradeFirmware device={currentDevice} bleAvailable={bleAvailable} />
           <Divider variant="middle" sx={{ opacity: 0.4 }} />
           <SliderSetting
+            rowRef={ledRow}
+            {...hubLedRange}
+            disabled={!currentDevice.secretKey || !internetStatus.isIoTWork}
             label={t('pages.sesameAccessControlDevice.index.LED')}
-            valueText={`${LEDBrightness ?? loadHub3LedPercent(did)}%`}
-            value={LEDBrightness ?? loadHub3LedPercent(did)}
-            onChange={(_, value) => setLEDBrightness(value)}
-            onChangeCommitted={(_, value) => handleChangeLEDBrightness(value)}
+            valueText={`${led.value}%`}
+            value={led.value}
+            onChange={(_, value) => led.preview(value)}
+            onChangeCommitted={(_, value) => led.commit(value)}
           />
           <Divider variant="middle" sx={{ opacity: 0.4 }} />
           <BatteryPercent device={currentDevice} />
@@ -510,7 +524,7 @@ const ExistingWifiModule = () => {
         <SettingsGroup>
           {/* Hub3 Pro 隐藏 Matter 栏；其它机型仍显示 */}
           {!isHub3Pro && (
-            <ListItem onClick={isRequestMatter ? null : handleOpenMatter}>
+            <ListItem ref={matterRow} onClick={isRequestMatter ? null : handleOpenMatter}>
               <ListItemText primary={t('pages.sesameAccessControlDevice.index.Matter')} />
               <ListItemIcon sx={{ minWidth: 'auto', justifyContent: 'center', display: 'flex', alignItems: 'center' }}>
                 {isRequestMatter ? <CircularProgress size={16} /> : <QrCode />}

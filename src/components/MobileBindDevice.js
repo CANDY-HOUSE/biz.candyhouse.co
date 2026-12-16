@@ -1,3 +1,4 @@
+import useAssistantControl from '@/hooks/useAssistantControl';
 import ActionMenu, { ActionMenuItem } from './ActionMenu';
 import React, { useContext, useEffect, useMemo, useState } from 'react';
 import { Box, Typography, Divider, List, ListItem, ListItemText, ListItemIcon } from '@mui/material';
@@ -14,6 +15,8 @@ import { useOperationFailed } from '@/hooks/useFailureToast';
 
 const MobileBindDevice = ({ device: currentDevice, editable = true }) => {
   const { gIot, gManageDevice, setCustomModalOpen, setModalContent, customModalOpen } = useContext(GlobalStateContext);
+  const bindRow = useAssistantControl(editable ? 'hubBind' : null);
+  const upgradeList = useAssistantControl(editable ? 'hubUpgrade' : null);
   const operationFailed = useOperationFailed();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [selectedDevice, setSelectedDevice] = useState(null);
@@ -126,6 +129,7 @@ const MobileBindDevice = ({ device: currentDevice, editable = true }) => {
 
   return (
     <Box
+      ref={upgradeList}
       sx={{
         width: '100%',
       }}
@@ -167,7 +171,7 @@ const MobileBindDevice = ({ device: currentDevice, editable = true }) => {
         {editable && (
           <>
             {devices?.length > 0 && <Divider sx={{ opacity: 0.4 }} />}
-            <ListItem onClick={() => onAddSesameButtonClickHandler()} sx={{ px: 0 }}>
+            <ListItem ref={bindRow} onClick={() => onAddSesameButtonClickHandler()} sx={{ px: 0 }}>
               <ListItemText
                 sx={{ minWidth: 0 }}
                 primary={

@@ -16,21 +16,23 @@ export const deviceDetailPath = (device) => {
   return PATHS.accessControl.region;
 };
 
+export const devicePage = (pathname, { deviceUUID, keyLevel, deviceModel, deviceName }) => ({
+  pathname,
+  search: createSearchParams({
+    deviceUUID,
+    keyLevel,
+    deviceModel,
+    deviceName,
+    ...(pathname === PATHS.deviceSetting.batteryTrend && { setting: 'true' }),
+  }).toString(),
+});
+
 export const useNavigateUtils = () => {
   const navigate = useNavigate();
 
   const navigateToDeviceDetail = (device) => {
     if (!device) return;
-    const path = deviceDetailPath(device);
-    navigate({
-      pathname: path,
-      search: createSearchParams({
-        deviceUUID: device.deviceUUID,
-        keyLevel: device.keyLevel,
-        deviceModel: device.deviceModel,
-        deviceName: device.deviceName,
-      }).toString(),
-    });
+    navigate(devicePage(deviceDetailPath(device), device));
   };
 
   const navigateToDeviceShare = (dids) => {
@@ -51,15 +53,7 @@ export const useNavigateUtils = () => {
     ) {
       path = PATHS.deviceSetting.index;
     }
-    navigate({
-      pathname: path,
-      search: createSearchParams({
-        deviceUUID: device.deviceUUID,
-        keyLevel: device.keyLevel,
-        deviceModel: device.deviceModel,
-        deviceName: device.deviceName,
-      }).toString(),
-    });
+    navigate(devicePage(path, device));
   };
 
   return {

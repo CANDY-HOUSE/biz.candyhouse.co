@@ -1,3 +1,4 @@
+import useAssistantControl from '@/hooks/useAssistantControl';
 import { requestNative, notifyNative } from '@/services/appBridge';
 import ActionMenu, { ActionMenuItem } from '@/components/ActionMenu';
 import { isPeripheralModel, peripheralCapabilities } from '@/services/peripheralSettings';
@@ -68,6 +69,7 @@ const UpgradeFirmware = ({ device: currentDevice, Hub3DeviceUUID, bleAvailable =
   const operationFailed = useOperationFailed();
   /* Face3 在 Biz 网页上走云端 otaStart（Face3#22）：门铃收到后走与本机设置页「开始升级」同一套流程 */
   const face3Remote = !isAppHome && currentDevice.deviceModel === gConfig.sesameDeviceModel.sesame_face_3;
+  const firmwareRow = useAssistantControl('firmware');
   const face3OtaPending = useRef(false);
   const { t } = useTranslation();
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -567,6 +569,7 @@ const UpgradeFirmware = ({ device: currentDevice, Hub3DeviceUUID, bleAvailable =
   return (
     <>
       <ListItem
+        ref={firmwareRow}
         aria-disabled={offline}
         onClick={() => {
           if (readOnly || offline) return;

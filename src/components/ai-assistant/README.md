@@ -45,10 +45,11 @@ import AiAssistant from '@/components/ai-assistant';
 
 ## transport 契约
 
+- `prepareUi(followUp, requestId, input)`（可選）在發問時回傳 `{ ui, apply }`。本輪原句留給前端核對裝置，不加入 `ui` 重複傳送。`apply(uiAction)` 只在本輪有效、氣泡仍顯示且客服未接手時執行一次，可回傳文字或 `{ text, followUp }`。後者只在本機承接客人的下一句，切換對話、關閉面板或插入其他訊息即失效。
 - `conversation`（可选）：`load()` 读取之前的对话编号，`save(id)` 在挂载和新对话时保存编号。不提供时，每次挂载均开启新对话。
 - `send({ requestId, sessionId, text }, startSupport)` 將請求送到伺服器，失敗時拋錯或回傳 rejected Promise，介面顯示 `SEND_FAILED` 與錯誤訊息。宿主可附加時區、語言等欄位。已能確認收件身分的宿主可在送出時呼叫 `startSupport()`，等候首輪回覆期間即可收件。面板會在首輪未獲受理或未啟用客服時停止收件。
 - `subscribe(cb, sync)`：服务端的回复交给 `cb`，返回取消订阅的函数。登录变更或当前画面已过时时，宿主调用 `sync()` 清除消息和草稿，重新读取当前对话编号。回复可在 `data` 中附加 `reset: true`，先清除旧消息和草稿再显示本次回复。成功时保留对话编号，失败时更换编号。
-  - `{ sessionId, requestId, op: 'reply', data: { text, support?: { cursor, paused } } }`。客服接手時 `text` 可為空字串，只結束等待，不顯示空白訊息。
+  - `{ sessionId, requestId, op: 'reply', data: { text, support?: { cursor, paused }, uiAction? } }`。客服接手時 `text` 可為空字串，只結束等待，不顯示空白訊息。
   - `{ sessionId, requestId, op: 'error', data: { code, detail?, uncertain? } }`。當送達結果不明時，`uncertain: true` 保留原收件地址與已讀位置。
 - `support({ sessionId, requestId, cursor }, signal)`（可選）唯讀查詢真人回覆，傳回 `{ messages: [{ id, text }], cursor, paused, hasMore?, closed? }`。對話可見且有收件游標時才查詢。空字串從頭補讀。有下一頁且游標已前進時連續讀取。活躍時每 3 秒一次，閒置或出錯降至 15 秒。`closed`、換人或新對話時停止。收起聊天、進入背景或收到新一輪回覆時，透過 AbortSignal 取消上一筆查詢，保留同一對話的已讀位置。查詢不會重送聊天指令。
 - `request({ op, ...params })`（可选）：一次性的读请求，返回 Promise，由宿主按 `requestId` 配对回复并负责超时；失败时 reject（带 `code`、`detail` 的会附在「加载失败」后面的括号里）。组件用到两种：
@@ -71,15 +72,29 @@ import AiAssistant from '@/components/ai-assistant';
 
 ## 在 Biz3 中
 
+Biz3 和兩個商店共用 webhook 的 `open_page`。每次發問只提供目前能用的功能代號，模型不能指定網址。Biz3 在 `routes/assistant.js` 依空間、權限與裝置解析目的頁，導覽時保持氣泡展開。收到新的外部導覽（含門鈴通知）後，待登入的舊連結及先前回覆都不能再切換頁面。需要選擇對象、掃碼或現場操作的流程會停在對應入口。
+
+`useAssistantActions` 依平台、型號和權限提供外觀、語言、個人與公司名稱、裝置名稱、通知、自動上鎖、關門上鎖、感應間隔、藍牙功率、雷達距離、觸發延遲、Hub LED 與 Android 小工具。Biz3 與官網共用 `assistantSettings` 的設定清單，只有 Biz3 提供當前可用選項 `choices`。提議只帶 `{ target, hasValue }`，具體內容留在本機。
+
+Biz3 以本輪原句和裝置清單核對寫入對象。提及其他裝置或同名裝置時，直接指令改為提議，確認回覆則取消舊提議。名稱重疊只看實際出現的位置。
+
+改名時須明確指明對象和完整的新名稱。只回答名稱或未指明原裝置時，先提出含欄位名稱和新值的提議，確認後才儲存。同欄位改口時，Biz3 依實際的裝置 ID 判斷是否替換同一筆提議。替換的值須重新確認，明確指定另一台則使用新裝置的控制項。
+
+客人明確要求套用特定值時，`{ target, value, apply: true }` 會導覽到設定頁並使用該欄位的儲存操作。只問位置時會同時詢問是否代設。尚未指定值會繼續詢問，`value: null` 則只導覽。回覆「好」時，`{ target, confirmed: true }` 只接受上一輪在本機展示的提議。兩種寫入都要核對帳號、頁面、裝置、權限和畫面值。手動編輯或裝置回報值改變會使原提議失效。直接指令等待控制項就緒最多五秒，逾時不補寫。跨站交接最多只會提議，歷史紀錄、重複回覆和客服訊息不會觸發操作。
+
 Biz3 的适配层是 `src/hooks/useBizAiAssistant.js`：经 WebSocket 路由 `biz3AiChat` 收发（对话记录按 `op` 区分），附带浏览器时区与界面语言，文案取自 i18n 命名空间 `aiAssistant`。挂载在 `src/components/BizAiAssistant.js`（由 `App.js` 挂在路由之外，切换页面和空间都不卸载），只对已登录、非访客的会话显示；登录页、切换空间的加载过程只隐藏不卸载；悬浮按钮挡到页面上的东西时由用户拖开，不按页面隐藏。服务端实现与消息契约见 candyhouse-aws `lambda/ai_webhook-stack/docs/architecture/webhook.md`「Biz3 网页对话」。
 
 面板和对话记录按登录账号 `subUUID` 区分。页面资料与连接账号不一致、访客、网页其他分页登出清空存储时，卸下整个面板。切换空间、同账号重连保留草稿和对话。收发前的账号核对只保护页面显示，后端始终以连接身份授权。
 
 两个入口在工具执行后仍可能遇到服务异常或网络中断。这类错误保留原始错误码，使用 `INTERNAL_ERROR` 的提示，请用户先确认结果。仅在明确未送出时提示 `SEND_FAILED`。
 
-## 在日本官网中
+## 在日本站和 Global 中
 
-日本站與 Global 共用 `?embed=assistant&lang=…` 和 `src/StorefrontAssistant.js`。依父視窗的實際來源決定店別，語言僅影響顯示。兩站共用登入，各自保存對話編號。查單依已驗證的信箱查詢所在商店，日本店使用 JP#，Global 使用 US#。父页和 iframe 通过 `postMessage` 相互校验来源和窗口。停靠或窗口尺寸改变时，助手通过 `biz-chat:layout` 报告按钮中心，父页只在该处显示 iframe。拖动和展开时中心为 `null`，父页解除裁切。开发环境可用 `REACT_APP_STOREFRONT_ORIGIN` 指定本地店铺来源。
+主題透過 Liquid 宣告可用的站內目的地。指定商品時，嵌入頁以 `shopProduct` 轉送本店的商品代號（`handle`）和可選的規格編號（`variantId`）。要求搜尋時才用 `shopSearch` 傳關鍵字。父頁核對來源、視窗與目的地後自行組合站內網址。由助理導覽時，下一頁會核對店別、登入標記和對話位置，再向後端讀回對話並展開氣泡。唯讀恢復途中若斷線或伺服器暫時無法回應，下次載入保留原位置補讀，不重送提問。官網沒有裝置代設能力。發布時依序更新 webhook、Biz3 和兩店主題。
+
+跨站連結只攜帶五分鐘內有效的單次代碼。兩端的氣泡已驗證為同一個帳號時，才接續近期文字與已讀的客服回覆。訪客只帶本次導覽說明及設定提議。主題不傳 Shopify 顧客編號或登入狀態。Shopify、官網氣泡與 Biz3 各自驗證，切換 Shopify 帳號或登出 Shopify 不會連動氣泡。Biz3 收到失效連結時保留正在進行的對話和草稿。商店兌換失敗時顯示原始錯誤，保留原頁對話位置與客服游標，失敗頁不讀原對話，客人再次發問時才另開對話。
+
+日本站與 Global 共用 `?embed=assistant&lang=…` 和 `src/StorefrontAssistant.js`。依父視窗的實際來源決定店別，語言僅影響顯示。兩站共用氣泡登入，各自保存對話編號。查單依已驗證的信箱查詢所在商店，日本店使用 JP#，Global 使用 US#。父页和 iframe 通过 `postMessage` 相互校验来源和窗口。停靠或窗口尺寸改变时，助手通过 `biz-chat:layout` 报告按钮中心，父页只在该处显示 iframe。拖动和展开时中心为 `null`，父页解除裁切。开发环境可用 `REACT_APP_STOREFRONT_ORIGIN` 指定本地店铺来源。
 
 在同一分頁內切換商品時，`sessionStorage` 保存對話編號與最後一次成功回覆的請求編號。已有登入標記時，送出首輪就記下尚未讀取，讓客人在收到回覆前切換商品也能補讀。`conversation.saveSupport` 另存已讀游標，`loadSupport` 僅在店別、對話編號、請求編號和登入標記一致時沿用，不存正文。新對話更換編號。從快取恢復舊頁時，若登入或任一編號已變更，清空過時的訊息和草稿，沿用分頁目前的對話編號。這樣在另一頁查看更早的訂單後，舊頁不會再顯示上一批選項，服務端仍能理解「第二筆」等追問。瀏覽器禁止儲存時，對話只在當前頁面延續。
 

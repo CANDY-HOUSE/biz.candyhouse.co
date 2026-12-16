@@ -1,0 +1,231 @@
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import test from 'node:test';
+import { JSDOM } from 'jsdom';
+import { loadAssistant } from './load-assistant.mjs';
+
+const require = createRequire(import.meta.url);
+
+function reactPage(t) {
+  const dom = new JSDOM('<main></main>', { pretendToBeVisual: true });
+  Object.assign(globalThis, { window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true });
+  const { act, createContext, createElement: h } = require('react');
+  const root = require('react-dom/client').createRoot(document.querySelector('main'));
+  t.after(async () => {
+    await act(async () => root.unmount());
+    dom.window.close();
+    delete globalThis.IS_REACT_ACT_ENVIRONMENT;
+  });
+  return { act, createContext, h, root };
+}
+
+function settingPage(t, focusSetting) {
+  const page = reactPage(t);
+  const assistantControl = { current: null };
+  const gStripe = { customerInfo: { companyID: 'A', subUUID: 'Alice' } };
+  const gAuth = { loginState: 'ok' };
+  const route = { focusSetting };
+  function propose(request) {
+    route.assistantRequest = request;
+    assistantControl.current = {
+      request,
+      target: focusSetting,
+      deviceUUID: focusSetting === 'bluetoothPower' ? 'D1' : undefined,
+    };
+  }
+  propose('A');
+  const mocks = {
+    '@/context/GlobalContextProvider': { GlobalStateContext: page.createContext({ assistantControl, gStripe, gAuth }) },
+    'react-router-dom': { useLocation: () => ({ key: 'settings' }) },
+    '@/components/settingsSubPage': { useSettingsLocationState: () => route },
+    'react-i18next': { useTranslation: () => ({ t: (key) => key }) },
+  };
+  return { ...page, assistantControl, propose, mocks };
+}
+
+test('修改名稱後，遲到的確認不能覆蓋新值；重新提議才能再寫入', async (t) => {
+  const { act, h, root, assistantControl, propose, mocks } = settingPage(t, 'companyName');
+  const { default: EditableText } = loadAssistant('src/components/EditableText.js', {
+    ...mocks,
+    '@mui/material': { Box: 'span', ButtonBase: 'button' },
+    '@/components/Sheet': { NameSheet: () => null },
+    '@/components/EditMark': () => null,
+  });
+  const writes = [];
+  const onSave = (name, done) => {
+    writes.push(name);
+    done(true);
+  };
+  const show = (initialValue) =>
+    act(async () => root.render(h(EditableText, { initialValue, assistantTarget: 'companyName', onSave })));
+  await show('原名');
+  assert.equal(assistantControl.current.request, 'A');
+  await show('已改名');
+  assert.equal(document.querySelector('button').textContent, '已改名');
+  await act(async () => assistantControl.current?.save('舊提議'));
+  assert.deepEqual(writes, []);
+  await act(async () => root.render(null));
+  await show('原名');
+  assert.equal(assistantControl.current, null);
+  propose('B');
+  await show('已改名');
+  await act(async () => assistantControl.current.save('新提議'));
+  assert.deepEqual(writes, ['新提議']);
+});
+
+test('設備延遲回報時，手動調整滑桿立即取消舊提議', async (t) => {
+  const { act, h, root, assistantControl, propose, mocks } = settingPage(t, 'bluetoothPower');
+  const writes = [];
+  const snapshot = { D1: { bleConnected: true, settings: {} } };
+  let slider;
+  const { default: Power } = loadAssistant('src/components/BleTxPowerSetting.js', {
+    ...mocks,
+    '@/components/SettingsGroup': ({ children }) => children,
+    '@/components/SliderSetting': (props) => {
+      slider = props;
+      return h('div', { ref: props.rowRef }, props.valueText);
+    },
+    '@/hooks/useBleSnapshot': { useAppOnlyNotice: () => {}, useBleSnapshot: () => {} },
+    '@/hooks/useFailureToast': { useOperationFailed: () => {} },
+    '@/components/lockSettingsInteraction': {},
+    '@/services/appBridge': { notifyNative: () => {}, requestNative: async (_, args) => writes.push(args.value) },
+    '@/services/deviceService': {
+      isAppHome: true,
+      deviceService: { getSnapshot: () => snapshot, subscribe: () => () => {} },
+    },
+  });
+  const show = () => act(async () => root.render(h(Power, { deviceUUID: 'D1' })));
+  await show();
+  assert.equal(assistantControl.current?.save, undefined);
+  snapshot.D1.settings.bleTxPower = 4;
+  await show();
+  assert.equal(assistantControl.current.request, 'A');
+  await act(async () => slider.onChange(null, 8));
+  assert.equal(slider.value, 8);
+  assert.equal(assistantControl.current, null);
+  await act(async () => slider.onChangeCommitted(null, 8));
+  assert.equal(assistantControl.current, null);
+  // 手動調整後離頁，無論設備是否已回報新值，返回同一個歷史位置也不能復活。
+  for (const value of [4, 8]) {
+    await act(async () => root.render(null));
+    snapshot.D1.settings.bleTxPower = value;
+    await show();
+    assert.equal(assistantControl.current, null);
+  }
+  propose('B');
+  await show();
+  await act(async () => assistantControl.current.save(12));
+  assert.deepEqual(writes, [8, 12]);
+});
+
+test('同頁換門組，名稱、設備、授權與儲存對象一起切換，遲到的回覆不影響新頁', async (t) => {
+  const { act, createContext, h, root } = reactPage(t);
+  const { MemoryRouter, useNavigate } = require('react-router-dom');
+  const { PATHS, routeOf } = loadAssistant('src/routes/manifest.js');
+  const { assistantPage } = loadAssistant('src/routes/assistant.js');
+  const { default: RoutePage } = loadAssistant('src/routes/RoutePage.js');
+  const queries = [];
+  const writes = [];
+  const groups = ['A', 'B'].map((gid) => ({ gid, name: '門組' + gid, uuids: ['門' + gid] }));
+  const ctx = {
+    gStripe: { customerInfo: { companyID: 'company' } },
+    gManageDevice: { filteredSsmDevices: groups.map(({ uuids }) => ({ deviceUUID: uuids[0] })) },
+    gManageEmployee: { employeeGroupsLoaded: true, employeeGroups: [] },
+    gManageGroup: {
+      deviceGroupsLoaded: true,
+      deviceGroups: { Items: groups },
+      getEmployeeGroup: (id, callback) => queries.push({ id, callback }),
+      postDeviceGroupInfo: (body) => writes.push(body),
+    },
+  };
+  const { default: Group } = loadAssistant('src/pages/biz/devices/group-item/DeviceGroupItem.js', {
+    '@context/GlobalContextProvider': { GlobalStateContext: createContext(ctx) },
+    '@mui/material': { Box: 'div', Card: 'div' },
+    'react-i18next': { useTranslation: () => ({ t: (key) => key }) },
+    '@/hooks/usePageBack': { usePageBack: () => () => {} },
+    '@/hooks/useFailureToast': { useOperationFailed: () => () => {} },
+    '@/components/BackButton': () => null,
+    '@/components/biz/CheckTable': () => null,
+    '@/components/biz/device/DataTableColumns': {
+      DataTableColumns: { ssmDevices: () => [], groupDeviceKey: () => [] },
+    },
+    '@/components/biz/device/DataTable': ({ data }) => JSON.stringify(data),
+    '@/components/EditableText': ({ initialValue, onSave }) =>
+      h('button', { onClick: () => onSave('新名稱', () => {}) }, initialValue),
+  });
+  const route = { ...routeOf(PATHS.doors.groupItem), component: Group };
+  let navigate;
+  function App() {
+    navigate = useNavigate();
+    return h(RoutePage, { route, account: ctx.gStripe.customerInfo });
+  }
+  const open = (itemName) => assistantPage({ target: 'doorGroupDetail', itemName }, ctx);
+  await act(async () => root.render(h(MemoryRouter, { initialEntries: [open('門組A')] }, h(App))));
+  await act(async () => navigate(open('門組B')));
+  await act(async () => navigate('?gid=B&appHome=1', { state: { assistantRequest: 'another' } }));
+  assert.deepEqual(
+    queries.map(({ id }) => id),
+    ['A', 'B']
+  );
+  for (const { id, callback } of queries.reverse())
+    await act(async () => callback({ success: true, data: [{ mid: '授權' + id }] }));
+  assert.match(document.body.textContent, /門組B.*門B.*授權B/);
+  assert.doesNotMatch(document.body.textContent, /門組A|門A|授權A/);
+  await act(async () => document.querySelector('button').click());
+  assert.deepEqual(writes, [{ gid: 'B', name: '新名稱' }]);
+});
+
+test('背景收到導覽時保留交接，回前景的連線確認可用後只兌換一次', async (t) => {
+  const { act, h, root } = reactPage(t);
+  const links = loadAssistant('@/services/assistantHandoff');
+  const code = 'a'.repeat(64);
+  links.receiveAssistantLink('/assistant#' + code);
+  const sent = [];
+  let status, reply;
+  const socket = {
+    onStatusChange(fn) {
+      status = fn;
+      fn('open');
+      return () => {};
+    },
+    subscribe(action, fn) {
+      reply = fn;
+    },
+    unsubscribe() {},
+  };
+  const scope = { current: () => true };
+  const prepare = () => ({ isCurrent: () => true, apply: async () => undefined });
+  const { default: useBizAiAssistant } = loadAssistant('@/hooks/useBizAiAssistant', {
+    '@/services/assistantHandoff': links,
+    '@/websocket/WebSocketManager.ts': { __esModule: true, default: socket, WS_STATUS: { CONNECTED: 'open' } },
+    '@/hooks/useAccountScope': () => scope,
+    '@/hooks/useAssistantActions': () => prepare,
+    '@/hooks/useAiAssistantContent': () => ({ labels: { errors: {} } }),
+    '@/hooks/useWebSocket.ts': {
+      sendMessage: (message) => {
+        sent.push(message);
+        reply({ ...message, data: { messages: [], uiAction: { target: 'settings' } } });
+      },
+    },
+    '@/utils/biz3utils': { biz3utils: { generateUUID: () => crypto.randomUUID() } },
+    '@/services/operationFailure': { reportFailure: assert.fail },
+  });
+  function Page() {
+    useBizAiAssistant('me', code);
+    return null;
+  }
+  Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+  await act(async () => root.render(h(Page)));
+  assert.equal(links.pendingAssistantLink(), code);
+  assert.deepEqual(sent, []);
+  Object.defineProperty(document, 'hidden', { value: false });
+  await act(async () => status('connecting'));
+  assert.deepEqual(sent, []);
+  await act(async () => status('open'));
+  await act(async () => status('open'));
+  assert.deepEqual(
+    sent.map((m) => m.code),
+    [code]
+  );
+  assert.equal(links.pendingAssistantLink(), null);
+});

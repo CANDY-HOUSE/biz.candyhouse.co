@@ -69,6 +69,7 @@ function supportInbox(transport, append, inflight) {
         inbox.seen.add(id);
         inbox.opening = undefined;
         inbox.lastActivity = Date.now();
+        if (inflight.current) inflight.current.apply = undefined;
         append({ role: 'assistant', text });
       }
       if (cursor !== page.cursor) transport.conversation?.saveSupport?.(page.cursor);
@@ -87,6 +88,9 @@ function supportInbox(transport, append, inflight) {
   }
 
   return {
+    get cursor() {
+      return current?.cursor;
+    },
     reset() {
       current = null;
       stop();
@@ -144,6 +148,7 @@ export const CLIENT_ERRORS = { TIMEOUT: 'TIMEOUT', SEND_FAILED: 'SEND_FAILED' };
  */
 export default function useAiAssistant({
   transport,
+  resume,
   active = true,
   lang,
   timeoutMs = 60000,
@@ -151,20 +156,26 @@ export default function useAiAssistant({
   onReply,
 }) {
   const [input, setInput] = useState('');
-  const [messages, setMessages] = useState([]);
+  const [messages, setMessages] = useState(() =>
+    (resume?.messages || []).map((message, index) => ({ ...message, id: index + 1 }))
+  );
+  const seqRef = useRef(messages.length);
   const [pending, setPending] = useState(false);
   const sessionRef = useRef(null);
-  if (!sessionRef.current) sessionRef.current = transport.conversation?.load() || newId();
+  if (!sessionRef.current) sessionRef.current = resume?.sessionId || transport.conversation?.load() || newId();
   const inflightRef = useRef(null); // { requestId, timer }
   const lateRef = useRef(new Set()); // 本会话里已超时、仍可能迟到的 requestId
-  const seqRef = useRef(0);
   const onReplyRef = useRef(onReply);
   onReplyRef.current = onReply;
+  const visible = useRef(active);
+  visible.current = active;
+  const followUp = useRef(resume?.followUp);
 
-  const append = useCallback((message) => {
-    seqRef.current += 1;
-    const id = seqRef.current;
-    setMessages((prev) => [...prev, { id, ...message }]);
+  // 只有畫面上最後一則提問能承接下一句。客服插話、換對話或離開面板就取消。
+  const append = useCallback((message, next) => {
+    followUp.current = next;
+    const id = ++seqRef.current;
+    setMessages((previous) => [...previous, { id, ...message }]);
   }, []);
   const inbox = useMemo(() => supportInbox(transport, append, inflightRef), [transport, append]);
 
@@ -179,6 +190,7 @@ export default function useAiAssistant({
     (sessionId) => {
       inbox.reset();
       finish();
+      followUp.current = undefined;
       lateRef.current.clear();
       setInput('');
       setMessages([]);
@@ -193,24 +205,57 @@ export default function useAiAssistant({
   }, [transport]);
 
   useEffect(() => {
-    const receive = (res) => {
+    const receive = async (res) => {
       if (!res || res.sessionId !== sessionRef.current) return;
-      const inflight = inflightRef.current?.requestId === res.requestId;
+      const turn = inflightRef.current;
+      const inflight = turn && turn.requestId === res.requestId;
       const late = lateRef.current.has(res.requestId);
-      if (!inflight && !late) return;
-      // 登录成功可能同时列出订单，保留这轮编号，才能接着问「第二笔」。
-      if (res.data?.reset) reset(res.op === 'reply' ? res.sessionId : null);
-      else if (inflight) finish();
+      if ((!inflight && !late) || (inflight && turn.executing)) return;
+      // 登入後可能繼續追問訂單，保留本輪編號。重設、過期和重播都不能觸發介面操作。
+      const { data, op } = res;
+      const action = op === 'reply' && data?.uiAction;
+      const execute =
+        action &&
+        inflight &&
+        turn.apply &&
+        !data.reset &&
+        !data.support?.paused &&
+        !data.uncertain &&
+        data.text &&
+        visible.current &&
+        !document.hidden;
+      if (data?.reset) reset(op === 'reply' ? res.sessionId : null);
+      else if (execute) {
+        turn.executing = true;
+        clearTimeout(turn.timer);
+      } else if (inflight) finish();
       lateRef.current.delete(res.requestId);
-      if (!res.data?.support && !res.data?.uncertain) inbox.reject(res.requestId);
-      if (res.op === 'reply') {
-        inbox.start(res.sessionId, res.data?.support?.cursor);
-        if (typeof res.data?.text === 'string' && res.data.text.trim()) {
-          append({ role: 'assistant', text: res.data.text });
-          onReplyRef.current?.(res.data);
+      if (!data?.support && !data?.uncertain) inbox.reject(res.requestId);
+      if (op !== 'reply') {
+        append({ role: 'error', code: data?.code || 'INTERNAL_ERROR', detail: data?.detail });
+        return;
+      }
+      inbox.start(res.sessionId, data?.support?.cursor);
+      if (typeof data?.text === 'string' && data.text.trim()) {
+        append({ role: 'assistant', text: data.text });
+        onReplyRef.current?.(data);
+      }
+      if (!action) return;
+      if (!execute) return append({ role: 'error', code: 'UI_CANCELLED' });
+      try {
+        const result = await turn.apply(
+          action,
+          () => turn === inflightRef.current && !!turn.apply && visible.current && !document.hidden
+        );
+        if (turn === inflightRef.current && result) {
+          if (result.href) append({ role: 'assistant', href: result.href });
+          else append({ role: 'assistant', text: result.text ?? result }, result.followUp);
         }
-      } else {
-        append({ role: 'error', code: res.data?.code || 'INTERNAL_ERROR', detail: res.data?.detail });
+      } catch (error) {
+        if (turn === inflightRef.current)
+          append({ role: 'error', code: 'UI_UNKNOWN', detail: [error.code, error.message].filter(Boolean).join(' ') });
+      } finally {
+        if (turn === inflightRef.current) finish();
       }
     };
     const restore = () => inbox.start(sessionRef.current, transport.conversation?.loadSupport?.());
@@ -227,6 +272,8 @@ export default function useAiAssistant({
 
   useEffect(() => {
     if (active) return inbox.listen();
+    followUp.current = undefined;
+    if (inflightRef.current) inflightRef.current.apply = undefined;
   }, [active, inbox]);
 
   useEffect(() => () => clearTimeout(inflightRef.current?.timer), []);
@@ -237,6 +284,7 @@ export default function useAiAssistant({
       if (!value || value.length > maxLength || inflightRef.current) return false;
       const requestId = newId();
       const sessionId = sessionRef.current;
+      const actions = transport.prepareUi?.(followUp.current, requestId, value);
       append({ role: 'user', text: value });
       setPending(true);
       const timer = setTimeout(() => {
@@ -245,11 +293,19 @@ export default function useAiAssistant({
         lateRef.current.add(requestId);
         append({ role: 'error', code: CLIENT_ERRORS.TIMEOUT });
       }, timeoutMs);
-      inflightRef.current = { requestId, timer };
+      inflightRef.current = { requestId, timer, apply: actions?.apply };
       Promise.resolve()
         .then(() =>
-          transport.send({ requestId, sessionId, text: value, timezone: browserTimeZone(), lang }, () =>
-            inbox.start(sessionId, '', requestId)
+          transport.send(
+            {
+              requestId,
+              sessionId,
+              text: value,
+              timezone: browserTimeZone(),
+              lang,
+              ...(actions && { ui: inbox.cursor ? { ...actions.ui, cursor: inbox.cursor } : actions.ui }),
+            },
+            () => inbox.start(sessionId, '', requestId)
           )
         )
         .catch((error) => {

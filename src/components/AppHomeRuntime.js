@@ -1,5 +1,6 @@
 import { isBotModel, isScriptBotModel } from '@/services/botScripts';
 import { appPromotion } from '@/services/appPromotion';
+import { receiveAssistantLink } from '@/services/assistantHandoff';
 import { appOperation } from '@/services/appOperations';
 import { migrateDeviceOrder } from '@/services/deviceOrderMigration';
 import { isPeripheralModel } from '@/services/peripheralSettings';
@@ -102,6 +103,10 @@ export default function AppHomeRuntime() {
         return;
       }
       navigate({ pathname: url.pathname, search: url.search }, { replace });
+    };
+    // 只有新收到的原生連結或推播能取代待接續的對話，App 內的按鈕只負責導頁。
+    const navigateFromNative = (target) => {
+      if (!receiveAssistantLink(target)) go(target);
     };
     const back = () => {
       if (closeTopAppLayer()) return;
@@ -251,7 +256,7 @@ export default function AppHomeRuntime() {
         rememberBleSnapshotRows(data);
       } else if (type === 'discovery') deviceService.receiveDiscovery(data);
       // Pushes carrying a route (e.g. a Face3 doorbell opening /vision) navigate inside the page.
-      else if (type === 'navigate') go(data);
+      else if (type === 'navigate') navigateFromNative(data);
       else if (type === 'back') back();
       else if (type === 'resume' || type === 'push') refresh();
       else if (type === 'error') showError(data);
@@ -265,7 +270,7 @@ export default function AppHomeRuntime() {
     notifyNative('ready');
     // A navigate that arrived before this subscription (cold start from a push) would be lost.
     const early = takeEarlyNavigate();
-    if (early) go(early);
+    if (early) navigateFromNative(early);
     return () => {
       unsubscribe();
       window.removeEventListener('app-refresh', refresh);
@@ -274,15 +279,15 @@ export default function AppHomeRuntime() {
       window.removeEventListener('app-scan-qr', startScan);
     };
   }, [navigate, t]);
-  // APP 內的網址一律帶 appHome=1；只在這裡補，各頁導頁不必自己帶
+  // 離線重新載入需要 appHome。只更新瀏覽器的網址，不能再導頁一次而清掉原本的路由狀態。
   useEffect(() => {
     if (!isAppHome) return;
-    const params = new URLSearchParams(location.search);
-    if (params.get('appHome') !== '1') {
-      params.set('appHome', '1');
-      navigate({ pathname: location.pathname, search: params.toString() }, { replace: true });
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('appHome') !== '1') {
+      url.searchParams.set('appHome', '1');
+      window.history.replaceState(window.history.state, '', url);
     }
-  }, [location.pathname, location.search, navigate]);
+  }, [location.key]);
   useEffect(() => {
     if (!isAppHome || background || !context.gStripe.customerInfo.subUUID) return;
     let active = true;

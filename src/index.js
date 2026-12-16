@@ -4,6 +4,7 @@ import './i18n';
 import deferredComponent, { PageLoading } from './components/deferredComponent';
 import { registerAppPageCache } from './services/appPageCache';
 import { storefront, storeForOrigin } from './services/storefront';
+import { receiveAssistantLink } from './services/assistantHandoff';
 
 function loadBizAnalytics() {
   const id = 'G-TBR6WVCZZW';
@@ -34,6 +35,9 @@ if (storefront) {
   };
   if (window.parent !== window) window.addEventListener('message', connect);
 } else {
+  // 重新載入登入頁時保留原導覽，只有新的外部連結會取代它。
+  const { pathname, hash } = window.location;
+  if (pathname === '/assistant' && receiveAssistantLink(pathname + hash)) window.history.replaceState(null, '', '/');
   loadBizAnalytics();
   window.addEventListener('load', registerAppPageCache, { once: true });
   const App = deferredComponent(() => import('./App'), <PageLoading />);

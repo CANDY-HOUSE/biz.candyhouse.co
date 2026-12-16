@@ -300,32 +300,45 @@ export default function AiAssistant({
   fabInset = 'calc(16px + env(safe-area-inset-bottom))',
   hidden = false,
   onFabLayout,
+  initialConversation,
 }) {
   const theme = useTheme();
   const compact = useMediaQuery(theme.breakpoints.down('sm'));
   // 抽屉滑出前不能恢复按钮，否则宿主会把仍在屏幕上的面板裁成一个白色圆点。
-  const [panel, setPanel] = useState('closed');
+  const [resume] = useState(
+    () => initialConversation || transport.conversation?.resume?.(transport.conversation.load())
+  );
+  const [panel, setPanel] = useState(resume ? 'open' : 'closed');
   const open = panel === 'open';
+  const [guided, setGuided] = useState(Boolean(resume));
+  useEffect(() => {
+    if (open && !hidden) onFabLayout?.(null);
+    if (!open) setGuided(false);
+  }, [open, hidden, onFabLayout]);
   const close = () => setPanel('closing');
   const [fabPosition, setFabPosition] = useState(() => stored((store) => JSON.parse(store.getItem(FAB_KEY))));
   /* 'chat' | 'channels' | { key, platform, label }（某个渠道的记录）| { all: true, label, channels }（所有渠道合在一起） */
   const [view, setView] = useState('chat');
   const { input, setInput, messages, pending, send, reset } = useAiAssistant({
     transport,
+    resume,
     active: open && !hidden && view === 'chat',
     lang: labels.lang,
     timeoutMs,
     maxLength,
-    onReply,
+    onReply: (reply) => {
+      if (reply.uiAction && !onFabLayout) setGuided(true);
+      onReply?.(reply);
+    },
   });
   const browsable = typeof transport.request === 'function';
-  const listRef = useRef(null);
+  const [list, setList] = useState(null);
   const inputRef = useRef(null);
 
-  useEffect(() => {
-    const list = listRef.current;
+  // 換頁恢復時，訊息比抽屜內的清單先就緒。等清單掛載後才捲到最新回覆。
+  useLayoutEffect(() => {
     if (list) list.scrollTop = list.scrollHeight;
-  }, [messages, pending, open, view]);
+  }, [list, messages, pending, guided, compact]);
 
   const submit = () => {
     if (send(input)) setInput('');
@@ -360,10 +373,7 @@ export default function AiAssistant({
           setPos={setFabPosition}
           label={labels.open}
           inset={fabInset}
-          onOpen={() => {
-            onFabLayout?.(null);
-            setPanel('open');
-          }}
+          onOpen={() => setPanel('open')}
         />
       )}
       <Drawer
@@ -371,7 +381,7 @@ export default function AiAssistant({
         open={open && !hidden}
         onClose={close}
         ModalProps={{ onTransitionExited: () => setPanel((state) => (state === 'closing' ? 'closed' : state)) }}
-        slotProps={{ backdrop: { sx: { bgcolor: 'rgba(0,0,0,0.3)' } } }}
+        slotProps={{ backdrop: { sx: { bgcolor: guided ? 'transparent' : 'rgba(0,0,0,0.3)' } } }}
         PaperProps={{
           sx: {
             bgcolor: 'background.paper',
@@ -380,7 +390,11 @@ export default function AiAssistant({
             boxShadow: '0 20px 60px rgba(0,0,0,0.3)',
             overflow: 'hidden',
             ...(compact
-              ? { height: '85dvh', borderTopLeftRadius: PANEL_RADIUS, borderTopRightRadius: PANEL_RADIUS }
+              ? {
+                  height: guided ? '50dvh' : '85dvh',
+                  borderTopLeftRadius: PANEL_RADIUS,
+                  borderTopRightRadius: PANEL_RADIUS,
+                }
               : {
                   top: 12,
                   right: 12,
@@ -484,7 +498,7 @@ export default function AiAssistant({
           {view === 'chat' && (
             <>
               <Box
-                ref={listRef}
+                ref={setList}
                 role="log"
                 aria-live="polite"
                 sx={{

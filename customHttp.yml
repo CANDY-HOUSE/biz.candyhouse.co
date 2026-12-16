@@ -1,4 +1,8 @@
 customHeaders:
+  - pattern: '/.well-known/apple-app-site-association'
+    headers:
+      - key: 'Content-Type'
+        value: 'application/json'
   - pattern: '/version.json'
     headers:
       - key: 'Cache-Control'

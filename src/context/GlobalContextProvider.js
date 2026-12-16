@@ -27,6 +27,7 @@ import WebSocketManager from '../websocket/WebSocketManager.ts';
 
 export const GlobalStateContext = React.createContext({});
 const GlobalContextProvider = ({ children, location }) => {
+  const assistantControl = React.useRef(null);
   const gMediaType = useMediaType();
   const appearance = useAppearance();
   const [gSnackbarValue, showSnackbar] = useState({ open: false, msg: '' });
@@ -52,6 +53,7 @@ const GlobalContextProvider = ({ children, location }) => {
   return (
     <GlobalStateContext.Provider
       value={{
+        assistantControl,
         gWebSocket: WebSocketManager, // 直接使用WebSocket单例
         gAuth,
         setSnackbarValue,

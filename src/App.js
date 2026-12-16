@@ -1,4 +1,4 @@
-import { gUtils } from '@/utils/gUtils';
+import { routeAllowed } from './routes/access';
 import { Amplify } from '@aws-amplify/core';
 import { PageLoading } from './components/deferredComponent';
 import Layout from '@components/biz/layout';
@@ -14,7 +14,8 @@ import GlobalContextProvider, { GlobalStateContext } from './context/GlobalConte
 import { Face3Provider } from './components/vision/face3Context';
 import './i18n';
 import { pageRoutes } from './routes/routes';
-import { PATHS, pageNames } from './routes/manifest';
+import RoutePage from './routes/RoutePage';
+import { PATHS } from './routes/manifest';
 import './styles/global.css';
 import NativePageTheme from './theme/NativePageTheme';
 import { iosColorStyles } from './theme/appHomeStyle';
@@ -37,13 +38,6 @@ import AppHomeRuntime from './components/AppHomeRuntime';
 import AppLocationDisclosure from './components/AppLocationDisclosure';
 import BizAiAssistant from './components/BizAiAssistant';
 import { isAppHome } from './services/deviceService';
-
-const routeAllowed = (route, customerInfo) => {
-  if (route.access === 'always') return true;
-  if (route.appForced && isAppHome) return true;
-  if (route.companyOnly && customerInfo.isSesameApp) return false;
-  return gUtils.isContainPage(customerInfo.access, pageNames[route.access], customerInfo.isSesameApp);
-};
 
 Amplify.configure(awsconfig);
 
@@ -70,7 +64,7 @@ const AppContent = () => {
   }, [gStripe.customerInfo]);
 
   const renderRoute = (route) => {
-    const page = <route.component />;
+    const page = <RoutePage route={route} account={gStripe.customerInfo} />;
     return (
       <Route
         key={route.path}

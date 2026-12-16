@@ -15,13 +15,13 @@ import { lockSettingsInteraction } from './lockSettingsInteraction';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
 import { useAppLockSettings } from '@/hooks/useAppLockSettings';
-import { hasSensorLock } from '@/services/appLockSettings';
+import useAssistantControl from '@/hooks/useAssistantControl';
+import { autoLockSeconds, hasSensorLock, sensorLockSeconds } from '@/services/appLockSettings';
 import LockSettingWheel from './LockSettingWheel';
 import { PATHS } from '@/routes/manifest';
 import { useSettingsNavigate } from '@/components/settingsSubPage';
 
-const seconds = [0, 3, 5, 7, 10, 15, 30, 60, 120, 180, 240, 300, 600, 900, 1800, 3600];
-const sensorSeconds = [65535, 0, 1, 2, 3, 4, ...seconds.slice(2)];
+const seconds = [0, ...autoLockSeconds];
 
 export default function AppLockSettings({ deviceUUID, deviceModel }) {
   const { t } = useTranslation();
@@ -48,15 +48,33 @@ export default function AppLockSettings({ deviceUUID, deviceModel }) {
           : value >= 60
             ? t('lockSettings.minutes', { count: value / 60 })
             : t('lockSettings.seconds', { count: value });
-  const choose = async (operation, value) => {
-    if (await command(operation, value)) {
+  const choose = async (operation, value, options) => {
+    const result = await command(operation, value, options);
+    if (result) {
       if (operation === 'sensorLock') setSensorOpen(false);
       else {
         setAutoOpen(false);
         setEnabling(false);
       }
     }
+    return result;
   };
+  const autoReady = connected && !busy && settings.autoLockSeconds !== undefined;
+  const autoRow = useAssistantControl(
+    'autoLock',
+    deviceUUID,
+    settings.autoLockSeconds,
+    autoReady && !readOnly ? (value) => choose('autoLock', value, { throwOnError: true }) : null
+  );
+  const sensorReady = connected && !busy && settings.sensorLockSeconds !== undefined;
+  const sensorRow = useAssistantControl(
+    'sensorLock',
+    deviceUUID,
+    settings.sensorLockSeconds,
+    hasSensorLock(deviceModel) && sensorReady && !readOnly
+      ? (value) => choose('sensorLock', value, { throwOnError: true })
+      : null
+  );
   const autoEnabled = enabling || settings.autoLockSeconds > 0;
   return (
     <Box sx={lockSettingsInteraction}>
@@ -68,10 +86,11 @@ export default function AppLockSettings({ deviceUUID, deviceModel }) {
       {hasSensorLock(deviceModel) && (
         <>
           <ListItemButton
-            aria-disabled={!connected || busy || settings.sensorLockSeconds === undefined}
+            ref={sensorRow}
+            aria-disabled={!sensorReady}
             onClick={() => {
               if (readOnly) command('sensorLock');
-              else if (connected && !busy && settings.sensorLockSeconds !== undefined) setSensorOpen(!sensorOpen);
+              else if (sensorReady) setSensorOpen(!sensorOpen);
             }}
           >
             <ListItemText primary={t('pages.sesameAccessControlDevice.index.LockWithOpenSensor')} />
@@ -82,7 +101,7 @@ export default function AppLockSettings({ deviceUUID, deviceModel }) {
           {sensorOpen && (
             <LockSettingWheel
               title={t('pages.sesameAccessControlDevice.index.LockWithOpenSensor')}
-              values={sensorSeconds}
+              values={sensorLockSeconds}
               value={settings.sensorLockSeconds}
               label={duration}
               disabled={busy || !connected}
@@ -92,7 +111,7 @@ export default function AppLockSettings({ deviceUUID, deviceModel }) {
           <Divider variant="middle" sx={{ opacity: 0.4 }} />
         </>
       )}
-      <ListItem>
+      <ListItem ref={autoRow}>
         <ListItemText primary={t('pages.sesameAccessControlDevice.index.AutoLockCountdown')} />
         {readFailed && settings.autoLockSeconds === undefined && (
           <Button onClick={retryRead}>{t('bizui.common.retry')}</Button>
@@ -108,7 +127,7 @@ export default function AppLockSettings({ deviceUUID, deviceModel }) {
         )}
         <Switch
           checked={autoEnabled}
-          disabled={!connected || busy || settings.autoLockSeconds === undefined}
+          disabled={!autoReady}
           inputProps={{ 'aria-label': t('pages.sesameAccessControlDevice.index.AutoLockCountdown') }}
           onChange={(_, checked) => {
             if (readOnly) command('autoLock');

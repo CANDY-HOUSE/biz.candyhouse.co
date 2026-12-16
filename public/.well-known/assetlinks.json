@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "co.candyhouse.sesame2",
+      "sha256_cert_fingerprints": [
+        "F2:AC:71:9B:F1:45:7A:88:17:1A:EC:BC:B9:7B:64:C5:A5:8E:EF:3A:F8:41:4C:BD:7D:92:AF:C6:49:FD:68:AB"
+      ]
+    }
+  }
+]

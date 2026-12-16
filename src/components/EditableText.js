@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Box, ButtonBase } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import EditMark from './EditMark';
 import { NameSheet } from './Sheet';
+import useAssistantControl from '@/hooks/useAssistantControl';
+import useDisplayedValue from '@/hooks/useDisplayedValue';
 
 /* 页面上一段可以改的文字：文字后面跟一支小铅笔，点一下弹出只有一行的弹窗来改。全项目「点了就改」的文字都用它。
  * onSave(新值, 完成回调(是否成功))：不传就只是显示文字、不能改。成功后先显示新值，等外面的数据跟上；
@@ -16,14 +18,36 @@ export default function EditableText({
   title,
   allowEmpty = false,
   onSave,
+  assistantTarget,
+  deviceUUID,
 }) {
   const { t } = useTranslation();
-  const [shown, setShown] = useState(initialValue || '');
+  const [shown, setShown] = useDisplayedValue(initialValue || '', deviceUUID);
   const [value, setValue] = useState('');
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-
-  useEffect(() => setShown(initialValue || ''), [initialValue]);
+  const submit = (next, done) => {
+    setBusy(true);
+    onSave(next, (ok, error) => {
+      setBusy(false);
+      if (ok) {
+        setShown(next);
+        setOpen(false);
+      }
+      done?.(ok, error);
+    });
+  };
+  const ref = useAssistantControl(
+    assistantTarget,
+    deviceUUID,
+    shown,
+    !busy && !open && onSave
+      ? (next) =>
+          new Promise((resolve, reject) =>
+            submit(next, (ok, error) => (ok ? resolve() : reject(error || new Error('NAME_UPDATE_FAILED'))))
+          )
+      : null
+  );
 
   /* 文字本身：外面给了不换行就按不换行截断，否则长了自动折行 */
   const text = (
@@ -55,18 +79,13 @@ export default function EditableText({
       setOpen(false);
       return;
     }
-    setBusy(true);
-    onSave(next, (ok) => {
-      setBusy(false);
-      if (!ok) return;
-      setShown(next);
-      setOpen(false);
-    });
+    submit(next);
   };
 
   return (
     <>
       <ButtonBase
+        ref={ref}
         onClick={() => {
           setValue(shown);
           setBusy(false);

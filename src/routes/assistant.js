@@ -1,0 +1,130 @@
+import { general, records } from './assistantCatalog';
+import { entryValues, routeOf } from './manifest';
+import { routeAllowed } from './access';
+import { isAppHome } from '@/services/deviceService';
+import { isStaffEmail } from '@/services/staffAccount';
+import {
+  devicePages,
+  matchesDeviceModel,
+  resolveDevicePage,
+  supportsDevicePage,
+} from '@/services/assistantDevicePages';
+
+const normalize = (value) =>
+  String(value ?? '')
+    .normalize('NFKC')
+    .trim()
+    .toLowerCase();
+const allowed = (path, info) => routeAllowed(routeOf(path), info);
+
+// 詳情頁和追問共用同一份識別欄位；桌面版列表則以 deviceUUID 選取右側設備。
+export function currentDeviceId(location) {
+  const route = routeOf(location.pathname);
+  return entryValues(route?.deviceEntry ? route.entry : ['deviceUUID'], location)[0];
+}
+
+function generalAllowed(target, { gStripe, gManageEmployee }) {
+  const info = gStripe.customerInfo;
+  if (!allowed(general[target], info)) return false;
+  switch (target) {
+    case 'companyHome':
+      return !info.isSesameApp;
+    case 'devices':
+      return isAppHome || info.isSesameApp;
+    case 'contacts':
+    case 'addContact':
+      return info.isSesameApp;
+    case 'language':
+      return !isAppHome;
+    case 'companyName':
+      return !!gStripe.isOwner && gStripe.priorityCompany?.companyID === info.companyID;
+    case 'subscriptionPlan':
+    case 'paymentMethods':
+      return !!gStripe.isOwner && !gStripe.priorityCompany?.isRootUser;
+    case 'marketRevenue':
+      if (!info.isCS) return false;
+      break;
+    default:
+      break;
+  }
+  if (target.startsWith('market') && isAppHome)
+    return isStaffEmail(gManageEmployee?.currentUserProfile?.email || info.employeeEmail);
+  return true;
+}
+
+export function assistantPages(context) {
+  const info = context.gStripe.customerInfo;
+  return [
+    ...Object.keys(general).filter((key) => generalAllowed(key, context)),
+    ...Object.keys(records).filter((key) => {
+      const { list, page } = records[key];
+      return (key !== 'contactDetail' || info.isSesameApp) && allowed(list, info) && allowed(page, info);
+    }),
+    ...Object.keys(devicePages).filter(
+      (key) =>
+        allowed(devicePages[key], info) &&
+        (!context.gManageDevice.devicesLoaded ||
+          context.gManageDevice.companyDevices.some((d) => supportsDevicePage(key, d, context)))
+    ),
+  ];
+}
+
+function lookup(target, name, context) {
+  const { page, list, read, id, names } = records[target];
+  const items = new Map(
+    (read(context) || [])
+      .filter((row) => row[id] && normalize(name) && names.some((field) => normalize(row[field]) === normalize(name)))
+      .map((row) => [row[id], row])
+  );
+  if (items.size !== 1) return { pathname: list, select: true };
+  const [row] = items.values();
+  const [key] = routeOf(page).entry;
+  const params = new URLSearchParams({ [key]: row[id] });
+  if (target === 'contactDetail' && row.employeeEmail) params.set('email', row.employeeEmail);
+  return { pathname: page, search: params.toString() };
+}
+
+// 同一句裡的「玄關2」只算一台，另外出現的「玄關」仍須核對。重名以 UUID 區分。
+export function matchesDeviceMentions(input, device, devices) {
+  const text = normalize(input);
+  const selected = normalize(device.deviceName);
+  for (const other of devices) {
+    const name = normalize(other.deviceName);
+    if (!name || other.deviceUUID === device.deviceUUID) continue;
+    for (let at = text.indexOf(name); at >= 0; at = text.indexOf(name, at + 1)) {
+      const start = text.lastIndexOf(selected, at);
+      if (name === selected || start < 0 || start + selected.length < at + name.length) return false;
+    }
+  }
+  return true;
+}
+
+function resolveDevice({ target, deviceName }, context) {
+  const { gManageDevice, location, t } = context;
+  if (!gManageDevice.devicesLoaded) return { error: t('aiAssistant.action.loading') };
+  const current = currentDeviceId(location);
+  const name = normalize(deviceName);
+  const devices = gManageDevice.companyDevices;
+  let matches = name ? devices.filter((d) => normalize(d.deviceName) === name) : devices;
+  if (current && (!name || matches.length > 1))
+    matches = matches.filter((d) => normalize(d.deviceUUID) === normalize(current));
+  // 先依機型辨識對象，再驗證管理權限，避免把多台裝置誤判成只有一台。
+  if (!name && !current) matches = matches.filter((d) => matchesDeviceModel(target, d, context));
+  if (matches.length !== 1) return { error: t('aiAssistant.action.choose') };
+  const [device] = matches;
+  const page = resolveDevicePage(target, device, context);
+  if (!page || !allowed(page.pathname, context.gStripe.customerInfo))
+    return { error: t('aiAssistant.action.unsupported') };
+  return { ...page, device };
+}
+
+export function assistantPage(action, context) {
+  const { target, itemName } = action;
+  if (Object.hasOwn(devicePages, target)) return resolveDevice(action, context);
+  if (Object.hasOwn(records, target)) return lookup(target, itemName, context);
+  return {
+    pathname: general[target],
+    select: target === 'environmentSnapshot',
+    state: target === 'loginHistory' ? { loginsOpen: true } : {},
+  };
+}
