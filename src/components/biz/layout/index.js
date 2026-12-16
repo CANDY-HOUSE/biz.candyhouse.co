@@ -18,6 +18,7 @@ import {
   Box,
   ButtonBase,
   Drawer,
+  GlobalStyles,
   Grid2,
   IconButton,
   List,
@@ -77,7 +78,6 @@ const Layout = () => {
   };
   const menuWidth = navCollapsed ? '0px' : '232px';
   const headerHeight = '60px';
-  const iconHeight = '60px';
 
   const [anchorEl, setAnchorEl] = useState(null);
   const [open, setOpen] = useState(false);
@@ -112,7 +112,7 @@ const Layout = () => {
         <List disablePadding sx={{ position: 'relative' }}>
           <ListItem
             component={'a'}
-            style={{ textDecoration: 'none', color: '#111111', height: iconHeight }}
+            style={{ textDecoration: 'none', color: '#111111', height: headerHeight }}
             sx={{ pl: '24px', cursor: 'pointer' }}
             onClick={() => {
               window.open(URLs.url, '_blank');
@@ -142,10 +142,11 @@ const Layout = () => {
         <Navigator location={location} onClick={onItemClick} />
       </>
     );
-  }, [location.pathname, iconHeight, t]);
+  }, [location.pathname, headerHeight, t]);
 
   return (
     <PrivateRoute>
+      {!isAppHome && <GlobalStyles styles={{ html: { scrollPaddingTop: headerHeight } }} />}
       {groupedBackground && <GroupedSurface />}
       <Box>
         <Grid2 key={appTab ? location.pathname : undefined} container>
@@ -168,7 +169,7 @@ const Layout = () => {
                 width: '100%',
                 justifyContent: 'space-between',
                 alignItems: 'center',
-                height: iconHeight,
+                height: headerHeight,
                 minHeight: 'unset',
               }}
             >
