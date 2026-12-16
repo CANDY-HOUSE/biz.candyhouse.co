@@ -72,11 +72,13 @@ export function prepareAssistantTurn(live, scope, previous, request, input) {
     const current = live.current;
     const { location, gStripe, t, navigate, assistantControl } = current;
     const cancelled = t('aiAssistant.action.cancelled');
+    const moved = start.location.key !== location.key;
     if (
       !isCurrent() ||
       gStripe.isPending ||
       companyID !== gStripe.customerInfo.companyID ||
-      start.location.key !== location.key
+      // 首頁補上預設設備或公司首頁仍是同一次導覽。寫入和確認一律綁定原頁。
+      (moved && (action.apply || confirmed || location.state?.defaultFor !== start.location.key))
     )
       return cancelled;
     if (shopDestinations.includes(target)) {
@@ -95,7 +97,8 @@ export function prepareAssistantTurn(live, scope, previous, request, input) {
       return cancelled;
 
     const before = assistantPage(action, start);
-    const page = assistantPage(action, current);
+    // 客人沒有點選預設設備，依發問時的位置、最新清單和權限重新解析。
+    const page = assistantPage(action, moved ? { ...current, location: start.location } : current);
     if (page.error) return page.error;
     const { device, pathname, search, state } = page;
     if (before.error || !samePage(before, page) || before.device?.deviceUUID !== device?.deviceUUID) return cancelled;

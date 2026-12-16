@@ -237,7 +237,7 @@ const Devices = ({ category = 'all' }) => {
 
   // The selection replaces the list's history entry, so back leaves the list as before.
   const selectDevice = useCallback(
-    (device) => {
+    (device, state) => {
       navigate(
         {
           pathname: location.pathname,
@@ -250,7 +250,7 @@ const Devices = ({ category = 'all' }) => {
               }).toString()
             : '',
         },
-        { replace: true }
+        { replace: true, state }
       );
     },
     [navigate, location.pathname]
@@ -268,7 +268,7 @@ const Devices = ({ category = 'all' }) => {
   const removedUUIDs = useRef([]);
   const firstDevice = ssmDevices.find((device) => !removedUUIDs.current.includes(device.deviceUUID));
   useEffect(() => {
-    if (masterDetail && !selectedUUID && firstDevice) selectDevice(firstDevice);
+    if (masterDetail && !selectedUUID && firstDevice) selectDevice(firstDevice, { defaultFor: location.key });
   }, [masterDetail, selectedUUID, firstDevice?.deviceUUID]);
 
   const panel = useMemo(

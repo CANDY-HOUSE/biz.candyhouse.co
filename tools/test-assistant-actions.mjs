@@ -199,6 +199,57 @@ test('角色、平台、機型和空間篩選在請求與執行兩端均有效',
   assert.ok(!appTurn().ui.pages.some((p) => p.startsWith('market')));
 });
 
+test('首頁自動選取設備或進公司首頁仍可接續交接，手動切頁和切換空間則取消', async () => {
+  for (const personal of [true, false]) {
+    for (const change of ['default', 'manual', 'space']) {
+      const { state, turn, writes } = setup({ app: false, personal });
+      const incoming = turn();
+      state.location = {
+        pathname: personal ? P.root : P.bizHome,
+        search: personal ? '?deviceUUID=D1' : '',
+        key: 'home',
+        state: change === 'manual' ? null : { defaultFor: state.location.key },
+      };
+      if (change === 'space') state.gStripe.customerInfo.companyID = 'OTHER';
+      assert.equal(
+        await incoming.apply({ target: 'language', value: 'ja', apply: true }),
+        'aiAssistant.action.cancelled'
+      );
+      const result = await incoming.apply({ target: 'language', value: null });
+      if (change === 'default') {
+        assert.equal(result, undefined);
+        assert.equal(state.location.pathname, P.settings);
+      } else {
+        assert.equal(result, 'aiAssistant.action.cancelled');
+        assert.equal(state.location.key, 'home');
+      }
+      assert.deepEqual(writes, []);
+    }
+  }
+});
+
+test('預設選取的設備不影響交接時的選擇，仍依最新設備名單和權限判斷', async () => {
+  for (const first of ['hub_3', 'sesame_5', 'revoked']) {
+    const devices = [
+      { ...lock, deviceModel: first === 'revoked' ? 'hub_3' : first },
+      { ...lock, deviceUUID: 'D2' },
+    ];
+    const { state, turn, writes } = setup({ app: false, personal: true, devices });
+    const incoming = turn();
+    state.location = { pathname: P.root, search: '?deviceUUID=D1', key: 'home', state: { defaultFor: 'start' } };
+    if (first === 'revoked') state.gManageDevice.companyDevices = [devices[0], { ...devices[1], keyLevel: 2 }];
+    const result = await incoming.apply({ target: 'autoLock', value: '30' });
+    if (first === 'hub_3') {
+      assert.equal(result, 'lockSettings.useApp');
+      assert.equal(new URLSearchParams(state.location.search).get('deviceUUID'), 'D2');
+    } else {
+      assert.equal(result, first === 'revoked' ? 'aiAssistant.action.cancelled' : 'aiAssistant.action.choose');
+      assert.equal(state.location.key, 'home');
+    }
+    assert.deepEqual(writes, []);
+  }
+});
+
 test('新導覽取代舊提議和等候中的交接，已送出的回覆不能蓋掉新畫面', async () => {
   const { state, turn, links, writes } = setup();
   const old = turn();

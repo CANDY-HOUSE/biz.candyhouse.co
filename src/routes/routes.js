@@ -67,7 +67,7 @@ const RootPage = () => {
   const { gStripe } = useContext(GlobalStateContext);
   const location = useLocation();
   const companySpace = !isAppHome && gStripe.customerInfo.companyID && !gStripe.customerInfo.isSesameApp;
-  if (companySpace && !location.search) return <Navigate to={P.bizHome} replace />;
+  if (companySpace && !location.search) return <Navigate to={P.bizHome} replace state={{ defaultFor: location.key }} />;
   return <Devices />;
 };
 const AuthenticatorList = () => <Devices category="authenticators" />;
