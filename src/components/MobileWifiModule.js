@@ -4,7 +4,7 @@ import PageHeader from '@/components/PageHeader';
 import WifiNetworkStatus from './WifiNetworkStatus';
 import { resolveNetSwitchInfo } from './Hub3ProNetworkSwitch';
 import PeripheralDeviceSetting from './PeripheralDeviceSetting';
-import AppHubWifi from './AppHubWifi';
+import AppHubWifi, { useSetupWifi } from './AppHubWifi';
 import { deviceDetailFor } from '@/services/deviceDetail';
 import { deviceService, isAppHome } from '@/services/deviceService';
 import BleStatusBar from './BleStatusBar';
@@ -23,7 +23,7 @@ import {
   Switch,
   Typography,
 } from '@mui/material';
-import React, { useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import React, { useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import { Error, QrCode } from '@mui/icons-material';
@@ -68,7 +68,7 @@ const ExistingWifiModule = () => {
   const nativeDevices = useSyncExternalStore(deviceService.subscribe, deviceService.getSnapshot);
   const nativeDevice = nativeDevices[did.toUpperCase()];
   const hubReady = !!nativeDevice;
-  const [wifiOpen, setWifiOpen] = useState(false);
+  const [wifiOpen, setWifiOpen] = useSetupWifi();
   const [watchedHub, setWatchedHub] = useState('');
   useEffect(() => {
     // Registration can navigate here before the refreshed device list reaches the native controller.
@@ -92,10 +92,13 @@ const ExistingWifiModule = () => {
       watching = false;
     };
   }, [did, hubReady]);
+  const scannedHub = useRef('');
   useEffect(() => {
-    if (!isAppHome || watchedHub !== did || !nativeDevice?.bleConnected) return;
-    // One scan per connection; the drawer reuses these results, including an in-flight scan.
+    if (!isAppHome || watchedHub !== did || !nativeDevice?.bleConnected || scannedHub.current === did) return;
+    // One scan per visit; the drawer reuses these results, including an in-flight scan.
+    // Scanning again on every reconnect would loop forever on a hub that drops the connection mid-scan.
     const start = setTimeout(() => {
+      scannedHub.current = did;
       requestNative('hubSettings', { deviceUUID: did, operation: 'scan' }).catch(() => {});
     }, 0);
     return () => clearTimeout(start);

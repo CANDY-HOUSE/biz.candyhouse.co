@@ -46,7 +46,7 @@ import LockSettingsExtras from './LockSettingsExtras';
 import BleTxPowerSetting from './BleTxPowerSetting';
 import SliderSetting from './SliderSetting';
 import LockSettingWheel from './LockSettingWheel';
-import AppHubWifi from './AppHubWifi';
+import AppHubWifi, { useSetupWifi } from './AppHubWifi';
 import AppVoiceShortcut from './AppVoiceShortcut';
 import Face3DeviceSettings from './vision/Face3DeviceSettings';
 import Face3UnlockClipSetting from './vision/Face3UnlockClipSetting';
@@ -72,7 +72,7 @@ export default function PeripheralDeviceSetting({ showBack = true }) {
   const { gManageDevice, gStripe } = useContext(GlobalStateContext);
   const operationFailed = useOperationFailed();
   const { t } = useTranslation();
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
   const back = usePageBack();
   const settingsNavigate = useSettingsNavigate();
   const location = useLocation();
@@ -120,15 +120,7 @@ export default function PeripheralDeviceSetting({ showBack = true }) {
     }
   }, [id, hubOnline]);
   const caps = peripheralCapabilities(model);
-  // WM2 has to join WiFi before it is usable, so registration opens the network list first.
-  const [wifiOpen, setWifiOpen] = useState(() => wifi && isAppHome && params.get('setup') === '1');
-  useEffect(() => {
-    if (!wifiOpen || !params.has('setup')) return;
-    // Drop the flag so returning from a sub-page does not reopen the list.
-    const next = new URLSearchParams(params);
-    next.delete('setup');
-    setParams(next, { replace: true });
-  }, []);
+  const [wifiOpen, setWifiOpen] = useSetupWifi(wifi);
   const [bindOpen, setBindOpen] = useState(false);
   const [bindingTarget, setBindingTarget] = useState(null);
   const [unbindingTarget, setUnbindingTarget] = useState(null);

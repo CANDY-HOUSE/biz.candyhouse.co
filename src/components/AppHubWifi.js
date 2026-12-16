@@ -1,9 +1,10 @@
 import { requestNative } from '@/services/appBridge';
-import { useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Box, Drawer, IconButton, List, ListItemButton, ListItemIcon, ListItemText, Typography } from '@mui/material';
 import { Close, Wifi, Wifi1Bar, Wifi2Bar } from '@mui/icons-material';
 import { useTranslation } from 'react-i18next';
-import { deviceService } from '@/services/deviceService';
+import { deviceService, isAppHome } from '@/services/deviceService';
 import { lockSettingsInteraction } from './lockSettingsInteraction';
 import AppRefreshIndicator from './AppRefreshIndicator';
 import { failureReason } from '@/services/operationFailure';
@@ -11,12 +12,29 @@ import { Sheet, SheetField, sheetCardSx } from './Sheet';
 import { useFailureToast, useOperationFailed } from '@/hooks/useFailureToast';
 import BleStatusBar from './BleStatusBar';
 
+// A hub has to join WiFi before it is usable, so registration opens the network list first.
+export function useSetupWifi(enabled = true) {
+  const [params, setParams] = useSearchParams();
+  const [open, setOpen] = useState(() => enabled && isAppHome && params.get('setup') === '1');
+  useEffect(() => {
+    if (!open || !params.has('setup')) return;
+    // Drop the flag so returning from a sub-page does not reopen the list.
+    const next = new URLSearchParams(params);
+    next.delete('setup');
+    setParams(next, { replace: true });
+  }, []);
+  return [open, setOpen];
+}
+
 export default function AppHubWifi({ deviceUUID, onClose, connectAfterPassword = false }) {
   const { t } = useTranslation();
   const operationFailed = useOperationFailed();
   const devices = useSyncExternalStore(deviceService.subscribe, deviceService.getSnapshot);
   const device = devices[deviceUUID.toUpperCase()];
-  const networks = [...(device?.hub?.wifiScan || [])].sort((a, b) => b.rssi - a.rssi);
+  // A hub that drops the connection mid-scan takes its results with it; the last list stays pickable.
+  const scanned = useRef([]);
+  if (device?.hub?.wifiScan?.length) scanned.current = device.hub.wifiScan;
+  const networks = [...scanned.current].sort((a, b) => b.rssi - a.rssi);
   const scanning = !!device?.hub?.wifiScanning;
   const [busy, setBusy] = useState(false);
   const [selected, setSelected] = useState(null);
