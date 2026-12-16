@@ -1,7 +1,8 @@
 import { openLinkInApp } from '@/services/appNavigation';
 import { isAppHome } from '@/services/deviceService';
 import React, { useState, useEffect, useContext } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { parsePath, useNavigate, useSearchParams } from 'react-router-dom';
+import { PATHS, routeOf } from '@/routes/manifest';
 import { GlobalStateContext } from '../context/GlobalContextProvider';
 import { Box, ButtonBase, CircularProgress, Typography } from '@mui/material';
 import { Trans, useTranslation } from 'react-i18next';
@@ -40,7 +41,6 @@ const LoginIndex = () => {
   const [isVerifyCode, setVerifying] = useState(false); //判斷顯示輸入mail或顯示輸入密嗎
   const [isSigning, setIsSigning] = useState(false); //circle progress
   const [searchParams] = useSearchParams();
-  const redirectPath = searchParams.get('redirect') || '/';
 
   // The APP's back leaves the page from the code step too, on purpose: returning to the mail step invites a second
   // login, which sends a second code and leaves the user with two mails. Only the page's own button goes back.
@@ -74,7 +74,7 @@ const LoginIndex = () => {
       return;
     }
     if (localStorage.getItem('curLogin') && !isAppHome) {
-      navigate('/'); // 如果已经登录，直接跳转到首页
+      navigate(PATHS.root); // 如果已经登录，直接跳转到首页
     }
   }, []);
 
@@ -95,11 +95,12 @@ const LoginIndex = () => {
             return;
           }
           gStripe.getCustomerInfo(isAppHome ? 'ch_CandyhouseMobile' : loginMail);
-          navigate(redirectPath);
+          const redirect = parsePath(searchParams.get('redirect') || '');
+          navigate(routeOf(redirect.pathname) ? redirect : PATHS.root);
         },
       });
     }
-  }, [pagePwd]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [pagePwd]);
 
   // The login button and Enter in the mail field: log in, or say why not.
   const submitMail = () => {

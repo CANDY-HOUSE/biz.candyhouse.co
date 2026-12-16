@@ -6,13 +6,11 @@ import { appUpdateEnabled } from '@/services/appBuildVersion';
 import { reportFailure } from '@/services/operationFailure';
 import { tokenSubject } from '@/services/appSession';
 
-/* eslint-disable no-unused-vars */
 export enum WS_STATUS {
   DISCONNECTED = 0, // 未连接
   CONNECTING = 1, // 连接中
   CONNECTED = 2, // 已连接
 }
-/* eslint-enable no-unused-vars */
 
 class WebSocketManager {
   private static instance: WebSocketManager;

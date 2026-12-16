@@ -255,7 +255,7 @@ const Layout = () => {
                         localStorage.setItem('curLogin', row.companyID);
                         gStripe.getCustomerInfo(row.companyID);
                         setAnchorEl(null);
-                        navigate(row.isSesameApp ? '/' : PATHS.bizHome);
+                        navigate(row.isSesameApp ? PATHS.root : PATHS.bizHome);
                       }}
                       sx={{
                         display: 'flex',

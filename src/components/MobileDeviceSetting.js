@@ -7,6 +7,7 @@ import { SvgArrow } from '@/assets/svg/svgLock';
 import { useTranslation } from 'react-i18next';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
 import { useSettingsNavigate } from '@/components/settingsSubPage';
+import { PATHS } from '@/routes/manifest';
 import SettingsGroup from './SettingsGroup';
 
 const MobileDeviceSetting = () => {
@@ -18,11 +19,11 @@ const MobileDeviceSetting = () => {
   const { t } = useTranslation();
   const navigate = useSettingsNavigate();
 
-  const handleOpenPage = (targetPath) => {
+  const handleOpenPage = (pathname) => {
     const url = new URL(window.location.href);
     url.searchParams.set('deviceName', deviceName);
     navigate({
-      pathname: `/device-setting${targetPath}`,
+      pathname,
       search: url.searchParams.toString(),
     });
   };
@@ -51,7 +52,7 @@ const MobileDeviceSetting = () => {
       )}
       <SettingsGroup>
         <List disablePadding>
-          <ListItem onClick={() => handleOpenPage('/rename')}>
+          <ListItem onClick={() => handleOpenPage(PATHS.deviceSetting.rename)}>
             <ListItemText primary={t('deviceMember.editName')} />
             <Typography sx={{ color: 'title.other' }}>{deviceName}</Typography>
             <ListItemIcon sx={{ minWidth: 'auto' }}>
@@ -61,7 +62,7 @@ const MobileDeviceSetting = () => {
           {parseInt(keyLevel) < 2 && (
             <>
               <Divider variant="middle" sx={{ opacity: 0.4 }} />
-              <ListItem onClick={() => handleOpenPage('/share')}>
+              <ListItem onClick={() => handleOpenPage(PATHS.deviceSetting.share)}>
                 <ListItemText primary={t('deviceMember.shareManagement')} />
                 <ListItemIcon sx={{ minWidth: 'auto' }}>
                   <QrCode />

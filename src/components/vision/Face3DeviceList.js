@@ -191,7 +191,6 @@ export default function Face3DeviceList() {
       },
       { replace: true }
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [liveUUID, face3Devices]);
 
   const addDeviceMenu = (

@@ -122,8 +122,7 @@ const useItemUploader = (sendCmd, config) => {
       return Promise.reject(new Error('Invalid parameters'));
     }
     cleanup();
-    // eslint-disable-next-line
-    return new Promise(async (resolve, reject) => {
+    return new Promise((resolve, reject) => {
       try {
         resolvePromiseRef.current = resolve;
         rejectPromiseRef.current = reject;
@@ -139,7 +138,7 @@ const useItemUploader = (sendCmd, config) => {
         setUploadState('Processing');
         watchSilence();
 
-        await sendDataPacket();
+        sendDataPacket();
       } catch (error) {
         console.error(`Error preparing data:`, error);
         reject(error);

@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { Box, Button, Typography } from '@mui/material';
 import { useNavigate } from 'react-router-dom';
+import { PATHS } from '@/routes/manifest';
 import { useTranslation } from 'react-i18next';
 import { ios } from '@/theme/appHomeStyle';
 import { GroupedSurface, groupCardSx } from '@/components/SettingsGroup';
@@ -36,7 +37,7 @@ const NotFoundPage = () => {
         <Typography sx={{ fontSize: 17, fontWeight: 600, color: ios.label, textAlign: 'center' }}>
           {t('admin.notFound.noPermission')}
         </Typography>
-        <Button sx={capsuleButtonSx} onClick={() => navigate('/')}>
+        <Button sx={capsuleButtonSx} onClick={() => navigate(PATHS.root)}>
           {t('admin.notFound.backHome')}
         </Button>
       </Box>

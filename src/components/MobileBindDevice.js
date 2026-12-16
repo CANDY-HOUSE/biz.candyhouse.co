@@ -9,6 +9,7 @@ import { iotRequest } from '@/hooks/useIotCallbackRegistry';
 import CheckTable from './biz/CheckTable';
 import { gUtils } from '@/utils/gUtils';
 import { useSettingsNavigate } from '@/components/settingsSubPage';
+import { PATHS } from '@/routes/manifest';
 import { useOperationFailed } from '@/hooks/useFailureToast';
 
 const MobileBindDevice = ({ device: currentDevice, editable = true }) => {
@@ -120,7 +121,7 @@ const MobileBindDevice = ({ device: currentDevice, editable = true }) => {
     const url = new URL(window.location.href);
     const searchParams = new URLSearchParams(url.search);
     searchParams.set('ssmUUID', device.deviceUUID);
-    navigate(`/biz/wifi-module/ssm-upgrade?${searchParams.toString()}`);
+    navigate(`${PATHS.hub.ssmUpgrade}?${searchParams.toString()}`);
   };
 
   return (

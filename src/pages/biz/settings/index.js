@@ -11,6 +11,7 @@ import { gUtils } from '@/utils/gUtils';
 import EditableText from '@/components/EditableText';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
+import { PATHS } from '@/routes/manifest';
 import LanguageMenu from '@/components/LanguageMenu';
 import { PcPage, PcRow, PcSection } from '@/components/PcGrouped';
 import { useOperationFailed } from '@/hooks/useFailureToast';
@@ -84,7 +85,7 @@ export default function Settings() {
   const deleteOrg = () => {
     setDeleting({ busy: true });
     gStripe.deleteCompany((res) => {
-      if (res.success) return navigate('/');
+      if (res.success) return navigate(PATHS.root);
       setDeleting({ busy: false });
       operationFailed(
         'pages/biz/settings/index.confirmDelete',

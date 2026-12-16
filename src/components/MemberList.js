@@ -37,7 +37,7 @@ const UserTable = ({ rows, onSearch }) => {
   useEffect(() => {
     if (!gStripe.customerInfo.companyID) return;
     if (gManageEmployee.tags.length < 1) gManageEmployee.getTags();
-  }, [gStripe.customerInfo.companyID]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [gStripe.customerInfo.companyID]);
 
   return (
     <AddSheet
@@ -102,7 +102,7 @@ const ContactCards = ({ items, rows, query, onSearch }) => {
   const firstContact = items.find((user) => !removedUUIDs.current.includes(user.subUUID));
   useEffect(() => {
     if (masterDetail && !selectedUUID && firstContact) selectContact(firstContact);
-  }, [masterDetail, selectedUUID, firstContact?.subUUID]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [masterDetail, selectedUUID, firstContact?.subUUID]);
 
   const panel = useMemo(
     () => ({
@@ -116,7 +116,7 @@ const ContactCards = ({ items, rows, query, onSearch }) => {
 
   useEffect(() => {
     if (isAppHome) gManageEmployee.getEmployees();
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleRowClick = (index) => {
     const user = contacts[index];

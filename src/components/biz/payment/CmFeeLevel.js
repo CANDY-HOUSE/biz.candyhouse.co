@@ -62,7 +62,6 @@ const levelData = (t) => [
   },
 ];
 
-// eslint-disable-next-line
 const CmCheckText = ({ item, name }) => {
   if (!item[name]) return null;
 

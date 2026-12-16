@@ -63,7 +63,6 @@ const aiFeaturesOf = (participant) => {
 const aiSayError = (reason, detail) => Object.assign(new Error(reason), { reason, detail });
 
 const logi = (...args) => {
-  // eslint-disable-next-line no-console
   console.info('[face3LiveKit]', ...args);
 };
 

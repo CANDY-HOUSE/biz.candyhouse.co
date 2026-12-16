@@ -530,7 +530,6 @@ function Face3LiveView({
       setReconnectingNow(true);
       setAutoReconnectingNow(true);
       reconnectTimer = setTimeout(() => {
-        // eslint-disable-next-line no-console
         console.info('[face3Live] call dropped, auto reconnect #' + n);
         autoModeRef.current = true;
         setAttempt((a) => a + 1);
@@ -712,7 +711,6 @@ function Face3LiveView({
             fail('face3.errLiveUnknown', granted.mode);
             return;
           }
-          // eslint-disable-next-line no-console
           console.info(`[face3Live] protocol wanted ${wanted.mode}, granted ${granted.mode}`);
           granted
             .loadViewer()
@@ -725,7 +723,6 @@ function Face3LiveView({
                 fail('face3.errLiveUnknown', failureReason(error));
                 return;
               }
-              // eslint-disable-next-line no-console
               console.info(`[face3Live] ${granted.mode} sdk load failed, request ${granted.fallback.mode}`);
               requestSession(granted.fallback);
             });
@@ -796,7 +793,6 @@ function Face3LiveView({
        * 设备先于手机的自动重连进入待机，原逻辑把这条 stopped 当成「设备已结束」，
        * 自动重连被取消。门铃挂断（reason=doorbell）照旧立即结束。 */
       if (streamReason !== 'doorbell' && (reconnectingRef.current || autoReconnectingRef.current)) {
-        // eslint-disable-next-line no-console
         console.info('[face3Live] device stopped while reconnecting, keep reconnecting');
         return;
       }
@@ -831,7 +827,6 @@ function Face3LiveView({
    */
   const startFrameProbe = (el) => {
     if (typeof el.requestVideoFrameCallback !== 'function') {
-      // eslint-disable-next-line no-console
       console.warn('[face3Lat] requestVideoFrameCallback 不可用，退回只看 getStats');
       return;
     }
@@ -847,7 +842,6 @@ function Face3LiveView({
         const gap = Math.round(meta.presentationTime - lastPresent);
         if (gap > FRAME_GAP_WARN_MS) {
           gapCount++;
-          // eslint-disable-next-line no-console
           console.warn(`[face3Lat] GAP ${gap}ms (#${gapCount}) rtp90k=${meta.rtpTimestamp} wallMs=${Date.now()}`);
         }
       }
@@ -855,7 +849,6 @@ function Face3LiveView({
 
       if (n++ % FRAME_LOG_EVERY === 0) {
         const recv2disp = meta.receiveTime !== undefined ? Math.round(meta.presentationTime - meta.receiveTime) : null;
-        // eslint-disable-next-line no-console
         console.info(
           '[face3Lat] ' +
             JSON.stringify({

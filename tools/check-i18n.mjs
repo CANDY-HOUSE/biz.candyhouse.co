@@ -37,6 +37,12 @@ const load = (lang) => {
 
 const bundles = Object.fromEntries(languages.map((lang) => [lang, load(lang)]));
 const base = bundles.ja;
+const hasText = (value) => typeof value === 'string' && value.trim().length > 0;
+const variables = (value) => {
+  const names = Array.from(value.matchAll(/\{\{-?([^{}]+)\}\}/g), ([, field]) => field.split(',')[0].trim());
+  return [...new Set(names)].sort().join(', ');
+};
+
 languages.slice(1).forEach((lang) => {
   Object.keys(base)
     .filter((key) => !(key in bundles[lang]))
@@ -45,11 +51,18 @@ languages.slice(1).forEach((lang) => {
     .filter((key) => !(key in base))
     .forEach((key) => errors.push(`${lang}: extra ${key}`));
 });
-languages.forEach((lang) =>
-  Object.entries(bundles[lang])
-    .filter(([, value]) => value === '')
-    .forEach(([key]) => errors.push(`${lang}: empty ${key}`))
-);
+languages.forEach((lang) => {
+  for (const [key, value] of Object.entries(bundles[lang])) {
+    if (!hasText(value)) {
+      errors.push(`${lang}: empty ${key}`);
+      continue;
+    }
+    if (lang === 'ja' || !hasText(base[key])) continue;
+    const expected = variables(base[key]);
+    const actual = variables(value);
+    if (actual !== expected) errors.push(`${lang}: ${key} variables [${actual}] differ from ja [${expected}]`);
+  }
+});
 
 const files = [];
 (function walk(dir) {

@@ -209,7 +209,6 @@ export function startFace3Viewer(
   };
 
   const logi = (msg, obj) => {
-    // eslint-disable-next-line no-console
     console.info('[face3Viewer] ' + msg + (obj === undefined ? '' : ' ' + brief(obj)));
   };
 
@@ -266,7 +265,6 @@ export function startFace3Viewer(
      早先这里把错误整个吞掉了，结果只能看到"信令连接失败"四个字，无从下手。 */
   const fail = (key, detail) => {
     if (closed) return;
-    // eslint-disable-next-line no-console
     console.error('[face3Viewer] ' + key + ' ' + brief(detail));
     const cb = onError;
     close();
@@ -318,7 +316,6 @@ export function startFace3Viewer(
    * 注意 isSecureContext 和 crypto.subtle 两个都要看：有的环境前者为 true 但
    * 后者被策略禁掉，反过来也有(某些 WebView)。 */
   if (getFace3ViewerEnvironmentError()) {
-    // eslint-disable-next-line no-console
     console.error(
       '[face3Viewer] insecure context: crypto.subtle unavailable, ' +
         '用 https 或 localhost 打开，否则 SigV4 签不出来 ' +
@@ -339,7 +336,6 @@ export function startFace3Viewer(
     return { close: () => {} };
   }
 
-  // eslint-disable-next-line no-console
   console.info(
     '[face3Viewer] connecting ' +
       brief({
@@ -549,7 +545,6 @@ export function startFace3Viewer(
           });
           parameters.degradationPreference = preference;
           try {
-            // eslint-disable-next-line no-await-in-loop
             await sender.setParameters(parameters);
             break;
           } catch (error) {
@@ -824,7 +819,6 @@ export function startFace3Viewer(
       const offerSnapshot = { type: offer.type, sdp: offer.sdp };
       diag.offerBytes = (offer.sdp || '').length;
       if (diag.offerBytes > OFFER_SDP_WARN_BYTES) {
-        // eslint-disable-next-line no-console
         console.warn(
           '[face3Viewer] offer sdp ' +
             diag.offerBytes +
