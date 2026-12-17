@@ -251,6 +251,9 @@ test('開頁失敗與待寫入確認只回報事實，失敗不能變成設定�
   const retry = turn(missing.feedback);
   assert.deepEqual(retry.ui.navigation, { target: 'autoLock', status: 'failed' });
   assert.equal(retry.ui.offer, undefined);
+  assert.deepEqual(retry.ui.outcome, { target: 'autoLock', code: 'choose' });
+  assert.equal(turn({ ...missing.feedback, companyID: 'OTHER' }).ui.outcome, undefined);
+  assert.equal(turn({ ...missing.feedback, version: -1 }).ui.outcome, undefined);
   const proposal = await turn().apply({ target: 'autoLock', value: '30' });
   assert.deepEqual(Object.keys(proposal), ['outcome', 'followUp']);
   assert.deepEqual(proposal.outcome, fact('confirm', 'autoLock', lock.deviceName, '30').outcome);
@@ -448,6 +451,7 @@ for (const [target, value, raw, deviceModel = lock.deviceModel] of examples) {
     mount();
     const done = fact(target === 'hubLed' ? 'sent' : 'saved', target, owner(target), value);
     assert.deepEqual(await applying, done);
+    assert.deepEqual(turn(first.feedback).ui.outcome, { target, code: done.outcome.code });
     assert.deepEqual(await first.apply(action), fact('cancelled', target));
     assert.equal(await turn().apply({ target, value: null }), undefined);
     assert.equal(state.assistantControl.current, null);
@@ -477,6 +481,21 @@ for (const [target, value, raw, deviceModel = lock.deviceModel] of examples) {
     assert.deepEqual(writes, [raw]);
   });
 }
+
+test('控制項拋錯後保留未確認狀態，不重送也不建立新提議', async (t) => {
+  const { turn, mount } = setup();
+  const first = turn();
+  const target = 'autoLock';
+  const result = first.apply({ target, value: '30', apply: true });
+  const error = new Error('timeout');
+  const save = t.mock.fn(() => Promise.reject(error));
+  mount().save = save;
+  await assert.rejects(result, error);
+  const next = turn(first.feedback, '？');
+  assert.deepEqual(next.ui.outcome, { target, code: 'unconfirmed' });
+  assert.equal(next.ui.offer, undefined);
+  assert.equal(save.mock.callCount(), 1);
+});
 
 test('換頁、換人、權限變動、關閉設定、改值或資料遭替換時都不執行舊提議', async () => {
   for (const change of [
@@ -777,7 +796,13 @@ test('藍牙欄位拒用斷線和未讀取的資料，裝置實際回報改變�
     const { native, turn, mount, writes } = setup({ devices: [{ ...lock, deviceModel }] });
     const direct = { target, value, apply: true };
     native.bleConnected = false;
-    assert.deepEqual(await turn().apply(direct), fact('bluetooth', target, lock.deviceName), target);
+    const attempt = turn();
+    assert.deepEqual(await attempt.apply(direct), fact('bluetooth', target, lock.deviceName), target);
+    const retry = turn(attempt.feedback, '？');
+    assert.deepEqual(retry.ui.navigation, { target, status: 'opened' });
+    assert.deepEqual(retry.ui.outcome, { target, code: 'bluetooth' });
+    assert.equal(retry.ui.offer, undefined);
+    assert.equal(turn(retry.feedback).ui.outcome, undefined);
     native.bleConnected = true;
     const prior = native[group][key];
     delete native[group][key];

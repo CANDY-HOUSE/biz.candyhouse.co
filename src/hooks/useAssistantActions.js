@@ -78,18 +78,16 @@ export function prepareAssistantTurn(live, scope, previous, request, input) {
   const offer = settings.includes(previous?.target) && currentTurn(start, previous) ? previous : undefined;
   if (offer) ui.offer = { target: offer.target, hasValue: !!offer.value };
 
-  // 開頁結果只回報給同一個空間的下一輪，不能當成代設授權。
-  if (
-    previous?.companyID === companyID &&
-    previous?.version === version &&
-    pages.includes(previous?.navigation?.target)
-  ) {
-    const { target } = previous.navigation;
-    const opened =
-      previous.page &&
-      previous.request === start.location.state?.assistantRequest &&
-      samePage(start.location, previous.page);
-    ui.navigation = { target, status: opened ? 'opened' : 'failed' };
+  // 開頁和寫入是兩個獨立的事實。只帶回同一空間的上一輪結果，不重送設定值或操作。
+  if (previous?.companyID === companyID && previous?.version === version) {
+    if (pages.includes(previous.navigation?.target)) {
+      const opened =
+        previous.page &&
+        previous.request === start.location.state?.assistantRequest &&
+        samePage(start.location, previous.page);
+      ui.navigation = { target: previous.navigation.target, status: opened ? 'opened' : 'failed' };
+    }
+    if (pages.includes(previous.outcome?.target)) ui.outcome = previous.outcome;
   }
   const feedback = { companyID, version };
 
@@ -99,10 +97,16 @@ export function prepareAssistantTurn(live, scope, previous, request, input) {
     const { location, gStripe, navigate, assistantControl } = current;
     if (!confirmed && !shopDestinations.includes(target)) feedback.navigation = { target, status: 'failed' };
     // 畫面只回報核對過的事實，句子由模型撰寫。
-    const report = (code, device, value) => ({
-      outcome: { code, ...(pages.includes(target) && { target }), ...(device && { device }), ...(value && { value }) },
-    });
-    const cancelled = report('cancelled');
+    const report = (code, device, value) => {
+      const outcome = {
+        code,
+        ...(pages.includes(target) && { target }),
+        ...(device && { device }),
+        ...(value && { value }),
+      };
+      if (code !== 'confirm') feedback.outcome = { target, code };
+      return { outcome };
+    };
     const moved = start.location.key !== location.key;
     if (
       !isCurrent() ||
@@ -111,9 +115,9 @@ export function prepareAssistantTurn(live, scope, previous, request, input) {
       // 首頁補上預設設備或公司首頁仍是同一次導覽。寫入和確認一律綁定原頁。
       (moved && (action.apply || confirmed || location.state?.defaultFor !== start.location.key))
     )
-      return cancelled;
+      return report('cancelled');
     if (shopDestinations.includes(target)) {
-      if (action.store !== start.store) return cancelled;
+      if (action.store !== start.store) return report('cancelled');
       const url = shopLink(action);
       if (!appEvent('app-navigate', url)) window.location.assign(url);
       return;
@@ -125,14 +129,15 @@ export function prepareAssistantTurn(live, scope, previous, request, input) {
       (confirmed !== undefined &&
         (confirmed !== true || Object.keys(action).some((key) => !['target', 'confirmed'].includes(key))))
     )
-      return cancelled;
+      return report('cancelled');
 
     const before = assistantPage(action, start);
     // 客人沒有點選預設設備，依發問時的位置、最新清單和權限重新解析。
     const page = assistantPage(action, { ...current, location: moved ? start.location : location });
     if (page.error) return report(page.error, action.deviceName);
     const { device, pathname, search, state } = page;
-    if (before.error || !samePage(before, page) || before.device?.deviceUUID !== device?.deviceUUID) return cancelled;
+    if (before.error || !samePage(before, page) || before.device?.deviceUUID !== device?.deviceUUID)
+      return report('cancelled');
     const id = device?.deviceUUID;
     const name = device?.deviceName;
     const capable = settings.includes(target) && canAssist(target, device);
@@ -165,12 +170,14 @@ export function prepareAssistantTurn(live, scope, previous, request, input) {
         control.key !== latest.location.key ||
         !assistantPages(latest).includes(target)
       )
-        return cancelled;
+        return report('cancelled');
       assistantControl.current = null;
+      // 寫入已開始但尚無回執。若控制項拋錯，保留原始錯誤和未確認狀態。
+      feedback.outcome = { target, code: 'unconfirmed' };
       await control.save(proposal.value.raw);
       return report(target === 'hubLed' ? 'sent' : 'saved', name, proposal.value.code);
     }
-    if (confirmed) return capable && matches && continuing && offer.value ? save(offer) : cancelled;
+    if (confirmed) return capable && matches && continuing && offer.value ? save(offer) : report('cancelled');
 
     const chosen = settingValue(target, value);
     const invalid = () => report('invalid', name, typeof value === 'string' && value);
