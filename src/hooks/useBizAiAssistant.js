@@ -20,12 +20,15 @@ const send = (scope, message) => {
   return sendMessage({ action: ACTION_TYPES.BIZ3_AI_CHAT, ...message }, false);
 };
 
-// 歷史與真人訊息共用唯讀請求，依 requestId 配對，逾時就取消訂閱。
+// 查詢依 requestId 配對。回前景時先讓連線完成探測或重連，等候和收件共用一次逾時。
 const request = (scope, params, signal) =>
   new Promise((resolve, reject) => {
+    if (signal?.aborted) return resolve();
     const requestId = params.requestId ?? biz3utils.generateUUID();
     let timer = null;
+    let stopWaiting;
     const done = () => {
+      stopWaiting?.();
       clearTimeout(timer);
       WebSocketManager.unsubscribe(ACTION_TYPES.BIZ3_AI_CHAT, handler);
       signal?.removeEventListener('abort', cancel);
@@ -49,12 +52,20 @@ const request = (scope, params, signal) =>
       done();
       reject(requestError('TIMEOUT'));
     }, REQUEST_TIMEOUT_MS);
-    Promise.resolve()
-      .then(() => !signal?.aborted && send(scope, { ...params, requestId }))
-      .catch((error) => {
+    const dispatch = async () => {
+      stopWaiting?.();
+      try {
+        await send(scope, { ...params, requestId });
+      } catch (error) {
         done();
         reject(requestError('SEND_FAILED', error?.message));
+      }
+    };
+    if (WebSocketManager.getStatus() === WS_STATUS.CONNECTING) {
+      stopWaiting = WebSocketManager.onStatusChange((status) => {
+        if (status !== WS_STATUS.CONNECTING) dispatch();
       });
+    } else dispatch();
   });
 
 // 畫面回報的結果交給後端的模型寫成一句。唯讀，不觸發工具或寫入。

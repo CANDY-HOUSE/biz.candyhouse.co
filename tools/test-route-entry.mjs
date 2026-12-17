@@ -210,6 +210,83 @@ test('同一個連線查詢單台與全部設備歷史時，使用發問當下�
   assert.equal(sent.length, 8);
 });
 
+test('回前景時客服收件等待連線，取消、逾時或換帳號後不補送，聊天指令不排隊', async (t) => {
+  const { act, h, root } = reactPage(t);
+  const listeners = new Set();
+  const sent = [];
+  let transport, reply;
+  let status = 'connecting';
+  let current = true;
+  const socket = {
+    getStatus: () => status,
+    onStatusChange(fn) {
+      listeners.add(fn);
+      fn(status);
+      return () => listeners.delete(fn);
+    },
+    subscribe(action, fn) {
+      reply = fn;
+    },
+    unsubscribe() {},
+  };
+  const connect = () => {
+    status = 'open';
+    listeners.forEach((fn) => fn(status));
+  };
+  const { default: useAssistant } = loadAssistant('@/hooks/useBizAiAssistant', {
+    '@/websocket/WebSocketManager.ts': {
+      __esModule: true,
+      default: socket,
+      WS_STATUS: { CONNECTED: 'open', CONNECTING: 'connecting' },
+    },
+    '@/hooks/useAccountScope': () => ({ current: () => current }),
+    '@/hooks/useAssistantActions': () => null,
+    '@/hooks/useAiAssistantContent': () => ({ labels: {} }),
+    '@/hooks/useWebSocket.ts': {
+      sendMessage(message, queue) {
+        assert.equal(queue, false);
+        sent.push(message.op);
+        if (status !== 'open') throw new Error('offline');
+        reply({ ...message, data: { cursor: 'position' } });
+      },
+    },
+  });
+  function Page() {
+    transport = useAssistant('me').transport;
+    return null;
+  }
+  await act(async () => root.render(h(Page)));
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const read = (signal) => transport.support({ requestId: 'r', sessionId: 's', cursor: '' }, signal);
+  const cancelled = new AbortController();
+  const pending = read(cancelled.signal);
+  await Promise.resolve();
+  cancelled.abort();
+  assert.equal(await pending, undefined);
+  assert.deepEqual(sent, []);
+  assert.equal(listeners.size, 0);
+  const timedOut = read();
+  t.mock.timers.tick(15000);
+  await assert.rejects(timedOut, { code: 'TIMEOUT' });
+  assert.equal(listeners.size, 0);
+  const stale = read();
+  current = false;
+  connect();
+  await assert.rejects(stale, { detail: 'UNAUTHORIZED' });
+  assert.deepEqual(sent, []);
+  current = true;
+  status = 'connecting';
+  await assert.rejects(transport.send({ op: 'chat' }), /offline/);
+  const page = read();
+  await Promise.resolve();
+  assert.deepEqual(sent, ['chat']);
+  connect();
+  connect();
+  assert.deepEqual(await page, { cursor: 'position' });
+  assert.deepEqual(sent, ['chat', 'support']);
+  assert.equal(listeners.size, 0);
+});
+
 test('背景收到導覽時保留交接，回前景的連線確認可用後只兌換一次', async (t) => {
   const { act, h, root } = reactPage(t);
   const links = loadAssistant('@/services/assistantHandoff');
@@ -218,6 +295,7 @@ test('背景收到導覽時保留交接，回前景的連線確認可用後只�
   const sent = [];
   let status, reply;
   const socket = {
+    getStatus: () => 'open',
     onStatusChange(fn) {
       status = fn;
       fn('open');
