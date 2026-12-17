@@ -327,7 +327,7 @@ test('預設選取的設備不影響交接時的選擇，仍依最新設備名�
     if (first === 'revoked') state.gManageDevice.companyDevices = [devices[0], { ...devices[1], keyLevel: 2 }];
     const result = await incoming.apply({ target: 'autoLock', value: '30' });
     if (first === 'hub_3') {
-      assert.equal(result, 'lockSettings.useApp');
+      assert.equal(result, undefined);
       assert.equal(new URLSearchParams(state.location.search).get('deviceUUID'), 'D2');
     } else {
       assert.equal(result, first === 'revoked' ? 'aiAssistant.action.cancelled' : 'aiAssistant.action.choose');
@@ -355,13 +355,14 @@ test('新導覽取代舊提議和等候中的交接，已送出的回覆不能�
   assert.ok(turn().isCurrent());
 });
 
-test('網頁和官網交接共用導覽，原生設定告知需用 App，普通導覽不多提示', async () => {
+test('網頁和官網交接共用導覽，只能在 App 更改的設定事先交給模型說明，分頁不補固定句', async () => {
   const { state, turn, writes } = setup({ app: false });
   for (const value of [undefined, '30']) {
-    assert.equal(await turn().apply({ target: 'autoLock', value }), 'lockSettings.useApp');
+    assert.ok(turn().ui.appOnly.includes('autoLock'));
+    assert.equal(await turn().apply({ target: 'autoLock', value }), undefined);
     assert.equal(state.location.pathname, P.deviceSetting.index);
   }
-  assert.equal(await turn().apply({ target: 'bluetoothPower', value: '4' }), 'lockSettings.useApp');
+  assert.equal(await turn().apply({ target: 'bluetoothPower', value: '4' }), undefined);
   assert.equal(await turn().apply({ target: 'deviceSetting' }), undefined);
   assert.deepEqual(writes, []);
 });

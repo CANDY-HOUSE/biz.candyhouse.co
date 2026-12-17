@@ -75,6 +75,8 @@ export function prepareAssistantTurn(live, scope, previous, request, input) {
         currentId && start.gManageDevice.companyDevices.find((d) => d.deviceUUID === currentId)?.deviceName,
     }),
     settings,
+    // 這個畫面只能查看的設定事先告訴模型，由模型自己向客人說明。
+    appOnly: assistantSettings.filter((key) => pages.includes(key) && !settings.includes(key)),
     choices: settingChoices(settings),
     remote: { pages: shopDestinations, store: start.store },
   };
@@ -200,7 +202,6 @@ export function prepareAssistantTurn(live, scope, previous, request, input) {
     if (value === null) return;
     if (!capable) {
       if (settings.includes(target)) return t('aiAssistant.action.unsupported');
-      if (assistantSettings.includes(target)) return t('lockSettings.useApp');
       return;
     }
     if (value !== undefined && !chosen) return t('aiAssistant.action.invalid');
