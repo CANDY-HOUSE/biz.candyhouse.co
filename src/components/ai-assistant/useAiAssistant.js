@@ -106,13 +106,13 @@ function supportInbox(transport, append, inflight, interrupt, setFailure) {
         delay = ACTIVE_POLL_MS;
         return;
       }
-      if (page.paused) interrupt();
+      if (page.paused) interrupt(true);
       for (const { id, text } of page.messages) {
         if (!id || typeof text !== 'string' || !text.trim() || inbox.seen.has(id)) continue;
         inbox.seen.add(id);
         inbox.opening = undefined;
         inbox.lastActivity = Date.now();
-        interrupt();
+        interrupt(true);
         append({ role: 'assistant', text });
       }
       if (cursor !== page.cursor) transport.conversation?.saveSupport?.(page.cursor);
@@ -213,6 +213,7 @@ export default function useAiAssistant({
   );
   const seqRef = useRef(messages.length);
   const [pending, setPending] = useState(false);
+  const [restoring, setRestoring] = useState(Boolean(resume?.restore));
   const sessionRef = useRef(null);
   if (!sessionRef.current) sessionRef.current = resume?.sessionId || transport.conversation?.load() || newId();
   const inflightRef = useRef(null); // { requestId, timer }
@@ -227,9 +228,13 @@ export default function useAiAssistant({
   const followUp = useRef(resume?.followUp);
 
   // 只有畫面上最後一則提問能承接下一句。客服插話、換對話或離開面板就取消。
-  const interrupt = useCallback(() => {
+  const interrupt = useCallback((staff = false) => {
     followUp.current = undefined;
-    if (inflightRef.current) inflightRef.current.apply = undefined;
+    const turn = inflightRef.current;
+    if (turn) {
+      turn.apply = undefined;
+      if (staff) turn.staff = true;
+    }
   }, []);
   const append = useCallback((message, next) => {
     followUp.current = next;
@@ -252,6 +257,7 @@ export default function useAiAssistant({
   const reset = useCallback(
     (sessionId) => {
       inbox.reset();
+      setRestoring(false);
       setSupportError(null);
       finish();
       followUp.current = undefined;
@@ -327,13 +333,16 @@ export default function useAiAssistant({
         const row = await wordOutcome(transport, context, outcome, cause);
         if (!current()) return;
         const valid = activeTurn();
-        if (outcome.code === 'confirm' && !valid && row.role === 'assistant') return;
+        if (outcome.code === 'confirm' && !valid && row.role === 'assistant') return cancelled();
         append(row, valid ? (row.role === 'assistant' ? next : turn.feedback) : undefined);
       };
+      // 已失效的提議不能再請客人確認。客服接手時由客服繼續對話。
+      const cancelled = () =>
+        !turn.staff && word({ code: 'cancelled', target: action.target }, { code: 'UI_CANCELLED' });
       try {
         if (!activeTurn() || data.support?.paused || data.uncertain || !data.text) {
           show(data.notices);
-          await word({ code: 'cancelled', target: action.target }, { code: 'UI_CANCELLED' });
+          await cancelled();
           return;
         }
         // 寫入操作先顯示進度。導覽則等宿主核對並開頁後才顯示。
@@ -349,7 +358,8 @@ export default function useAiAssistant({
         }
         if (valid && !failed) onReplyRef.current?.(data);
         if (valid && result?.href) append({ role: 'assistant', href: result.href, language: context.lang });
-        else if (outcome && (valid || outcome.code !== 'confirm')) await word(outcome, undefined, next);
+        else if (outcome?.code === 'confirm' && !valid) await cancelled();
+        else if (outcome) await word(outcome, undefined, next);
       } catch (failure) {
         if (!current()) return;
         show(turn.notices);
@@ -372,9 +382,19 @@ export default function useAiAssistant({
   }, [transport, append, finish, reset, inbox]);
 
   useEffect(() => {
-    if (active) return inbox.listen();
-    interrupt();
-  }, [active, inbox, interrupt]);
+    transport.conversation?.setOpen?.(active);
+    if (!active) return interrupt();
+    if (!restoring) return inbox.listen();
+    // 客人主動收起後，下一頁等重新打開才讀歷史。先接續已讀內容再查新的真人回覆。
+    const controller = new AbortController();
+    const current = sessionRef.current;
+    resume.restore(controller.signal).then((history) => {
+      if (controller.signal.aborted || current !== sessionRef.current) return;
+      for (const row of history || []) append(row);
+      setRestoring(false);
+    });
+    return () => controller.abort();
+  }, [active, inbox, interrupt, append, resume, restoring, transport]);
 
   useEffect(
     () => () => {
@@ -387,7 +407,7 @@ export default function useAiAssistant({
   const send = useCallback(
     (text) => {
       const value = String(text ?? '').trim();
-      if (!value || value.length > maxLength || inflightRef.current) return false;
+      if (!value || value.length > maxLength || inflightRef.current || restoring) return false;
       const requestId = newId();
       const sessionId = sessionRef.current;
       const actions = transport.prepareUi?.(followUp.current, requestId, value);
@@ -431,9 +451,9 @@ export default function useAiAssistant({
         });
       return true;
     },
-    [transport, lang, timeoutMs, maxLength, append, finish, inbox]
+    [transport, lang, timeoutMs, maxLength, append, finish, inbox, restoring]
   );
 
   const rows = useMemo(() => (supportError ? [...messages, supportError] : messages), [messages, supportError]);
-  return { input, setInput, messages: rows, pending, send, reset, maxLength };
+  return { input, setInput, messages: rows, pending: pending || (active && restoring), send, reset, maxLength };
 }

@@ -96,7 +96,10 @@ export default function useBizAiAssistant(account, code) {
         const messages = [...data.messages];
         const last = messages.at(-1);
         const hasQuestion = last?.role === 'assistant' && last.text?.trim();
-        const result = await apply({ target, deviceName, itemName, value: hasQuestion ? value : null }, isCurrent);
+        const result = await apply(
+          { target, deviceName, itemName, value: hasQuestion ? value : null, handoff: true },
+          isCurrent
+        );
         if (!isCurrent()) return;
         const { outcome: fact, followUp, failed } = actionReply(result, feedback);
         const row = fact && (await word(fact, data.replyLanguage));

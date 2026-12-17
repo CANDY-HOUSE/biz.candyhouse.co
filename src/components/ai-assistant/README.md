@@ -39,7 +39,7 @@ import AiAssistant from '@/components/ai-assistant';
 
 - 語言與跨站連結用 `lang` 和 `continueBiz(language) => string`。連結優先沿用這一輪的回覆語言，沒有提供標籤時只顯示 Biz3。
 - 对话：`open`、`title`、`newChat`、`close`、`placeholder`、`send`、`thinking`、`intro`、`examples: string[]`（还没有对话时列出的示例句，点一句填进输入框，不自动发送）、`alsoOn`（接在 `intro` 后面的半句，如「{LINE}・{X} の DM でも…」：花括号里的渠道换成 `links` 里对应的带标志链接，名称取自 `platforms`）。
-- 错误：`errors: { [code]: 句子 }`，键为客户端错误码（`TIMEOUT`、`SEND_FAILED`）与宿主透传的服务端错误码，未定義的錯誤碼直接顯示原始原因；句子后面用括号附上错误码和 `detail`（如 HTTP 状态、异常原文）。错误列自带 `text` 时（模型依画面回报的结果所写）显示该句，括号内容不变。模型未提供文字時，使用對應的介面錯誤說明。
+- `errors` 依代碼提供共用說明。送出對話失敗時，錯誤列沒有 `text` 欄位，優先使用 `sendErrors`。唯讀請求的 `text` 為模型回覆或空字串，沿用共用說明並保留代碼與 `detail`。已知操作結果不會套用「可能已經執行」的提示。
 - 对话记录（提供 `request` 时用到）：`history`（入口与列表标题）、`back`、`loading`、`loadFailed`、`retry`、`empty`（列表或对话里什么都没有时的一句）、`readOnly`（详情底部的说明）、`all`（列表底部「全部」的名称与标题）、`earlier`（没有时间的旧消息上方的分隔）、`platforms: { [platform]: 名称 }`、`media: { image, video, play, download }`（`play` 是视频块的无障碍名称，`download` 是视频放不了时的下载链接文字）、`messageCount(count) => string`、`formatTime(isoString) => string`（列表里的更新时间）、`formatDate(isoString) => string`（消息之间的日期分隔）。
 
 只要状态和收发逻辑、自己画界面时，用 `useAiAssistant({ transport, resume, active, lang, timeoutMs, maxLength, onReply })`，返回 `{ input, setInput, messages, pending, send, reset, maxLength }`。
@@ -83,7 +83,7 @@ Biz3 和兩個商店共用 webhook 的 `open_page`。每次發問只提供目前
 
 `useAssistantActions` 依平台、型號和權限提供外觀、語言、個人與公司名稱、裝置名稱、通知、自動上鎖、關門上鎖、感應間隔、藍牙功率、雷達距離、觸發延遲、Hub LED 與 Android 小工具。Biz3 與官網共用 `assistantSettings` 的設定清單，只有 Biz3 提供當前可用選項 `choices`。提議只帶 `{ target, hasValue }`，具體內容留在本機。
 
-Biz3 以本輪原句和裝置清單核對寫入對象。裝置不明確時不直接寫入。確認只使用上一輪在畫面上核對過的提議，不從確認句重新選裝置。
+Biz3 以本輪原句和裝置清單核對寫入對象。裝置不明確時不直接寫入。完整原名優先。只有客人親自選取的裝置可消除站內同名歧義，首頁預選和跨站交接都不能代選。確認只使用上一輪在畫面上核對過的提議，不從確認句重新選裝置。若韌體刻度會讓雷達顯示的距離不同，先詢問客人是否接受裝置可顯示的值。
 
 改名時須明確指明對象和完整的新名稱。只回答名稱或未指明原裝置時，先提出含欄位名稱和新值的提議，確認後才儲存。同欄位改口時，Biz3 依實際的裝置 ID 判斷是否替換同一筆提議。替換的值須重新確認，明確指定另一台則使用新裝置的控制項。
 
@@ -97,7 +97,7 @@ Biz3 的适配层是 `src/hooks/useBizAiAssistant.js`：经 WebSocket 路由 `bi
 
 ## 在日本站和 Global 中
 
-主題透過 Liquid 宣告可用的站內目的地。指定商品時，嵌入頁以 `shopProduct` 轉送本店的商品代號（`handle`）和可選的規格編號（`variantId`）。要求搜尋時才用 `shopSearch` 傳關鍵字。父頁核對來源、視窗與目的地後自行組合站內網址。由助理導覽時，下一頁會核對店別、登入標記和對話位置，再向後端讀回對話並展開氣泡。唯讀恢復途中若斷線或伺服器暫時無法回應，下次載入保留原位置補讀，不重送提問。官網沒有裝置代設能力。發布時依序更新 webhook、Biz3 和兩店主題。
+主題透過 Liquid 宣告可用的站內目的地。指定商品時，嵌入頁以 `shopProduct` 轉送本店的商品代號（`handle`）和可選的規格編號（`variantId`）。要求搜尋時才用 `shopSearch` 傳關鍵字。父頁核對來源、視窗與目的地後自行組合站內網址。客人手動換頁或由助理導覽時，下一頁都會核對店別、登入標記和對話位置，再向後端讀回對話。客人已收起氣泡時，等到重新展開才讀取。唯讀恢復途中若斷線或伺服器暫時無法回應，下次載入保留原位置補讀，不重送提問。官網沒有裝置代設能力。發布時依序更新 webhook、Biz3 和兩店主題。
 
 跨站連結只攜帶五分鐘內有效的單次代碼。兩端的氣泡已驗證為同一個帳號時，才接續近期文字與已讀的客服回覆。訪客只導覽，不傳遞私人對話或授權。Biz3 沒有收到可見的提問時不建立待確認提議。主題不傳 Shopify 顧客編號或登入狀態。Shopify、官網氣泡與 Biz3 各自驗證，切換 Shopify 帳號或登出 Shopify 不會連動氣泡。Biz3 收到失效連結時保留正在進行的對話和草稿，並回報 `expired` 讓模型說明。商店兌換失敗時顯示原始錯誤（連結失效且已有訪客身分時，前面加上模型寫的一句），保留原頁對話位置與客服游標，失敗頁不讀原對話，客人再次發問時才另開對話。
 

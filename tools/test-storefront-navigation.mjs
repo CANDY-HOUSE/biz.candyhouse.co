@@ -69,6 +69,47 @@ async function navigate(store = 'jp', id = sessionId) {
 }
 
 for (const store of Object.keys(origins)) {
+  for (const fromBiz of [false, true]) {
+    test(store + (fromBiz ? ' 從 Biz3 交接' : ' 一般聊天') + ' 後手動連續換頁，逐頁唯讀恢復，沒有重播', async () => {
+      const hash = window.location.hash;
+      if (fromBiz) {
+        window.location.hash += '&handoff=' + 'a'.repeat(64);
+        fetch.mock.mockImplementationOnce(() => Response.json({ ...context, messages }));
+      }
+      const first = storefront(store, origins[store]);
+      await first.connect();
+      if (!fromBiz) {
+        const stop = first.subscribe(({ data }) => first.conversation.saveSupport(data.support.cursor));
+        try {
+          first.conversation.save(sessionId);
+          await first.send({ sessionId, requestId: 'test-request', text: messages[0].text });
+        } finally {
+          stop();
+        }
+      }
+      window.location.hash = hash;
+      for (let page = 1; page <= 2; page++) {
+        const next = storefront(store, origins[store]);
+        await Promise.all([next.connect(), next.connect()]);
+        const id = first.conversation.load();
+        assert.deepEqual(next.conversation.resume(id), { messages });
+        assert.equal(fetch.mock.callCount(), page + 1);
+        const sent = JSON.parse(fetch.mock.calls.at(-1).arguments[1].body);
+        assert.deepEqual(sent, {
+          op: 'open',
+          resume: true,
+          cursor: fromBiz ? '' : cursor,
+          sessionId: id,
+          requestId: sent.requestId,
+          store,
+          contextTag: context.contextTag,
+        });
+      }
+      assert.doesNotMatch(sessionStorage.body(), /SESAME|為您打開/);
+      assert.equal(window.parent.postMessage.mock.callCount(), 0);
+    });
+  }
+
   test(store + ' 只靠氣泡登入與分頁位置，導覽後接回對話和真人回覆', async () => {
     await navigate(store);
     window.location.hash = '#pages=shopCart';
@@ -179,7 +220,7 @@ for (const store of Object.keys(origins)) {
     }
   });
 
-  test(store + ' 只向本店傳送目標代號及關鍵字，導覽後核對原身分並只讀一次', async () => {
+  test(store + ' 只向本店傳送目標代號及關鍵字，導覽後每頁核對原身分並只讀一次', async () => {
     await navigate(store);
     assert.deepEqual(JSON.parse(fetch.mock.calls[0].arguments[1].body).ui, {
       pages: ['shopSearch', 'shopCart', 'shopOrders'],
@@ -205,8 +246,8 @@ for (const store of Object.keys(origins)) {
     assert.deepEqual(next.conversation.resume(next.conversation.load()), { messages });
     const again = storefront(store, origins[store]);
     await again.connect();
-    assert.equal(again.conversation.resume(sessionId), undefined);
-    assert.equal(fetch.mock.callCount(), 2);
+    assert.deepEqual(again.conversation.resume(sessionId), { messages });
+    assert.equal(fetch.mock.callCount(), 3);
     assert.equal(window.parent.postMessage.mock.callCount(), 1);
   });
 }
@@ -280,6 +321,7 @@ test('從託管的帳號頁返回時，僅原店同一登入可恢復對話及�
   const stop = shop.subscribe(() => {});
   try {
     shop.conversation.save(sessionId);
+    await shop.send({ sessionId, requestId: 'orders-request', text: '帶我看訂單' });
     shop.conversation.saveSupport(cursor);
     shop.prepareUi().apply({ target: 'shopOrders', url: 'https://other.example/' });
     assert.deepEqual(window.parent.postMessage.mock.calls[0].arguments, [
@@ -292,16 +334,15 @@ test('從託管的帳號頁返回時，僅原店同一登入可恢復對話及�
   const same = storefront('global', origins.global);
   await same.connect();
   assert.deepEqual(same.conversation.resume(sessionId), { messages });
-  assert.equal(JSON.parse(fetch.mock.calls[0].arguments[1].body).cursor, cursor);
+  assert.equal(JSON.parse(fetch.mock.calls[1].arguments[1].body).cursor, cursor);
   const refresh = storefront('global', origins.global);
   await refresh.connect();
-  assert.equal(refresh.conversation.resume(sessionId), undefined);
+  assert.deepEqual(refresh.conversation.resume(sessionId), { messages });
   assert.equal(refresh.conversation.loadSupport(context.contextTag), cursor);
-  assert.equal(fetch.mock.callCount(), 1);
+  assert.equal(fetch.mock.callCount(), 3);
 });
 
-test('導覽後直接展開真實氣泡，恢復文字並向主題解除裁切', async (t) => {
-  await navigate();
+async function mountAssistant(t, store) {
   const { JSDOM } = await import('jsdom');
   const dom = new JSDOM('<div id="root"></div>', {
     url: 'https://biz.candyhouse.co/' + window.location.hash,
@@ -330,18 +371,78 @@ test('導覽後直接展開真實氣泡，恢復文字並向主題解除裁切',
   const { default: AiAssistant } = loadAssistant('@/components/ai-assistant/AiAssistant', {
     '@mui/material': require('@mui/material'),
   });
-  const transport = storefront('jp', origins.jp);
+  const transport = storefront(store, origins[store]);
   await transport.connect();
   const report = t.mock.fn();
   await React.act(async () => {
-    const labels = { title: 'AI', send: '傳送', close: '關閉', newChat: '新對話' };
+    const labels = { title: 'AI', send: '傳送', open: '開啟', close: '關閉', newChat: '新對話', thinking: '讀取中' };
     const chat = React.createElement(AiAssistant, { transport, labels, onFabLayout: report });
     root.render(React.createElement(React.StrictMode, null, chat));
   });
+  const click = (label) => React.act(async () => document.querySelector(`button[aria-label="${label}"]`).click());
+  return { report, click, act: React.act, transport };
+}
+
+test('導覽後直接展開真實氣泡，恢復文字並向主題解除裁切', async (t) => {
+  await navigate();
+  const { report } = await mountAssistant(t, 'jp');
   assert.ok(document.querySelector('textarea'));
   for (const { text } of messages) assert.ok(document.body.textContent.includes(text));
   assert.deepEqual(report.mock.calls.at(-1).arguments, [null]);
 });
+
+for (const store of Object.keys(origins)) {
+  for (const change of ['接續', '新對話', '切換登入', '伺服器拒絕']) {
+    test(store + ' 手動收起後換頁不查詢，再打開才讀原對話，測試' + change, async (t) => {
+      const before = storefront(store, origins[store]);
+      const stop = before.subscribe(() => {});
+      try {
+        before.conversation.save(sessionId);
+        const sending = before.send({ sessionId, requestId: 'test-request', text: messages[0].text });
+        before.conversation.setOpen(false);
+        await sending;
+      } finally {
+        stop();
+      }
+      const { click, act, transport } = await mountAssistant(t, store);
+      assert.equal(document.querySelector('textarea'), null);
+      assert.equal(fetch.mock.callCount(), 1);
+      let resolve;
+      fetch.mock.mockImplementationOnce(
+        () =>
+          new Promise((done) => {
+            resolve = done;
+          })
+      );
+      await click('開啟');
+      assert.equal(fetch.mock.callCount(), 2);
+      const req = JSON.parse(fetch.mock.calls[1].arguments[1].body);
+      assert.equal(req.op, 'open');
+      assert.equal(req.resume, true);
+      assert.equal(req.contextTag, context.contextTag);
+      if (change === '新對話') await click('新對話');
+      if (change === '切換登入') {
+        window.localStorage.setItem('storefront.context', JSON.stringify({ ...context, contextTag: 'b'.repeat(64) }));
+        await act(async () => {
+          window.dispatchEvent(new window.Event('storage'));
+        });
+      }
+      await act(async () =>
+        resolve(
+          change === '伺服器拒絕'
+            ? Response.json({ code: 'CHAT_SESSION_CHANGED' }, { status: 409 })
+            : Response.json({ ...context, messages })
+        )
+      );
+      for (const { text } of messages) assert.equal(document.body.textContent.includes(text), change === '接續');
+      if (change === '伺服器拒絕') assert.notEqual(transport.conversation.load(), sessionId);
+      await click('關閉');
+      const next = storefront(store, origins[store]);
+      await next.connect();
+      assert.equal(fetch.mock.callCount(), 2);
+    });
+  }
+}
 
 test('App 和瀏覽器共用交接入口，重載後只取一次，舊連結不能覆蓋新連結', () => {
   const { receiveAssistantLink, pendingAssistantLink, takeAssistantLink } =
@@ -586,7 +687,7 @@ for (const store of Object.keys(origins)) {
     assert.equal(next.conversation.loadSupport(context.contextTag), cursor);
     await storefront(store, origins[store]).connect();
     const sent = fetch.mock.calls.map(({ arguments: [, request] }) => JSON.parse(request.body));
-    assert.equal(sent.length, 3);
+    assert.equal(sent.length, 4);
     for (const retry of sent.slice(1)) {
       assert.equal(retry.op, 'open');
       assert.equal(retry.resume, true);
@@ -606,11 +707,25 @@ test('未知代碼不套用衝突提示，未提供跨站標籤時仍可顯示�
   });
   const { createElement } = await import('react');
   const { renderToStaticMarkup } = await import('react-dom/server');
-  const labels = { errors: { INTERNAL_ERROR: '請求衝突' } };
+  const { default: content } = loadAssistant('@/hooks/useAiAssistantContent', {
+    'react-i18next': { useTranslation: () => ({ t: (key) => key, i18n: { language: 'zh-TW' } }) },
+    '@/constants/URLs': { URLs: {} },
+  });
+  const { errors, sendErrors } = content().labels;
+  const labels = { errors, sendErrors };
   const render = (message) => renderToStaticMarkup(createElement(Bubble, { message, labels }));
   const error = render({ role: 'error', code: 'HANDOFF_INVALID', detail: 'HTTP 409' });
   assert.match(error, /HANDOFF_INVALID HTTP 409/);
-  assert.doesNotMatch(error, /請求衝突|undefined/);
+  assert.doesNotMatch(error, /CHAT_CONFLICT|undefined/);
+  for (const code of ['INTERNAL_ERROR', 'CHAT_UNAVAILABLE', 'TIMEOUT', 'CHAT_BUSY']) {
+    assert.match(render({ role: 'error', code }), /aiAssistant.errors\./);
+    for (const detail of ['saved', 'cancelled', 'support']) {
+      const report = render({ role: 'error', code, detail, text: '' });
+      assert.ok(report.includes(`${code} ${detail}`));
+      assert.doesNotMatch(report, /aiAssistant.errors\./);
+    }
+  }
+  assert.match(render({ role: 'error', code: 'NETWORK_ERROR', text: '' }), /appHome.networkError/);
   const link = render({ role: 'assistant', href: 'https://biz.candyhouse.co/assistant#token' });
   assert.match(link, />Biz3<\/a>/);
 });

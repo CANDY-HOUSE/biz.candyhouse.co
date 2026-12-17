@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import { Sheet, SheetAction, SheetField, SheetLabel, SheetNote, sheetCardSx } from '@/components/Sheet';
 import { SettingsRow } from '../SettingsGroup';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
-import { failureMessage, notifyOperationFailure } from '@/services/operationFailure';
 import { useOperationFailed } from '@/hooks/useFailureToast';
 
 /**
@@ -13,7 +12,7 @@ import { useOperationFailed } from '@/hooks/useFailureToast';
  * 會話服務讓模型按接待指令說第一句。數據從 Face3_qr 取（useFace3 的 getFace3AiPrompt / setFace3AiPrompt）；下次召喚 AI 時生效。
  * 留空用內置的；「填入默認內容」把內置文本放進輸入框，在它的基礎上改。
  * 接待指令能替換內置提示詞的哪幾層由會話服務的部署策略決定，這裡不區分，原樣保存。
- * 查不到時行上顯示「未獲取」，仍可點開（點開時再查一次）；能否保存由雲端按鑰匙級別判定。
+ * 每次打開都重新取得接待設定。只有讀到可編輯版本時才接受儲存。
  */
 
 const given = (text) => text.trim() !== '';
@@ -58,6 +57,10 @@ const mergeGreeting = (t, instructions, greeting, defaultText = '') => {
   return [...paragraphs, memo].filter(given).join('\n\n');
 };
 
+const validPrompt = (data) =>
+  typeof data?.instructions === 'string' &&
+  (data.canEdit === false || (typeof data.editVersion === 'string' && data.editVersion.length > 0));
+
 const kb = (bytes) => (bytes / 1024).toFixed(1);
 
 /**
@@ -70,14 +73,11 @@ export default function Face3AiPromptSetting({ deviceUUID }) {
   const operationFailed = useOperationFailed();
   const { getFace3AiPrompt, setFace3AiPrompt } = gFace3;
 
-  /* 保存着的设置：status 为 loading / ok / error；ok 时带 canEdit、text（输入框里显示的接待指令）、maxBytes、defaults（同上，内置文本） */
   const [current, setCurrent] = useState({ status: 'loading' });
   const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState('');
+  const [draft, setDraft] = useState(null);
   const [saving, setSaving] = useState(false);
   const getAbortRef = useRef(null);
-  /* 弹窗里改过没有：没改过时，晚到的查询结果可以填进输入框 */
-  const draftTouchedRef = useRef(false);
 
   const refresh = useCallback(() => {
     getAbortRef.current?.abort();
@@ -85,64 +85,60 @@ export default function Face3AiPromptSetting({ deviceUUID }) {
     getAbortRef.current = controller;
     getFace3AiPrompt(deviceUUID, controller.signal).then((res) => {
       if (controller.signal.aborted) return;
-      if (res?.success && typeof res.data?.instructions === 'string') {
-        const { canEdit, instructions, greeting, maxBytes, defaults } = res.data;
+      if (res?.success && validPrompt(res.data)) {
+        const { canEdit, instructions, greeting, editVersion, maxBytes, defaults } = res.data;
         const defaultText = defaults ? mergeGreeting(t, defaults.instructions, defaults.greeting) : null;
         const text = mergeGreeting(t, instructions, greeting, defaultText ?? '');
-        setCurrent({ status: 'ok', canEdit: !!canEdit, text, maxBytes, defaults: defaultText });
-        if (!draftTouchedRef.current) setDraft(text);
+        setCurrent({ status: 'ok', canEdit: !!canEdit, text, editVersion, maxBytes, defaults: defaultText });
       } else {
-        setCurrent((prev) => (prev.status === 'ok' ? prev : { status: 'error' }));
-        if (!res?.success) operationFailed('components/Face3AiPromptSetting.refresh', res);
+        setCurrent({ status: 'error' });
+        operationFailed('components/Face3AiPromptSetting.refresh', res?.success ? 'INVALID_AI_PROMPT' : res);
       }
     });
   }, [deviceUUID, getFace3AiPrompt, operationFailed, t]);
 
   useEffect(() => {
-    setCurrent({ status: 'loading' });
     refresh();
     return () => getAbortRef.current?.abort();
   }, [refresh]);
 
-  const edit = (text) => {
-    draftTouchedRef.current = true;
-    setDraft(text);
-  };
-
   const openSheet = () => {
-    draftTouchedRef.current = false;
-    setDraft(current.status === 'ok' ? current.text : '');
-    /* 之前没查到：点开时再查一次 */
-    if (current.status !== 'ok') refresh();
+    setDraft(null);
+    setCurrent({ status: 'loading' });
+    refresh();
     setOpen(true);
   };
 
+  // 文字與版本來自同一份資料。編輯後的查詢不得替草稿換上新版本。
+  const base = draft?.base ?? current;
+  const text = draft?.text ?? base.text ?? '';
+  const edit = (text) => setDraft({ base, text });
+  const editable = !!base.canEdit && current.canEdit !== false && !saving;
+  const { maxBytes } = base;
+  const bytes = promptBytes(text);
+  const fits = !maxBytes || bytes <= maxBytes;
+  const canSave = editable && text !== base.text && fits;
+
   const save = async () => {
+    if (!canSave) return;
     setSaving(true);
-    const res = await setFace3AiPrompt(deviceUUID, { instructions: draft, greeting: '' });
+    const res = await setFace3AiPrompt(deviceUUID, { instructions: text, greeting: '', editVersion: base.editVersion });
     setSaving(false);
-    if (!res?.success) {
+    if (!res?.success || !validPrompt(res.data)) {
       const reason = { no_permission: 'noPermission', too_large: 'tooLarge' }[res?.message] || 'saveFailed';
-      notifyOperationFailure(
-        setSnackbarValue,
+      operationFailed(
         'components/Face3AiPromptSetting.save',
-        failureMessage(t, res, t(`face3.aiPrompt.${reason}`))
+        res?.success ? 'INVALID_AI_PROMPT' : res,
+        t(`face3.aiPrompt.${reason}`)
       );
       return;
     }
-    setCurrent((prev) => ({
-      ...prev,
-      status: 'ok',
-      /* 没查到过却保存成功了，说明有修改权限 */
-      canEdit: prev.status === 'ok' ? prev.canEdit : true,
-      text: res.data?.instructions ?? draft,
-    }));
+    getAbortRef.current?.abort();
+    setCurrent({ ...base, text: res.data.instructions, editVersion: res.data.editVersion });
     setSnackbarValue({ open: true, msg: t('face3.aiPrompt.saved') });
     setOpen(false);
   };
 
-  /* 查到了且没有权限才不让点；还没查到时先放行，保存时由云端判定 */
-  const editable = current.status !== 'ok' || current.canEdit;
   const custom = current.status === 'ok' && given(current.text);
   const rowValue =
     current.status === 'ok'
@@ -150,22 +146,21 @@ export default function Face3AiPromptSetting({ deviceUUID }) {
       : current.status === 'error'
         ? t('face3.aiPrompt.unavailable')
         : '';
-  const maxBytes = current.maxBytes;
-  const bytes = promptBytes(draft);
-  const fits = !maxBytes || bytes <= maxBytes;
-  const changed = current.status !== 'ok' || draft !== current.text;
-  const empty = !given(draft);
-  const { memo } = splitMemo(draft);
+  const { memo } = splitMemo(text);
 
   return (
     <>
-      <SettingsRow label={t('face3.aiPrompt.title')} value={rowValue} onClick={editable ? openSheet : undefined} />
+      <SettingsRow
+        label={t('face3.aiPrompt.title')}
+        value={rowValue}
+        onClick={current.canEdit === false ? undefined : openSheet}
+      />
 
       <Sheet
         open={open}
         title={t('face3.aiPrompt.title')}
         busy={saving}
-        canConfirm={changed && fits}
+        canConfirm={canSave}
         maxWidth="md"
         page
         onClose={() => setOpen(false)}
@@ -180,8 +175,8 @@ export default function Face3AiPromptSetting({ deviceUUID }) {
               maxRows={20}
               label={t('face3.aiPrompt.instructions')}
               placeholder={t('face3.aiPrompt.instructionsPlaceholder')}
-              value={draft}
-              disabled={saving}
+              value={text}
+              disabled={!editable}
               onChange={edit}
             />
           </Box>
@@ -190,12 +185,12 @@ export default function Face3AiPromptSetting({ deviceUUID }) {
         </Box>
         <Box sx={sheetCardSx}>
           <SheetAction
-            disabled={saving || !current.defaults}
-            onClick={() => edit([current.defaults, memo].filter(given).join('\n\n'))}
+            disabled={!editable || !base.defaults}
+            onClick={() => edit([base.defaults, memo].filter(given).join('\n\n'))}
           >
             {t('face3.aiPrompt.fillDefaults')}
           </SheetAction>
-          <SheetAction disabled={saving || empty} onClick={() => edit('')}>
+          <SheetAction disabled={!editable || !given(text)} onClick={() => edit('')}>
             {t('face3.aiPrompt.useDefaults')}
           </SheetAction>
         </Box>

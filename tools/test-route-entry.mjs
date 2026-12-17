@@ -301,7 +301,7 @@ test('背景收到導覽時保留交接，回前景的連線確認可用後只�
   assert.deepEqual(sent[0].devices, devices);
   assert.deepEqual(applied, [
     {
-      action: { target: 'lockAngle', deviceName: devices[0], itemName: undefined, value: undefined },
+      action: { target: 'lockAngle', deviceName: devices[0], itemName: undefined, value: undefined, handoff: true },
       rest: [],
     },
   ]);

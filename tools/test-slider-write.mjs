@@ -420,3 +420,196 @@ test('校正進行中仍可連拖雷達，綁定和解綁均回報忙碌，最�
   await act(async () => writes[1].resolve());
   assert.equal(sliders[name].value, 60);
 });
+
+test('共用改名欄位在 AI 儲存時禁止重入，手動編輯或儲存期間不接受待寫指令', async (t) => {
+  const root = testRoot(t);
+  const target = 'deviceRename';
+  const deviceUUID = 'D1';
+  const control = (request) => ({ target, deviceUUID, request });
+  const assistantControl = { current: control('first') };
+  const page = { key: 'one', state: { focusSetting: target, assistantRequest: 'first' } };
+  const writes = [];
+  let sheet;
+  const { default: EditableText } = loadAssistant('@/components/EditableText', {
+    '@/context/GlobalContextProvider': { GlobalStateContext: createContext({ assistantControl }) },
+    'react-router-dom': { useLocation: () => page },
+    '@/components/settingsSubPage': { useSettingsLocationState: () => page.state },
+    'react-i18next': { useTranslation: () => ({ t: (key) => key }) },
+    '@mui/material': {
+      Box: ({ children }) => children,
+      ButtonBase: forwardRef(({ disabled, onClick, children }, _ref) =>
+        createElement('button', { disabled, onClick }, children)
+      ),
+    },
+    '@/components/EditMark': () => null,
+    '@/components/Sheet': {
+      NameSheet: (props) => {
+        sheet = props;
+        return null;
+      },
+    },
+  });
+  const render = () =>
+    act(async () =>
+      root.render(
+        createElement(EditableText, {
+          initialValue: '舊名',
+          assistantTarget: target,
+          deviceUUID,
+          onSave: (name, reply) => writes.push({ name, reply }),
+        })
+      )
+    );
+  await render();
+  const button = document.querySelector('button');
+  let saving;
+  await act(async () => {
+    const { save } = assistantControl.current;
+    assistantControl.current = null;
+    saving = save('助理改名');
+  });
+  await act(async () => button.click());
+  assert.equal(sheet.open, false);
+  await act(async () => {
+    writes[0].reply(true);
+    await saving;
+  });
+  await act(async () => button.click());
+  assert.equal(sheet.value, '助理改名');
+  await act(async () => sheet.onChange('手動改名'));
+  for (const request of ['編輯中', '儲存中']) {
+    if (request === '儲存中') await act(sheet.onConfirm);
+    page.state.assistantRequest = request;
+    assistantControl.current = control(request);
+    await render();
+    assert.equal(assistantControl.current, null, request);
+  }
+  await act(async () => writes[1].reply(true));
+  assert.equal(button.textContent, '手動改名');
+  assert.equal(assistantControl.current, null);
+  assert.deepEqual(
+    writes.map((write) => write.name),
+    ['助理改名', '手動改名']
+  );
+});
+
+async function promptEditor(t) {
+  const root = testRoot(t);
+  const requests = [];
+  const notices = [];
+  const view = {};
+  let receive;
+  const { default: useFace3 } = loadAssistant('@/api/useFace3', {
+    '@hooks/useWebSocket.ts': {
+      sendMessage: (message) => requests.push(message),
+      useWebSocket: (_, listener) => (receive = listener),
+    },
+  });
+  const GlobalStateContext = createContext(null);
+  const children = (props) => props.children;
+  const capture = (key) => (props) => {
+    view[key] = props;
+    return props.children ?? null;
+  };
+  let translate = (key) => key;
+  const mocks = {
+    '@/context/GlobalContextProvider': { GlobalStateContext },
+    'react-i18next': { useTranslation: () => ({ t: translate }) },
+    '@mui/material': { Box: children },
+    '@/components/SettingsGroup': { SettingsRow: capture('row') },
+    '@/components/Sheet': {
+      Sheet: capture('sheet'),
+      SheetAction: children,
+      SheetLabel: children,
+      SheetNote: children,
+      SheetField: capture('field'),
+    },
+  };
+  const { failureMessage } = loadAssistant('@/services/operationFailure');
+  const failed = (_, cause, text) => notices.push({ msg: failureMessage(translate, cause, text) });
+  mocks['@/hooks/useFailureToast'] = { useOperationFailed: () => failed };
+  const { default: Editor } = loadAssistant('@/components/vision/Face3AiPromptSetting', mocks);
+  const setSnackbarValue = (notice) => notices.push(notice);
+  function Screen() {
+    const value = { gFace3: useFace3(), setSnackbarValue };
+    return createElement(GlobalStateContext.Provider, { value }, createElement(Editor, { deviceUUID: 'd1' }));
+  }
+  const render = () => act(async () => root.render(createElement(Screen)));
+  await render();
+  const reply = (request, data) =>
+    act(async () => receive({ ...request, success: true, data: { canEdit: true, instructions: '原文', ...data } }));
+  const open = () => act(async () => view.row.onClick());
+  return {
+    requests,
+    view,
+    open,
+    notices,
+    reply,
+    refresh: () => {
+      translate = (key) => key;
+      return render();
+    },
+    fail: (request, message) => act(async () => receive({ ...request, success: false, message })),
+  };
+}
+
+test('接待設定讀取失敗或缺少版本時不得以空白內容覆蓋舊記憶', async (t) => {
+  const { requests, view, open, notices, reply, fail } = await promptEditor(t);
+  await open();
+  assert.equal(view.sheet.canConfirm, false);
+  assert.equal(view.field.disabled, true);
+  await fail(requests.at(-1), 'offline');
+  assert.match(notices.at(-1).msg, /offline/);
+  assert.equal(view.sheet.canConfirm, false);
+  await act(async () => view.sheet.onClose());
+  await open();
+  await reply(requests.at(-1), {});
+  assert.equal(view.field.disabled, true);
+  assert.equal(view.sheet.canConfirm, false);
+  assert.ok(requests.every(({ op }) => op === 'aiPromptGet'));
+});
+
+test('接待設定的唯讀回覆沒有編輯版本，仍可正常顯示狀態', async (t) => {
+  const { requests, view, reply, notices } = await promptEditor(t);
+  await reply(requests[0], { canEdit: false });
+  assert.equal(view.row.value, 'face3.aiPrompt.custom');
+  assert.equal(view.row.onClick, undefined);
+  assert.deepEqual(notices, []);
+});
+
+test('接待草稿沿用開始編輯時的版本，收到衝突保留草稿，關閉再開取得新記憶', async (t) => {
+  const { requests, view, open, notices, reply, fail, refresh } = await promptEditor(t);
+  await open();
+  await reply(requests.at(-1), { editVersion: 'one' });
+  await act(async () => view.field.onChange('我的草稿'));
+  await refresh();
+  await reply(requests.at(-1), { editVersion: 'two', instructions: '新記憶' });
+  assert.equal(view.field.value, '我的草稿');
+  let saving;
+  await act(async () => {
+    saving = view.sheet.onConfirm();
+  });
+  const request = requests.at(-1);
+  assert.equal(request.op, 'aiPromptSet');
+  assert.equal(request.deviceId, 'D1');
+  assert.equal(request.instructions, '我的草稿');
+  assert.equal(request.editVersion, 'one');
+  await fail(request, 'memo_conflict');
+  await saving;
+  assert.equal(view.sheet.open, true);
+  assert.equal(view.field.value, '我的草稿');
+  assert.match(notices.at(-1).msg, /memo_conflict/);
+  await act(async () => view.sheet.onClose());
+  await open();
+  assert.equal(requests.at(-1).op, 'aiPromptGet');
+  await reply(requests.at(-1), { editVersion: 'two', instructions: '新記憶' });
+  assert.equal(view.field.value, '新記憶');
+  await act(async () => view.field.onChange('保留新記憶'));
+  await act(async () => {
+    saving = view.sheet.onConfirm();
+  });
+  assert.equal(requests.at(-1).editVersion, 'two');
+  await reply(requests.at(-1), { editVersion: 'three', instructions: '保留新記憶' });
+  await saving;
+  assert.equal(view.sheet.open, false);
+});

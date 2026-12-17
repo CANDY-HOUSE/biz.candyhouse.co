@@ -78,10 +78,10 @@ export function prepareAssistantTurn(live, scope, previous, request, input) {
   if (previous?.companyID === companyID && previous?.version === version) {
     const opened =
       previous.page && previous.request === location.state?.assistantRequest && samePage(location, previous.page);
-    const stayed = previous.origin === location.key && previous.originDevice === currentDeviceId(location);
-    if (opened || stayed) {
+    const atOrigin = previous.origin === location.key && previous.originDevice === currentDeviceId(location);
+    if (opened || atOrigin) {
       if (pages.includes(previous.navigation?.target)) {
-        ui.navigation = { target: previous.navigation.target, status: opened ? 'opened' : 'failed' };
+        ui.navigation = opened ? { ...previous.navigation, status: 'opened' } : previous.navigation;
       }
       if (pages.includes(previous.outcome?.target)) ui.outcome = previous.outcome;
     }
@@ -149,8 +149,10 @@ export function prepareAssistantTurn(live, scope, previous, request, input) {
     const capable = settings.includes(target) && canAssist(target, device);
     // 只承接發問時仍有效的提議。除非明確點名另一台，補答必須由原控制項儲存。
     const continuing = offer?.target === target && (!action.deviceName || offer.id === id);
+    const chosen = settingValue(target, value, device);
     const direct =
       action.apply &&
+      chosen?.code === value &&
       !(continuing && offer.value) &&
       (!device || !deviceNeedsConfirmation(action, device, current, input));
 
@@ -186,7 +188,6 @@ export function prepareAssistantTurn(live, scope, previous, request, input) {
     }
     if (confirmed) return capable && continuing && offer.value ? resolveSetting(offer, true) : report('cancelled');
 
-    const chosen = settingValue(target, value);
     const invalid = () => report('invalid', name, typeof value === 'string' && value);
     if (direct && continuing) {
       delete feedback.navigation;

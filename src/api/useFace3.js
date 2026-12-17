@@ -112,11 +112,8 @@ const useFace3 = () => {
     []
   );
   /**
-   * 门口 AI 的提示词（Face3_qr，一台一份），下次召唤 AI 时生效。
-   * op:aiPromptGet 绑过这台设备的人能查：{ canEdit, instructions, greeting, aiPromptAt, maxBytes,
-   *   defaults: { instructions, greeting } | null }（没设过的项是空字符串；defaults 是内置文本，取不到为 null）。
-   * op:aiPromptSet 拥有者 / 管理员整份保存 { instructions, greeting }：两项都要带，空白的项用内置的；
-   *   超过 maxBytes（两项按 JSON 编码后的字节数）回 too_large，访客回 no_permission。
+   * 接待設定以每台門鈴為單位。aiPromptGet 回傳 canEdit、instructions、greeting、maxBytes 和 defaults，僅可編輯者收到 editVersion。
+   * aiPromptSet 帶回編輯時讀到的 editVersion。雲端若已更新則回 memo_conflict，成功時回傳新版本。
    */
   const getFace3AiPrompt = useCallback(
     (deviceUUID, signal) =>
@@ -124,10 +121,10 @@ const useFace3 = () => {
     []
   );
   const setFace3AiPrompt = useCallback(
-    (deviceUUID, { instructions, greeting }, signal) =>
+    (deviceUUID, { instructions, greeting, editVersion }, signal) =>
       recordingRequests.current.request(
         'aiPromptSet',
-        { deviceId: deviceUUID.toUpperCase(), instructions, greeting },
+        { deviceId: deviceUUID.toUpperCase(), instructions, greeting, editVersion },
         signal
       ),
     []

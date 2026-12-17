@@ -105,6 +105,7 @@ export default function storefrontTransport(store = 'jp', origin, remote) {
   const sesameApp = params.get('sesameApp') === '1';
   let connecting;
   let resumed;
+  let minimized = false;
   let receive;
   let sync;
   let timer;
@@ -135,13 +136,29 @@ export default function storefrontTransport(store = 'jp', origin, remote) {
     }
   }
 
+  function savedPosition() {
+    try {
+      return JSON.parse(readSaved(resumeKey));
+    } catch {
+      return null;
+    }
+  }
+
+  // 對話跟著分頁和登入狀態走。無論客人或氣泡換頁，都只保存讀取位置與面板狀態。
+  function remember(hasHistory = true) {
+    if (!displayed || !context || !currentPosition()) return;
+    const snapshot = { position: displayed, contextTag: context.contextTag, minimized };
+    if (hasHistory) saveConversation(resumeKey, JSON.stringify(snapshot));
+    return snapshot;
+  }
+
   const visible = (messages) =>
     messages
       .filter((m) => ['user', 'assistant'].includes(m?.role) && typeof m.text === 'string' && m.text.trim())
       .map(({ role, text }) => ({ role, text }));
 
   async function enterShop() {
-    // 同店導覽與跨站交接共用一次性位置。交接成功才替換對話，等待時保留原收件地址。
+    // 交接成功才替換對話，等待時保留原收件地址。
     const sessionId = crypto.randomUUID();
     const attempt = saveConversation(resumeKey, JSON.stringify({ attempt: sessionId }));
     const current = () => currentPosition() && readSaved(resumeKey) === attempt;
@@ -193,10 +210,8 @@ export default function storefrontTransport(store = 'jp', origin, remote) {
         storage = window.localStorage;
         track(opened.context);
         publish(context);
-        resumed = {
-          snapshot: { position: displayed, contextTag: context.contextTag },
-          messages: visible(opened.messages),
-        };
+        const messages = visible(opened.messages);
+        resumed = { snapshot: remember(messages.length > 0), messages };
       };
       if (navigator.locks?.request) await navigator.locks.request('storefront.chat', open);
       else await open();
@@ -208,43 +223,49 @@ export default function storefrontTransport(store = 'jp', origin, remote) {
   async function connect() {
     if (!currentPosition()) return;
     if (handoff) return enterShop();
-    const saved = readSaved(resumeKey);
-    let snapshot;
-    try {
-      snapshot = JSON.parse(saved);
-    } catch {
-      return;
-    }
+    const snapshot = savedPosition();
     if (!snapshot) return;
     if (!matches(snapshot)) return saveConversation(resumeKey, null);
+    minimized = snapshot.minimized === true;
+    if (minimized) {
+      resumed = { snapshot, restore: (signal) => readHistory(snapshot, signal) };
+      return;
+    }
+    const messages = await readHistory(snapshot);
+    if (messages?.length) resumed = { snapshot, messages };
+  }
+
+  async function readHistory(snapshot, signal) {
+    const saved = readSaved(resumeKey);
+    if (!matches(snapshot) || !matches(savedPosition())) return;
     const sessionId = sessionOf(displayed);
     const { contextTag } = snapshot;
     // 只讀取伺服器已確認身分的可見文字，不重播指令、工具或導覽。
     const cursor = transport.conversation.loadSupport(contextTag) ?? '';
-    const opened = await post({
-      op: 'open',
-      resume: true,
-      cursor,
-      sessionId,
-      requestId: 'resume-' + Date.now().toString(36),
-      store,
-      contextTag,
-    });
-    if (!matches(snapshot) || readSaved(resumeKey) !== saved) return;
-    // 唯讀恢復遇到斷線或暫時故障時保留位置，下次載入可再讀，不重送聊天。
-    if (!opened.uncertain) saveConversation(resumeKey, null);
+    const opened = await post(
+      {
+        op: 'open',
+        resume: true,
+        cursor,
+        sessionId,
+        requestId: 'resume-' + Date.now().toString(36),
+        store,
+        contextTag,
+      },
+      signal
+    );
+    if (signal?.aborted || !matches(snapshot) || readSaved(resumeKey) !== saved) return;
     if (opened.reset) {
       rejectedTag = contextTag;
       replaceConversation(null);
+      refresh();
     } else if (opened.context?.contextTag === contextTag && Array.isArray(opened.messages)) {
       const messages = visible(opened.messages);
-      if (messages.length) resumed = { snapshot, messages };
+      if (!messages.length) saveConversation(resumeKey, null);
+      return messages;
     } else {
       // 讀取失敗不代表先前的操作失敗。保留對話與游標，只顯示本次讀取的原因。
-      resumed = {
-        snapshot,
-        messages: [{ role: 'error', text: '', code: opened.code || 'INVALID_RESUME_REPLY', detail: opened.detail }],
-      };
+      return [{ role: 'error', text: '', code: opened.code || 'INVALID_RESUME_REPLY', detail: opened.detail }];
     }
   }
 
@@ -331,9 +352,6 @@ export default function storefrontTransport(store = 'jp', origin, remote) {
             action.handle = handle;
             if (variantId) action.variantId = variantId;
           }
-          // 前往 Shopify 託管的帳戶後可以返回原店，沿用原登入期限，不另外延長。
-          if (displayed)
-            saveConversation(resumeKey, JSON.stringify({ position: displayed, contextTag: context.contextTag }));
           window.parent.postMessage(action, origin);
         },
       };
@@ -342,7 +360,13 @@ export default function storefrontTransport(store = 'jp', origin, remote) {
       load: () => (currentPosition() && resumed?.draft) || sessionOf(readConversation(conversationKey)),
       resume(sessionId) {
         if (resumed?.error && currentPosition()) return { messages: [resumed.error] };
-        if (sessionId === sessionOf(displayed) && matches(resumed?.snapshot)) return { messages: resumed.messages };
+        if (sessionId === sessionOf(displayed) && matches(resumed?.snapshot))
+          return resumed.restore ? { restore: resumed.restore } : { messages: resumed.messages };
+      },
+      setOpen(open) {
+        if (minimized === !open) return;
+        minimized = !open;
+        if (matches(savedPosition())) remember();
       },
       save(sessionId) {
         // 舊頁掛載時不得將另一頁已更新的位置覆寫成只有對話編號。
@@ -477,7 +501,10 @@ export default function storefrontTransport(store = 'jp', origin, remote) {
           if (reset || before.contextTag !== context?.contextTag || before.expiresAt !== context?.expiresAt)
             publish(context);
         }
-        if (reset || before.contextTag !== context?.contextTag) data.reset = true;
+        if (reset || before.contextTag !== context?.contextTag) {
+          data.reset = true;
+          saveConversation(resumeKey, null);
+        } else if (next && sessionOf(displayed) === sessionId) remember();
         reply(data);
       };
       // 同源标签页共用登录 cookie，首次发送也要互斥。忙时不排队，避免稍后才执行设备指令。

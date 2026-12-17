@@ -78,9 +78,12 @@ function lookup(target, name, context) {
   return { pathname: page, search: params.toString() };
 }
 
+// 首頁自動預覽第一台不代表客人已選擇那一台。
+const selectedId = (location) => (location.state?.defaultFor ? undefined : currentDeviceId(location));
+
 // 清單與網址的 UUID 大小寫可能不同。實際寫入仍使用清單內原始的識別碼。
 function currentDevice({ location, gManageDevice }) {
-  const id = normalize(currentDeviceId(location));
+  const id = normalize(selectedId(location));
   if (id) return gManageDevice.companyDevices.find((d) => normalize(d.deviceUUID) === id);
 }
 
@@ -88,7 +91,12 @@ function currentDevice({ location, gManageDevice }) {
 export function deviceNeedsConfirmation(action, device, context, input) {
   const selected = normalize(device.deviceName);
   const text = normalize(input);
-  if (!action.deviceName && !currentDevice(context) && context.gManageDevice.companyDevices.length > 1) return true;
+  if (
+    !action.deviceName &&
+    context.gManageDevice.companyDevices.length > 1 &&
+    currentDevice(context)?.deviceUUID !== device.deviceUUID
+  )
+    return true;
   for (const other of context.gManageDevice.companyDevices) {
     const name = normalize(other.deviceName);
     if (!name || other.deviceUUID === device.deviceUUID) continue;
@@ -127,22 +135,32 @@ function resolveDevice(action, context) {
   const { gManageDevice, location } = context;
   if (!gManageDevice.devicesLoaded) return { error: 'loading' };
   if (action.itemName && !action.deviceName) return { error: 'choose' };
-  const current = currentDevice(context);
   const name = normalize(action.deviceName);
   const devices = gManageDevice.companyDevices;
-  const candidates = name
-    ? devices.filter((d) => normalize(d.deviceName) === name)
-    : currentDeviceId(location)
-      ? [current].filter(Boolean)
-      : devices;
-  if (!candidates.length) return { error: 'choose' };
-  // 導覽、提議、寫入共用同一套機型、角色及路由條件。只有仍有多個候選時才以目前頁面區分。
+  let candidates = devices;
+  if (name) {
+    // 清單編號對應原始名稱，不能把「玄關１」重新解讀成目前的「玄關1」。
+    candidates = devices.filter((d) => d.deviceName === action.deviceName);
+    if (!candidates.length) candidates = devices.filter((d) => normalize(d.deviceName) === name);
+    if (!candidates.length) return { error: 'choose' };
+  }
+  // 站內明確選取的 UUID 可區分完全同名的設備。官網交接不能沿用先前畫面的選擇。
+  if (!action.handoff && selectedId(location)) {
+    const current = currentDevice(context);
+    if (!current && !name) return { error: 'choose' };
+    if (
+      current &&
+      (!name || current.deviceName === action.deviceName) &&
+      supportsDevicePage(action.target, current, context)
+    )
+      candidates = [current];
+  }
   let match;
   for (const device of candidates) {
     const page = resolveDevicePage(action.target, device, context);
     if (!page) continue;
-    if (device === current) return { ...page, device };
-    match = match ? { error: 'choose' } : { ...page, device };
+    if (match) return { error: 'choose' };
+    match = { ...page, device };
   }
   return match || { error: 'unsupported' };
 }

@@ -41,12 +41,13 @@ export default function EditableText({
     assistantTarget,
     deviceUUID,
     shown,
-    !busy && !open && onSave
+    onSave
       ? (next) =>
           new Promise((resolve, reject) =>
             submit(next, (ok, error) => (ok ? resolve() : reject(error || new Error('NAME_UPDATE_FAILED'))))
           )
-      : null
+      : null,
+    open || busy
   );
 
   /* 文字本身：外面给了不换行就按不换行截断，否则长了自动折行 */
@@ -86,9 +87,9 @@ export default function EditableText({
     <>
       <ButtonBase
         ref={ref}
+        disabled={busy}
         onClick={() => {
           setValue(shown);
-          setBusy(false);
           setOpen(true);
         }}
         aria-label={title || t('bizui.common.edit')}

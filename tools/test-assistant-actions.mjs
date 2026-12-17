@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { createMemoryRouter } from 'react-router-dom';
 import { loadAssistant } from './load-assistant.mjs';
 
 const { PATHS: P, pageNames, ROUTES, MENU } = loadAssistant('src/routes/manifest.js');
@@ -195,6 +196,96 @@ test('導覽只回報需要選裝置的頁面，單一相容機型或目前的�
   assert.deepEqual(writes, []);
 });
 
+test('清單編號對應的原名優先於目前設備，即使正規化後相同', async () => {
+  for (const [first, second] of [
+    ['玄関1', '玄関１'],
+    ['Door', 'door'],
+    ['玄關', '玄關 '],
+  ]) {
+    const { state, turn, writes } = setup({
+      devices: [
+        { ...lock, deviceName: first },
+        { ...lock, deviceName: second, deviceUUID: 'D2' },
+      ],
+    });
+    state.location.search = '?deviceUUID=D1';
+    const target = 'autoLock';
+    const { followUp } = await turn(undefined, '2').apply({ target, deviceName: second, value: '10' });
+    assert.equal(followUp.id, 'D2');
+    assert.equal(followUp.name, second);
+    assert.deepEqual(writes, []);
+    assert.deepEqual(await turn(followUp).apply({ target, confirmed: true }), fact('saved', target, second, '10'));
+    assert.deepEqual(writes, [10]);
+  }
+});
+
+test('明確點名不相容時不換台，名稱有歧義時也不能以目前設備代選', async () => {
+  const target = 'autoLock';
+  const devices = [
+    { ...lock, deviceName: 'Door' },
+    { ...lock, deviceName: 'door', deviceUUID: 'D2' },
+  ];
+  const { state, turn, writes } = setup({ devices });
+  state.location.search = '?deviceUUID=D1';
+  assert.deepEqual(
+    await turn().apply({ target, deviceName: 'DOOR', value: '30', apply: true }),
+    fact('choose', target, 'DOOR')
+  );
+  assert.equal(state.location.key, 'start');
+  devices[1].deviceModel = 'hub_3';
+  assert.deepEqual(await turn().apply({ target, deviceName: 'door' }), fact('unsupported', target, 'door'));
+  assert.equal(state.location.key, 'start');
+  assert.deepEqual(writes, []);
+});
+
+test('完全重名時只有站內手動選擇的設備可承接需求，仍需確認才寫入', async () => {
+  const { state, turn, writes } = setup({ personal: true, devices: [lock, { ...lock, deviceUUID: 'D2' }] });
+  const action = { target: 'autoLock', deviceName: lock.deviceName, value: '30' };
+  state.location = { pathname: '/', key: 'auto', search: '?deviceUUID=D1', state: { defaultFor: 'root' } };
+  assert.equal(turn().ui.currentDevice, undefined);
+  assert.deepEqual(await turn().apply(action), fact('choose', action.target, action.deviceName));
+  state.location = { pathname: '/', key: 'manual', search: '?deviceUUID=D2' };
+  assert.equal(turn().ui.currentDevice, lock.deviceName);
+  assert.deepEqual(await turn().apply({ ...action, handoff: true }), fact('choose', action.target, action.deviceName));
+  const proposed = await turn().apply({ ...action, apply: true });
+  assert.equal(proposed.followUp.id, 'D2');
+  assert.equal(proposed.outcome.code, 'confirm');
+  assert.deepEqual(writes, []);
+  assert.deepEqual(
+    await turn(proposed.followUp).apply({ target: action.target, confirmed: true }),
+    fact('saved', action.target, lock.deviceName, action.value)
+  );
+  assert.deepEqual(writes, [30]);
+});
+
+test('未點名時可導覽到唯一適用設備，離開目前設備不能直接寫入', async () => {
+  const hub = { ...lock, deviceModel: 'hub_3', deviceUUID: 'H', deviceName: 'Hub' };
+  const { state, turn, writes } = setup({ devices: [hub, lock] });
+  state.location.search = '?deviceUUID=H';
+  const result = await turn().apply({ target: 'autoLock', value: '30', apply: true });
+  assert.deepEqual(result.outcome, fact('confirm', 'autoLock', lock.deviceName, '30').outcome);
+  assert.equal(result.followUp.id, lock.deviceUUID);
+  assert.deepEqual(writes, []);
+});
+
+test('跨站未點名不沿用 App 上次查看或網頁預選的設備，唯一相容時才導覽', async () => {
+  for (const app of [true, false]) {
+    const devices = [lock, { ...lock, deviceUUID: 'D2', deviceName: '後門' }];
+    const { state, turn, writes } = setup({ app, personal: true, devices });
+    state.location.search = '?deviceUUID=D1';
+    if (!app) state.location.state = { defaultFor: 'root' };
+    const handoff = { target: 'autoLock', handoff: true, value: '30' };
+    assert.deepEqual(await turn().apply(handoff), fact('choose', handoff.target));
+    assert.equal(state.location.key, 'start');
+    assert.equal(state.assistantControl.current, null);
+    devices[0] = { ...lock, deviceModel: 'hub_3' };
+    const result = await turn().apply(handoff);
+    assert.equal(new URLSearchParams(state.location.search).get('deviceUUID'), 'D2');
+    if (app) assert.equal(result.outcome.code, 'confirm');
+    assert.deepEqual(writes, []);
+  }
+});
+
 test('同名裝置只在能開啟指定頁面的機型中導覽，不能據此代設', async () => {
   const hub = { ...lock, deviceModel: 'hub_3', deviceUUID: 'H' };
   const angle = { target: 'lockAngle', deviceName: lock.deviceName };
@@ -237,6 +328,22 @@ test('開頁結果只能在相同空間延續，不能取代寫入授權', async
   assert.deepEqual(writes, []);
 });
 
+test('導覽後返回起點時，保留已請求的事實，不捏造失敗或保留提議', async (t) => {
+  const router = createMemoryRouter([{ path: '*', element: null }]);
+  t.after(() => router.dispose());
+  const { state, turn } = setup({ personal: true });
+  state.navigate = router.navigate;
+  state.location = router.state.location;
+  router.subscribe(({ location }) => (state.location = location));
+  const page = turn();
+  await page.apply({ target: 'autoLock', value: null });
+  assert.equal(turn(page.feedback).ui.navigation.status, 'opened');
+  await router.navigate(-1);
+  const { ui } = turn(page.feedback);
+  assert.equal(ui.navigation.status, 'requested');
+  assert.equal(ui.offer, undefined);
+});
+
 test('已在設定頁時切換裝置，以實際抵達的裝置回報結果', async () => {
   const other = { ...lock, deviceUUID: 'D2', deviceName: '後門' };
   const { turn, state, writes } = setup({ devices: [lock, other] });
@@ -251,7 +358,7 @@ test('已在設定頁時切換裝置，以實際抵達的裝置回報結果', as
   state.navigate = () => {};
   const ignored = turn();
   await ignored.apply({ target, deviceName: lock.deviceName });
-  assert.equal(turn(ignored.feedback).ui.navigation.status, 'failed');
+  assert.equal(turn(ignored.feedback).ui.navigation.status, 'requested');
   assert.deepEqual(writes, []);
 });
 
@@ -290,10 +397,16 @@ test('卡片和密碼頁依目前的裝置繼續導覽，只有同一台才取�
   const second = { ...first, deviceModel: 'ssm_touch_pro', deviceName: '後門', deviceUUID: 'D2' };
   const { state, turn } = setup({ app: false, devices: [first, second] });
   await turn().apply({ target: 'deviceCards', deviceName: first.deviceName });
-  assert.deepEqual(await turn().apply({ target: 'devicePasswords' }), fact('unsupported', 'devicePasswords'));
+  assert.deepEqual(
+    await turn().apply({ target: 'devicePasswords', deviceName: first.deviceName }),
+    fact('unsupported', 'devicePasswords', first.deviceName)
+  );
   await turn().apply({ target: 'deviceCards' });
   assert.equal(state.location.state.uuid, first.deviceUUID);
   assert.equal(state.replace, true);
+  await turn().apply({ target: 'devicePasswords' });
+  assert.equal(state.location.state.uuid, second.deviceUUID);
+  await turn().apply({ target: 'deviceCards', deviceName: first.deviceName });
   await turn().apply({ target: 'deviceCards', deviceName: second.deviceName });
   assert.equal(state.replace, false);
   await turn().apply({ target: 'devicePasswords' });
@@ -435,6 +548,24 @@ test('關閉倒數和感應上鎖使用相同的開關值，不將 0 秒視為�
     mount();
     assert.deepEqual(await applying, fact('saved', target, lock.deviceName, 'off'));
     assert.deepEqual(writes, [0]);
+  }
+});
+
+test('雷達距離換算後不同時，先確認裝置實際顯示的距離，寫入後回報同一刻度', async () => {
+  const target = 'radarDistance';
+  for (const [deviceModel, expected] of [
+    ['sesame_face_3', '95'],
+    ['sesame_face_2', '96'],
+  ]) {
+    const { turn, mount, writes } = setup({ devices: [{ ...lock, deviceModel }] });
+    const pending = turn().apply({ target, value: '94', apply: true });
+    mount();
+    const offer = await pending;
+    assert.deepEqual(writes, []);
+    assert.deepEqual(offer.outcome, fact('confirm', target, lock.deviceName, expected).outcome);
+    const result = await turn(offer.followUp).apply({ target, confirmed: true });
+    assert.deepEqual(result, fact('saved', target, lock.deviceName, expected));
+    assert.deepEqual(writes, [94]);
   }
 });
 
@@ -615,7 +746,7 @@ test('提議後完整指定另一把鎖時，重新解析目標，不呼叫舊�
   assert.deepEqual(writes, [30]);
 });
 
-test('裝置名稱截短、省略、重名或同時提及其他裝置時，只提議不寫入', async () => {
+test('裝置名稱截短、省略或同時提及其他裝置時，只提議不寫入', async () => {
   for (const [input, first, second, deviceName, rename] of [
     ['幫我設定玄關2 30秒後自動上鎖', '玄關', '玄關2', '玄關'],
     ['幫我設定玄關２０ 30秒後自動上鎖', '玄關2', '玄關20', '玄關2'],
@@ -624,7 +755,6 @@ test('裝置名稱截短、省略、重名或同時提及其他裝置時，只�
     ['將玄關2改成大門', '玄關', '玄關2', '玄關', '大門'],
     ['把玄關改名為後門', '玄關', '後門', '玄關', '後門'],
     ['不要改玄關2，把玄關調成30秒', '玄關', '玄關2', '玄關2'],
-    ['玄關設定30秒', '玄關', '玄關', '玄關'],
   ]) {
     const devices = [
       { ...lock, deviceName: first },
@@ -762,7 +892,8 @@ test('只傳可用選項，清單和實際可接受的設定值一致', () => {
       if (!Array.isArray(values)) {
         const { min, max } = values;
         for (const value of [min - 1, max + 1, 0.5]) assert.equal(settingValue(target, String(value)), undefined);
-        for (const value of [min, max]) assert.equal(settingValue(target, String(value)).raw, value);
+        for (const value of [min, max])
+          assert.equal(settingValue(target, String(value), { deviceModel: 'sesame_face_3' }).raw, value);
         continue;
       }
       for (const value of values) assert.equal(settingValue(target, value).code, value, target + value);
@@ -939,7 +1070,8 @@ test('開頁後自動選取預設裝置、手動離頁或切換設備，不誤�
   const first = turn();
   const result = await first.apply({ target: 'autoLock', value: '30', apply: true });
   assert.deepEqual(turn(first.feedback).ui.outcome, result.outcome);
-  state.location = { ...state.location, search: '?deviceUUID=D2' };
+  assert.deepEqual(result, fact('choose', 'autoLock'));
+  state.location = { ...state.location, state: undefined, search: '?deviceUUID=D2' };
   const second = turn(first.feedback);
   assert.equal(second.ui.navigation, undefined);
   assert.equal(second.ui.outcome, undefined);

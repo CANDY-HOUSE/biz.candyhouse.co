@@ -9,7 +9,6 @@ const links = [
 
 export default function useAiAssistantContent() {
   const { t, i18n } = useTranslation();
-  // 两个入口都可能在工具执行完毕后才报错。保留原错误码，统一提示先确认结果。
   const resultUnknown = t('aiAssistant.errors.CHAT_CONFLICT');
   const labels = {
     lang: i18n.language,
@@ -69,14 +68,16 @@ export default function useAiAssistantContent() {
       });
     },
     errors: {
-      TIMEOUT: t('aiAssistant.errors.TIMEOUT'),
-      SEND_FAILED: t('aiAssistant.errors.SEND_FAILED'),
       NETWORK_ERROR: t('appHome.networkError'),
       HANDOFF_INVALID: t('aiAssistant.errors.HANDOFF_INVALID'),
       CHAT_SESSION_CHANGED: t('aiAssistant.errors.CHAT_SESSION_CHANGED'),
-      TEXT_TOO_LONG: t('aiAssistant.errors.TEXT_TOO_LONG'),
       UNAUTHORIZED: t('aiAssistant.errors.UNAUTHORIZED'),
       INVALID_REQUEST: t('aiAssistant.errors.INVALID_REQUEST'),
+    },
+    sendErrors: {
+      TIMEOUT: t('aiAssistant.errors.TIMEOUT'),
+      SEND_FAILED: t('aiAssistant.errors.SEND_FAILED'),
+      TEXT_TOO_LONG: t('aiAssistant.errors.TEXT_TOO_LONG'),
       CHAT_BUSY: t('aiAssistant.errors.CHAT_BUSY'),
       CHAT_UNAVAILABLE: resultUnknown,
       INTERNAL_ERROR: resultUnknown,

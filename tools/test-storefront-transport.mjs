@@ -511,7 +511,7 @@ for (const step of ['收起', '客服插話', '客服接手']) {
     assert.equal(ui.pending, false);
     assert.deepEqual(
       ui.messages.map((m) => m.text),
-      ['自動上鎖', ...staff.map((m) => m.text)]
+      ['自動上鎖', ...(step === '收起' ? ['模型：cancelled'] : staff.map((m) => m.text))]
     );
     await act(async () => ui.send('好'));
     assert.equal(request().ui.offer, undefined);

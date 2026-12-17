@@ -310,7 +310,7 @@ export default function AiAssistant({
   const [resume] = useState(
     () => initialConversation || transport.conversation?.resume?.(transport.conversation.load())
   );
-  const [panel, setPanel] = useState(resume ? 'open' : 'closed');
+  const [panel, setPanel] = useState(resume && !resume.restore ? 'open' : 'closed');
   const open = panel === 'open';
   const [guided, setGuided] = useState(Boolean(resume));
   useEffect(() => {

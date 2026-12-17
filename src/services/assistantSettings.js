@@ -8,6 +8,7 @@ import {
   bluetoothPowerRange,
   radarDistance,
   radarDistanceRange,
+  radarValue,
   hubLedRange,
 } from './peripheralSettings';
 
@@ -75,7 +76,7 @@ export function bleSetting(target, device) {
 }
 
 // 提議和直接指令共用畫面的選項。確認時只用本機保存的值。
-export function settingValue(target, value) {
+export function settingValue(target, value, device) {
   if (typeof value !== 'string' || !value.trim() || value !== value.trim()) return;
   const choices = settings[target]?.choices;
   const number = Number(value);
@@ -106,8 +107,13 @@ export function settingValue(target, value) {
       if (value === 'off') return pair(0);
       if (value === 'immediate') return pair(65535);
       return pair(number);
+    case 'radarDistance': {
+      // 韌體的刻度可能涵蓋多個公分數。提議與回報沿用裝置讀回時的顯示值。
+      const model = device?.deviceModel;
+      if (!model) return;
+      return { raw: number, code: String(radarDistance(model, radarValue(model, number))) };
+    }
     case 'bluetoothPower':
-    case 'radarDistance':
     case 'sensorInterval':
     case 'hubLed':
       return pair(number);
