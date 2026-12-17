@@ -1,36 +1,17 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { Select, MenuItem, FormControl } from '@mui/material';
 import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
 import OutlinedInput from '@mui/material/OutlinedInput';
 import { useTranslation } from 'react-i18next';
 import { ios } from '@/theme/appHomeStyle';
 
-function CmDropdownSelect({ itemsSelect, callSelect }) {
+function CmDropdownSelect({ itemsSelect, callSelect, value }) {
   const { t } = useTranslation();
-  const [value, setValue] = useState('');
-  const [items, setItems] = useState([]);
   const [open, setOpen] = useState(false); // 新增状态来控制下拉菜单的打开
-
-  const accessControlDevicesCount = useMemo(() => itemsSelect.length, [itemsSelect]);
-
-  useEffect(() => {
-    let item = {
-      deviceName: t('bizui.history.all'),
-      deviceUUID: '0',
-    };
-
-    let result = [item, ...itemsSelect];
-    if (itemsSelect.length > 0) {
-      if (callSelect) callSelect(item.deviceUUID);
-    }
-
-    setValue(item.deviceUUID);
-    setItems(result);
-  }, [accessControlDevicesCount]);
+  const items = [{ deviceName: t('bizui.history.all'), deviceUUID: '0' }, ...itemsSelect];
 
   const handleChange = (event) => {
-    setValue(event.target.value);
-    if (callSelect) callSelect(event.target.value);
+    callSelect(event.target.value);
   };
 
   const handleIconClick = () => {

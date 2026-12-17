@@ -51,16 +51,16 @@ const pages = {
 
 // Wraps a device's settings in the PC detail panel; pages open here one level at a time and back returns a level.
 export default function SettingsSubPageHost({ children }) {
-  const { key } = useLocation();
+  const request = useLocation().state?.assistantRequest;
   const [stack, setStack] = useState([]);
-  // 新的站內導覽只清掉舊入口開啟的子頁，不重掛仍在使用中的設備設定畫面。
+  // 只有新的助理導覽會取代面板子頁。重新點選同一台裝置時，路由 key 也會改變。
   const page = stack[stack.length - 1];
-  if (page && page.key !== key) setStack([]);
+  if (page && request && page.request !== request) setStack([]);
   const value = useMemo(
     () => ({
       page,
       open: (pathname, search, state) =>
-        setStack((current) => [...current, { key, pathname, params: new URLSearchParams(search), state }]),
+        setStack((current) => [...current, { request, pathname, params: new URLSearchParams(search), state }]),
       close: () => setStack((current) => current.slice(0, -1)),
       replaceParams: (params) =>
         setStack((current) => [
@@ -68,7 +68,7 @@ export default function SettingsSubPageHost({ children }) {
           { ...current[current.length - 1], params: new URLSearchParams(params) },
         ]),
     }),
-    [page, key]
+    [page, request]
   );
   const Page = page && pages[page.pathname];
   return (

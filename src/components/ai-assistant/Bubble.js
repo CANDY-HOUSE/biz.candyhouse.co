@@ -143,6 +143,7 @@ function MediaView({ message, labels, onExpired, onFailed }) {
 /* 失败的一句：句子在前，错误码与底层给的原因（detail）原样附在括号里 */
 export const withReason = (sentence, error) => {
   const reason = [error?.code, error?.detail].filter(Boolean).join(' ') || error?.message;
+  if (!sentence) return reason;
   return reason ? `${sentence} (${reason})` : sentence;
 };
 
@@ -207,7 +208,7 @@ export default function Bubble({ message, labels, channel, onMediaExpired }) {
   if (message.role === 'error') {
     return (
       <Typography sx={{ alignSelf: 'center', maxWidth: '90%', fontSize: 13, color: 'error.main', textAlign: 'center' }}>
-        {withReason(message.text ?? labels.errors?.[message.code] ?? labels.errors?.INTERNAL_ERROR, message)}
+        {withReason(message.text || labels.errors?.[message.code], message)}
       </Typography>
     );
   }
@@ -236,7 +237,7 @@ export default function Bubble({ message, labels, channel, onMediaExpired }) {
         )}
         {message.href && (
           <Link href={message.href} target="_top" rel="noreferrer" sx={{ fontWeight: 600 }}>
-            {labels.continueBiz(message.language)}
+            {labels.continueBiz?.(message.language) ?? 'Biz3'}
           </Link>
         )}
         {message.text && <LinkifiedText text={message.text} mine={mine} />}

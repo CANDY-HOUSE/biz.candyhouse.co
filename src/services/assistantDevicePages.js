@@ -51,7 +51,7 @@ export const devicePages = Object.fromEntries(
   Object.entries(deviceTargets).map(([target, { path, kind }]) => [target, kind ? credentialPath(kind) : path])
 );
 
-export function matchesDeviceModel(target, device, context) {
+function matchesDeviceModel(target, device, context) {
   if (typeof target !== 'string' || !Object.hasOwn(deviceTargets, target) || !device?.deviceUUID) return false;
   const model = device.deviceModel;
   if (!(gUtils.isWifiModel(model) || isAppLockModel(model) || isPeripheralModel(model) || isBotModel(model)))

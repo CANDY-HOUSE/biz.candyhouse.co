@@ -72,6 +72,13 @@ async function post(message, signal) {
     if (context && typeof data.text === 'string' && (data.text.trim() || support)) {
       return {
         text: data.text,
+        ...(typeof data.code === 'string' && {
+          code: data.code,
+          detail: data.detail,
+          uncertain: data.uncertain === true,
+        }),
+        ...(typeof data.notices === 'string' && { notices: data.notices }),
+        ...(typeof data.replyLanguage === 'string' && { replyLanguage: data.replyLanguage }),
         context,
         reset: data.reset === true,
         ...(support && { support }),
@@ -144,7 +151,7 @@ export default function storefrontTransport(store = 'jp', origin, remote) {
       else saveConversation(resumeKey, null);
       // 未成功的交接不能沿用原本的私人對話，也不能重用可能已由伺服器兌換的編號。
       resumed = {
-        error: { role: 'error', code, detail, ...(text && { text }) },
+        error: { role: 'error', code, detail, text: text ?? '' },
         draft: displayed && crypto.randomUUID(),
       };
     };
@@ -232,7 +239,13 @@ export default function storefrontTransport(store = 'jp', origin, remote) {
     } else if (opened.context?.contextTag === contextTag && Array.isArray(opened.messages)) {
       const messages = visible(opened.messages);
       if (messages.length) resumed = { snapshot, messages };
-    } else console.error('storefront_resume', opened.code || 'INVALID_RESUME_REPLY', opened.detail);
+    } else {
+      // 讀取失敗不代表先前的操作失敗。保留對話與游標，只顯示本次讀取的原因。
+      resumed = {
+        snapshot,
+        messages: [{ role: 'error', text: '', code: opened.code || 'INVALID_RESUME_REPLY', detail: opened.detail }],
+      };
+    }
   }
 
   function track(next) {

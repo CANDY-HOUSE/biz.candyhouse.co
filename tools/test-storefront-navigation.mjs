@@ -492,7 +492,7 @@ for (const store of Object.keys(origins)) {
           : []
       );
       assert.deepEqual(failed.conversation.resume(draft), {
-        messages: [{ role: 'error', code, detail, ...(worded && { text: '模型：expired' }) }],
+        messages: [{ role: 'error', code, detail, text: worded ? '模型：expired' : '' }],
       });
       failed.conversation.save(draft);
       t.after(failed.subscribe(() => {}));
@@ -520,7 +520,9 @@ for (const store of Object.keys(origins)) {
     await next.connect();
     assert.equal(next.conversation.load(), null);
     assert.equal(next.conversation.loadSupport(context.contextTag), undefined);
-    assert.deepEqual(next.conversation.resume(null), { messages: [{ role: 'error', code, detail: 'HTTP 409' }] });
+    assert.deepEqual(next.conversation.resume(null), {
+      messages: [{ role: 'error', text: '', code, detail: 'HTTP 409' }],
+    });
   });
 
   test(store + ' 第二次交接失敗後，第一次的遲到回覆不能接管原對話', async () => {
@@ -573,7 +575,11 @@ for (const store of Object.keys(origins)) {
   test(store + ' 唯讀恢復遇到 503，重整只補讀對話，不重送提問或導覽', async () => {
     await navigate(store);
     fetch.mock.mockImplementationOnce(() => Response.json({}, { status: 503 }));
-    await storefront(store, origins[store]).connect();
+    const failed = storefront(store, origins[store]);
+    await failed.connect();
+    assert.deepEqual(failed.conversation.resume(sessionId), {
+      messages: [{ role: 'error', text: '', code: 'INTERNAL_ERROR', detail: 'HTTP 503' }],
+    });
     const next = storefront(store, origins[store]);
     await next.connect();
     assert.deepEqual(next.conversation.resume(sessionId), { messages });
@@ -590,3 +596,45 @@ for (const store of Object.keys(origins)) {
     assert.equal(window.parent.postMessage.mock.callCount(), 1);
   });
 }
+
+test('未知代碼不套用衝突提示，未提供跨站標籤時仍可顯示連結', async () => {
+  const { default: Bubble } = loadAssistant('@/components/ai-assistant/Bubble', {
+    '@mui/icons-material/ImageRounded': {},
+    '@mui/icons-material/PlayCircleFilledRounded': {},
+    '@mui/icons-material/VideocamRounded': {},
+    '@mui/material': { Typography: 'span', Box: 'div', Link: 'a' },
+  });
+  const { createElement } = await import('react');
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const labels = { errors: { INTERNAL_ERROR: '請求衝突' } };
+  const render = (message) => renderToStaticMarkup(createElement(Bubble, { message, labels }));
+  const error = render({ role: 'error', code: 'HANDOFF_INVALID', detail: 'HTTP 409' });
+  assert.match(error, /HANDOFF_INVALID HTTP 409/);
+  assert.doesNotMatch(error, /請求衝突|undefined/);
+  const link = render({ role: 'assistant', href: 'https://biz.candyhouse.co/assistant#token' });
+  assert.match(link, />Biz3<\/a>/);
+});
+
+test('官網回報結果只送代碼與目的地，沿用登入標記，不更新登入狀態', async (t) => {
+  const tab = storefront('global');
+  const fact = { code: 'cancelled', target: 'shopCart' };
+  const params = { sessionId: 'test-chat', requestId: 'outcome-1', lang: 'en', outcome: fact };
+  const posts = [];
+  const replies = [
+    Response.json({ text: 'Nothing was opened.' }),
+    Response.json({ code: 'CHAT_BUSY' }, { status: 429 }),
+    Response.json({ text: '' }),
+  ];
+  fetch.mock.mockImplementation(async (_, { body }) => {
+    posts.push(JSON.parse(body));
+    return replies.shift();
+  });
+  await assert.rejects(tab.outcome(params), { code: 'SEND_FAILED' });
+  assert.deepEqual(posts, []);
+  t.after(tab.subscribe(() => {}));
+  assert.equal(await tab.outcome(params), 'Nothing was opened.');
+  assert.deepEqual(posts, [{ op: 'outcome', ...params, store: 'global', contextTag: context.contextTag }]);
+  await assert.rejects(tab.outcome(params), { code: 'CHAT_BUSY', detail: 'HTTP 429' });
+  assert.equal(await tab.outcome(params), '');
+  assert.equal(window.localStorage.getItem('storefront.context'), JSON.stringify({ ...context }));
+});

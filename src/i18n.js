@@ -90,12 +90,11 @@ if (!storefront && isAppHome) {
   });
 }
 
-// 保留進行中的對話時即時切換介面語言。伺服器產生的紀錄文字會在下一次連線切換。
-export const chooseLanguage = (language, { reload = true } = {}) => {
+// 語言是介面與當次請求的選項。切換時保留目前對話和等待回覆的操作。
+export const chooseLanguage = (language) => {
   if (!supported.includes(language) || language === i18n.language) return;
   storage.set(language);
-  if (reload) window.location.reload();
-  else return i18n.changeLanguage(language);
+  return i18n.changeLanguage(language);
 };
 
 export default i18n;

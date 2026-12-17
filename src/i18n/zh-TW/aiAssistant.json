@@ -40,6 +40,8 @@
       "UNAUTHORIZED": "無法確認登入狀態，請重新登入。",
       "INVALID_REQUEST": "無法處理此訊息，請重試。",
       "CHAT_BUSY": "這則訊息尚未送出，請稍後再試。",
+      "HANDOFF_INVALID": "此連結無法接續對話。請確認登入帳號，並重新取得連結。",
+      "CHAT_SESSION_CHANGED": "登入狀態已改變，請確認目前的帳號。",
       "CHAT_CONFLICT": "請求正在處理中，或可能已經執行。請先確認結果，再決定是否重送。"
     }
   }

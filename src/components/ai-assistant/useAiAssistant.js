@@ -29,38 +29,40 @@ export function actionReply(result, feedback) {
   };
 }
 
+// 畫面與模型的錯誤分開保留。寫不出句子時只顯示代碼和事實，不套用聊天請求的錯誤提示。
+const outcomeError = (outcome, error, failure) => ({
+  role: 'error',
+  text: '',
+  code: failure?.code || 'INTERNAL_ERROR',
+  detail: [
+    error?.code,
+    outcome.code,
+    outcome.target,
+    outcome.device,
+    outcome.value,
+    error?.detail,
+    failure?.detail || (!failure?.code && failure?.message),
+  ]
+    .filter(Boolean)
+    .join(' '),
+});
+
 // 畫面回報的結果交給模型寫成一句，不會拋錯。error 是畫面自己的錯誤碼，原樣附在句子後面。
 export async function wordOutcome(transport, { sessionId, lang }, outcome, error) {
-  let failure;
   try {
     const text = await transport.outcome?.({ sessionId, requestId: newId(), lang, outcome });
     if (typeof text === 'string' && text.trim())
       return error ? { role: 'error', text, code: error.code, detail: error.detail } : { role: 'assistant', text };
-  } catch (thrown) {
-    failure = thrown;
+  } catch (failure) {
+    return outcomeError(outcome, error, failure);
   }
-  // 模型寫不出句子時不代寫，原樣顯示代碼與事實。
-  return {
-    role: 'error',
-    code: failure?.code || 'INTERNAL_ERROR',
-    detail: [
-      error?.code,
-      outcome.code,
-      outcome.target,
-      outcome.device,
-      outcome.value,
-      error?.detail,
-      failure?.detail || (!failure?.code && failure?.message),
-    ]
-      .filter(Boolean)
-      .join(' '),
-  };
+  return outcomeError(outcome, error);
 }
 
 const ACTIVE_POLL_MS = 3000;
 
 // 真人回覆獨立於一問一答。只在對話可見時讀取，同時最多一個請求。
-function supportInbox(transport, append, inflight) {
+function supportInbox(transport, append, inflight, interrupt, setFailure) {
   let current;
   let timer;
   let active = false;
@@ -76,6 +78,7 @@ function supportInbox(transport, append, inflight) {
   function close() {
     stop();
     current = null;
+    setFailure(null);
     transport.conversation?.saveSupport?.(null);
   }
 
@@ -93,20 +96,23 @@ function supportInbox(transport, append, inflight) {
     let delay = 15000;
     try {
       const page = await transport.support({ sessionId, cursor, requestId: newId() }, signal);
-      if (signal.aborted || document.hidden || !page) return;
+      if (signal.aborted || document.hidden || page === undefined) return;
+      if (!page?.closed && (!Array.isArray(page?.messages) || typeof page.cursor !== 'string'))
+        throw new Error('INVALID_SUPPORT_REPLY');
+      setFailure(null);
       if (page.closed) {
         // 首輪可能還在建立收件地址。只在這筆聊天仍等待回覆時繼續查詢。
         if (!inbox.opening || inbox.opening !== inflight.current?.requestId) return close();
         delay = ACTIVE_POLL_MS;
         return;
       }
-      if (!Array.isArray(page.messages) || typeof page.cursor !== 'string') throw new Error('INVALID_SUPPORT_REPLY');
+      if (page.paused) interrupt();
       for (const { id, text } of page.messages) {
         if (!id || typeof text !== 'string' || !text.trim() || inbox.seen.has(id)) continue;
         inbox.seen.add(id);
         inbox.opening = undefined;
         inbox.lastActivity = Date.now();
-        if (inflight.current) inflight.current.apply = undefined;
+        interrupt();
         append({ role: 'assistant', text });
       }
       if (cursor !== page.cursor) transport.conversation?.saveSupport?.(page.cursor);
@@ -115,7 +121,15 @@ function supportInbox(transport, append, inflight) {
       else if (Date.now() - inbox.lastActivity < (page.paused ? 300000 : 60000)) delay = ACTIVE_POLL_MS;
     } catch (error) {
       // 唯讀查詢失敗，保留已讀位置稍後再查，絕不重送客人的指令。
-      if (!signal.aborted) console.error('support', error);
+      if (!signal.aborted) {
+        const code = error?.code || error?.message || 'INVALID_SUPPORT_REPLY';
+        const detail = ['support', error?.detail].filter(Boolean).join(' ');
+        setFailure((previous) =>
+          previous?.code === code && previous.detail === detail
+            ? previous
+            : { id: 'support', role: 'error', text: '', code, detail }
+        );
+      }
     } finally {
       if (!signal.aborted) {
         pending = null;
@@ -202,7 +216,8 @@ export default function useAiAssistant({
   const sessionRef = useRef(null);
   if (!sessionRef.current) sessionRef.current = resume?.sessionId || transport.conversation?.load() || newId();
   const inflightRef = useRef(null); // { requestId, timer }
-  const lateRef = useRef(new Set()); // 本会话里已超时、仍可能迟到的 requestId
+  const lateRef = useRef(new Map()); // 對應原本那一輪的逾時訊息
+  const [supportError, setSupportError] = useState(null);
   const onReplyRef = useRef(onReply);
   onReplyRef.current = onReply;
   const langRef = useRef(lang);
@@ -212,12 +227,20 @@ export default function useAiAssistant({
   const followUp = useRef(resume?.followUp);
 
   // 只有畫面上最後一則提問能承接下一句。客服插話、換對話或離開面板就取消。
+  const interrupt = useCallback(() => {
+    followUp.current = undefined;
+    if (inflightRef.current) inflightRef.current.apply = undefined;
+  }, []);
   const append = useCallback((message, next) => {
     followUp.current = next;
     const id = ++seqRef.current;
     setMessages((previous) => [...previous, { id, ...message }]);
+    return id;
   }, []);
-  const inbox = useMemo(() => supportInbox(transport, append, inflightRef), [transport, append]);
+  const inbox = useMemo(
+    () => supportInbox(transport, append, inflightRef, interrupt, setSupportError),
+    [transport, append, interrupt]
+  );
 
   const finish = useCallback(() => {
     clearTimeout(inflightRef.current?.timer);
@@ -229,6 +252,7 @@ export default function useAiAssistant({
   const reset = useCallback(
     (sessionId) => {
       inbox.reset();
+      setSupportError(null);
       finish();
       followUp.current = undefined;
       lateRef.current.clear();
@@ -249,88 +273,90 @@ export default function useAiAssistant({
       if (!res || res.sessionId !== sessionRef.current) return;
       const turn = inflightRef.current;
       const inflight = turn && turn.requestId === res.requestId;
-      const late = lateRef.current.has(res.requestId);
+      const late = lateRef.current.get(res.requestId);
       if ((!inflight && !late) || (inflight && turn.executing)) return;
-      // 登入後可能繼續追問訂單，保留本輪編號。重設、過期和重播都不能觸發介面操作。
       const { data, op } = res;
       const action = op === 'reply' && data?.uiAction;
-      const execute =
-        action &&
-        inflight &&
-        turn.apply &&
-        !data.reset &&
-        !data.support?.paused &&
-        !data.uncertain &&
-        data.text &&
-        visible.current &&
-        !document.hidden;
-      // 帶介面操作的回覆要等結果寫成句子才結束等待，期間不能再發問。
-      const held = action && inflight && !data.reset;
-      if (data?.reset) reset(op === 'reply' ? res.sessionId : null);
-      else if (held) {
-        turn.executing = true;
-        clearTimeout(turn.timer);
-      } else if (inflight) finish();
-      lateRef.current.delete(res.requestId);
+      const error = op !== 'reply' && { role: 'error', code: data?.code || 'INTERNAL_ERROR', detail: data?.detail };
       if (!data?.support && !data?.uncertain) inbox.reject(res.requestId);
-      if (op !== 'reply') {
-        append({ role: 'error', code: data?.code || 'INTERNAL_ERROR', detail: data?.detail });
+      // 過期的回覆只補在原本的逾時位置，不會發起新的操作或打斷後來的提議。
+      if (late && !data?.reset) {
+        lateRef.current.delete(res.requestId);
+        if (late === seqRef.current) inbox.start(res.sessionId, data?.support?.cursor);
+        const text = action ? data.notices : data?.text;
+        const row = error || (text?.trim() && { role: 'assistant', text });
+        const id = ++seqRef.current;
+        setMessages((messages) =>
+          messages.flatMap((message) => {
+            if (message.id !== late) return message;
+            const timeout = action ? { ...message, detail: 'UI_CANCELLED ' + action.target } : message;
+            return row ? [timeout, { id, ...row }] : timeout;
+          })
+        );
         return;
       }
-      inbox.start(res.sessionId, data?.support?.cursor);
-      // 寫入操作先顯示進度。導覽則等宿主核對並開頁後才顯示，失敗時保留獨立的排程通知。
-      const progress = action?.apply || action?.confirmed;
+      // 登入後可能繼續追問訂單，保留本輪編號。重設、過期和重播都不能觸發介面操作。
+      if (data?.reset) reset(op === 'reply' ? res.sessionId : null);
+      else if (!action) finish();
+      // 模型失敗時客服仍可能接手，收件位置和聊天結果分開處理。
+      if (res.sessionId === sessionRef.current) inbox.start(res.sessionId, data?.support?.cursor);
+      if (error) return append(error);
       const show = (text, next) => {
+        if (inflight) turn.notices = undefined;
         if (typeof text === 'string' && text.trim()) append({ role: 'assistant', text }, next);
       };
       if (!action) {
         show(data?.text);
         return onReplyRef.current?.(data);
       }
-      const context = { sessionId: res.sessionId, lang: data.replyLanguage || langRef.current };
-      const current = () => (held ? turn === inflightRef.current : res.sessionId === sessionRef.current);
+      if (data.reset) {
+        show(data.notices);
+        return append({ role: 'error', code: 'UI_CANCELLED', detail: action.target });
+      }
+      // 操作與結果說明共用一次有期限的等待。失去執行權時仍顯示真實結果，但不發出過期的追問。
+      const context = { sessionId: res.sessionId, lang: data.replyLanguage || action.replyLanguage || langRef.current };
+      const current = () => turn === inflightRef.current;
+      const activeTurn = () =>
+        current() && !!turn.apply && visible.current && !document.hidden && turn.isCurrent?.() !== false;
+      turn.executing = { code: 'unconfirmed', target: action.target };
+      turn.notices = data.notices;
+      turn.wait();
+      const word = async (outcome, cause, next) => {
+        turn.executing = outcome;
+        turn.cause = cause;
+        const row = await wordOutcome(transport, context, outcome, cause);
+        if (!current()) return;
+        const valid = activeTurn();
+        if (outcome.code === 'confirm' && !valid && row.role === 'assistant') return;
+        append(row, valid ? (row.role === 'assistant' ? next : turn.feedback) : undefined);
+      };
       try {
-        if (!execute) {
+        if (!activeTurn() || data.support?.paused || data.uncertain || !data.text) {
           show(data.notices);
-          followUp.current = undefined;
-          const row = await wordOutcome(
-            transport,
-            context,
-            { code: 'cancelled', target: action.target },
-            { code: 'UI_CANCELLED' }
-          );
-          // 遲到的回覆可能排在新一輪之後，不能清掉新一輪的提議。
-          if (current()) append(row, followUp.current);
+          await word({ code: 'cancelled', target: action.target }, { code: 'UI_CANCELLED' });
           return;
         }
+        // 寫入操作先顯示進度。導覽則等宿主核對並開頁後才顯示。
+        const progress = action.apply || action.confirmed;
         if (progress) show(data.text);
-        const result = await turn.apply(
-          action,
-          () => turn === inflightRef.current && !!turn.apply && visible.current && !document.hidden
-        );
+        const result = await turn.apply(action, activeTurn);
         if (!current()) return;
         const { outcome, followUp: next, failed } = actionReply(result, turn.feedback);
-        if (!progress) show(failed || outcome ? data.notices : data.text, outcome ? undefined : next);
-        if (!failed) onReplyRef.current?.(data);
-        if (result?.href) append({ role: 'assistant', href: result.href, language: action.replyLanguage });
-        else if (outcome) {
-          const row = await wordOutcome(transport, context, outcome);
-          // 沒有寫成句子的結果不能成為可確認的提議。
-          if (current()) append(row, row.role === 'assistant' ? next : turn.feedback);
+        const valid = activeTurn();
+        if (!progress) {
+          if (!valid || failed || outcome) show(data.notices);
+          else show(data.text, next);
         }
-      } catch (error) {
-        if (current()) {
-          if (!progress) show(data.notices);
-          const row = await wordOutcome(
-            transport,
-            context,
-            { code: 'unconfirmed', target: action.target },
-            { code: 'UI_UNKNOWN', detail: [error.code, error.message].filter(Boolean).join(' ') }
-          );
-          if (current()) append(row, turn.feedback);
-        }
+        if (valid && !failed) onReplyRef.current?.(data);
+        if (valid && result?.href) append({ role: 'assistant', href: result.href, language: context.lang });
+        else if (outcome && (valid || outcome.code !== 'confirm')) await word(outcome, undefined, next);
+      } catch (failure) {
+        if (!current()) return;
+        show(turn.notices);
+        const detail = [failure?.code, failure?.detail || failure?.message || failure].filter(Boolean).join(' ');
+        await word({ code: 'unconfirmed', target: action.target }, { code: 'UI_UNKNOWN', detail }, turn.feedback);
       } finally {
-        if (held && turn === inflightRef.current) finish();
+        if (current()) finish();
       }
     };
     const restore = () => inbox.start(sessionRef.current, transport.conversation?.loadSupport?.());
@@ -347,11 +373,16 @@ export default function useAiAssistant({
 
   useEffect(() => {
     if (active) return inbox.listen();
-    followUp.current = undefined;
-    if (inflightRef.current) inflightRef.current.apply = undefined;
-  }, [active, inbox]);
+    interrupt();
+  }, [active, inbox, interrupt]);
 
-  useEffect(() => () => clearTimeout(inflightRef.current?.timer), []);
+  useEffect(
+    () => () => {
+      clearTimeout(inflightRef.current?.timer);
+      inflightRef.current = null;
+    },
+    []
+  );
 
   const send = useCallback(
     (text) => {
@@ -362,13 +393,22 @@ export default function useAiAssistant({
       const actions = transport.prepareUi?.(followUp.current, requestId, value);
       append({ role: 'user', text: value });
       setPending(true);
-      const timer = setTimeout(() => {
-        if (inflightRef.current?.requestId !== requestId) return;
-        finish();
-        lateRef.current.add(requestId);
-        append({ role: 'error', code: CLIENT_ERRORS.TIMEOUT });
-      }, timeoutMs);
-      inflightRef.current = { requestId, timer, apply: actions?.apply, feedback: actions?.feedback };
+      const turn = { requestId, apply: actions?.apply, feedback: actions?.feedback, isCurrent: actions?.isCurrent };
+      inflightRef.current = turn;
+      turn.wait = () => {
+        clearTimeout(turn.timer);
+        turn.timer = setTimeout(() => {
+          if (turn !== inflightRef.current) return;
+          finish();
+          const timeout = { role: 'error', code: CLIENT_ERRORS.TIMEOUT };
+          if (!turn.executing) lateRef.current.set(requestId, append(timeout));
+          else {
+            if (turn.notices) append({ role: 'assistant', text: turn.notices });
+            append(outcomeError(turn.executing, turn.cause, timeout));
+          }
+        }, timeoutMs);
+      };
+      turn.wait();
       Promise.resolve()
         .then(() =>
           transport.send(
@@ -394,5 +434,6 @@ export default function useAiAssistant({
     [transport, lang, timeoutMs, maxLength, append, finish, inbox]
   );
 
-  return { input, setInput, messages, pending, send, reset, maxLength };
+  const rows = useMemo(() => (supportError ? [...messages, supportError] : messages), [messages, supportError]);
+  return { input, setInput, messages: rows, pending, send, reset, maxLength };
 }

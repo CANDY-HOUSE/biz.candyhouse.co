@@ -16,7 +16,14 @@ export default function useSliderWrite(deviceUUID, value, enabled, write, fail) 
   useLayoutEffect(() => {
     setDraft(null);
     return () => {
-      pending.current = null;
+      const request = pending.current;
+      if (!request) return;
+      // 已送出的操作仍須等回執。離頁或斷線時撤回尚未送出的最後一筆，並告知使用者。
+      request.cancelled = true;
+      if (request.next) {
+        delete request.next;
+        fail(new Error('SLIDER_WRITE_CANCELLED'));
+      }
     };
   }, [deviceUUID, pathname, companyID, subUUID, gAuth.loginState, gStripe.isPending, enabled]);
 
@@ -27,14 +34,12 @@ export default function useSliderWrite(deviceUUID, value, enabled, write, fail) 
     setDraft(next);
     try {
       const result = await write(next);
-      if (pending.current === request) setSaved(next);
+      if (!request.cancelled) setSaved(next);
       return result;
     } finally {
-      if (pending.current === request) {
-        pending.current = null;
-        if (request.next) request.next();
-        else setDraft((shown) => (shown === next ? null : shown));
-      }
+      pending.current = null;
+      if (request.next) request.next();
+      else if (!request.cancelled) setDraft((shown) => (shown === next ? null : shown));
     }
   }
 

@@ -71,6 +71,9 @@ export default function useAiAssistantContent() {
     errors: {
       TIMEOUT: t('aiAssistant.errors.TIMEOUT'),
       SEND_FAILED: t('aiAssistant.errors.SEND_FAILED'),
+      NETWORK_ERROR: t('appHome.networkError'),
+      HANDOFF_INVALID: t('aiAssistant.errors.HANDOFF_INVALID'),
+      CHAT_SESSION_CHANGED: t('aiAssistant.errors.CHAT_SESSION_CHANGED'),
       TEXT_TOO_LONG: t('aiAssistant.errors.TEXT_TOO_LONG'),
       UNAUTHORIZED: t('aiAssistant.errors.UNAUTHORIZED'),
       INVALID_REQUEST: t('aiAssistant.errors.INVALID_REQUEST'),

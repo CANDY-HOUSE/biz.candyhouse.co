@@ -220,12 +220,13 @@ async function mountChat(t, tab, { fresh = false, onReply } = {}) {
 }
 
 // 共用氣泡的介面操作只屬於發問的這一輪，客服信箱游標會隨正常回覆一起送達。
-async function mountBiz(t, apply, { feedback, onReply } = {}) {
+async function mountBiz(t, apply, { feedback, onReply, support } = {}) {
   let receive, request, input;
   // 畫面回報的結果由模型寫成一句，測試以代碼代替模型的句子。
   const outcome = t.mock.fn(async (params) => '模型：' + params.outcome.code);
   const host = {
     outcome,
+    support,
     subscribe: (handler) => {
       receive = handler;
       return () => {
@@ -242,7 +243,7 @@ async function mountBiz(t, apply, { feedback, onReply } = {}) {
     },
   };
   const chat = await mountChat(t, host, { onReply });
-  const reply = (data) => receive({ ...request, op: 'reply', data });
+  const reply = (data, sent = request) => receive({ ...sent, op: data.code ? 'error' : 'reply', data });
   return { ...chat, reply, outcome, request: () => request };
 }
 
@@ -402,7 +403,7 @@ test('模型寫不出句子時原樣顯示代碼與事實，不能成為可確�
     await act(async () => reply(data));
     const { id, ...shown } = ui.messages.at(-1);
     assert.ok(id);
-    assert.deepEqual(shown, { role: 'error', ...row });
+    assert.deepEqual(shown, { role: 'error', text: '', ...row });
     assert.equal(ui.pending, false);
     await act(async () => ui.send('好'));
     assert.deepEqual(request().ui.offer, feedback);
@@ -453,34 +454,187 @@ test('操作未執行或執行時拋錯，句子由模型撰寫，畫面的錯�
   await act(async () => reply(data));
   assert.deepEqual((({ role, text, code, detail }) => ({ role, text, code, detail }))(ui.messages.at(-1)), {
     role: 'error',
-    text: undefined,
+    text: '',
     code: 'SEND_FAILED',
     detail: 'UI_CANCELLED cancelled autoLock',
   });
 });
 
-test('官網回報結果只送代碼與目的地，沿用登入標記，不更新登入狀態', async (t) => {
-  const tab = transport('global');
-  const fact = { code: 'cancelled', target: 'shopCart' };
-  const params = { sessionId: 'test-chat', requestId: 'outcome-1', lang: 'en', outcome: fact };
-  const posts = [];
-  const replies = [
-    Response.json({ text: 'Nothing was opened.' }),
-    Response.json({ code: 'CHAT_BUSY' }, { status: 429 }),
-    Response.json({ text: '' }),
-  ];
-  t.mock.method(globalThis, 'fetch', async (_, { body }) => {
-    posts.push(JSON.parse(body));
-    return replies.shift();
+test('舊回合的回覆只補在原來的逾時位置，新一輪提議仍可確認', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const proposal = { target: 'deviceName', hasValue: true };
+  const apply = t.mock.fn(() => ({ outcome: { code: 'confirm', target: proposal.target }, followUp: proposal }));
+  const { ui, act, request, reply, tick, outcome } = await mountBiz(t, apply);
+  await act(async () => ui.send('買鎖'));
+  const first = request();
+  await tick(60001);
+  await act(async () => ui.send('第二題'));
+  const second = request();
+  await tick(60001);
+  await act(async () => ui.send('改名'));
+  await act(async () => reply({ text: '提議', uiAction: { target: proposal.target } }));
+  const delayed = { text: '導覽與通知', notices: '排程通知', uiAction: { target: 'shopProduct' } };
+  await act(async () => reply(delayed, first));
+  await act(async () => reply(delayed, first));
+  await act(async () => reply({ text: '第二題答案' }, second));
+  assert.deepEqual(
+    ui.messages.map((m) => m.text ?? m.code),
+    ['買鎖', 'TIMEOUT', '排程通知', '第二題', 'TIMEOUT', '第二題答案', '改名', '模型：confirm']
+  );
+  assert.equal(ui.messages[1].detail, 'UI_CANCELLED shopProduct');
+  assert.equal(apply.mock.callCount(), 1);
+  assert.equal(outcome.mock.callCount(), 1);
+  await act(async () => ui.send('好'));
+  assert.deepEqual(request().ui.offer, proposal);
+});
+
+for (const step of ['收起', '客服插話', '客服接手']) {
+  test(step + '發生在等待模型寫出確認問題期間，提議不復活', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const staff = step === '客服插話' ? [{ id: 'm1', text: '真人回覆' }] : [];
+    const support = async () => ({ messages: staff, paused: step === '客服接手', cursor: 'c1' });
+    const target = 'autoLock';
+    const apply = () => ({ outcome: { code: 'confirm', target }, followUp: { target, hasValue: true } });
+    const { ui, act, request, reply, tick, outcome, show } = await mountBiz(t, apply, { support });
+    const pending = deferredReply();
+    outcome.mock.mockImplementationOnce(() => pending.promise);
+    await act(async () => ui.send('自動上鎖'));
+    await act(async () => {
+      void reply({ text: '設定提議', support: { cursor: '' }, uiAction: { target } });
+    });
+    assert.equal(outcome.mock.callCount(), 1);
+    if (step === '收起') {
+      await show(false);
+      await show(true);
+    } else await tick();
+    await act(async () => pending.resolve('過期提議'));
+    assert.equal(ui.pending, false);
+    assert.deepEqual(
+      ui.messages.map((m) => m.text),
+      ['自動上鎖', ...staff.map((m) => m.text)]
+    );
+    await act(async () => ui.send('好'));
+    assert.equal(request().ui.offer, undefined);
   });
-  await assert.rejects(tab.outcome(params), { code: 'SEND_FAILED' });
-  assert.deepEqual(posts, []);
-  t.after(tab.subscribe(() => {}));
-  assert.equal(await tab.outcome(params), 'Nothing was opened.');
-  assert.deepEqual(posts, [{ op: 'outcome', ...params, store: 'global', contextTag: a }]);
-  await assert.rejects(tab.outcome(params), { code: 'CHAT_BUSY', detail: 'HTTP 429' });
-  assert.equal(await tab.outcome(params), '');
-  assert.equal(window.localStorage.getItem('storefront.context'), JSON.stringify({ contextTag: a, expiresAt }));
+}
+
+for (const stage of ['apply', 'outcome']) {
+  test(stage + ' 等不到回執時釋放輸入，保留已知結果，晚到的回執不覆寫下一輪', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const target = 'autoLock';
+    const result = { outcome: { code: 'saved', target, value: '30' } };
+    const pending = deferredReply();
+    const apply = t.mock.fn(() => (stage === 'apply' ? pending.promise : result));
+    const { ui, act, request, reply, tick, outcome } = await mountBiz(t, apply);
+    if (stage === 'outcome') outcome.mock.mockImplementationOnce(() => pending.promise);
+    await act(async () => ui.send('設定'));
+    await act(async () => {
+      void reply({ text: '進度與通知', notices: '通知', uiAction: { target, value: '30', apply: true } });
+    });
+    assert.equal(ui.pending, true);
+    await tick(60001);
+    assert.equal(ui.pending, false);
+    assert.equal(ui.messages.at(-1).code, 'TIMEOUT');
+    assert.equal(ui.messages.at(-1).detail, stage === 'apply' ? 'unconfirmed autoLock' : 'saved autoLock 30');
+    await act(async () => ui.send('下一題'));
+    assert.equal(request().ui.offer, undefined);
+    await act(async () => pending.resolve(stage === 'apply' ? result : '遲到的句子'));
+    assert.equal(ui.pending, true);
+    assert.equal(ui.messages.at(-1).text, '下一題');
+    assert.equal(apply.mock.callCount(), 1);
+    assert.equal(apply.mock.calls[0].arguments[1](), false);
+  });
+}
+
+for (const store of ['jp', 'global', 'biz']) {
+  test(store + ' 模型失敗仍接收真人訊息，模型錯誤只顯示一次', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const error = { code: 'INTERNAL_ERROR', detail: 'HTTP 503', uncertain: true, support: { cursor: 'c1' } };
+    const support = async ({ cursor }) => {
+      assert.equal(cursor, 'c1');
+      return { messages: [{ id: 'm1', text: '已收到' }], cursor: 'c2' };
+    };
+    t.mock.method(globalThis, 'fetch', async (_, { body }) => {
+      const req = JSON.parse(body);
+      return Response.json(
+        req.op === 'support' ? await support(req) : { text: '', contextTag: a, expiresAt, ...error }
+      );
+    });
+    const { ui, act, tick, reply } =
+      store === 'biz' ? await mountBiz(t, assert.fail, { support }) : await mountChat(t, transport(store));
+    await act(async () => ui.send('進度'));
+    if (reply) await act(async () => reply(error));
+    assert.equal(ui.pending, false);
+    await tick();
+    assert.deepEqual(
+      ui.messages.map((m) => m.text ?? m.code),
+      ['進度', error.code, '已收到']
+    );
+    assert.equal(ui.messages[1].detail, error.detail);
+  });
+}
+
+for (const store of ['jp', 'global']) {
+  test(store + ' 導覽被取消或失敗時保留排程通知，句子沿用客人本輪使用的語言', async (t) => {
+    window.location = { hash: '#pages=shopCart' };
+    const tab = transport(store, 'https://store.invalid');
+    const { ui, act } = await mountChat(t, tab);
+    const outcomes = [];
+    t.mock.method(globalThis, 'fetch', async (_, { body }) => {
+      const req = JSON.parse(body);
+      if (req.op === 'outcome') {
+        outcomes.push([req.lang, req.outcome.code]);
+        return Response.json({ text: '模型：' + req.outcome.code });
+      }
+      return Response.json({
+        contextTag: a,
+        expiresAt,
+        text: '導覽\n\n08:00 failed',
+        notices: '08:00 failed',
+        replyLanguage: 'en',
+        uiAction: { target: 'shopProduct' },
+      });
+    });
+    Object.defineProperty(document, 'hidden', { writable: true, value: true });
+    await act(async () => ui.send('buy'));
+    document.hidden = false;
+    await act(async () => ui.send('retry'));
+    assert.deepEqual(
+      ui.messages.map((m) => m.text),
+      ['buy', '08:00 failed', '模型：cancelled', 'retry', '08:00 failed', '模型：unconfirmed']
+    );
+    assert.deepEqual(outcomes, [
+      ['en', 'cancelled'],
+      ['en', 'unconfirmed'],
+    ]);
+    assert.equal(ui.messages.at(-1).detail, 'INVALID_PAGE');
+  });
+}
+
+test('客服收件中斷只顯示一筆真實原因，讀取恢復後清除並從原游標收件', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const tab = transport();
+  const { ui, act, tick } = await mountChat(t, tab);
+  let attempts = 0;
+  t.mock.method(globalThis, 'fetch', async (_, { body }) => {
+    const req = JSON.parse(body);
+    if (req.op !== 'support') return supportReply();
+    assert.equal(req.cursor, 'c1');
+    if (++attempts < 3) return Response.json({ code: 'UPSTREAM_UNAVAILABLE' }, { status: 503 });
+    return Response.json({ messages: [{ id: 'm1', text: '已收到' }], cursor: 'c2', paused: true });
+  });
+  await act(async () => ui.send('進度'));
+  await tick();
+  await tick(15000);
+  assert.equal(ui.messages.length, 2);
+  assert.equal(ui.messages.at(-1).code, 'UPSTREAM_UNAVAILABLE');
+  assert.equal(ui.messages.at(-1).detail, 'support HTTP 503');
+  await tick(15000);
+  assert.deepEqual(
+    ui.messages.map((m) => m.text),
+    ['進度', '已收到']
+  );
+  assert.equal(tab.conversation.loadSupport(), 'c2');
 });
 
 test('氣泡已收起、客服接手、逾時或重設後回覆不得改設定', async (t) => {

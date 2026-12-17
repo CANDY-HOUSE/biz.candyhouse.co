@@ -32,12 +32,7 @@ export default function Settings() {
   const appearanceRef = useAssistantControl('appearance', undefined, appearance, setAppearance);
   const paymentRef = useAssistantControl('paymentMethods');
   const planRef = useAssistantControl('subscriptionPlan');
-  const languageRef = useAssistantControl(
-    'language',
-    undefined,
-    i18n.language,
-    isAppHome ? null : (value) => chooseLanguage(value, { reload: false })
-  );
+  const languageRef = useAssistantControl('language', undefined, i18n.language, isAppHome ? null : chooseLanguage);
   const [paymentConfig, setPaymentConfig] = useState({
     config: {},
     isYear: false,

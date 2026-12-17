@@ -1,4 +1,4 @@
-import React, { useCallback, useContext, useMemo, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useState } from 'react';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { useTranslation } from 'react-i18next';
 import { Box } from '@mui/material';
@@ -11,18 +11,29 @@ import { Buffer } from 'buffer';
 import CmDropdownSelect from '@components/biz/device/CmDropdownSelect';
 import MobileDeviceHistory from '@components/MobileDeviceHistory';
 
-const HistoryList = () => {
+export default function HistoryList() {
+  const { i18n } = useTranslation();
+  const { gManageDevice } = useContext(GlobalStateContext);
+  const devices = gManageDevice.filteredSsmDevices || [];
+  const [selection, selectDevice] = useState('0');
+  const selectedDeviceId = devices.some((device) => device.deviceUUID === selection) ? selection : '0';
+  return (
+    <HistoryRows
+      key={`${selectedDeviceId}:${i18n.language}:${devices.length}`}
+      devices={devices}
+      selectedDeviceId={selectedDeviceId}
+      selectDevice={selectDevice}
+    />
+  );
+}
+
+const HistoryRows = ({ devices, selectedDeviceId, selectDevice }) => {
   const { gManageGroup, gManageDevice } = useContext(GlobalStateContext);
   const navigate = useNavigate();
   const { t } = useTranslation();
   const [deviceHistory, setDeviceHistory] = useState([]);
   const [lastKeys, setLastKeys] = useState(undefined);
   const [loaded, setLoaded] = useState(false); // the selected device's first page has arrived
-  const [selectedDeviceId, setSelectedDeviceId] = useState('0'); // '0' 表示全部
-
-  const devices = useMemo(() => {
-    return gManageDevice.filteredSsmDevices || [];
-  }, [gManageDevice.filteredSsmDevices]);
 
   // 加载单个设备历史记录
   const loadHistory = useCallback(
@@ -72,21 +83,11 @@ const HistoryList = () => {
     });
   };
 
-  // 处理设备选择
-  const handleSelectDevice = useCallback(
-    (value) => {
-      setSelectedDeviceId(value);
-      setDeviceHistory([]);
-      setLastKeys(undefined);
-      setLoaded(false);
-      if (value === '0') {
-        loadAllDevicesHistory({});
-      } else {
-        loadHistory(value, null);
-      }
-    },
-    [gManageDevice.filteredSsmDevices, loadAllDevicesHistory]
-  );
+  useEffect(() => {
+    if (!devices.length) return;
+    if (selectedDeviceId === '0') loadAllDevicesHistory();
+    else loadHistory(selectedDeviceId);
+  }, [selectedDeviceId, devices.length]);
 
   const handleItemClick = useCallback(
     (item) => {
@@ -108,7 +109,7 @@ const HistoryList = () => {
   return (
     <PcPage
       title={t('access.historys')}
-      action={<CmDropdownSelect callSelect={handleSelectDevice} itemsSelect={gManageDevice.filteredSsmDevices} />}
+      action={<CmDropdownSelect value={selectedDeviceId} callSelect={selectDevice} itemsSelect={devices} />}
       sx={fill && { height: 'var(--page-viewport-height)', display: 'flex', flexDirection: 'column', pb: '16px' }}
     >
       <PcSection
@@ -123,7 +124,6 @@ const HistoryList = () => {
           )
         ) : (
           <MobileDeviceHistory
-            key={selectedDeviceId}
             histories={deviceHistory}
             onLoadMore={(cb) => {
               if (selectedDeviceId === '0') {
@@ -139,5 +139,3 @@ const HistoryList = () => {
     </PcPage>
   );
 };
-
-export default HistoryList;

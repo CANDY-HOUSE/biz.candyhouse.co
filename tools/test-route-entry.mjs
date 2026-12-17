@@ -175,6 +175,41 @@ test('同頁換門組，名稱、設備、授權與儲存對象一起切換，�
   assert.deepEqual(writes, [{ gid: 'B', name: '新名稱' }]);
 });
 
+test('同一個連線查詢單台與全部設備歷史時，使用發問當下的語言', async (t) => {
+  const { act, h, root } = reactPage(t);
+  const i18n = require('i18next').createInstance();
+  await i18n.init({ lng: 'ja', resources: {} });
+  const sent = [];
+  const { default: useManageGroup } = loadAssistant('@/api/useManageGroup', {
+    '@/utils/biz3utils': { biz3utils: { generateUUID: () => String(sent.length + 1) } },
+    '@/i18n': i18n,
+    '@/hooks/useCallbacks': { useCallbacks: () => ({ request: (message) => sent.push(message) }) },
+    '@/hooks/useWebSocket.ts': { useWebSocket: () => {} },
+  });
+  let getHistory;
+  function Page() {
+    getHistory = useManageGroup({ customerInfo: { companyID: 'A' } }).getDeviceHistory;
+    return null;
+  }
+  await act(async () => root.render(h(Page)));
+  for (const lang of ['ja', 'zh-TW', 'zh-CN', 'en']) {
+    await i18n.changeLanguage(lang);
+    for (const list of [[{ deviceUUID: 'D1' }], [{ deviceId: 'D1' }, { deviceId: 'D2' }]]) {
+      getHistory(list);
+      assert.deepEqual(sent.at(-1), {
+        action: 'biz3GetDeviceHistory',
+        requestId: String(sent.length),
+        op: 'getHistory',
+        list,
+        companyID: 'A',
+        pageSize: null,
+        lang,
+      });
+    }
+  }
+  assert.equal(sent.length, 8);
+});
+
 test('背景收到導覽時保留交接，回前景的連線確認可用後只兌換一次', async (t) => {
   const { act, h, root } = reactPage(t);
   const links = loadAssistant('@/services/assistantHandoff');
@@ -197,6 +232,10 @@ test('背景收到導覽時保留交接，回前景的連線確認可用後只�
   const devices = ['Sesame 6 Pro mini携帯', '玄關'];
   const applied = [];
   let target = 'lockAngle';
+  let history = [
+    { role: 'user', text: '角度' },
+    { role: 'assistant', text: '請問要等幾秒？' },
+  ];
   let result = { outcome: { code: 'choose', target, device: devices[0] } };
   let wording = (message) => ({ data: { text: '模型：' + message.outcome.code } });
   const prepare = () => ({
@@ -222,10 +261,7 @@ test('背景收到導覽時保留交接，回前景的連線確認可用後只�
         reply({
           ...message,
           data: {
-            messages: [
-              { role: 'user', text: '角度' },
-              { role: 'assistant', text: '請問要等幾秒？' },
-            ],
+            messages: history,
             replyLanguage: 'zh-TW',
             uiAction: { target, deviceName: devices[0], apply: true, confirmed: true },
           },
@@ -280,7 +316,9 @@ test('背景收到導覽時保留交接，回前景的連線確認可用後只�
   for (const step of ['ask', 'confirm', 'unworded']) {
     result = { followUp: { target }, ...(step !== 'ask' && { outcome: confirm }) };
     wording = () =>
-      step === 'unworded' ? { op: 'error', data: { code: 'INTERNAL_ERROR' } } : { data: { text: '模型：confirm' } };
+      step === 'unworded'
+        ? { op: 'error', data: { code: 'INTERNAL_ERROR', detail: 'HTTP 503' } }
+        : { data: { text: '模型：confirm' } };
     code = { ask: 'b', confirm: 'c', unworded: 'd' }[step].repeat(64);
     links.receiveAssistantLink('/assistant#' + code);
     await act(async () => root.render(h(Page)));
@@ -291,10 +329,20 @@ test('背景收到導覽時保留交接，回前景的連線確認可用後只�
         ask: { role: 'assistant', text: '請問要等幾秒？' },
         confirm: { role: 'assistant', text: '模型：confirm' },
         // 模型寫不出句子時原樣顯示代碼與事實，不能成為可確認的提議。
-        unworded: { role: 'error', code: 'INTERNAL_ERROR', detail: 'confirm autoLock 玄關 30' },
+        unworded: { role: 'error', text: '', code: 'INTERNAL_ERROR', detail: 'confirm autoLock 玄關 30 HTTP 503' },
       }[step]
     );
     assert.equal(conversation.followUp.target, step === 'unworded' ? undefined : target);
     assert.equal(conversation.followUp.navigation.status, 'requested');
   }
+  // 舊訪客連結未帶值與對話時，不能在空白面板背後掛接一個等待輸入的控制項。
+  history = [];
+  result = { followUp: { target } };
+  code = 'e'.repeat(64);
+  links.receiveAssistantLink('/assistant#' + code);
+  await act(async () => root.render(h(Page)));
+  assert.equal(applied.at(-1).action.value, null);
+  assert.deepEqual(conversation.messages, []);
+  assert.equal(conversation.followUp.target, undefined);
+  assert.equal(conversation.followUp.navigation.status, 'requested');
 });

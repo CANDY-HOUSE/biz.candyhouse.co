@@ -3,12 +3,7 @@ import { entryValues, routeOf } from './manifest';
 import { routeAllowed } from './access';
 import { isAppHome } from '@/services/deviceService';
 import { isStaffEmail } from '@/services/staffAccount';
-import {
-  devicePages,
-  matchesDeviceModel,
-  resolveDevicePage,
-  supportsDevicePage,
-} from '@/services/assistantDevicePages';
+import { devicePages, resolveDevicePage, supportsDevicePage } from '@/services/assistantDevicePages';
 
 const normalize = (value) =>
   String(value ?? '')
@@ -60,11 +55,10 @@ export function assistantPages(context) {
       const { list, page } = records[key];
       return (key !== 'contactDetail' || info.isSesameApp) && allowed(list, info) && allowed(page, info);
     }),
-    ...Object.keys(devicePages).filter(
-      (key) =>
-        allowed(devicePages[key], info) &&
-        (!context.gManageDevice.devicesLoaded ||
-          context.gManageDevice.companyDevices.some((d) => supportsDevicePage(key, d, context)))
+    ...Object.keys(devicePages).filter((key) =>
+      context.gManageDevice.devicesLoaded
+        ? context.gManageDevice.companyDevices.some((d) => supportsDevicePage(key, d, context))
+        : allowed(devicePages[key], info)
     ),
   ];
 }
@@ -84,70 +78,73 @@ function lookup(target, name, context) {
   return { pathname: page, search: params.toString() };
 }
 
-// 同一句裡的「玄關2」只算一台，另外出現的「玄關」仍須核對。重名以 UUID 區分。
-export function matchesDeviceMentions(input, device, devices) {
-  const text = normalize(input);
+// 清單與網址的 UUID 大小寫可能不同。實際寫入仍使用清單內原始的識別碼。
+function currentDevice({ location, gManageDevice }) {
+  const id = normalize(currentDeviceId(location));
+  if (id) return gManageDevice.companyDevices.find((d) => normalize(d.deviceUUID) === id);
+}
+
+// 直接寫入才核對裝置名稱。確認既有提議時只核對原本的 UUID、權限與控制項。
+export function deviceNeedsConfirmation(action, device, context, input) {
   const selected = normalize(device.deviceName);
-  for (const other of devices) {
+  const text = normalize(input);
+  if (!action.deviceName && !currentDevice(context) && context.gManageDevice.companyDevices.length > 1) return true;
+  for (const other of context.gManageDevice.companyDevices) {
     const name = normalize(other.deviceName);
     if (!name || other.deviceUUID === device.deviceUUID) continue;
+    if (name === selected) return true;
+    // 「玄關２」只算一台；句中另有「玄關」時仍須確認。
     for (let at = text.indexOf(name); at >= 0; at = text.indexOf(name, at + 1)) {
       const start = text.lastIndexOf(selected, at);
-      if (name === selected || start < 0 || start + selected.length < at + name.length) return false;
+      if (start < 0 || start + selected.length < at + name.length) return true;
     }
   }
-  return true;
+  return false;
 }
 
-function deviceCandidates({ target, deviceName, value, apply, confirmed }, context, current) {
-  const { gManageDevice } = context;
-  const name = normalize(deviceName);
-  const devices = gManageDevice.companyDevices;
-  // 僅需區分零台、一台與多台，無須為每個候選頁面掃完整份清單。
-  if (!name && !current) {
-    const candidates = [];
-    for (const device of devices) {
-      if (matchesDeviceModel(target, device, context)) candidates.push(device);
-      if (candidates.length === 2) break;
-    }
-    return candidates;
+// 同一份清單同時決定哪些頁面需要選擇裝置，及哪些名稱可供模型使用。
+export function deviceContext(pages, context) {
+  const { devicesLoaded, companyDevices } = context.gManageDevice;
+  const needsDevice = [];
+  if (!devicesLoaded) return { needsDevice };
+  const named = companyDevices.filter((d) => d.deviceName);
+  const fits = {};
+  for (const target of pages) {
+    if (!Object.hasOwn(devicePages, target)) continue;
+    const compatible = new Set(companyDevices.filter((d) => supportsDevicePage(target, d, context)));
+    if (compatible.size > 1) needsDevice.push(target);
+    fits[target] = named.flatMap((d, index) => (compatible.has(d) ? [index] : []));
   }
-  let matches = name ? devices.filter((d) => normalize(d.deviceName) === name) : devices;
-  // 同名時先按頁面能力區分機型，再看目前的裝置。代設、提議和確認都不能據此換台。
-  if (name && matches.length > 1 && !apply && !confirmed && value == null)
-    matches = matches.filter((d) => matchesDeviceModel(target, d, context));
-  if (current && (!name || matches.length > 1))
-    matches = matches.filter((d) => normalize(d.deviceUUID) === normalize(current));
-  return matches;
-}
-
-// 即使已在裝置頁，客人也可能要切換裝置。依本頁所有候選判斷，不能用目前這台消除歧義。
-export function pagesNeedingDevice(pages, context) {
-  if (!context.gManageDevice.devicesLoaded) return [];
-  return pages.filter(
-    (target) => Object.hasOwn(devicePages, target) && deviceCandidates({ target }, context).length > 1
-  );
-}
-
-// 每種裝置頁面適用哪些裝置，以清單索引回報給模型，避免替沒有該設定的裝置開頁。
-export function deviceFits(pages, devices, context) {
-  return Object.fromEntries(
-    pages
-      .filter((target) => Object.hasOwn(devicePages, target))
-      .map((target) => [target, devices.flatMap((d, i) => (supportsDevicePage(target, d, context) ? [i] : []))])
-  );
+  return {
+    needsDevice,
+    fits,
+    devices: named.map((d) => d.deviceName),
+    currentDevice: currentDevice(context)?.deviceName,
+  };
 }
 
 function resolveDevice(action, context) {
-  const { gManageDevice } = context;
+  const { gManageDevice, location } = context;
   if (!gManageDevice.devicesLoaded) return { error: 'loading' };
   if (action.itemName && !action.deviceName) return { error: 'choose' };
-  const matches = deviceCandidates(action, context, currentDeviceId(context.location));
-  if (matches.length !== 1) return { error: 'choose' };
-  const [device] = matches;
-  const page = resolveDevicePage(action.target, device, context);
-  if (!page || !allowed(page.pathname, context.gStripe.customerInfo)) return { error: 'unsupported' };
-  return { ...page, device };
+  const current = currentDevice(context);
+  const name = normalize(action.deviceName);
+  const devices = gManageDevice.companyDevices;
+  const candidates = name
+    ? devices.filter((d) => normalize(d.deviceName) === name)
+    : currentDeviceId(location)
+      ? [current].filter(Boolean)
+      : devices;
+  if (!candidates.length) return { error: 'choose' };
+  // 導覽、提議、寫入共用同一套機型、角色及路由條件。只有仍有多個候選時才以目前頁面區分。
+  let match;
+  for (const device of candidates) {
+    const page = resolveDevicePage(action.target, device, context);
+    if (!page) continue;
+    if (device === current) return { ...page, device };
+    match = match ? { error: 'choose' } : { ...page, device };
+  }
+  return match || { error: 'unsupported' };
 }
 
 export function assistantPage(action, context) {

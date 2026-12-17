@@ -14,17 +14,23 @@ import { useTranslation } from 'react-i18next';
 import { PATHS } from '@/routes/manifest';
 import { hub3HistoryTargetLabel } from '@/utils/hub3HistoryTarget';
 
-export default function DeviceHistory({ deviceUUID: propDeviceUUID, toolbar = false }) {
+export default function DeviceHistory({ deviceUUID, toolbar = false }) {
+  const { i18n } = useTranslation();
+  const [params] = useSearchParams();
+  const id = deviceUUID || params.get('deviceUUID');
+  // 歷史文字由伺服器產生，裝置或語言變更時連同分頁游標一起重讀。
+  return (
+    <HistoryRows key={`${id}:${i18n.language}`} deviceUUID={id} keyLevel={params.get('keyLevel')} toolbar={toolbar} />
+  );
+}
+
+function HistoryRows({ deviceUUID, keyLevel, toolbar }) {
   const { gManageGroup, gManageDevice } = useContext(GlobalStateContext);
   const navigate = useNavigate();
   const [deviceHistory, setDeviceHistory] = useState([]);
   const [timestamp, setTimestamp] = useState(undefined);
   const [isLoading, setIsLoading] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
-  const [searchParams] = useSearchParams();
-  const searchDeviceUUID = searchParams.get('deviceUUID');
-  const keyLevel = searchParams.get('keyLevel');
-  const deviceUUID = propDeviceUUID || searchDeviceUUID;
   const noToolBar = isAppHome || !toolbar;
   const [menuState, setMenuState] = useState({ open: false, item: null });
   const { t } = useTranslation();

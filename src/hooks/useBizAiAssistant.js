@@ -39,7 +39,8 @@ const request = (scope, params, signal) =>
       if (params.sessionId && message.sessionId !== params.sessionId) return;
       done();
       if (!scope.current()) reject(requestError('UNAUTHORIZED'));
-      else if (message.op === 'error') reject(requestError(message.data?.code || 'INTERNAL_ERROR'));
+      else if (message.op === 'error')
+        reject(requestError(message.data?.code || 'INTERNAL_ERROR', message.data?.detail));
       else resolve(message.data);
     }
     WebSocketManager.subscribe(ACTION_TYPES.BIZ3_AI_CHAT, handler);
@@ -91,23 +92,30 @@ export default function useBizAiAssistant(account, code) {
         if (!isCurrent()) return;
         // 只接續導覽及提議。確認必須來自客人在新畫面上的下一句話。
         const { target, deviceName, itemName, value } = data.uiAction;
-        const result = await apply({ target, deviceName, itemName, value }, isCurrent);
-        if (!isCurrent()) return;
+        // 沒有接到原本的提問時只導覽。不能讓空白面板承接看不到的提議。
         const messages = [...data.messages];
+        const last = messages.at(-1);
+        const hasQuestion = last?.role === 'assistant' && last.text?.trim();
+        const result = await apply({ target, deviceName, itemName, value: hasQuestion ? value : null }, isCurrent);
+        if (!isCurrent()) return;
         const { outcome: fact, followUp, failed } = actionReply(result, feedback);
         const row = fact && (await word(fact, data.replyLanguage));
         if (!isCurrent()) return;
         if ((failed || fact) && messages.at(-1)?.role === 'assistant') messages.pop();
         if (row) messages.push(row);
         // 沒有寫成句子的結果不能成為可確認的提議。
-        const next = !row || row.role === 'assistant' ? followUp : feedback;
+        const next = (row ? row.role === 'assistant' : hasQuestion) ? followUp : feedback;
         setImported({ scope, sessionId, store: data.store, messages, followUp: next });
       } catch (error) {
         if (!isCurrent()) return;
         // 拒絕的連結沒有建立新對話，保留目前的訊息、草稿和客服收件位置。
         const row = error.code === 'HANDOFF_INVALID' && (await word({ code: 'expired' }));
         if (!isCurrent()) return;
-        reportFailure('assistant.handoff', error.detail || error.code || error.message, row?.text);
+        reportFailure(
+          'assistant.handoff',
+          [error.code || error.message, error.detail].filter(Boolean).join(' '),
+          row?.text
+        );
       }
     });
   }, [code, scope, prepareUi, lang]);

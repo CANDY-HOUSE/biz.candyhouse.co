@@ -40,6 +40,8 @@
       "UNAUTHORIZED": "Your sign-in could not be confirmed. Please sign in again.",
       "INVALID_REQUEST": "The message could not be processed. Please try again.",
       "CHAT_BUSY": "This message wasn’t sent. Please try again in a moment.",
+      "HANDOFF_INVALID": "This link cannot continue the conversation. Check your account and request a new link.",
+      "CHAT_SESSION_CHANGED": "Your sign-in status changed. Check which account you are using.",
       "CHAT_CONFLICT": "A request is in progress or may have already been completed. Check the result before sending again."
     }
   }

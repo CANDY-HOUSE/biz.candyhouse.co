@@ -14,7 +14,7 @@ import {
   ListItemText,
   Typography,
 } from '@mui/material';
-import { Close, DeleteOutline, Error } from '@mui/icons-material';
+import { Close, DeleteOutline, Error as ErrorIcon } from '@mui/icons-material';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
@@ -31,7 +31,6 @@ import {
   radarDistance,
   radarDistanceRange,
   radarValue,
-  radarMaximumDistanceValue,
   shouldFixLegacyRadarValue,
   triggerDelayTicks,
   triggerDelaySeconds,
@@ -131,6 +130,7 @@ export default function PeripheralDeviceSetting({ showBack = true }) {
   const [unbindingTarget, setUnbindingTarget] = useState(null);
   const [delayOpen, setDelayOpen] = useState(false);
   const fixingRadar = useRef(null);
+  const [repairing, setRepairing] = useState(false);
   const lastBindingWarning = useRef(null);
   const [otherBusy, setBusy] = useState(false);
   const listedBound = (device.stateInfo?.sesameDevices || []).map((d) => d.deviceUUID).filter(Boolean);
@@ -150,9 +150,14 @@ export default function PeripheralDeviceSetting({ showBack = true }) {
     }
     return !!native?.bleConnected;
   };
+  const radarCm = peripheral?.radar === undefined ? undefined : radarDistance(model, peripheral.radar);
+  const repairKey =
+    isAppHome && caps.includes('face') && shouldFixLegacyRadarValue(model, peripheral?.radar)
+      ? id + ':' + peripheral.radar
+      : null;
   const radar = useSliderWrite(
     id,
-    peripheral?.radar === undefined ? 0 : radarDistance(model, peripheral.radar),
+    radarCm ?? 0,
     isAppHome && !offline && !otherBusy && caps.includes('face'),
     (cm) => request('radar', { value: radarValue(model, cm), command: radarCommand(model) }),
     fail
@@ -166,8 +171,13 @@ export default function PeripheralDeviceSetting({ showBack = true }) {
       setBusy(false);
     }
   };
+  const canBind = () => {
+    if (!available()) return false;
+    if (!busy) return true;
+    fail(new Error('DEVICE_BUSY'));
+    return false;
+  };
   const run = async (op, body) => {
-    if (busy || !available()) return false;
     try {
       await send(op, body);
       return true;
@@ -181,13 +191,14 @@ export default function PeripheralDeviceSetting({ showBack = true }) {
     setDelayOpen(false);
     return result;
   };
-  const writable = isAppHome && ready && !offline && !sleeping && !busy;
+  const writable =
+    isAppHome && ready && !offline && !sleeping && !busy && (!repairKey || fixingRadar.current === repairKey);
   const radarRow = useAssistantControl(
     'radarDistance',
     id,
-    peripheral?.radar,
-    writable && peripheral?.radar !== undefined ? radar.save : null,
-    radar.editing
+    radarCm,
+    writable && !repairKey && radarCm !== undefined ? radar.save : null,
+    radar.editing && !repairing
   );
   const delayRow = useAssistantControl(
     'triggerDelay',
@@ -212,26 +223,27 @@ export default function PeripheralDeviceSetting({ showBack = true }) {
       t(`peripheral.${warning.code}`, { defaultValue: t('lockSettings.failed') })
     );
   }, [native?.peripheral?.bindingWarning?.revision]);
+  // 校正與手動拖曳共用雷達寫入佇列，校正期間仍可操作，完成後只送最後一次選值。
   useEffect(() => {
-    const value = peripheral?.radar;
-    if (value === undefined || !caps.includes('face')) return;
-    if (isAppHome && !location.state?.focusSetting && shouldFixLegacyRadarValue(model, value)) {
-      if (native?.bleConnected && fixingRadar.current !== `${id}:${value}`) {
-        fixingRadar.current = `${id}:${value}`;
-        request('radar', { value: radarMaximumDistanceValue(model), command: radarCommand(model) }).catch(fail);
-      }
+    if (!repairKey) {
+      fixingRadar.current = null;
       return;
     }
-    fixingRadar.current = null;
-  }, [id, model, peripheral?.radar, native?.bleConnected, location.state?.focusSetting]);
+    if (!ready || offline || busy || fixingRadar.current === repairKey) return;
+    fixingRadar.current = repairKey;
+    setRepairing(true);
+    radar
+      .save(radarDistanceRange.max)
+      .catch(fail)
+      .finally(() => setRepairing(false));
+  }, [repairKey, ready, offline, busy]);
   useEffect(() => {
     if (!wifi || !ready || !native?.bleConnected) return;
     requestNative('hubSettings', { deviceUUID: id, operation: 'scan' }).catch(fail);
   }, [wifi, ready, native?.bleConnected, id]);
-  const wifiRow = useAssistantControl(wifi && wifiCredentialsVisible ? 'wifi' : null);
-  const row = (label, value, click, valueSx, disabled, rowRef) => (
+  const row = (label, value, click, valueSx, disabled) => (
     <React.Fragment key={label}>
-      <SettingsRow rowRef={rowRef} label={label} value={value} valueSx={valueSx} onClick={click} disabled={disabled} />
+      <SettingsRow label={label} value={value} valueSx={valueSx} onClick={click} disabled={disabled} />
       <Divider />
     </React.Fragment>
   );
@@ -291,6 +303,7 @@ export default function PeripheralDeviceSetting({ showBack = true }) {
       disabled={otherBusy || offline}
       onChange={(_, value) => {
         if (!isAppHome) return;
+        setRepairing(false);
         if (value !== radar.value) notifyNative('haptic');
         radar.preview(value);
       }}
@@ -350,8 +363,7 @@ export default function PeripheralDeviceSetting({ showBack = true }) {
                     if (available()) setWifiOpen(true);
                   },
                   undefined,
-                  offline,
-                  wifiRow
+                  offline
                 )}
               {wifiCredentialsVisible &&
                 row(
@@ -448,7 +460,7 @@ export default function PeripheralDeviceSetting({ showBack = true }) {
                   disabled={offline || unbindingTarget === target}
                   aria-label={t('peripheral.removeBinding')}
                   onClick={async () => {
-                    if (busy) return;
+                    if (!canBind()) return;
                     setUnbindingTarget(target);
                     try {
                       await run('unbind', { target });
@@ -469,7 +481,7 @@ export default function PeripheralDeviceSetting({ showBack = true }) {
               sx={{ cursor: 'pointer', minHeight: 53, gap: 1, ...(offline && disabledRowSx) }}
             >
               <Typography sx={{ fontSize: 17, color: 'primary.main' }}>{t('peripheral.addDevice')}</Typography>
-              {!bound.length && <Error color="error" sx={{ fontSize: 22 }} />}
+              {!bound.length && <ErrorIcon color="error" sx={{ fontSize: 22 }} />}
             </ListItem>
           </SettingsGroup>
         )}
@@ -512,7 +524,7 @@ export default function PeripheralDeviceSetting({ showBack = true }) {
               key={target.deviceUUID}
               aria-busy={bindingTarget === target.deviceUUID}
               onClick={async () => {
-                if (busy || bindingTarget) return;
+                if (!canBind()) return;
                 setBindingTarget(target.deviceUUID);
                 try {
                   if (await run('bind', { target: target.deviceUUID })) setBindOpen(false);

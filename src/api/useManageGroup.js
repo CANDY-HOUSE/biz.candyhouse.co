@@ -1,4 +1,6 @@
 import { useCallback, useState } from 'react';
+import i18n from '@/i18n';
+import { biz3utils } from '@/utils/biz3utils';
 import { ACTION_TYPES } from '@constants/messageConstants';
 import { useWebSocket } from '@hooks/useWebSocket.ts';
 import { useCallbacks } from '../hooks/useCallbacks.js';
@@ -287,6 +289,8 @@ const useManageGroup = (gStripe) => {
         companyID,
         list,
         pageSize,
+        requestId: biz3utils.generateUUID(),
+        lang: i18n.language,
         op: 'getHistory',
       };
       if (!companyID) return refuse(msgData, cb, 'no_company');

@@ -6,6 +6,7 @@ import {
   triggerDelayTicks,
   triggerDelaySeconds,
   bluetoothPowerRange,
+  radarDistance,
   radarDistanceRange,
   hubLedRange,
 } from './peripheralSettings';
@@ -34,11 +35,16 @@ const settings = {
   },
   bluetoothPower: {
     choices: bluetoothPowerRange,
+    missing: 'unsupported',
     ble: (device) => device.settings?.bleTxPower,
   },
   radarDistance: {
     choices: radarDistanceRange,
-    ble: (device) => device.peripheral?.radar,
+    // 舊版越界值修正為最遠距離，畫面實際顯示的公分數不變。
+    ble: (native, model) => {
+      const value = native.peripheral?.radar;
+      if (Number.isInteger(value)) return radarDistance(model, value);
+    },
   },
   triggerDelay: {
     ble: (device) => device.peripheral?.triggerDelay,
@@ -64,8 +70,8 @@ export function bleSetting(target, device) {
   if (!read) return;
   const native = deviceService.getSnapshot()[device.deviceUUID.toUpperCase()];
   if (!native?.bleConnected) return { error: 'bluetooth' };
-  const value = read(native);
-  return Number.isInteger(value) ? { value } : { error: 'loading' };
+  const value = read(native, device.deviceModel);
+  return Number.isInteger(value) ? { value } : { error: settings[target].missing || 'loading' };
 }
 
 // 提議和直接指令共用畫面的選項。確認時只用本機保存的值。

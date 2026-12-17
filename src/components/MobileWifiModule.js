@@ -293,7 +293,7 @@ const ExistingWifiModule = ({ active = true }) => {
   const led = useSliderWrite(
     did,
     LEDBrightness ?? loadHub3LedPercent(did),
-    active && !!currentDevice.secretKey && internetStatus.isIoTWork,
+    active,
     async (value) => {
       const duty = new Uint8ClampedArray([(value * 255) / 100])[0];
       await gIot.sendCommandToHub3WithConnectionId({
@@ -312,7 +312,7 @@ const ExistingWifiModule = ({ active = true }) => {
     active ? 'hubLed' : null,
     did,
     led.value,
-    wifiCredentialsVisible ? led.save : null,
+    wifiCredentialsVisible && currentDevice.secretKey && internetStatus.isIoTWork ? led.save : null,
     led.editing
   );
 
@@ -473,7 +473,6 @@ const ExistingWifiModule = ({ active = true }) => {
           <SliderSetting
             rowRef={ledRow}
             {...hubLedRange}
-            disabled={!currentDevice.secretKey || !internetStatus.isIoTWork}
             label={t('pages.sesameAccessControlDevice.index.LED')}
             valueText={`${led.value}%`}
             value={led.value}

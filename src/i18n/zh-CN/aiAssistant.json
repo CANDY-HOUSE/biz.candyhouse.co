@@ -40,6 +40,8 @@
       "UNAUTHORIZED": "无法确认登录状态，请重新登录。",
       "INVALID_REQUEST": "无法处理该消息，请重试。",
       "CHAT_BUSY": "这条消息未发送，请稍后再试。",
+      "HANDOFF_INVALID": "此链接无法继续对话。请确认登录账号，并重新获取链接。",
+      "CHAT_SESSION_CHANGED": "登录状态已改变，请确认当前账号。",
       "CHAT_CONFLICT": "请求正在处理或可能已经执行，请先确认结果再决定是否重发。"
     }
   }

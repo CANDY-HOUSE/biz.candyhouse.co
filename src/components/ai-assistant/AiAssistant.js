@@ -283,7 +283,7 @@ function Welcome({ labels, links, onPick }) {
  *
  * @param {object} props
  * @param {object} props.transport  { send, subscribe, request? }，见 README「transport 契约」
- * @param {object} props.labels  见 README 的 labels 一节；未知错误码按 errors.INTERNAL_ERROR 显示
+ * @param {object} props.labels  見 README 的 labels 一節，未知錯誤碼保留原始原因
  * @param {Array<{ platform: string, href: string }>} [props.links]  同一个助手在别处的入口（如 LINE、X 的官方账号），写进欢迎页的说明里
  * @param {(data: object) => void} [props.onReply]
  * @param {number} [props.maxLength=500]
