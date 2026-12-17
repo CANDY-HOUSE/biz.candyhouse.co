@@ -143,6 +143,34 @@ test('以本空間資料解析名稱，重名回到清單，不能自行傳入�
   assert.equal(new URLSearchParams(own.state.location.search).get('email'), 'a@example.org');
 });
 
+test('導覽只回報需要選裝置的頁面，單一相容機型或目前的門鎖可直接開啟角度設定', async () => {
+  const other = { ...lock, deviceModel: 'hub_3', deviceUUID: 'D2', deviceName: '客廳' };
+  const { state, turn, writes } = setup({ devices: [lock, other] });
+  const angle = { target: 'lockAngle' };
+  const initial = turn();
+  assert.ok(initial.ui.pages.includes(angle.target));
+  assert.ok(!initial.ui.settings.includes(angle.target));
+  assert.ok(!initial.ui.needsDevice.includes(angle.target));
+  await initial.apply(angle);
+  assert.equal(state.location.pathname, P.deviceSetting.angle);
+  assert.equal(new URLSearchParams(state.location.search).get('deviceUUID'), lock.deviceUUID);
+  state.gManageDevice.companyDevices.push({ ...lock, deviceUUID: 'D3', deviceName: '後門' });
+  assert.ok(!turn().ui.needsDevice.includes(angle.target));
+  state.location = { pathname: '/', key: 'list' };
+  const list = turn();
+  assert.ok(list.ui.needsDevice.includes(angle.target));
+  assert.ok(!list.ui.needsDevice.includes('hubSettings'));
+  assert.ok(list.ui.needsDevice.every((page) => list.ui.pages.includes(page)));
+  assert.doesNotMatch(JSON.stringify(list.ui), /玄關|後門|客廳/);
+  assert.equal(await list.apply(angle), 'aiAssistant.action.choose');
+  assert.equal(state.location.key, 'list');
+  await turn().apply({ ...angle, deviceName: '後門' });
+  assert.equal(state.location.pathname, P.deviceSetting.angle);
+  assert.equal(new URLSearchParams(state.location.search).get('deviceUUID'), 'D3');
+  assert.equal(state.assistantControl.current, null);
+  assert.deepEqual(writes, []);
+});
+
 test('卡片和密碼頁依目前的裝置繼續導覽，只有同一台才取代歷史紀錄', async () => {
   const first = { ...lock, deviceModel: 'ssm_touch' };
   const second = { ...first, deviceModel: 'ssm_touch_pro', deviceName: '後門', deviceUUID: 'D2' };

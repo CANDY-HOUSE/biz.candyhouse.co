@@ -99,20 +99,41 @@ export function matchesDeviceMentions(input, device, devices) {
   return true;
 }
 
-function resolveDevice({ target, deviceName }, context) {
-  const { gManageDevice, location, t } = context;
-  if (!gManageDevice.devicesLoaded) return { error: t('aiAssistant.action.loading') };
+function deviceCandidates({ target, deviceName }, context) {
+  const { gManageDevice, location } = context;
   const current = currentDeviceId(location);
   const name = normalize(deviceName);
   const devices = gManageDevice.companyDevices;
+  // 僅需區分零台、一台與多台，無須為每個候選頁面掃完整份清單。
+  if (!name && !current) {
+    const candidates = [];
+    for (const device of devices) {
+      if (matchesDeviceModel(target, device, context)) candidates.push(device);
+      if (candidates.length === 2) break;
+    }
+    return candidates;
+  }
   let matches = name ? devices.filter((d) => normalize(d.deviceName) === name) : devices;
   if (current && (!name || matches.length > 1))
     matches = matches.filter((d) => normalize(d.deviceUUID) === normalize(current));
-  // 先依機型辨識對象，再驗證管理權限，避免把多台裝置誤判成只有一台。
-  if (!name && !current) matches = matches.filter((d) => matchesDeviceModel(target, d, context));
+  return matches;
+}
+
+// 只告知哪些頁面還要問裝置名。實際導覽時仍用當下的清單和權限重新判斷。
+export function pagesNeedingDevice(pages, context) {
+  if (!context.gManageDevice.devicesLoaded || currentDeviceId(context.location)) return [];
+  return pages.filter(
+    (target) => Object.hasOwn(devicePages, target) && deviceCandidates({ target }, context).length > 1
+  );
+}
+
+function resolveDevice(action, context) {
+  const { gManageDevice, t } = context;
+  if (!gManageDevice.devicesLoaded) return { error: t('aiAssistant.action.loading') };
+  const matches = deviceCandidates(action, context);
   if (matches.length !== 1) return { error: t('aiAssistant.action.choose') };
   const [device] = matches;
-  const page = resolveDevicePage(target, device, context);
+  const page = resolveDevicePage(action.target, device, context);
   if (!page || !allowed(page.pathname, context.gStripe.customerInfo))
     return { error: t('aiAssistant.action.unsupported') };
   return { ...page, device };

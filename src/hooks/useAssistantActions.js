@@ -3,7 +3,13 @@ import { useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useSettingsNavigate } from '@/components/settingsSubPage';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
-import { assistantPages, assistantPage, currentDeviceId, matchesDeviceMentions } from '@/routes/assistant';
+import {
+  assistantPages,
+  assistantPage,
+  currentDeviceId,
+  matchesDeviceMentions,
+  pagesNeedingDevice,
+} from '@/routes/assistant';
 import { appEvent } from '@/services/appNavigation';
 import { navigationVersion, shopLink, shopDestinations } from '@/services/assistantHandoff';
 import {
@@ -60,6 +66,7 @@ export function prepareAssistantTurn(live, scope, previous, request, input) {
   const settings = pages.filter((key) => canAssist(key));
   const ui = {
     pages,
+    needsDevice: pagesNeedingDevice(pages, start),
     settings,
     choices: settingChoices(settings),
     remote: { pages: shopDestinations, store: start.store },
