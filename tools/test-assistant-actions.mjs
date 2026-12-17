@@ -181,6 +181,26 @@ test('導覽只回報需要選裝置的頁面，單一相容機型或目前的�
   assert.deepEqual(writes, []);
 });
 
+test('同名裝置只在能開啟指定頁面的機型中導覽，不能據此代設', async () => {
+  const hub = { ...lock, deviceModel: 'hub_3', deviceUUID: 'H' };
+  const angle = { target: 'lockAngle', deviceName: lock.deviceName };
+  for (const app of [true, false]) {
+    const { state, turn, writes } = setup({ app, devices: [hub, lock] });
+    const start = { pathname: '/', key: 'hub', search: '?deviceUUID=H' };
+    state.location = start;
+    await turn().apply(angle);
+    assert.equal(state.location.pathname, P.deviceSetting.angle);
+    assert.equal(new URLSearchParams(state.location.search).get('deviceUUID'), lock.deviceUUID);
+    state.location = start;
+    await turn().apply({ target: 'autoLock', deviceName: lock.deviceName, value: '30', apply: true });
+    assert.equal(state.location, start);
+    state.gManageDevice.companyDevices.push({ ...lock, deviceUUID: 'D2' });
+    await turn().apply(angle);
+    assert.equal(state.location, start);
+    assert.deepEqual(writes, []);
+  }
+});
+
 test('開頁結果只能在相同空間延續，不能取代寫入授權', async () => {
   const { state, turn, writes } = setup();
   const page = turn();

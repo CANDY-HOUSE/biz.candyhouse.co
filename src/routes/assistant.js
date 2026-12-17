@@ -99,7 +99,7 @@ export function matchesDeviceMentions(input, device, devices) {
   return true;
 }
 
-function deviceCandidates({ target, deviceName }, context, current) {
+function deviceCandidates({ target, deviceName, value, apply, confirmed }, context, current) {
   const { gManageDevice } = context;
   const name = normalize(deviceName);
   const devices = gManageDevice.companyDevices;
@@ -113,6 +113,9 @@ function deviceCandidates({ target, deviceName }, context, current) {
     return candidates;
   }
   let matches = name ? devices.filter((d) => normalize(d.deviceName) === name) : devices;
+  // 同名時先按頁面能力區分機型，再看目前的裝置。代設、提議和確認都不能據此換台。
+  if (name && matches.length > 1 && !apply && !confirmed && value == null)
+    matches = matches.filter((d) => matchesDeviceModel(target, d, context));
   if (current && (!name || matches.length > 1))
     matches = matches.filter((d) => normalize(d.deviceUUID) === normalize(current));
   return matches;
