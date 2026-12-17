@@ -191,7 +191,7 @@ test('切到新对话后，迟到的回复不能覆盖已保存的对话或标�
   assert.equal(sessionStorage.getItem('storefront.conversationId'), 'new-session');
 });
 
-async function mountChat(t, tab, { fresh = false } = {}) {
+async function mountChat(t, tab, { fresh = false, onReply } = {}) {
   const { JSDOM } = await import('jsdom');
   const dom = new JSDOM('<div id="root"></div>', { url: 'https://store.invalid/', pretendToBeVisual: true });
   globalThis.window = dom.window;
@@ -205,7 +205,7 @@ async function mountChat(t, tab, { fresh = false } = {}) {
   const root = createRoot(document.getElementById('root'));
   const ui = {};
   function Chat({ active }) {
-    Object.assign(ui, useChat({ transport: tab, active }));
+    Object.assign(ui, useChat({ transport: tab, active, onReply }));
     return null;
   }
   const unmount = () => act(async () => root.unmount());
@@ -220,9 +220,9 @@ async function mountChat(t, tab, { fresh = false } = {}) {
 }
 
 // 共用氣泡的介面操作只屬於發問的這一輪，客服信箱游標會隨正常回覆一起送達。
-async function mountBiz(t, apply) {
+async function mountBiz(t, apply, { feedback, onReply } = {}) {
   let receive, request, input;
-  const chat = await mountChat(t, {
+  const host = {
     subscribe: (handler) => {
       receive = handler;
       return () => {
@@ -231,13 +231,14 @@ async function mountBiz(t, apply) {
     },
     prepareUi: (followUp, requestId, text) => {
       input = text;
-      return { ui: { pages: ['autoLock'], offer: followUp }, apply };
+      return { ui: { pages: ['autoLock'], offer: followUp }, apply, feedback };
     },
     send: (req) => {
       assert.equal(input, req.text);
       request = req;
     },
-  });
+  };
+  const chat = await mountChat(t, host, { onReply });
   const reply = (data) => receive({ ...request, op: 'reply', data });
   return { ...chat, reply, request: () => request };
 }
@@ -271,6 +272,47 @@ test('Biz3 操作等待裝置回條，重複訊息只處理一次，保留排程
     apply.mock.calls.map((c) => c.arguments[0]),
     [action]
   );
+});
+
+test('宿主拒絕時不顯示開頁提示、不縮小面板，通知與實際結果各保留一次', async (t) => {
+  const feedback = {};
+  const onReply = t.mock.fn();
+  const apply = t.mock.fn(({ target }, active, language) => {
+    assert.equal(language, 'zh-TW');
+    assert.equal(active(), true);
+    feedback.navigation = { target, status: 'failed' };
+    return '找不到裝置';
+  });
+  const { ui, act, request, reply } = await mountBiz(t, apply, { feedback, onReply });
+  await act(async () => ui.send('帶我去'));
+  const data = {
+    text: '正在開啟頁面。\n\n排程通知',
+    notices: '排程通知',
+    replyLanguage: 'zh-TW',
+    uiAction: { target: 'autoLock' },
+  };
+  await act(async () => reply(data));
+  assert.deepEqual(
+    ui.messages.map((message) => message.text),
+    ['帶我去', '排程通知', '找不到裝置']
+  );
+  assert.equal(onReply.mock.callCount(), 0);
+  await act(async () => ui.send('你沒開啊'));
+  assert.deepEqual(request().ui.offer.navigation, { target: 'autoLock', status: 'failed' });
+  await act(async () => reply({ text: '收到' }));
+  await act(async () => ui.send('再試一次'));
+  assert.equal(request().ui.offer, undefined);
+  const pending = deferredReply();
+  apply.mock.mockImplementation(() => pending.promise);
+  await act(async () => {
+    void reply(data);
+  });
+  assert.equal(ui.messages.at(-1).text, '再試一次');
+  assert.equal(onReply.mock.callCount(), 1);
+  feedback.navigation.status = 'opened';
+  await act(async () => pending.resolve());
+  assert.equal(ui.messages.at(-1).text, data.text);
+  assert.equal(onReply.mock.callCount(), 2);
 });
 
 test('導覽後的代設提問只承接緊接的回覆，離開面板或新對話即失效', async (t) => {

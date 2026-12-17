@@ -9,6 +9,7 @@ import { setEnvId } from '@/utils/envIdentity';
 import { guestDevices, rememberGuestDevices, forgetGuestDevice } from '@/services/guestDevices';
 import { useTranslation } from 'react-i18next';
 import { gConfig } from '@/constants/gConfig';
+import { URLs } from '@/constants/URLs';
 import { cloudCallback } from '@/services/cloudCallback';
 import { useContext, useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -97,8 +98,10 @@ export default function AppHomeRuntime() {
       const url = new URL(target, window.location.origin);
       if (url.origin !== window.location.origin) {
         // 外部網址在 APP 的網頁檢視開；開不了就交給系統瀏覽器
+        const external = url.href;
+        if ([URLs.url, URLs.globalShop].includes(url.origin)) url.searchParams.set('sesameApp', '1');
         requestNative('openWebPage', { url: url.href })
-          .catch(() => requestNative('external', { url: url.href }))
+          .catch(() => requestNative('external', { url: external }))
           .catch(showError);
         return;
       }

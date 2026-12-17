@@ -235,7 +235,7 @@ export default function Bubble({ message, labels, channel, onMediaExpired }) {
         )}
         {message.href && (
           <Link href={message.href} target="_top" rel="noreferrer" sx={{ fontWeight: 600 }}>
-            {labels.continueBiz}
+            {labels.continueBiz(message.language)}
           </Link>
         )}
         {message.text && <LinkifiedText text={message.text} mine={mine} />}

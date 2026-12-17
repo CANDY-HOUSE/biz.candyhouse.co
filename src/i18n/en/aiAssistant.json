@@ -15,7 +15,7 @@
       "expired": "Couldn’t continue the conversation. Check your account and request a new link.",
       "unconfirmed": "Couldn’t confirm the change. Check the device settings. I won’t retry automatically.",
       "cancelled": "No action taken. The screen, account or permissions changed.",
-      "choose": "Please give the exact device name. If two devices have the same name, open the one you want and try again.",
+      "choose": "I couldn’t identify a single device. The page hasn’t changed.",
       "loading": "Still loading device settings. Please try again shortly.",
       "unsupported": "For this model, use the device settings page to change this manually.",
       "appearance": "Appearance",

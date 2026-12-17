@@ -64,9 +64,16 @@ export function prepareAssistantTurn(live, scope, previous, request, input) {
   const companyID = start.gStripe.customerInfo.companyID;
   const pages = assistantPages(start);
   const settings = pages.filter((key) => canAssist(key));
+  const currentId = currentDeviceId(start.location);
   const ui = {
     pages,
     needsDevice: pagesNeedingDevice(pages, start),
+    // 把真實的裝置名稱交給模型辨認，客人不必逐字輸入。導覽時仍以當下的清單和權限重新解析。
+    ...(start.gManageDevice.devicesLoaded && {
+      devices: start.gManageDevice.companyDevices.map((d) => d.deviceName).filter(Boolean),
+      currentDevice:
+        currentId && start.gManageDevice.companyDevices.find((d) => d.deviceUUID === currentId)?.deviceName,
+    }),
     settings,
     choices: settingChoices(settings),
     remote: { pages: shopDestinations, store: start.store },
@@ -74,10 +81,27 @@ export function prepareAssistantTurn(live, scope, previous, request, input) {
   const offer = settings.includes(previous?.target) && currentTurn(start, previous) ? previous : undefined;
   if (offer) ui.offer = { target: offer.target, hasValue: !!offer.value };
 
-  async function apply(action, active = () => true) {
+  // 開頁結果只回報給同一個空間的下一輪，不能當成代設授權。
+  if (
+    previous?.companyID === companyID &&
+    previous?.version === version &&
+    pages.includes(previous?.navigation?.target)
+  ) {
+    const { target } = previous.navigation;
+    const opened =
+      previous.page &&
+      previous.request === start.location.state?.assistantRequest &&
+      samePage(start.location, previous.page);
+    ui.navigation = { target, status: opened ? 'opened' : 'failed' };
+  }
+  const feedback = { companyID, version };
+
+  async function apply(action, active = () => true, replyLanguage) {
     const { target, value, confirmed } = action;
     const current = live.current;
-    const { location, gStripe, t, navigate, assistantControl } = current;
+    const { location, gStripe, navigate, assistantControl } = current;
+    const t = replyLanguage ? (key, options) => current.t(key, { ...options, lng: replyLanguage }) : current.t;
+    if (!confirmed && !shopDestinations.includes(target)) feedback.navigation = { target, status: 'failed' };
     const cancelled = t('aiAssistant.action.cancelled');
     const moved = start.location.key !== location.key;
     if (
@@ -105,7 +129,7 @@ export function prepareAssistantTurn(live, scope, previous, request, input) {
 
     const before = assistantPage(action, start);
     // 客人沒有點選預設設備，依發問時的位置、最新清單和權限重新解析。
-    const page = assistantPage(action, moved ? { ...current, location: start.location } : current);
+    const page = assistantPage(action, { ...current, t, location: moved ? start.location : location });
     if (page.error) return page.error;
     const { device, pathname, search, state } = page;
     if (before.error || !samePage(before, page) || before.device?.deviceUUID !== device?.deviceUUID) return cancelled;
@@ -152,7 +176,10 @@ export function prepareAssistantTurn(live, scope, previous, request, input) {
     if (confirmed) return capable && matches && continuing && offer.value ? save(offer) : cancelled;
 
     const chosen = settingValue(target, value, t);
-    if (direct && continuing) return chosen ? save({ ...offer, value: chosen }) : t('aiAssistant.action.invalid');
+    if (direct && continuing) {
+      delete feedback.navigation;
+      return chosen ? save({ ...offer, value: chosen }) : t('aiAssistant.action.invalid');
+    }
     const followUp = { request, version, target, companyID, id, name, value: chosen };
     const ble = capable && value !== null && bleSetting(target, device);
     const control =
@@ -165,6 +192,10 @@ export function prepareAssistantTurn(live, scope, previous, request, input) {
       { pathname, search },
       { replace: samePage(location, page), state: { ...state, focusSetting: target, assistantRequest: request } }
     );
+    // 下一輪才能從路由核對實際抵達的頁面與裝置。送出導覽指令只代表已請求。
+    feedback.navigation.status = 'requested';
+    feedback.request = request;
+    feedback.page = { pathname, search, state };
     if (page.select) return t('aiAssistant.action.select');
     if (value === null) return;
     if (!capable) {
@@ -190,7 +221,7 @@ export function prepareAssistantTurn(live, scope, previous, request, input) {
       followUp,
     };
   }
-  return { ui, apply, isCurrent };
+  return { ui, apply, isCurrent, feedback };
 }
 
 export default function useAssistantActions(scope, store) {

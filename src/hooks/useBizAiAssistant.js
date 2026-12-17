@@ -79,17 +79,19 @@ export default function useBizAiAssistant(account, code) {
       // 背景的連線狀態可能已過時。回前景後由 WebSocketManager 探測或重連，再兌換一次性交接碼。
       if (document.hidden || status !== WS_STATUS.CONNECTED || !scope.current() || !takeAssistantLink(code)) return;
       const sessionId = biz3utils.generateUUID();
-      const { apply, isCurrent } = prepareUi(undefined, sessionId);
+      const { ui, apply, isCurrent, feedback } = prepareUi(undefined, sessionId);
       try {
-        const data = await request(scope, { op: 'handoff', sessionId, code });
+        const data = await request(scope, { op: 'handoff', sessionId, code, devices: ui.devices });
         if (!isCurrent()) return;
         // 只接續導覽及提議。確認必須來自客人在新畫面上的下一句話。
         const { target, deviceName, itemName, value } = data.uiAction;
-        const result = await apply({ target, deviceName, itemName, value });
+        const result = await apply({ target, deviceName, itemName, value }, isCurrent, data.replyLanguage);
         if (!isCurrent()) return;
         const messages = [...data.messages];
+        // 交接的最後一則為這次開頁的進度。若開頁失敗，改顯示實際原因。
+        if (feedback.navigation?.status === 'failed' && messages.at(-1)?.role === 'assistant') messages.pop();
         if (result) messages.push({ role: 'assistant', text: result.text ?? result });
-        setImported({ scope, sessionId, store: data.store, messages, followUp: result?.followUp });
+        setImported({ scope, sessionId, store: data.store, messages, followUp: { ...feedback, ...result?.followUp } });
       } catch (error) {
         if (!isCurrent()) return;
         // 拒絕的連結沒有建立新對話，保留目前的訊息、草稿和客服收件位置。

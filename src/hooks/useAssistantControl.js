@@ -42,7 +42,7 @@ export default function useAssistantControl(target, deviceUUID, value, save, edi
     const el = ref.current;
     // 路由先重設捲動位置，再把欄位移到氣泡上方的可見區域。
     const frame = window.requestAnimationFrame(() => {
-      el.scrollIntoView?.({ block: window.innerWidth < 600 ? 'start' : 'center' });
+      el.scrollIntoView?.({ block: 'center' });
       el.animate?.([{ backgroundColor: 'rgba(35, 178, 180, 0.22)' }, { backgroundColor: 'transparent' }], 1800);
     });
     return () => window.cancelAnimationFrame(frame);

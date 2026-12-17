@@ -400,6 +400,22 @@ for (const store of Object.keys(origins)) {
     assert.equal(window.parent.postMessage.mock.callCount(), 0);
     assert.throws(() => apply({ target: 'biz', handoff: handoff + '/invalid' }));
   });
+
+  test(store + ' 在 App 內由商店主頁送回交接碼，不接受外部網址', async () => {
+    window.location.hash += '&sesameApp=1&handoff=' + 'd'.repeat(64);
+    const transport = storefront(store, origins[store], { pages: ['autoLock'] });
+    fetch.mock.mockImplementationOnce(() => Response.json({ ...context, messages }));
+    await transport.connect();
+    const { apply, ui } = transport.prepareUi();
+    assert.equal(ui.sesameApp, true);
+    const handoff = 'a'.repeat(64);
+    assert.throws(() => apply({ target: 'biz', handoff: handoff + '/invalid' }));
+    assert.equal(apply({ target: 'biz', handoff, url: 'https://example.com' }), undefined);
+    assert.deepEqual(
+      window.parent.postMessage.mock.calls.map((c) => c.arguments),
+      [[{ type: 'biz-chat:navigate', target: 'biz', handoff }, origins[store]]]
+    );
+  });
 }
 
 for (const store of Object.keys(origins)) {

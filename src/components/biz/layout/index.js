@@ -146,7 +146,11 @@ const Layout = () => {
 
   return (
     <PrivateRoute>
-      {!isAppHome && <GlobalStyles styles={{ html: { scrollPaddingTop: headerHeight } }} />}
+      {!isAppHome && (
+        <GlobalStyles
+          styles={{ html: { scrollPaddingTop: headerHeight, scrollPaddingBottom: 'var(--assistant-inset, 0px)' } }}
+        />
+      )}
       {groupedBackground && <GroupedSurface />}
       <Box>
         <Grid2 key={appTab ? location.pathname : undefined} container>
@@ -413,8 +417,9 @@ const Layout = () => {
             sx={{
               /* 頁面的一屏高和頂欄佔掉的高度：瀏覽器裡在這裡宣告；APP 裡由 AppFrame 給 */
               ...(!isAppHome && {
-                '--page-viewport-height': `calc(100dvh - ${pageTop})`,
+                '--page-viewport-height': `calc(100dvh - var(--assistant-inset, 0px) - ${pageTop})`,
                 '--page-header-offset': headerHeight,
+                marginBottom: 'var(--assistant-inset, 0px)',
               }),
               marginTop: isAppHome ? 0 : pageTop,
               marginLeft: isMobile || isAppHome ? '0' : menuWidth,

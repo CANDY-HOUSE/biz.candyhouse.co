@@ -1,6 +1,7 @@
 import { Box, GlobalStyles, ListItem, ListItemText, SvgIcon, Typography } from '@mui/material';
 import { SvgArrow } from '@/assets/svg/svgLock';
 import DisclosureChevron from './DisclosureChevron';
+import { appTopBarHeight } from '@/services/appNavigation';
 import { ios, hairline } from '@/theme/appHomeStyle';
 
 // iOS-style switch: wide rounded track, white thumb, tint when on.
@@ -88,6 +89,7 @@ export const screenPageSx = {
 export const scrollPageSx = {
   height: 'var(--page-viewport-height)',
   overflow: 'auto',
+  '&:has(> header)': { scrollPaddingTop: `${appTopBarHeight}px` },
   '--page-header-offset': '0px',
 };
 

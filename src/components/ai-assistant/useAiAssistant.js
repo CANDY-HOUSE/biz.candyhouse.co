@@ -236,24 +236,41 @@ export default function useAiAssistant({
         return;
       }
       inbox.start(res.sessionId, data?.support?.cursor);
-      if (typeof data?.text === 'string' && data.text.trim()) {
-        append({ role: 'assistant', text: data.text });
-        onReplyRef.current?.(data);
+      // 寫入操作先顯示進度。導覽則等宿主核對並開頁後才顯示，失敗時保留獨立的排程通知。
+      const progress = action?.apply || action?.confirmed;
+      const show = (text, next) => {
+        if (typeof text === 'string' && text.trim()) append({ role: 'assistant', text }, next);
+      };
+      if (!action) {
+        show(data?.text);
+        return onReplyRef.current?.(data);
       }
-      if (!action) return;
-      if (!execute) return append({ role: 'error', code: 'UI_CANCELLED' });
+      if (!execute) {
+        show(data.notices);
+        return append({ role: 'error', code: 'UI_CANCELLED' });
+      }
+      if (progress) show(data.text);
       try {
         const result = await turn.apply(
           action,
-          () => turn === inflightRef.current && !!turn.apply && visible.current && !document.hidden
+          () => turn === inflightRef.current && !!turn.apply && visible.current && !document.hidden,
+          data.replyLanguage
         );
-        if (turn === inflightRef.current && result) {
-          if (result.href) append({ role: 'assistant', href: result.href });
-          else append({ role: 'assistant', text: result.text ?? result }, result.followUp);
-        }
+        if (turn !== inflightRef.current) return;
+        const failed = turn.feedback?.navigation?.status === 'failed';
+        const next = result?.followUp ? { ...turn.feedback, ...result.followUp } : turn.feedback;
+        if (!progress) show(failed ? data.notices : data.text, next);
+        if (!failed) onReplyRef.current?.(data);
+        if (result?.href) append({ role: 'assistant', href: result.href, language: action.replyLanguage });
+        else if (result) show(result.text ?? result, next);
       } catch (error) {
-        if (turn === inflightRef.current)
-          append({ role: 'error', code: 'UI_UNKNOWN', detail: [error.code, error.message].filter(Boolean).join(' ') });
+        if (turn === inflightRef.current) {
+          if (!progress) show(data.notices);
+          append(
+            { role: 'error', code: 'UI_UNKNOWN', detail: [error.code, error.message].filter(Boolean).join(' ') },
+            turn.feedback
+          );
+        }
       } finally {
         if (turn === inflightRef.current) finish();
       }
@@ -293,7 +310,7 @@ export default function useAiAssistant({
         lateRef.current.add(requestId);
         append({ role: 'error', code: CLIENT_ERRORS.TIMEOUT });
       }, timeoutMs);
-      inflightRef.current = { requestId, timer, apply: actions?.apply };
+      inflightRef.current = { requestId, timer, apply: actions?.apply, feedback: actions?.feedback };
       Promise.resolve()
         .then(() =>
           transport.send(

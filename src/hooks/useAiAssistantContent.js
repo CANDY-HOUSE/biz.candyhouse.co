@@ -13,7 +13,7 @@ export default function useAiAssistantContent() {
   const resultUnknown = t('aiAssistant.errors.CHAT_CONFLICT');
   const labels = {
     lang: i18n.language,
-    continueBiz: t('aiAssistant.action.continueBiz'),
+    continueBiz: (lng) => t('aiAssistant.action.continueBiz', { lng }),
     open: t('aiAssistant.open'),
     title: t('aiAssistant.title'),
     newChat: t('aiAssistant.newChat'),

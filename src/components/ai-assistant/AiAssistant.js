@@ -3,6 +3,7 @@ import {
   Box,
   ButtonBase,
   Drawer,
+  GlobalStyles,
   IconButton,
   InputBase,
   Tooltip,
@@ -139,6 +140,7 @@ const AssistantFab = ({ label, inset, onOpen, pos, setPos, onLayout }) => {
 
 /* 面板的圆角 */
 const PANEL_RADIUS = '22px';
+const GUIDED_HEIGHT = '50dvh';
 
 /** 等待回复：对方气泡里三个跳动的点 */
 const Thinking = ({ label }) => (
@@ -366,6 +368,9 @@ export default function AiAssistant({
 
   return (
     <>
+      {open && !hidden && !onFabLayout && guided && compact && (
+        <GlobalStyles styles={{ html: { '--assistant-inset': GUIDED_HEIGHT } }} />
+      )}
       {panel === 'closed' && !hidden && (
         <AssistantFab
           onLayout={onFabLayout}
@@ -391,7 +396,7 @@ export default function AiAssistant({
             overflow: 'hidden',
             ...(compact
               ? {
-                  height: guided ? '50dvh' : '85dvh',
+                  height: guided ? GUIDED_HEIGHT : '85dvh',
                   borderTopLeftRadius: PANEL_RADIUS,
                   borderTopRightRadius: PANEL_RADIUS,
                 }

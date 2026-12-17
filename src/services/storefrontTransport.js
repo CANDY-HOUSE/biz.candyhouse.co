@@ -95,6 +95,7 @@ export default function storefrontTransport(store = 'jp', origin, remote) {
   const params = new URLSearchParams(origin && window.location.hash.slice(1));
   const pages = (params.get('pages') || '').split(',').filter((target) => /^shop[A-Z][a-zA-Z0-9]*$/.test(target));
   const handoff = params.get('handoff');
+  const sesameApp = params.get('sesameApp') === '1';
   let connecting;
   let resumed;
   let receive;
@@ -281,10 +282,14 @@ export default function storefrontTransport(store = 'jp', origin, remote) {
     prepareUi() {
       if (!pages.length) return;
       return {
-        ui: { pages, ...(remote && { remote }) },
+        ui: { pages, ...(remote && { remote }), ...(sesameApp && { sesameApp }) },
         apply({ target, itemName, handle, variantId, handoff: code }) {
           if (remote && target === 'biz' && typeof code === 'string' && /^[a-f0-9]{64}$/.test(code)) {
             if (refresh() || !activeContext(context)) throw new Error('CHAT_SESSION_CHANGED');
+            if (sesameApp) {
+              window.parent.postMessage({ type: 'biz-chat:navigate', target, handoff: code }, origin);
+              return;
+            }
             return { href: 'https://biz.candyhouse.co/assistant#' + code };
           }
           if (!pages.includes(target)) throw new Error('INVALID_PAGE');

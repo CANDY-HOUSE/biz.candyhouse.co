@@ -145,7 +145,13 @@ const AppFrame = ({ children }) => {
     // document scrolls, which drags the title bar along.
     <Box
       ref={frameRef}
-      sx={{ position: 'fixed', inset: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
+      sx={{
+        position: 'fixed',
+        inset: '0 0 var(--assistant-inset, 0px)',
+        display: 'flex',
+        flexDirection: 'column',
+        overflow: 'hidden',
+      }}
     >
       <AppTopBar />
       <Box
@@ -161,8 +167,8 @@ const AppFrame = ({ children }) => {
           else if (Math.abs(delta) >= 1) setHeaderHidden(delta > 0);
         }}
         sx={{
-          /* 頁面的一屏高：扣掉這個框自己畫的標題列 */
-          '--page-viewport-height': `calc(100dvh - ${tabPage ? appTabTopBarHeight : pageHeader ? 0 : appTopBarHeight}px)`,
+          /* 頁面可見高度扣除標題列和導覽抽屜，讓頁尾的控制項也能捲進可見區。 */
+          '--page-viewport-height': `calc(100dvh - var(--assistant-inset, 0px) - ${tabPage ? appTabTopBarHeight : pageHeader ? 0 : appTopBarHeight}px)`,
           flex: 1,
           minHeight: 0,
           minWidth: 0,

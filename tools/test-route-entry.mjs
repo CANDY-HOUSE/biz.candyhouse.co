@@ -194,7 +194,17 @@ test('背景收到導覽時保留交接，回前景的連線確認可用後只�
     unsubscribe() {},
   };
   const scope = { current: () => true };
-  const prepare = () => ({ isCurrent: () => true, apply: async () => undefined });
+  const devices = ['Sesame 6 Pro mini携帯', '玄關'];
+  const applied = [];
+  const prepare = () => ({
+    ui: { devices },
+    isCurrent: () => true,
+    feedback: { navigation: { target: 'lockAngle', status: 'failed' } },
+    apply: async (action, active, language) => {
+      applied.push({ action, language });
+      return '無法辨識裝置';
+    },
+  });
   const { default: useBizAiAssistant } = loadAssistant('@/hooks/useBizAiAssistant', {
     '@/services/assistantHandoff': links,
     '@/websocket/WebSocketManager.ts': { __esModule: true, default: socket, WS_STATUS: { CONNECTED: 'open' } },
@@ -204,14 +214,25 @@ test('背景收到導覽時保留交接，回前景的連線確認可用後只�
     '@/hooks/useWebSocket.ts': {
       sendMessage: (message) => {
         sent.push(message);
-        reply({ ...message, data: { messages: [], uiAction: { target: 'settings' } } });
+        reply({
+          ...message,
+          data: {
+            messages: [
+              { role: 'user', text: '角度' },
+              { role: 'assistant', text: '正在開啟頁面。' },
+            ],
+            replyLanguage: 'zh-TW',
+            uiAction: { target: 'lockAngle', deviceName: devices[0], apply: true, confirmed: true },
+          },
+        });
       },
     },
     '@/utils/biz3utils': { biz3utils: { generateUUID: () => crypto.randomUUID() } },
     '@/services/operationFailure': { reportFailure: assert.fail },
   });
+  let conversation;
   function Page() {
-    useBizAiAssistant('me', code);
+    conversation = useBizAiAssistant('me', code).initialConversation;
     return null;
   }
   Object.defineProperty(document, 'hidden', { value: true, configurable: true });
@@ -228,4 +249,16 @@ test('背景收到導覽時保留交接，回前景的連線確認可用後只�
     [code]
   );
   assert.equal(links.pendingAssistantLink(), null);
+  assert.deepEqual(sent[0].devices, devices);
+  assert.deepEqual(applied, [
+    {
+      action: { target: 'lockAngle', deviceName: devices[0], itemName: undefined, value: undefined },
+      language: 'zh-TW',
+    },
+  ]);
+  assert.deepEqual(
+    conversation.messages.map((m) => m.text),
+    ['角度', '無法辨識裝置']
+  );
+  assert.equal(conversation.followUp.navigation.status, 'failed');
 });

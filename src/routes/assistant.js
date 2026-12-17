@@ -99,9 +99,8 @@ export function matchesDeviceMentions(input, device, devices) {
   return true;
 }
 
-function deviceCandidates({ target, deviceName }, context) {
-  const { gManageDevice, location } = context;
-  const current = currentDeviceId(location);
+function deviceCandidates({ target, deviceName }, context, current) {
+  const { gManageDevice } = context;
   const name = normalize(deviceName);
   const devices = gManageDevice.companyDevices;
   // 僅需區分零台、一台與多台，無須為每個候選頁面掃完整份清單。
@@ -119,9 +118,9 @@ function deviceCandidates({ target, deviceName }, context) {
   return matches;
 }
 
-// 只告知哪些頁面還要問裝置名。實際導覽時仍用當下的清單和權限重新判斷。
+// 即使已在裝置頁，客人也可能要切換裝置。依本頁所有候選判斷，不能用目前這台消除歧義。
 export function pagesNeedingDevice(pages, context) {
-  if (!context.gManageDevice.devicesLoaded || currentDeviceId(context.location)) return [];
+  if (!context.gManageDevice.devicesLoaded) return [];
   return pages.filter(
     (target) => Object.hasOwn(devicePages, target) && deviceCandidates({ target }, context).length > 1
   );
@@ -130,7 +129,8 @@ export function pagesNeedingDevice(pages, context) {
 function resolveDevice(action, context) {
   const { gManageDevice, t } = context;
   if (!gManageDevice.devicesLoaded) return { error: t('aiAssistant.action.loading') };
-  const matches = deviceCandidates(action, context);
+  if (action.itemName && !action.deviceName) return { error: t('aiAssistant.action.choose') };
+  const matches = deviceCandidates(action, context, currentDeviceId(context.location));
   if (matches.length !== 1) return { error: t('aiAssistant.action.choose') };
   const [device] = matches;
   const page = resolveDevicePage(action.target, device, context);

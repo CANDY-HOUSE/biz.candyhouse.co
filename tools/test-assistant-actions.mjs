@@ -155,13 +155,19 @@ test('導覽只回報需要選裝置的頁面，單一相容機型或目前的�
   assert.equal(state.location.pathname, P.deviceSetting.angle);
   assert.equal(new URLSearchParams(state.location.search).get('deviceUUID'), lock.deviceUUID);
   state.gManageDevice.companyDevices.push({ ...lock, deviceUUID: 'D3', deviceName: '後門' });
-  assert.ok(!turn().ui.needsDevice.includes(angle.target));
+  assert.ok(turn().ui.needsDevice.includes(angle.target));
+  assert.equal(turn().ui.currentDevice, lock.deviceName);
   state.location = { pathname: '/', key: 'list' };
   const list = turn();
   assert.ok(list.ui.needsDevice.includes(angle.target));
   assert.ok(!list.ui.needsDevice.includes('hubSettings'));
   assert.ok(list.ui.needsDevice.every((page) => list.ui.pages.includes(page)));
-  assert.doesNotMatch(JSON.stringify(list.ui), /玄關|後門|客廳/);
+  // 真實的裝置名稱交給模型辨認，其餘欄位不帶名稱。
+  assert.deepEqual(
+    list.ui.devices,
+    state.gManageDevice.companyDevices.map((d) => d.deviceName)
+  );
+  assert.doesNotMatch(JSON.stringify({ ...list.ui, devices: undefined }), /玄關|後門|客廳/);
   assert.equal(await list.apply(angle), 'aiAssistant.action.choose');
   assert.equal(state.location.key, 'list');
   await turn().apply({ ...angle, deviceName: '後門' });
@@ -169,6 +175,53 @@ test('導覽只回報需要選裝置的頁面，單一相容機型或目前的�
   assert.equal(new URLSearchParams(state.location.search).get('deviceUUID'), 'D3');
   assert.equal(state.assistantControl.current, null);
   assert.deepEqual(writes, []);
+});
+
+test('開頁結果只能在相同空間延續，不能取代寫入授權', async () => {
+  const { state, turn, writes } = setup();
+  const page = turn();
+  await page.apply({ target: 'autoLock', deviceName: lock.deviceName, value: null });
+  assert.equal(new URLSearchParams(state.location.search).get('deviceUUID'), lock.deviceUUID);
+  assert.deepEqual(turn(page.feedback).ui.navigation, { target: 'autoLock', status: 'opened' });
+  assert.equal(turn(page.feedback).ui.offer, undefined);
+  state.location.search = '?deviceUUID=D2';
+  assert.equal(turn(page.feedback).ui.navigation.status, 'failed');
+  state.gStripe.customerInfo.companyID = 'OTHER';
+  assert.equal(turn(page.feedback).ui.navigation, undefined);
+  assert.deepEqual(writes, []);
+});
+
+test('已在設定頁時切換裝置，以實際抵達的裝置回報結果', async () => {
+  const other = { ...lock, deviceUUID: 'D2', deviceName: '後門' };
+  const { turn, state, writes } = setup({ devices: [lock, other] });
+  const target = 'deviceSetting';
+  await turn().apply({ target, deviceName: lock.deviceName });
+  assert.ok(turn().ui.needsDevice.includes(target));
+  assert.equal(await turn().apply({ target, itemName: other.deviceName }), 'aiAssistant.action.choose');
+  const next = turn();
+  await next.apply({ target, deviceName: other.deviceName });
+  assert.equal(turn(next.feedback).ui.currentDevice, other.deviceName);
+  assert.equal(turn(next.feedback).ui.navigation.status, 'opened');
+  state.navigate = () => {};
+  const ignored = turn();
+  await ignored.apply({ target, deviceName: lock.deviceName });
+  assert.equal(turn(ignored.feedback).ui.navigation.status, 'failed');
+  assert.deepEqual(writes, []);
+});
+
+test('開頁失敗與追問沿用對話語言，失敗不能變成設定提議', async () => {
+  const { state, turn } = setup();
+  state.t = (key, options) => [options?.lng || 'ja', key, options?.setting].filter(Boolean).join('/');
+  const missing = turn();
+  assert.equal(
+    await missing.apply({ target: 'autoLock', deviceName: '另一台' }, undefined, 'zh-TW'),
+    'zh-TW/aiAssistant.action.choose'
+  );
+  const retry = turn(missing.feedback);
+  assert.deepEqual(retry.ui.navigation, { target: 'autoLock', status: 'failed' });
+  assert.equal(retry.ui.offer, undefined);
+  const help = await retry.apply({ target: 'autoLock' }, undefined, 'zh-TW');
+  assert.match(help.text, /^zh-TW\/aiAssistant.action.help.*zh-TW\//);
 });
 
 test('卡片和密碼頁依目前的裝置繼續導覽，只有同一台才取代歷史紀錄', async () => {
