@@ -24,13 +24,11 @@
       "light": "Light",
       "on": "On",
       "off": "Off",
-      "help": "Would you like me to change “{{setting}}”? Tell me what to set it to.",
       "confirmChange": "Change “{{setting}}” to “{{value}}”?",
       "saved": "Changed “{{setting}}” to “{{value}}”.",
       "sent": "Sent the request to set “{{setting}}” to “{{value}}”. Please check the device.",
       "select": "Choose the item you want to view from the list.",
-      "invalid": "That value is unavailable. Check the options on the page. No changes were made.",
-      "askValue": "What should “{{setting}}” be set to?"
+      "invalid": "That value is unavailable. Check the options on the page. No changes were made."
     },
     "history": {
       "title": "Conversation history",

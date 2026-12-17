@@ -24,13 +24,11 @@
       "light": "浅色",
       "on": "开启",
       "off": "关闭",
-      "help": "要我帮你设置“{{setting}}”吗？告诉我要改成什么。",
       "confirmChange": "要把“{{setting}}”改成“{{value}}”吗？",
       "saved": "已将“{{setting}}”改成“{{value}}”。",
       "sent": "已发送将“{{setting}}”设为“{{value}}”的指令，请在设备上确认。",
       "select": "请先从列表选择要查看的项目。",
-      "invalid": "这个值不在可用范围内，请参考画面上的选项。设置没有更改。",
-      "askValue": "“{{setting}}”要改成什么？"
+      "invalid": "这个值不在可用范围内，请参考画面上的选项。设置没有更改。"
     },
     "history": {
       "title": "对话记录",

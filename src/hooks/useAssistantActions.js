@@ -206,18 +206,13 @@ export function prepareAssistantTurn(live, scope, previous, request, input) {
     if (value !== undefined && !chosen) return t('aiAssistant.action.invalid');
     if (ble?.error) return t(ble.error);
     if (direct) return save(followUp);
+    // 缺值時由模型追問。只有畫面能核對實際待寫入的值並要求確認。
+    if (!chosen) return { followUp };
     return {
-      text: t(
-        chosen
-          ? 'aiAssistant.action.confirmChange'
-          : continuing
-            ? 'aiAssistant.action.askValue'
-            : 'aiAssistant.action.help',
-        {
-          setting: settingLabel(target, device, t),
-          value: chosen?.label,
-        }
-      ),
+      text: t('aiAssistant.action.confirmChange', {
+        setting: settingLabel(target, device, t),
+        value: chosen.label,
+      }),
       followUp,
     };
   }

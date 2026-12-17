@@ -209,7 +209,7 @@ test('已在設定頁時切換裝置，以實際抵達的裝置回報結果', as
   assert.deepEqual(writes, []);
 });
 
-test('開頁失敗與追問沿用對話語言，失敗不能變成設定提議', async () => {
+test('開頁失敗與待寫入確認沿用對話語言，失敗不能變成設定提議', async () => {
   const { state, turn } = setup();
   state.t = (key, options) => [options?.lng || 'ja', key, options?.setting].filter(Boolean).join('/');
   const missing = turn();
@@ -220,8 +220,14 @@ test('開頁失敗與追問沿用對話語言，失敗不能變成設定提議',
   const retry = turn(missing.feedback);
   assert.deepEqual(retry.ui.navigation, { target: 'autoLock', status: 'failed' });
   assert.equal(retry.ui.offer, undefined);
-  const help = await retry.apply({ target: 'autoLock' }, undefined, 'zh-TW');
-  assert.match(help.text, /^zh-TW\/aiAssistant.action.help.*zh-TW\//);
+  for (const language of ['ja', 'en', 'zh-CN', 'zh-TW']) {
+    const proposal = await turn().apply({ target: 'autoLock', value: '30' }, undefined, language);
+    assert.ok(
+      proposal.text.startsWith(
+        language + '/aiAssistant.action.confirmChange/' + lock.deviceName + ' · ' + language + '/'
+      )
+    );
+  }
 });
 
 test('卡片和密碼頁依目前的裝置繼續導覽，只有同一台才取代歷史紀錄', async () => {
@@ -408,10 +414,12 @@ for (const [target, value, raw, deviceModel = lock.deviceModel] of examples) {
   test(target + ' 開頁先提議，只有下一輪確認才套用本機展示的值', async () => {
     const { turn, mount, writes, state } = setup({ app: target !== 'language', devices: [{ ...lock, deviceModel }] });
     const help = await turn().apply({ target });
-    assert.equal(help.text, 'aiAssistant.action.help');
+    assert.deepEqual(Object.keys(help), ['followUp']);
     const missing = turn(help.followUp);
     assert.deepEqual(missing.ui.offer, { target, hasValue: false });
-    assert.equal((await missing.apply({ target })).text, 'aiAssistant.action.askValue');
+    const again = await missing.apply({ target });
+    assert.deepEqual(Object.keys(again), ['followUp']);
+    assert.deepEqual(turn(again.followUp).ui.offer, { target, hasValue: false });
     const offer = await turn().apply({ target, value });
     assert.equal(state.location.state.focusSetting, target);
     assert.equal(offer.text, 'aiAssistant.action.confirmChange');

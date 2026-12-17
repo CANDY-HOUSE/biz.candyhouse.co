@@ -24,13 +24,11 @@
       "light": "淺色",
       "on": "開啟",
       "off": "關閉",
-      "help": "要我幫你設定「{{setting}}」嗎？告訴我要改成什麼。",
       "confirmChange": "要把「{{setting}}」改成「{{value}}」嗎？",
       "saved": "已將「{{setting}}」改成「{{value}}」。",
       "sent": "已送出「{{setting}}」設為「{{value}}」的指令，請在裝置確認。",
       "select": "請先從清單選擇要查看的項目。",
-      "invalid": "這個值不在可用範圍內，請參考畫面上的選項。設定沒有變更。",
-      "askValue": "「{{setting}}」要改成什麼？"
+      "invalid": "這個值不在可用範圍內，請參考畫面上的選項。設定沒有變更。"
     },
     "history": {
       "title": "對話紀錄",

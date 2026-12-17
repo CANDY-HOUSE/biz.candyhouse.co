@@ -178,7 +178,7 @@ test('同頁換門組，名稱、設備、授權與儲存對象一起切換，�
 test('背景收到導覽時保留交接，回前景的連線確認可用後只兌換一次', async (t) => {
   const { act, h, root } = reactPage(t);
   const links = loadAssistant('@/services/assistantHandoff');
-  const code = 'a'.repeat(64);
+  let code = 'a'.repeat(64);
   links.receiveAssistantLink('/assistant#' + code);
   const sent = [];
   let status, reply;
@@ -196,13 +196,15 @@ test('背景收到導覽時保留交接，回前景的連線確認可用後只�
   const scope = { current: () => true };
   const devices = ['Sesame 6 Pro mini携帯', '玄關'];
   const applied = [];
+  let target = 'lockAngle';
+  let result = '無法辨識裝置';
   const prepare = () => ({
     ui: { devices },
     isCurrent: () => true,
-    feedback: { navigation: { target: 'lockAngle', status: 'failed' } },
+    feedback: { navigation: { target, status: result.followUp ? 'requested' : 'failed' } },
     apply: async (action, active, language) => {
       applied.push({ action, language });
-      return '無法辨識裝置';
+      return result;
     },
   });
   const { default: useBizAiAssistant } = loadAssistant('@/hooks/useBizAiAssistant', {
@@ -219,10 +221,10 @@ test('背景收到導覽時保留交接，回前景的連線確認可用後只�
           data: {
             messages: [
               { role: 'user', text: '角度' },
-              { role: 'assistant', text: '正在開啟頁面。' },
+              { role: 'assistant', text: '請問要等幾秒？' },
             ],
             replyLanguage: 'zh-TW',
-            uiAction: { target: 'lockAngle', deviceName: devices[0], apply: true, confirmed: true },
+            uiAction: { target, deviceName: devices[0], apply: true, confirmed: true },
           },
         });
       },
@@ -261,4 +263,18 @@ test('背景收到導覽時保留交接，回前景的連線確認可用後只�
     ['角度', '無法辨識裝置']
   );
   assert.equal(conversation.followUp.navigation.status, 'failed');
+
+  target = 'autoLock';
+  for (const text of [undefined, '改為 30 秒？']) {
+    result = { text, followUp: { target } };
+    code = (text ? 'b' : 'c').repeat(64);
+    links.receiveAssistantLink('/assistant#' + code);
+    await act(async () => root.render(h(Page)));
+    assert.deepEqual(
+      conversation.messages.map((m) => m.text),
+      ['角度', text ?? '請問要等幾秒？']
+    );
+    assert.equal(conversation.followUp.target, target);
+    assert.equal(conversation.followUp.navigation.status, 'requested');
+  }
 });

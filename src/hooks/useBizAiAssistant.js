@@ -1,4 +1,5 @@
 import { useMemo, useState, useEffect } from 'react';
+import { actionReply } from '@/components/ai-assistant/useAiAssistant';
 import { ACTION_TYPES } from '@constants/messageConstants';
 import { sendMessage } from '@hooks/useWebSocket.ts';
 import WebSocketManager, { WS_STATUS } from '@/websocket/WebSocketManager.ts';
@@ -88,10 +89,10 @@ export default function useBizAiAssistant(account, code) {
         const result = await apply({ target, deviceName, itemName, value }, isCurrent, data.replyLanguage);
         if (!isCurrent()) return;
         const messages = [...data.messages];
-        // 交接的最後一則為這次開頁的進度。若開頁失敗，改顯示實際原因。
-        if (feedback.navigation?.status === 'failed' && messages.at(-1)?.role === 'assistant') messages.pop();
-        if (result) messages.push({ role: 'assistant', text: result.text ?? result });
-        setImported({ scope, sessionId, store: data.store, messages, followUp: { ...feedback, ...result?.followUp } });
+        const { text, followUp, failed } = actionReply(result, feedback);
+        if ((failed || text) && messages.at(-1)?.role === 'assistant') messages.pop();
+        if (text) messages.push({ role: 'assistant', text });
+        setImported({ scope, sessionId, store: data.store, messages, followUp });
       } catch (error) {
         if (!isCurrent()) return;
         // 拒絕的連結沒有建立新對話，保留目前的訊息、草稿和客服收件位置。

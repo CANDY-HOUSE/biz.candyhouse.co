@@ -20,6 +20,15 @@ const newId = () => {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
 };
 
+// 同站與跨站共用同一筆回覆。宿主提供確認或錯誤時取代導覽說明，純追問只綁定狀態。
+export function actionReply(result, feedback) {
+  return {
+    text: typeof result === 'string' ? result : result?.text,
+    followUp: result?.followUp ? { ...feedback, ...result.followUp } : feedback,
+    failed: feedback?.navigation?.status === 'failed',
+  };
+}
+
 const ACTIVE_POLL_MS = 3000;
 
 // 真人回覆獨立於一問一答。只在對話可見時讀取，同時最多一個請求。
@@ -257,12 +266,11 @@ export default function useAiAssistant({
           data.replyLanguage
         );
         if (turn !== inflightRef.current) return;
-        const failed = turn.feedback?.navigation?.status === 'failed';
-        const next = result?.followUp ? { ...turn.feedback, ...result.followUp } : turn.feedback;
-        if (!progress) show(failed ? data.notices : data.text, next);
+        const { text, followUp: next, failed } = actionReply(result, turn.feedback);
+        if (!progress) show(failed || text ? data.notices : data.text, next);
         if (!failed) onReplyRef.current?.(data);
         if (result?.href) append({ role: 'assistant', href: result.href, language: action.replyLanguage });
-        else if (result) show(result.text ?? result, next);
+        else show(text, next);
       } catch (error) {
         if (turn === inflightRef.current) {
           if (!progress) show(data.notices);

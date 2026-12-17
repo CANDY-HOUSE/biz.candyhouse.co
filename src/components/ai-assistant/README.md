@@ -45,7 +45,7 @@ import AiAssistant from '@/components/ai-assistant';
 
 ## transport 契约
 
-- `prepareUi(followUp, requestId, input)`（可選）在發問時回傳 `{ ui, apply }`。本輪原句留給前端核對裝置，不加入 `ui` 重複傳送。`apply(uiAction)` 只在本輪有效、氣泡仍顯示且客服未接手時執行一次，可回傳文字或 `{ text, followUp }`。後者只在本機承接客人的下一句，切換對話、關閉面板或插入其他訊息即失效。
+- `prepareUi(followUp, requestId, input)`（可選）在發問時回傳 `{ ui, apply }`。本輪原句留給前端核對裝置，不加入 `ui` 重複傳送。`apply(uiAction)` 只在本輪有效、氣泡仍顯示且客服未接手時執行一次，可回傳文字或 `{ text?, followUp }`。未提供文字時由模型追問，提供文字時以本機核對的確認或結果為準。`followUp` 只在本機承接客人的下一句，切換對話、關閉面板或插入其他訊息即失效。
 - `conversation`（可选）：`load()` 读取之前的对话编号，`save(id)` 在挂载和新对话时保存编号。不提供时，每次挂载均开启新对话。
 - `send({ requestId, sessionId, text }, startSupport)` 將請求送到伺服器，失敗時拋錯或回傳 rejected Promise，介面顯示 `SEND_FAILED` 與錯誤訊息。宿主可附加時區、語言等欄位。已能確認收件身分的宿主可在送出時呼叫 `startSupport()`，等候首輪回覆期間即可收件。面板會在首輪未獲受理或未啟用客服時停止收件。
 - `subscribe(cb, sync)`：服务端的回复交给 `cb`，返回取消订阅的函数。登录变更或当前画面已过时时，宿主调用 `sync()` 清除消息和草稿，重新读取当前对话编号。回复可在 `data` 中附加 `reset: true`，先清除旧消息和草稿再显示本次回复。成功时保留对话编号，失败时更换编号。

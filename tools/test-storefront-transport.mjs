@@ -315,6 +315,27 @@ test('宿主拒絕時不顯示開頁提示、不縮小面板，通知與實際�
   assert.equal(onReply.mock.callCount(), 2);
 });
 
+test('缺值只顯示模型追問，供下一輪接續。有值改用畫面核對的確認，保留排程通知', async (t) => {
+  const target = 'autoLock';
+  const { ui, act, request, reply } = await mountBiz(t, ({ value }) => ({
+    followUp: { target, hasValue: !!value },
+    ...(value && { text: '確認設定為 30 秒？' }),
+  }));
+  await act(async () => ui.send('自動上鎖在哪？'));
+  await act(async () => reply({ text: '解鎖後要等幾秒？', uiAction: { target } }));
+  await act(async () => ui.send('30 秒呢？'));
+  assert.deepEqual(request().ui.offer, { target, hasValue: false });
+  await act(async () =>
+    reply({ text: '前往設定。\n\n排程通知', notices: '排程通知', uiAction: { target, value: '30' } })
+  );
+  assert.deepEqual(
+    ui.messages.map((m) => m.text),
+    ['自動上鎖在哪？', '解鎖後要等幾秒？', '30 秒呢？', '排程通知', '確認設定為 30 秒？']
+  );
+  await act(async () => ui.send('好'));
+  assert.deepEqual(request().ui.offer, { target, hasValue: true });
+});
+
 test('導覽後的代設提問只承接緊接的回覆，離開面板或新對話即失效', async (t) => {
   const followUp = { target: 'autoLock', hasValue: true };
   const { ui, act, show, request, reply } = await mountBiz(t, () => ({ text: '要設成 30 秒嗎？', followUp }));
