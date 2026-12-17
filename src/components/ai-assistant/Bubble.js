@@ -193,6 +193,7 @@ function ChannelTag({ channel, mine }) {
 /**
  * 一条消息：用户在右、AI 在左；错误居中显示为红字。
  * message: { role: 'user' | 'assistant' | 'error', text?, media?: 'image' | 'video', mediaUrl?, code? }；
+ * error 帶 text 時顯示該句（模型依畫面回報的結果所寫），否則顯示 labels.errors 的句子，代碼與原因都附在括號裡。
  * media 是对话记录里用户发过的图片 / 视频，附言在 text。带 mediaUrl 时显示原件，没有或加载失败时显示标记
  * （视频失败时另给下载链接：部分浏览器放不了 iPhone 的 HEVC 视频）。
  * channel（可选）：{ label, Icon?, color? }，在气泡上方标出消息来自哪个渠道；不传时只有气泡。
@@ -206,7 +207,7 @@ export default function Bubble({ message, labels, channel, onMediaExpired }) {
   if (message.role === 'error') {
     return (
       <Typography sx={{ alignSelf: 'center', maxWidth: '90%', fontSize: 13, color: 'error.main', textAlign: 'center' }}>
-        {withReason(labels.errors?.[message.code] ?? labels.errors?.INTERNAL_ERROR, message)}
+        {withReason(message.text ?? labels.errors?.[message.code] ?? labels.errors?.INTERNAL_ERROR, message)}
       </Typography>
     );
   }

@@ -12,41 +12,35 @@ import {
 
 const toggle = ['on', 'off'];
 const settings = {
-  appearance: { label: 'aiAssistant.action.appearance', choices: ['dark', 'light'] },
-  language: { label: 'language.title', choices: languages.map(({ code }) => code) },
-  profileName: { label: 'aiAssistant.action.profileName' },
-  companyName: { label: 'company.name' },
-  deviceRename: { label: 'deviceMember.editName' },
-  deviceNotifications: { label: 'setting.enableNotification', app: true, choices: toggle },
-  widget: { label: 'lockExtras.widget', app: true, choices: toggle },
-  hubLed: { label: 'pages.sesameAccessControlDevice.index.LED', choices: hubLedRange },
+  appearance: { choices: ['dark', 'light'] },
+  language: { choices: languages.map(({ code }) => code) },
+  profileName: {},
+  companyName: {},
+  deviceRename: {},
+  deviceNotifications: { app: true, choices: toggle },
+  widget: { app: true, choices: toggle },
+  hubLed: { choices: hubLedRange },
   autoLock: {
-    label: 'pages.sesameAccessControlDevice.index.AutoLockCountdown',
     ble: (device) => device.settings?.[lockSettings.autoLock.field],
     choices: ['off', ...autoLockSeconds.map(String)],
   },
   sensorLock: {
-    label: 'pages.sesameAccessControlDevice.index.LockWithOpenSensor',
     ble: (device) => device.settings?.[lockSettings.sensorLock.field],
     choices: sensorLockSeconds.map((value) => (value === 65535 ? 'immediate' : value === 0 ? 'off' : String(value))),
   },
   sensorInterval: {
-    label: 'lockSettings.frequency',
     ble: (device) => device.settings?.[lockSettings.sensorInterval.field],
     choices: sensorIntervals.map(String),
   },
   bluetoothPower: {
-    label: 'lockExtras.txPower',
     choices: bluetoothPowerRange,
     ble: (device) => device.settings?.bleTxPower,
   },
   radarDistance: {
-    label: 'accessCtl.auth.radarDetectionDistance',
     choices: radarDistanceRange,
     ble: (device) => device.peripheral?.radar,
   },
   triggerDelay: {
-    label: 'peripheral.triggerDelay',
     ble: (device) => device.peripheral?.triggerDelay,
     choices: triggerDelayTicks.map((ticks) => String(triggerDelaySeconds(ticks))),
   },
@@ -69,17 +63,13 @@ export function bleSetting(target, device) {
   const read = settings[target]?.ble;
   if (!read) return;
   const native = deviceService.getSnapshot()[device.deviceUUID.toUpperCase()];
-  if (!native?.bleConnected) return { error: 'lockSettings.connectBluetooth' };
+  if (!native?.bleConnected) return { error: 'bluetooth' };
   const value = read(native);
-  return Number.isInteger(value) ? { value } : { error: 'aiAssistant.action.loading' };
-}
-
-export function settingLabel(target, device, t) {
-  return [device?.deviceName, t(settings[target].label)].filter(Boolean).join(' · ');
+  return Number.isInteger(value) ? { value } : { error: 'loading' };
 }
 
 // 提議和直接指令共用畫面的選項。確認時只用本機保存的值。
-export function settingValue(target, value, t) {
+export function settingValue(target, value) {
   if (typeof value !== 'string' || !value.trim() || value !== value.trim()) return;
   const choices = settings[target]?.choices;
   const number = Number(value);
@@ -90,34 +80,31 @@ export function settingValue(target, value, t) {
     (!Number.isSafeInteger(number) || String(number) !== value || number < choices.min || number > choices.max)
   )
     return;
-  const pair = (raw, label) => ({ raw, label });
+  // 值的說法由模型撰寫，這裡只保留畫面接受的代碼與實際寫入的值。
+  const pair = (raw) => ({ raw, code: value });
   switch (target) {
     case 'appearance':
-      return pair(value, t(value === 'dark' ? 'aiAssistant.action.dark' : 'aiAssistant.action.light'));
     case 'language':
-      return pair(value, languages.find((item) => item.code === value).label);
+      return pair(value);
     case 'profileName':
     case 'companyName':
     case 'deviceRename':
-      if (!/[\r\n\t]/.test(value)) return pair(value, value);
+      if (!/[\r\n\t]/.test(value)) return pair(value);
       break;
     case 'widget':
     case 'deviceNotifications':
-      return pair(value === 'on', t(value === 'on' ? 'aiAssistant.action.on' : 'aiAssistant.action.off'));
+      return pair(value === 'on');
     case 'sensorLock':
     case 'autoLock':
     case 'triggerDelay':
-      if (value === 'off') return pair(0, t('lockSettings.off'));
-      if (value === 'immediate') return pair(65535, t('lockSettings.immediate'));
-      return pair(number, t('lockSettings.seconds', { count: number }));
+      if (value === 'off') return pair(0);
+      if (value === 'immediate') return pair(65535);
+      return pair(number);
     case 'bluetoothPower':
-      return pair(number, number + ' dBm');
     case 'radarDistance':
-      return pair(number, number + ' cm');
     case 'sensorInterval':
-      return pair(number, number ? number + ' ms' : t('lockSettings.stopped'));
     case 'hubLed':
-      return pair(number, number + '%');
+      return pair(number);
     default:
       return;
   }

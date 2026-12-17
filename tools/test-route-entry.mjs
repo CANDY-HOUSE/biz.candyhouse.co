@@ -197,13 +197,14 @@ test('背景收到導覽時保留交接，回前景的連線確認可用後只�
   const devices = ['Sesame 6 Pro mini携帯', '玄關'];
   const applied = [];
   let target = 'lockAngle';
-  let result = '無法辨識裝置';
+  let result = { outcome: { code: 'choose', target, device: devices[0] } };
+  let wording = (message) => ({ data: { text: '模型：' + message.outcome.code } });
   const prepare = () => ({
     ui: { devices },
     isCurrent: () => true,
     feedback: { navigation: { target, status: result.followUp ? 'requested' : 'failed' } },
-    apply: async (action, active, language) => {
-      applied.push({ action, language });
+    apply: async (action, active, ...rest) => {
+      applied.push({ action, rest });
       return result;
     },
   });
@@ -216,6 +217,8 @@ test('背景收到導覽時保留交接，回前景的連線確認可用後只�
     '@/hooks/useWebSocket.ts': {
       sendMessage: (message) => {
         sent.push(message);
+        // 畫面回報的結果由模型寫成一句，測試以代碼代替模型的句子。
+        if (message.op === 'outcome') return reply({ ...message, ...wording(message) });
         reply({
           ...message,
           data: {
@@ -247,34 +250,51 @@ test('背景收到導覽時保留交接，回前景的連線確認可用後只�
   await act(async () => status('open'));
   await act(async () => status('open'));
   assert.deepEqual(
-    sent.map((m) => m.code),
+    sent.filter((m) => m.op === 'handoff').map((m) => m.code),
     [code]
   );
+  const { action, requestId, ...report } = sent[1];
+  assert.ok(action && requestId);
+  assert.deepEqual(report, {
+    op: 'outcome',
+    sessionId: sent[0].sessionId,
+    lang: 'zh-TW',
+    outcome: { code: 'choose', target: 'lockAngle', device: devices[0] },
+  });
   assert.equal(links.pendingAssistantLink(), null);
   assert.deepEqual(sent[0].devices, devices);
   assert.deepEqual(applied, [
     {
       action: { target: 'lockAngle', deviceName: devices[0], itemName: undefined, value: undefined },
-      language: 'zh-TW',
+      rest: [],
     },
   ]);
   assert.deepEqual(
     conversation.messages.map((m) => m.text),
-    ['角度', '無法辨識裝置']
+    ['角度', '模型：choose']
   );
   assert.equal(conversation.followUp.navigation.status, 'failed');
 
   target = 'autoLock';
-  for (const text of [undefined, '改為 30 秒？']) {
-    result = { text, followUp: { target } };
-    code = (text ? 'b' : 'c').repeat(64);
+  const confirm = { code: 'confirm', target, device: devices[1], value: '30' };
+  for (const step of ['ask', 'confirm', 'unworded']) {
+    result = { followUp: { target }, ...(step !== 'ask' && { outcome: confirm }) };
+    wording = () =>
+      step === 'unworded' ? { op: 'error', data: { code: 'INTERNAL_ERROR' } } : { data: { text: '模型：confirm' } };
+    code = { ask: 'b', confirm: 'c', unworded: 'd' }[step].repeat(64);
     links.receiveAssistantLink('/assistant#' + code);
     await act(async () => root.render(h(Page)));
+    assert.deepEqual(conversation.messages.slice(0, -1), [{ role: 'user', text: '角度' }]);
     assert.deepEqual(
-      conversation.messages.map((m) => m.text),
-      ['角度', text ?? '請問要等幾秒？']
+      conversation.messages.at(-1),
+      {
+        ask: { role: 'assistant', text: '請問要等幾秒？' },
+        confirm: { role: 'assistant', text: '模型：confirm' },
+        // 模型寫不出句子時原樣顯示代碼與事實，不能成為可確認的提議。
+        unworded: { role: 'error', code: 'INTERNAL_ERROR', detail: 'confirm autoLock 玄關 30' },
+      }[step]
     );
-    assert.equal(conversation.followUp.target, target);
+    assert.equal(conversation.followUp.target, step === 'unworded' ? undefined : target);
     assert.equal(conversation.followUp.navigation.status, 'requested');
   }
 });

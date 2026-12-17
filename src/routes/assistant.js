@@ -139,15 +139,14 @@ export function deviceFits(pages, devices, context) {
 }
 
 function resolveDevice(action, context) {
-  const { gManageDevice, t } = context;
-  if (!gManageDevice.devicesLoaded) return { error: t('aiAssistant.action.loading') };
-  if (action.itemName && !action.deviceName) return { error: t('aiAssistant.action.choose') };
+  const { gManageDevice } = context;
+  if (!gManageDevice.devicesLoaded) return { error: 'loading' };
+  if (action.itemName && !action.deviceName) return { error: 'choose' };
   const matches = deviceCandidates(action, context, currentDeviceId(context.location));
-  if (matches.length !== 1) return { error: t('aiAssistant.action.choose') };
+  if (matches.length !== 1) return { error: 'choose' };
   const [device] = matches;
   const page = resolveDevicePage(action.target, device, context);
-  if (!page || !allowed(page.pathname, context.gStripe.customerInfo))
-    return { error: t('aiAssistant.action.unsupported') };
+  if (!page || !allowed(page.pathname, context.gStripe.customerInfo)) return { error: 'unsupported' };
   return { ...page, device };
 }
 
@@ -157,7 +156,6 @@ export function assistantPage(action, context) {
   if (Object.hasOwn(records, target)) return lookup(target, itemName, context);
   return {
     pathname: general[target],
-    select: target === 'environmentSnapshot',
     state: target === 'loginHistory' ? { loginsOpen: true } : {},
   };
 }

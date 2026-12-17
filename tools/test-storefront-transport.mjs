@@ -222,7 +222,10 @@ async function mountChat(t, tab, { fresh = false, onReply } = {}) {
 // 共用氣泡的介面操作只屬於發問的這一輪，客服信箱游標會隨正常回覆一起送達。
 async function mountBiz(t, apply, { feedback, onReply } = {}) {
   let receive, request, input;
+  // 畫面回報的結果由模型寫成一句，測試以代碼代替模型的句子。
+  const outcome = t.mock.fn(async (params) => '模型：' + params.outcome.code);
   const host = {
+    outcome,
     subscribe: (handler) => {
       receive = handler;
       return () => {
@@ -240,7 +243,7 @@ async function mountBiz(t, apply, { feedback, onReply } = {}) {
   };
   const chat = await mountChat(t, host, { onReply });
   const reply = (data) => receive({ ...request, op: 'reply', data });
-  return { ...chat, reply, request: () => request };
+  return { ...chat, reply, outcome, request: () => request };
 }
 
 test('Biz3 操作等待裝置回條，重複訊息只處理一次，保留排程通知', async (t) => {
@@ -252,7 +255,7 @@ test('Biz3 操作等待裝置回條，重複訊息只處理一次，保留排程
         complete = resolve;
       })
   );
-  const { ui, act, request, reply } = await mountBiz(t, apply);
+  const { ui, act, request, reply, outcome } = await mountBiz(t, apply);
   await act(async () => {
     ui.send('幫我設定 30 秒後自動上鎖');
   });
@@ -264,10 +267,21 @@ test('Biz3 操作等待裝置回條，重複訊息只處理一次，保留排程
   });
   assert.equal(ui.pending, true);
   assert.equal(ui.messages.at(-1).text, data.text);
-  await act(async () => complete('裝置已確認'));
+  const saved = { code: 'saved', target: 'autoLock', device: '玄關', value: '30' };
+  const wording = deferredReply();
+  outcome.mock.mockImplementationOnce(() => wording.promise);
+  await act(async () => complete({ outcome: saved }));
+  // 句子寫好之前維持等待，客人不能搶在結果之前發問。
+  assert.equal(ui.pending, true);
+  assert.equal(ui.send('再問一句'), false);
+  const { requestId, ...sent } = outcome.mock.calls[0].arguments[0];
+  assert.ok(requestId && requestId !== request().requestId);
+  assert.deepEqual(sent, { sessionId: request().sessionId, lang: undefined, outcome: saved });
+  await act(async () => wording.resolve('裝置已確認'));
   await act(async () => reply(data));
   assert.equal(ui.pending, false);
-  assert.equal(ui.messages.at(-1).text, '裝置已確認');
+  assert.deepEqual(ui.messages.at(-1), { id: 3, role: 'assistant', text: '裝置已確認' });
+  assert.equal(outcome.mock.callCount(), 1);
   assert.deepEqual(
     apply.mock.calls.map((c) => c.arguments[0]),
     [action]
@@ -277,13 +291,12 @@ test('Biz3 操作等待裝置回條，重複訊息只處理一次，保留排程
 test('宿主拒絕時不顯示開頁提示、不縮小面板，通知與實際結果各保留一次', async (t) => {
   const feedback = {};
   const onReply = t.mock.fn();
-  const apply = t.mock.fn(({ target }, active, language) => {
-    assert.equal(language, 'zh-TW');
+  const apply = t.mock.fn(({ target }, active) => {
     assert.equal(active(), true);
     feedback.navigation = { target, status: 'failed' };
-    return '找不到裝置';
+    return { outcome: { code: 'choose', target } };
   });
-  const { ui, act, request, reply } = await mountBiz(t, apply, { feedback, onReply });
+  const { ui, act, request, reply, outcome } = await mountBiz(t, apply, { feedback, onReply });
   await act(async () => ui.send('帶我去'));
   const data = {
     text: '正在開啟頁面。\n\n排程通知',
@@ -294,8 +307,11 @@ test('宿主拒絕時不顯示開頁提示、不縮小面板，通知與實際�
   await act(async () => reply(data));
   assert.deepEqual(
     ui.messages.map((message) => message.text),
-    ['帶我去', '排程通知', '找不到裝置']
+    ['帶我去', '排程通知', '模型：choose']
   );
+  // 句子沿用本輪回覆的語言。
+  assert.equal(outcome.mock.calls[0].arguments[0].lang, 'zh-TW');
+  assert.equal(apply.mock.calls[0].arguments.length, 2);
   assert.equal(onReply.mock.callCount(), 0);
   await act(async () => ui.send('你沒開啊'));
   assert.deepEqual(request().ui.offer.navigation, { target: 'autoLock', status: 'failed' });
@@ -319,7 +335,7 @@ test('缺值只顯示模型追問，供下一輪接續。有值改用畫面核�
   const target = 'autoLock';
   const { ui, act, request, reply } = await mountBiz(t, ({ value }) => ({
     followUp: { target, hasValue: !!value },
-    ...(value && { text: '確認設定為 30 秒？' }),
+    ...(value && { outcome: { code: 'confirm', target, device: '玄關', value } }),
   }));
   await act(async () => ui.send('自動上鎖在哪？'));
   await act(async () => reply({ text: '解鎖後要等幾秒？', uiAction: { target } }));
@@ -330,7 +346,7 @@ test('缺值只顯示模型追問，供下一輪接續。有值改用畫面核�
   );
   assert.deepEqual(
     ui.messages.map((m) => m.text),
-    ['自動上鎖在哪？', '解鎖後要等幾秒？', '30 秒呢？', '排程通知', '確認設定為 30 秒？']
+    ['自動上鎖在哪？', '解鎖後要等幾秒？', '30 秒呢？', '排程通知', '模型：confirm']
   );
   await act(async () => ui.send('好'));
   assert.deepEqual(request().ui.offer, { target, hasValue: true });
@@ -338,12 +354,15 @@ test('缺值只顯示模型追問，供下一輪接續。有值改用畫面核�
 
 test('導覽後的代設提問只承接緊接的回覆，離開面板或新對話即失效', async (t) => {
   const followUp = { target: 'autoLock', hasValue: true };
-  const { ui, act, show, request, reply } = await mountBiz(t, () => ({ text: '要設成 30 秒嗎？', followUp }));
+  const { ui, act, show, request, reply } = await mountBiz(t, () => ({
+    outcome: { code: 'confirm', target: 'autoLock', value: '30' },
+    followUp,
+  }));
   for (const step of ['accept', 'closed', 'new', 'another']) {
     await act(async () => ui.send('30 秒自動上鎖在哪設定？'));
     assert.equal(request().ui.offer, undefined);
     await act(async () => reply({ text: '正在開啟頁面。', uiAction: { target: 'autoLock', value: '30' } }));
-    assert.equal(ui.messages.at(-1).text, '要設成 30 秒嗎？');
+    assert.equal(ui.messages.at(-1).text, '模型：confirm');
     if (step === 'closed') {
       await show(false);
       await show(true);
@@ -357,6 +376,111 @@ test('導覽後的代設提問只承接緊接的回覆，離開面板或新對�
     assert.deepEqual(request().ui.offer, step === 'accept' ? followUp : undefined, step);
     await act(async () => reply({ text: '收到' }));
   }
+});
+
+test('模型寫不出句子時原樣顯示代碼與事實，不能成為可確認的提議', async (t) => {
+  const target = 'autoLock';
+  const fact = { code: 'confirm', target, device: '玄關', value: '30' };
+  const feedback = { navigation: { target, status: 'requested' } };
+  const apply = t.mock.fn(() => ({ outcome: fact, followUp: { target, hasValue: true } }));
+  const { ui, act, request, reply, outcome } = await mountBiz(t, apply, { feedback });
+  const data = { text: '前往設定。', uiAction: { target, value: '30' } };
+  for (const [failure, row] of [
+    [Object.assign(new Error('TIMEOUT'), { code: 'TIMEOUT' }), { code: 'TIMEOUT', detail: 'confirm autoLock 玄關 30' }],
+    [
+      Object.assign(new Error('CHAT_BUSY'), { code: 'CHAT_BUSY', detail: 'HTTP 429' }),
+      { code: 'CHAT_BUSY', detail: 'confirm autoLock 玄關 30 HTTP 429' },
+    ],
+    [new TypeError('offline'), { code: 'INTERNAL_ERROR', detail: 'confirm autoLock 玄關 30 offline' }],
+    ['  ', { code: 'INTERNAL_ERROR', detail: 'confirm autoLock 玄關 30' }],
+  ]) {
+    outcome.mock.mockImplementationOnce(async () => {
+      if (typeof failure !== 'string') throw failure;
+      return failure;
+    });
+    await act(async () => ui.send('30 秒自動上鎖'));
+    await act(async () => reply(data));
+    const { id, ...shown } = ui.messages.at(-1);
+    assert.ok(id);
+    assert.deepEqual(shown, { role: 'error', ...row });
+    assert.equal(ui.pending, false);
+    await act(async () => ui.send('好'));
+    assert.deepEqual(request().ui.offer, feedback);
+    await act(async () => reply({ text: '收到' }));
+  }
+});
+
+test('操作未執行或執行時拋錯，句子由模型撰寫，畫面的錯誤碼與原因照樣附上', async (t) => {
+  const target = 'autoLock';
+  const apply = t.mock.fn(() => {
+    throw Object.assign(new Error('native bridge closed'), { code: 'E_BRIDGE' });
+  });
+  const { ui, act, show, reply, outcome } = await mountBiz(t, apply, { feedback: {} });
+  const data = { text: '正在設定。', replyLanguage: 'en', uiAction: { target, value: '30', apply: true } };
+  await act(async () => ui.send('30 秒自動上鎖'));
+  await act(async () => reply(data));
+  const { id, ...failed } = ui.messages.at(-1);
+  assert.ok(id);
+  assert.deepEqual(failed, {
+    role: 'error',
+    text: '模型：unconfirmed',
+    code: 'UI_UNKNOWN',
+    detail: 'E_BRIDGE native bridge closed',
+  });
+  assert.deepEqual(outcome.mock.calls[0].arguments[0].outcome, { code: 'unconfirmed', target });
+  assert.equal(outcome.mock.calls[0].arguments[0].lang, 'en');
+
+  await act(async () => ui.send('再一次'));
+  await show(false);
+  await act(async () => reply(data));
+  assert.equal(apply.mock.callCount(), 1);
+  assert.deepEqual(outcome.mock.calls[1].arguments[0].outcome, { code: 'cancelled', target });
+  assert.deepEqual((({ role, text, code, detail }) => ({ role, text, code, detail }))(ui.messages.at(-1)), {
+    role: 'error',
+    text: '模型：cancelled',
+    code: 'UI_CANCELLED',
+    detail: undefined,
+  });
+  assert.equal(ui.pending, false);
+
+  // 模型無法回應時，未執行的原因仍以代碼顯示。
+  outcome.mock.mockImplementationOnce(async () => {
+    throw Object.assign(new Error('SEND_FAILED'), { code: 'SEND_FAILED' });
+  });
+  await show(true);
+  await act(async () => ui.send('第三次'));
+  await show(false);
+  await act(async () => reply(data));
+  assert.deepEqual((({ role, text, code, detail }) => ({ role, text, code, detail }))(ui.messages.at(-1)), {
+    role: 'error',
+    text: undefined,
+    code: 'SEND_FAILED',
+    detail: 'UI_CANCELLED cancelled autoLock',
+  });
+});
+
+test('官網回報結果只送代碼與目的地，沿用登入標記，不更新登入狀態', async (t) => {
+  const tab = transport('global');
+  const fact = { code: 'cancelled', target: 'shopCart' };
+  const params = { sessionId: 'test-chat', requestId: 'outcome-1', lang: 'en', outcome: fact };
+  const posts = [];
+  const replies = [
+    Response.json({ text: 'Nothing was opened.' }),
+    Response.json({ code: 'CHAT_BUSY' }, { status: 429 }),
+    Response.json({ text: '' }),
+  ];
+  t.mock.method(globalThis, 'fetch', async (_, { body }) => {
+    posts.push(JSON.parse(body));
+    return replies.shift();
+  });
+  await assert.rejects(tab.outcome(params), { code: 'SEND_FAILED' });
+  assert.deepEqual(posts, []);
+  t.after(tab.subscribe(() => {}));
+  assert.equal(await tab.outcome(params), 'Nothing was opened.');
+  assert.deepEqual(posts, [{ op: 'outcome', ...params, store: 'global', contextTag: a }]);
+  await assert.rejects(tab.outcome(params), { code: 'CHAT_BUSY', detail: 'HTTP 429' });
+  assert.equal(await tab.outcome(params), '');
+  assert.equal(window.localStorage.getItem('storefront.context'), JSON.stringify({ contextTag: a, expiresAt }));
 });
 
 test('氣泡已收起、客服接手、逾時或重設後回覆不得改設定', async (t) => {

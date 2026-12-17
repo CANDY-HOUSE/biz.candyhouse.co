@@ -4,6 +4,12 @@ import { loadAssistant } from './load-assistant.mjs';
 
 const { PATHS: P, pageNames, ROUTES, MENU } = loadAssistant('src/routes/manifest.js');
 const lock = { deviceName: '玄關', deviceUUID: 'D1', deviceModel: 'sesame_5', keyLevel: 0 };
+// 畫面只回報代碼與核對過的名稱和值，句子由模型撰寫。
+const fact = (code, target, device, value) => ({
+  outcome: { code, ...(target && { target }), ...(device && { device }), ...(value && { value }) },
+});
+const general = ['language', 'appearance', 'profileName', 'companyName'];
+const owner = (target) => (general.includes(target) ? undefined : lock.deviceName);
 function setup({ app = true, personal = false, devices = [lock] } = {}) {
   const writes = [];
   const native = {
@@ -40,7 +46,6 @@ function setup({ app = true, personal = false, devices = [lock] } = {}) {
     gManageAuthData: { nfcCards: [{ name: 'A&B', cardID: 'C' }] },
     location: { pathname: '/', key: 'start' },
     assistantControl: { current: null },
-    t: (key) => key,
     navigate: ({ pathname, search }, { state: routeState, replace }) => {
       state.replace = replace;
       state.location = {
@@ -131,12 +136,15 @@ test('以本空間資料解析名稱，重名回到清單，不能自行傳入�
   assert.equal(state.location.pathname, P.members.item);
   assert.equal(state.location.search, '?uid=usr');
   state.gManageEmployee.employees.Items.push({ employeeName: 'A&B', subUUID: 'other' });
-  assert.equal(await turn().apply({ target: 'memberDetail', itemName: 'A&B' }), 'aiAssistant.action.select');
+  assert.deepEqual(await turn().apply({ target: 'memberDetail', itemName: 'A&B' }), fact('select', 'memberDetail'));
   assert.equal(state.location.pathname, P.members.list);
   for (const target of ['https://example.org', '__proto__', 'constructor', '/login']) {
-    assert.equal(await turn().apply({ target }), 'aiAssistant.action.cancelled');
+    // 不在清單內的代號不是核對過的事實，不回報給模型。
+    assert.deepEqual(await turn().apply({ target }), fact('cancelled'));
     assert.equal(state.location.pathname, P.members.list);
   }
+  // 清單頁本身不需要另一句說明，後端已事先告知模型。
+  assert.equal(await turn().apply({ target: 'environmentSnapshot' }), undefined);
   const own = setup({ personal: true });
   assert.ok(!own.turn().ui.pages.includes('members'));
   await own.turn().apply({ target: 'contactDetail', itemName: 'a@example.org' });
@@ -172,7 +180,7 @@ test('導覽只回報需要選裝置的頁面，單一相容機型或目前的�
   const names = list.ui.fits[angle.target].map((i) => list.ui.devices[i]);
   assert.ok(names.includes(lock.deviceName) && names.includes('後門'));
   assert.ok(list.ui.fits.hubSettings.every((i) => !names.includes(list.ui.devices[i])));
-  assert.equal(await list.apply(angle), 'aiAssistant.action.choose');
+  assert.deepEqual(await list.apply(angle), fact('choose', angle.target));
   assert.equal(state.location.key, 'list');
   await turn().apply({ ...angle, deviceName: '後門' });
   assert.equal(state.location.pathname, P.deviceSetting.angle);
@@ -221,7 +229,7 @@ test('已在設定頁時切換裝置，以實際抵達的裝置回報結果', as
   const target = 'deviceSetting';
   await turn().apply({ target, deviceName: lock.deviceName });
   assert.ok(turn().ui.needsDevice.includes(target));
-  assert.equal(await turn().apply({ target, itemName: other.deviceName }), 'aiAssistant.action.choose');
+  assert.deepEqual(await turn().apply({ target, itemName: other.deviceName }), fact('choose', target));
   const next = turn();
   await next.apply({ target, deviceName: other.deviceName });
   assert.equal(turn(next.feedback).ui.currentDevice, other.deviceName);
@@ -233,25 +241,31 @@ test('已在設定頁時切換裝置，以實際抵達的裝置回報結果', as
   assert.deepEqual(writes, []);
 });
 
-test('開頁失敗與待寫入確認沿用對話語言，失敗不能變成設定提議', async () => {
-  const { state, turn } = setup();
-  state.t = (key, options) => [options?.lng || 'ja', key, options?.setting].filter(Boolean).join('/');
+test('開頁失敗與待寫入確認只回報事實，失敗不能變成設定提議', async () => {
+  const { turn } = setup();
   const missing = turn();
-  assert.equal(
-    await missing.apply({ target: 'autoLock', deviceName: '另一台' }, undefined, 'zh-TW'),
-    'zh-TW/aiAssistant.action.choose'
+  assert.deepEqual(
+    await missing.apply({ target: 'autoLock', deviceName: '另一台' }),
+    fact('choose', 'autoLock', '另一台')
   );
   const retry = turn(missing.feedback);
   assert.deepEqual(retry.ui.navigation, { target: 'autoLock', status: 'failed' });
   assert.equal(retry.ui.offer, undefined);
-  for (const language of ['ja', 'en', 'zh-CN', 'zh-TW']) {
-    const proposal = await turn().apply({ target: 'autoLock', value: '30' }, undefined, language);
-    assert.ok(
-      proposal.text.startsWith(
-        language + '/aiAssistant.action.confirmChange/' + lock.deviceName + ' · ' + language + '/'
-      )
-    );
-  }
+  const proposal = await turn().apply({ target: 'autoLock', value: '30' });
+  assert.deepEqual(Object.keys(proposal), ['outcome', 'followUp']);
+  assert.deepEqual(proposal.outcome, fact('confirm', 'autoLock', lock.deviceName, '30').outcome);
+  assert.deepEqual(proposal.followUp.value, { raw: 30, code: '30' });
+});
+
+test('畫面可開啟但這個機型不能代設時，回報需在頁面上手動更改', async () => {
+  const { state, turn, writes } = setup({ devices: [{ ...lock, deviceModel: 'sesame_4' }] });
+  assert.deepEqual(
+    await turn().apply({ target: 'autoLock', value: '30', apply: true }),
+    fact('manual', 'autoLock', lock.deviceName)
+  );
+  assert.equal(state.location.state.focusSetting, 'autoLock');
+  assert.equal(state.assistantControl.current, null);
+  assert.deepEqual(writes, []);
 });
 
 test('卡片和密碼頁依目前的裝置繼續導覽，只有同一台才取代歷史紀錄', async () => {
@@ -259,7 +273,7 @@ test('卡片和密碼頁依目前的裝置繼續導覽，只有同一台才取�
   const second = { ...first, deviceModel: 'ssm_touch_pro', deviceName: '後門', deviceUUID: 'D2' };
   const { state, turn } = setup({ app: false, devices: [first, second] });
   await turn().apply({ target: 'deviceCards', deviceName: first.deviceName });
-  assert.equal(await turn().apply({ target: 'devicePasswords' }), 'aiAssistant.action.unsupported');
+  assert.deepEqual(await turn().apply({ target: 'devicePasswords' }), fact('unsupported', 'devicePasswords'));
   await turn().apply({ target: 'deviceCards' });
   assert.equal(state.location.state.uuid, first.deviceUUID);
   assert.equal(state.replace, true);
@@ -291,7 +305,7 @@ test('紅外線、Hub 韌體與分享頁沿用畫面上的對象，多選時不�
     assert.equal(new URLSearchParams(state.location.search).get('deviceUUID'), lock.deviceUUID, pathname);
   }
   state.location = { pathname: P.doors.share, search: '?dids=D1,H1' };
-  assert.equal(await turn().apply({ target: 'autoLock', value: '30', apply: true }), 'aiAssistant.action.choose');
+  assert.deepEqual(await turn().apply({ target: 'autoLock', value: '30', apply: true }), fact('choose', 'autoLock'));
 });
 
 test('角色、平台、機型和空間篩選在請求與執行兩端均有效', async () => {
@@ -302,7 +316,7 @@ test('角色、平台、機型和空間篩選在請求與執行兩端均有效',
   assert.ok(!before.ui.settings.includes('autoLock') && !before.ui.settings.includes('sensorInterval'));
   state.gStripe.customerInfo.access = [pageNames.historys];
   state.gStripe.isOwner = false;
-  assert.equal(await before.apply({ target: 'membersRole' }), 'aiAssistant.action.cancelled');
+  assert.deepEqual(await before.apply({ target: 'membersRole' }), fact('cancelled', 'membersRole'));
   assert.ok(!turn().ui.pages.includes('subscriptionPlan'));
   assert.ok(!turn().ui.pages.includes('companyName'));
   const { state: appState, turn: appTurn } = setup();
@@ -322,16 +336,16 @@ test('首頁自動選取設備或進公司首頁仍可接續交接，手動切�
         state: change === 'manual' ? null : { defaultFor: state.location.key },
       };
       if (change === 'space') state.gStripe.customerInfo.companyID = 'OTHER';
-      assert.equal(
+      assert.deepEqual(
         await incoming.apply({ target: 'language', value: 'ja', apply: true }),
-        'aiAssistant.action.cancelled'
+        fact('cancelled', 'language')
       );
       const result = await incoming.apply({ target: 'language', value: null });
       if (change === 'default') {
         assert.equal(result, undefined);
         assert.equal(state.location.pathname, P.settings);
       } else {
-        assert.equal(result, 'aiAssistant.action.cancelled');
+        assert.deepEqual(result, fact('cancelled', 'language'));
         assert.equal(state.location.key, 'home');
       }
       assert.deepEqual(writes, []);
@@ -354,7 +368,7 @@ test('預設選取的設備不影響交接時的選擇，仍依最新設備名�
       assert.equal(result, undefined);
       assert.equal(new URLSearchParams(state.location.search).get('deviceUUID'), 'D2');
     } else {
-      assert.equal(result, first === 'revoked' ? 'aiAssistant.action.cancelled' : 'aiAssistant.action.choose');
+      assert.deepEqual(result, fact(first === 'revoked' ? 'cancelled' : 'choose', 'autoLock'));
       assert.equal(state.location.key, 'home');
     }
     assert.deepEqual(writes, []);
@@ -367,13 +381,16 @@ test('新導覽取代舊提議和等候中的交接，已送出的回覆不能�
   const code = 'a'.repeat(64);
   links.receiveAssistantLink('/assistant#' + code);
   assert.equal(links.pendingAssistantLink(), code);
-  assert.equal(await old.apply({ target: 'settings' }), 'aiAssistant.action.cancelled');
+  assert.deepEqual(await old.apply({ target: 'settings' }), fact('cancelled', 'settings'));
   const incoming = turn();
   links.receiveAssistantLink('/vision?deviceUUID=DOOR');
   assert.equal(links.pendingAssistantLink(), null);
   assert.equal(links.takeAssistantLink(code), false);
   assert.equal(incoming.isCurrent(), false);
-  assert.equal(await incoming.apply({ target: 'autoLock', value: '30', apply: true }), 'aiAssistant.action.cancelled');
+  assert.deepEqual(
+    await incoming.apply({ target: 'autoLock', value: '30', apply: true }),
+    fact('cancelled', 'autoLock')
+  );
   assert.equal(state.location.pathname, '/');
   assert.deepEqual(writes, []);
   assert.ok(turn().isCurrent());
@@ -399,7 +416,7 @@ test('關閉倒數和感應上鎖使用相同的開關值，不將 0 秒視為�
     assert.ok(!first.ui.choices[target].includes('0'));
     const applying = first.apply({ target, value: 'off', apply: true });
     mount();
-    assert.equal(await applying, 'aiAssistant.action.saved');
+    assert.deepEqual(await applying, fact('saved', target, lock.deviceName, 'off'));
     assert.deepEqual(writes, [0]);
   }
 });
@@ -429,8 +446,9 @@ for (const [target, value, raw, deviceModel = lock.deviceModel] of examples) {
     assert.deepEqual(writes, []);
     assert.equal(state.location.state.focusSetting, target);
     mount();
-    assert.equal(await applying, target === 'hubLed' ? 'aiAssistant.action.sent' : 'aiAssistant.action.saved');
-    assert.equal(await first.apply(action), 'aiAssistant.action.cancelled');
+    const done = fact(target === 'hubLed' ? 'sent' : 'saved', target, owner(target), value);
+    assert.deepEqual(await applying, done);
+    assert.deepEqual(await first.apply(action), fact('cancelled', target));
     assert.equal(await turn().apply({ target, value: null }), undefined);
     assert.equal(state.assistantControl.current, null);
     assert.deepEqual(writes, [raw]);
@@ -447,14 +465,14 @@ for (const [target, value, raw, deviceModel = lock.deviceModel] of examples) {
     assert.deepEqual(turn(again.followUp).ui.offer, { target, hasValue: false });
     const offer = await turn().apply({ target, value });
     assert.equal(state.location.state.focusSetting, target);
-    assert.equal(offer.text, 'aiAssistant.action.confirmChange');
+    assert.deepEqual(offer.outcome, fact('confirm', target, owner(target), value).outcome);
     assert.deepEqual(writes, []);
     mount(offer.followUp);
     const confirm = turn(offer.followUp);
     assert.deepEqual(confirm.ui.offer, { target, hasValue: true });
-    assert.equal(
+    assert.deepEqual(
       await confirm.apply({ target, confirmed: true }),
-      target === 'hubLed' ? 'aiAssistant.action.sent' : 'aiAssistant.action.saved'
+      fact(target === 'hubLed' ? 'sent' : 'saved', target, owner(target), value)
     );
     assert.deepEqual(writes, [raw]);
   });
@@ -522,7 +540,8 @@ test('直接指令與確認分開處理，沒有提議或確認時夾帶裝置�
   const applying = turn().apply(action);
   assert.deepEqual(writes, []);
   assert.equal(mount().deviceUUID, 'D1');
-  assert.equal(await applying, 'aiAssistant.action.saved');
+  const saved = fact('saved', 'autoLock', lock.deviceName, '30');
+  assert.deepEqual(await applying, saved);
   assert.deepEqual(writes, [30]);
   const confirm = { target: 'autoLock', confirmed: true };
   await turn().apply(confirm);
@@ -533,7 +552,7 @@ test('直接指令與確認分開處理，沒有提議或確認時夾帶裝置�
   await turn(followUp).apply(confirm);
   assert.deepEqual(writes, [30]);
   const applyValue = turn(followUp).apply({ target: 'autoLock', value: '30', apply: true });
-  assert.equal(await applyValue, 'aiAssistant.action.saved');
+  assert.deepEqual(await applyValue, saved);
   assert.deepEqual(writes, [30, 30]);
 });
 
@@ -584,7 +603,8 @@ test('裝置名稱截短、省略、重名或同時提及其他裝置時，只�
     const pending = turn(undefined, input).apply({ target, deviceName, value: rename || '30', apply: true });
     mount();
     const result = await pending;
-    assert.equal(result.text, 'aiAssistant.action.confirmChange', input);
+    assert.deepEqual(result.outcome, fact('confirm', target, result.followUp.name, rename || '30').outcome, input);
+    assert.ok([first, second].includes(result.outcome.device), input);
     assert.deepEqual(writes, [], input);
   }
 });
@@ -605,8 +625,8 @@ test('名稱只在同一處被包含時，完整指定、當頁省略和正常�
     const { followUp } = await turn().apply({ target: 'autoLock', deviceName: '玄關2', value: '60' });
     mount(followUp);
     const result = await turn(followUp, input).apply({ target: 'autoLock', confirmed: true });
-    if (input === '好') assert.equal(result, 'aiAssistant.action.saved');
-    else assert.equal(result, 'aiAssistant.action.cancelled');
+    if (input === '好') assert.deepEqual(result, fact('saved', 'autoLock', '玄關2', '60'));
+    else assert.deepEqual(result, fact('cancelled', 'autoLock'));
   }
   assert.deepEqual(writes, [30, 30, 60]);
 });
@@ -618,7 +638,7 @@ test('收到不支援的值仍導覽，顯示原因且不留下可以確認的�
     ['sensorInterval', '750'],
   ]) {
     const { turn, state, writes } = setup();
-    assert.equal(await turn().apply({ target, value }), 'aiAssistant.action.invalid');
+    assert.deepEqual(await turn().apply({ target, value }), fact('invalid', target, lock.deviceName, value));
     assert.equal(state.location.state.focusSetting, target);
     assert.equal(state.assistantControl.current, null);
     assert.deepEqual(writes, []);
@@ -646,11 +666,7 @@ test('設定值有歧義、超出欄位允許範圍時不產生可確認的提�
     ['deviceRename', ' 玄關'],
     ['language', 'jp'],
   ]) {
-    assert.equal(
-      settingValue(key, value, (x) => x),
-      undefined,
-      key
-    );
+    assert.equal(settingValue(key, value), undefined, key);
   }
 });
 
@@ -677,7 +693,7 @@ test('明確指令等候畫面時改變帳號、權限、裝置、導覽或關�
     if (change === 'close') active = false;
     const control = mount();
     if (change === 'disabled') delete control.save;
-    assert.equal(await applying, 'aiAssistant.action.cancelled', change);
+    assert.deepEqual(await applying, fact('cancelled', 'autoLock'), change);
     assert.deepEqual(writes, [], change);
   }
 });
@@ -707,11 +723,7 @@ test('只傳可用選項，清單和實際可接受的設定值一致', () => {
         for (const value of [min, max]) assert.equal(settingValue(target, String(value)).raw, value);
         continue;
       }
-      for (const value of values)
-        assert.ok(
-          settingValue(target, value, (key) => key),
-          target + value
-        );
+      for (const value of values) assert.equal(settingValue(target, value).code, value, target + value);
     }
   }
 });
@@ -728,8 +740,8 @@ test('手動修改使舊提議失效，下一輪的明確指令可使用新控�
     const result = next.apply({ target, value: '8', ...(direct && { apply: true }) });
     assert.notEqual(state.location.key, followUp.request);
     mount();
-    if (direct) assert.equal(await result, 'aiAssistant.action.saved');
-    else assert.equal((await result).text, 'aiAssistant.action.confirmChange');
+    if (direct) assert.deepEqual(await result, fact('saved', target, lock.deviceName, '8'));
+    else assert.deepEqual((await result).outcome, fact('confirm', target, lock.deviceName, '8').outcome);
     assert.deepEqual(writes, direct ? [8] : []);
   }
 });
@@ -737,7 +749,7 @@ test('手動修改使舊提議失效，下一輪的明確指令可使用新控�
 test('多台設備不能代選，補答不能覆蓋期間手動編輯的設定，另指定設備才可切換', async () => {
   const { turn, state, mount, writes } = setup({ devices: [lock, { ...lock, deviceUUID: 'D2', deviceName: '後門' }] });
   const direct = { target: 'bluetoothPower', value: '8', apply: true };
-  assert.equal(await turn().apply(direct), 'aiAssistant.action.choose');
+  assert.deepEqual(await turn().apply(direct), fact('choose', direct.target));
   const { followUp } = await turn().apply({ target: direct.target, deviceName: '玄關' });
   mount(followUp);
   const pending = turn(followUp);
@@ -746,7 +758,7 @@ test('多台設備不能代選，補答不能覆蓋期間手動編輯的設定�
   const reply = pending.apply(direct);
   assert.equal(state.location.key, followUp.request);
   assert.equal(state.assistantControl.current, null);
-  assert.equal(await reply, 'aiAssistant.action.cancelled');
+  assert.deepEqual(await reply, fact('cancelled', direct.target));
   const explicit = turn(followUp).apply({ ...direct, deviceName: '後門' });
   assert.equal(mount().deviceUUID, 'D2');
   await explicit;
@@ -765,16 +777,16 @@ test('藍牙欄位拒用斷線和未讀取的資料，裝置實際回報改變�
     const { native, turn, mount, writes } = setup({ devices: [{ ...lock, deviceModel }] });
     const direct = { target, value, apply: true };
     native.bleConnected = false;
-    assert.equal(await turn().apply(direct), 'lockSettings.connectBluetooth', target);
+    assert.deepEqual(await turn().apply(direct), fact('bluetooth', target, lock.deviceName), target);
     native.bleConnected = true;
     const prior = native[group][key];
     delete native[group][key];
-    assert.equal(await turn().apply(direct), 'aiAssistant.action.loading', target);
+    assert.deepEqual(await turn().apply(direct), fact('loading', target, lock.deviceName), target);
     native[group][key] = prior;
     const applying = turn().apply(direct);
     native[group][key] = prior + 1;
     mount();
-    assert.equal(await applying, 'aiAssistant.action.cancelled', target);
+    assert.deepEqual(await applying, fact('cancelled', target), target);
     assert.deepEqual(writes, []);
   }
 });
@@ -797,7 +809,11 @@ test('補答設定值使用原頁欄位，離頁、欄位卸載或手動改值�
     if (change === 'rename') state.gManageDevice.companyDevices = [lock, { ...other, deviceName: '側門' }];
     const result = answer.apply({ target, value: '30', apply: true });
     if (change !== 'leave') assert.equal(state.location.key, priorKey, change);
-    assert.equal(await result, change === 'none' ? 'aiAssistant.action.saved' : 'aiAssistant.action.cancelled', change);
+    assert.deepEqual(
+      await result,
+      change === 'none' ? fact('saved', target, other.deviceName, '30') : fact('cancelled', target),
+      change
+    );
     assert.deepEqual(writes, change === 'none' ? [30] : [], change);
     if (change !== 'none') assert.equal(turn(followUp).ui.offer, undefined);
   }
@@ -806,7 +822,7 @@ test('補答設定值使用原頁欄位，離頁、欄位卸載或手動改值�
 test('同型兩台只管理其中一台，仍不可猜測顧客想設定哪一台', async () => {
   const { turn, writes } = setup({ devices: [lock, { ...lock, deviceUUID: 'D2', deviceName: '後門', keyLevel: 2 }] });
   for (const target of ['autoLock', 'sensorLock', 'bluetoothPower']) {
-    assert.equal(await turn().apply({ target, value: '5', apply: true }), 'aiAssistant.action.choose');
+    assert.deepEqual(await turn().apply({ target, value: '5', apply: true }), fact('choose', target));
   }
   assert.deepEqual(writes, []);
 });
@@ -820,9 +836,9 @@ test('明確指定值和補答都可等候初次讀取，五秒後掛載不補�
       const prior = reply ? (await turn().apply({ target })).followUp : undefined;
       const pending = turn(prior).apply({ target, value: '佐藤', apply: true });
       t.mock.timers.tick(expired ? 5001 : 4999);
-      if (expired) assert.equal(await pending, 'aiAssistant.action.cancelled');
+      if (expired) assert.deepEqual(await pending, fact('cancelled', target));
       mount(prior);
-      if (!expired) assert.equal(await pending, 'aiAssistant.action.saved');
+      if (!expired) assert.deepEqual(await pending, fact('saved', target, undefined, '佐藤'));
       assert.deepEqual(writes, expired ? [] : ['佐藤']);
     }
   }

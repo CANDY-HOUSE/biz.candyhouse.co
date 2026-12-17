@@ -65,7 +65,7 @@ async function post(message, signal) {
       if (response.status === 408 || response.status >= 500) return { code, detail, uncertain: true };
       return { code, detail, reset: code === 'CHAT_SESSION_CHANGED' };
     }
-    if (message.op === 'support') return data;
+    if (message.op === 'support' || message.op === 'outcome') return data;
     const context = activeContext(data);
     if (message.op === 'open' && context) return { context, messages: data.messages };
     const support = typeof data?.support?.cursor === 'string' ? data.support : null;
@@ -138,12 +138,15 @@ export default function storefrontTransport(store = 'jp', origin, remote) {
     const sessionId = crypto.randomUUID();
     const attempt = saveConversation(resumeKey, JSON.stringify({ attempt: sessionId }));
     const current = () => currentPosition() && readSaved(resumeKey) === attempt;
-    const fail = (code, detail) => {
+    const fail = (code, detail, text) => {
       if (!current()) return;
       if (code === 'CHAT_SESSION_CHANGED') replaceConversation(null);
       else saveConversation(resumeKey, null);
       // 未成功的交接不能沿用原本的私人對話，也不能重用可能已由伺服器兌換的編號。
-      resumed = { error: { role: 'error', code, detail }, draft: displayed && crypto.randomUUID() };
+      resumed = {
+        error: { role: 'error', code, detail, ...(text && { text }) },
+        draft: displayed && crypto.randomUUID(),
+      };
     };
     try {
       if (!attempt) return fail('INTERNAL_ERROR', 'sessionStorage unavailable');
@@ -163,6 +166,19 @@ export default function storefrontTransport(store = 'jp', origin, remote) {
         if (!current()) return;
         if (contextTag !== readTag()) return fail('CHAT_SESSION_CHANGED');
         if (opened.reset) rejectedTag = contextTag;
+        // 連結遭拒的事實交給模型寫成一句。寫不出句子時只顯示原始錯誤。
+        if (opened.code === 'HANDOFF_INVALID' && contextTag) {
+          const worded = await post({
+            op: 'outcome',
+            sessionId,
+            requestId: crypto.randomUUID(),
+            store,
+            outcome: { code: 'expired' },
+            contextTag,
+          });
+          if (typeof worded?.text === 'string' && worded.text.trim())
+            return fail(opened.code, opened.detail, worded.text);
+        }
         if (opened.code) return fail(opened.code, opened.detail);
         if (!opened.context || !Array.isArray(opened.messages)) return fail('INTERNAL_ERROR', 'INVALID_HANDOFF_REPLY');
         if (contextTag && contextTag !== opened.context.contextTag) return fail('CHAT_SESSION_CHANGED');
@@ -366,6 +382,21 @@ export default function storefrontTransport(store = 'jp', origin, remote) {
       }
       if (page?.code) throw Object.assign(new Error(page.code), page);
       return page;
+    },
+    // 畫面回報的結果交給模型寫成一句。唯讀，不佔聊天鎖，也不更新登入標記。
+    async outcome({ sessionId, requestId, lang, outcome }) {
+      if (!activeContext(context)) throw Object.assign(new Error('SEND_FAILED'), { code: 'SEND_FAILED' });
+      const data = await post({
+        op: 'outcome',
+        sessionId,
+        requestId,
+        store,
+        lang,
+        outcome,
+        contextTag: context.contextTag,
+      });
+      if (data?.code) throw Object.assign(new Error(data.code), data);
+      return data?.text;
     },
     subscribe(callback, syncConversation) {
       receive = callback;

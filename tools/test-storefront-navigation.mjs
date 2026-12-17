@@ -36,6 +36,7 @@ beforeEach((t) => {
   t.mock.method(globalThis, 'fetch', async (_, { body }) => {
     const request = JSON.parse(body);
     if (request.op === 'support') return Response.json({ messages: [], cursor: request.cursor });
+    if (request.op === 'outcome') return Response.json({ text: '模型：' + request.outcome.code });
     if (request.resume)
       return Response.json({
         ...context,
@@ -472,7 +473,27 @@ for (const store of Object.keys(origins)) {
       assert.ok(
         draft && draft !== sessionId && draft !== JSON.parse(fetch.mock.calls.at(-1).arguments[1].body).sessionId
       );
-      assert.deepEqual(failed.conversation.resume(draft), { messages: [{ role: 'error', code, detail }] });
+      // 連結失效的說明由模型撰寫，原始錯誤碼照樣保留。其他失敗不詢問模型。
+      const worded = code === 'HANDOFF_INVALID';
+      const posts = fetch.mock.calls.map(({ arguments: [, request] }) => JSON.parse(request.body));
+      assert.deepEqual(
+        posts.filter((post) => post.op === 'outcome'),
+        worded
+          ? [
+              {
+                op: 'outcome',
+                sessionId: posts.at(-2).sessionId,
+                requestId: posts.at(-1).requestId,
+                store,
+                outcome: { code: 'expired' },
+                contextTag: context.contextTag,
+              },
+            ]
+          : []
+      );
+      assert.deepEqual(failed.conversation.resume(draft), {
+        messages: [{ role: 'error', code, detail, ...(worded && { text: '模型：expired' }) }],
+      });
       failed.conversation.save(draft);
       t.after(failed.subscribe(() => {}));
       assert.equal(failed.conversation.loadSupport(), undefined);
@@ -482,7 +503,7 @@ for (const store of Object.keys(origins)) {
       assert.equal(previous.conversation.load(), sessionId);
       assert.equal(previous.conversation.loadSupport(context.contextTag), cursor);
       assert.equal(previous.conversation.resume(sessionId), undefined);
-      assert.equal(fetch.mock.callCount(), 2);
+      assert.equal(fetch.mock.callCount(), worded ? 3 : 2);
       await failed.send({ sessionId: draft, requestId: 'fresh-request', text: '新問題' });
       assert.equal(JSON.parse(fetch.mock.calls.at(-1).arguments[1].body).sessionId, draft);
       assert.equal(previous.conversation.load(), draft);

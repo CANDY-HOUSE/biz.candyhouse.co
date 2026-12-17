@@ -69,9 +69,6 @@ export default function useAiAssistantContent() {
       });
     },
     errors: {
-      HANDOFF_INVALID: t('aiAssistant.action.expired'),
-      UI_CANCELLED: t('aiAssistant.action.cancelled'),
-      UI_UNKNOWN: t('aiAssistant.action.unconfirmed'),
       TIMEOUT: t('aiAssistant.errors.TIMEOUT'),
       SEND_FAILED: t('aiAssistant.errors.SEND_FAILED'),
       TEXT_TOO_LONG: t('aiAssistant.errors.TEXT_TOO_LONG'),

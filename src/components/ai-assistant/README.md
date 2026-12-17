@@ -24,7 +24,7 @@ import AiAssistant from '@/components/ai-assistant';
 
 | prop        | 说明                                                                                                                                |
 | ----------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `transport` | `{ send(req), subscribe(cb), request?(req) }`，见下文。对象引用要保持稳定（`useMemo`）                                              |
+| `transport` | `{ send(req), subscribe(cb), request?(req), outcome?(req) }`，见下文。对象引用要保持稳定（`useMemo`）                               |
 | `labels`    | 界面文案，见下文「labels」                                                                                                          |
 | `links`     | 同一个助手在别处的入口 `[{ platform, href }]`（如 LINE、X 的官方账号），写进欢迎页的说明里，点了在新页面打开；标志见 `platforms.js` |
 | `onReply`   | 收到回复后调用，参数是回复的 `data`。用来刷新页面数据                                                                               |
@@ -38,14 +38,18 @@ import AiAssistant from '@/components/ai-assistant';
 ### labels
 
 - 对话：`open`、`title`、`newChat`、`close`、`placeholder`、`send`、`thinking`、`intro`、`examples: string[]`（还没有对话时列出的示例句，点一句填进输入框，不自动发送）、`alsoOn`（接在 `intro` 后面的半句，如「{LINE}・{X} の DM でも…」：花括号里的渠道换成 `links` 里对应的带标志链接，名称取自 `platforms`）。
-- 错误：`errors: { [code]: 句子 }`，键为客户端错误码（`TIMEOUT`、`SEND_FAILED`）与宿主透传的服务端错误码，未知错误码按 `INTERNAL_ERROR` 显示；句子后面用括号附上错误码和 `detail`（如 HTTP 状态、异常原文）。
+- 错误：`errors: { [code]: 句子 }`，键为客户端错误码（`TIMEOUT`、`SEND_FAILED`）与宿主透传的服务端错误码，未知错误码按 `INTERNAL_ERROR` 显示；句子后面用括号附上错误码和 `detail`（如 HTTP 状态、异常原文）。错误列自带 `text` 时（模型依画面回报的结果所写）显示该句，括号内容不变。
 - 对话记录（提供 `request` 时用到）：`history`（入口与列表标题）、`back`、`loading`、`loadFailed`、`retry`、`empty`（列表或对话里什么都没有时的一句）、`readOnly`（详情底部的说明）、`all`（列表底部「全部」的名称与标题）、`earlier`（没有时间的旧消息上方的分隔）、`platforms: { [platform]: 名称 }`、`media: { image, video, play, download }`（`play` 是视频块的无障碍名称，`download` 是视频放不了时的下载链接文字）、`messageCount(count) => string`、`formatTime(isoString) => string`（列表里的更新时间）、`formatDate(isoString) => string`（消息之间的日期分隔）。
 
 只要状态和收发逻辑、自己画界面时，用 `useAiAssistant({ transport, timeoutMs, maxLength, onReply })`，返回 `{ input, setInput, messages, pending, send, reset, maxLength }`。
 
 ## transport 契约
 
-- `prepareUi(followUp, requestId, input)`（可選）在發問時回傳 `{ ui, apply }`。本輪原句留給前端核對裝置，不加入 `ui` 重複傳送。`apply(uiAction)` 只在本輪有效、氣泡仍顯示且客服未接手時執行一次，可回傳文字或 `{ text?, followUp }`。未提供文字時由模型追問，提供文字時以本機核對的確認或結果為準。`followUp` 只在本機承接客人的下一句，切換對話、關閉面板或插入其他訊息即失效。
+- `prepareUi(followUp, requestId, input)`（可選）在發問時回傳 `{ ui, apply }`。本輪原句留給前端核對裝置，不加入 `ui` 重複傳送。`apply(uiAction)` 只在本輪有效、氣泡仍顯示且客服未接手時執行一次，可回傳 `undefined`、`{ followUp }`、`{ href }` 或 `{ outcome, followUp? }`，不回傳句子。沒有 `outcome` 時顯示模型本輪的回覆；有 `outcome` 時，畫面只回報核對過的事實，句子交給 `transport.outcome` 的模型撰寫。`followUp` 只在本機承接客人的下一句，切換對話、關閉面板或插入其他訊息即失效。
+- `outcome({ sessionId, requestId, lang, outcome })`（可選）把畫面回報的結果交給模型寫成一句，回傳該句文字，失敗時拋出帶 `code`、`detail` 的錯誤。`outcome` 為 `{ code, target?, device?, value? }`：`code` 是 `confirm`、`saved`、`sent`、`cancelled`、`invalid`、`select`、`choose`、`unsupported`、`manual`、`loading`、`bluetooth`、`unconfirmed`、`expired` 之一，`target` 是功能代號，`device` 是核對過的裝置名稱，`value` 是畫面接受的值。`lang` 取本輪回覆的 `replyLanguage`，沒有時用介面語言。這個請求唯讀，不觸發工具或寫入。等待句子期間維持等待狀態，不能再發問。顯示規則：
+  - 寫成句子：助理訊息 `{ role: 'assistant', text }`。
+  - 寫成句子且畫面自己有錯誤碼（未執行 `UI_CANCELLED`、執行時拋錯 `UI_UNKNOWN`）：錯誤列 `{ role: 'error', text, code, detail }`，顯示為「句子 (代碼 原因)」。
+  - 寫不出句子（未提供 `outcome`、逾時、拒絕或空白）：不代寫，錯誤列 `{ role: 'error', code, detail }` 使用該次請求自己的錯誤碼（`TIMEOUT`、`SEND_FAILED`、`INTERNAL_ERROR` 等），`detail` 依序列出畫面錯誤碼、結果代碼、功能代號、裝置、值與原始原因。這樣的結果不會成為可確認的提議。
 - `conversation`（可选）：`load()` 读取之前的对话编号，`save(id)` 在挂载和新对话时保存编号。不提供时，每次挂载均开启新对话。
 - `send({ requestId, sessionId, text }, startSupport)` 將請求送到伺服器，失敗時拋錯或回傳 rejected Promise，介面顯示 `SEND_FAILED` 與錯誤訊息。宿主可附加時區、語言等欄位。已能確認收件身分的宿主可在送出時呼叫 `startSupport()`，等候首輪回覆期間即可收件。面板會在首輪未獲受理或未啟用客服時停止收件。
 - `subscribe(cb, sync)`：服务端的回复交给 `cb`，返回取消订阅的函数。登录变更或当前画面已过时时，宿主调用 `sync()` 清除消息和草稿，重新读取当前对话编号。回复可在 `data` 中附加 `reset: true`，先清除旧消息和草稿再显示本次回复。成功时保留对话编号，失败时更换编号。
@@ -74,6 +78,8 @@ import AiAssistant from '@/components/ai-assistant';
 
 Biz3 和兩個商店共用 webhook 的 `open_page`。每次發問只提供目前能用的功能代號，模型不能指定網址。Biz3 在 `routes/assistant.js` 依空間、權限與裝置解析目的頁，導覽時保持氣泡展開。收到新的外部導覽（含門鈴通知）後，待登入的舊連結及先前回覆都不能再切換頁面。需要選擇對象、掃碼或現場操作的流程會停在對應入口。
 
+設定名稱、值與結果的說法都由模型撰寫。`useAssistantActions` 只回報結果代碼、功能代號、核對過的裝置名稱與畫面接受的值，i18n 不再保存這些句子。
+
 `useAssistantActions` 依平台、型號和權限提供外觀、語言、個人與公司名稱、裝置名稱、通知、自動上鎖、關門上鎖、感應間隔、藍牙功率、雷達距離、觸發延遲、Hub LED 與 Android 小工具。Biz3 與官網共用 `assistantSettings` 的設定清單，只有 Biz3 提供當前可用選項 `choices`。提議只帶 `{ target, hasValue }`，具體內容留在本機。
 
 Biz3 以本輪原句和裝置清單核對寫入對象。提及其他裝置或同名裝置時，直接指令改為提議，確認回覆則取消舊提議。名稱重疊只看實際出現的位置。
@@ -92,7 +98,7 @@ Biz3 的适配层是 `src/hooks/useBizAiAssistant.js`：经 WebSocket 路由 `bi
 
 主題透過 Liquid 宣告可用的站內目的地。指定商品時，嵌入頁以 `shopProduct` 轉送本店的商品代號（`handle`）和可選的規格編號（`variantId`）。要求搜尋時才用 `shopSearch` 傳關鍵字。父頁核對來源、視窗與目的地後自行組合站內網址。由助理導覽時，下一頁會核對店別、登入標記和對話位置，再向後端讀回對話並展開氣泡。唯讀恢復途中若斷線或伺服器暫時無法回應，下次載入保留原位置補讀，不重送提問。官網沒有裝置代設能力。發布時依序更新 webhook、Biz3 和兩店主題。
 
-跨站連結只攜帶五分鐘內有效的單次代碼。兩端的氣泡已驗證為同一個帳號時，才接續近期文字與已讀的客服回覆。訪客只帶本次導覽說明及設定提議。主題不傳 Shopify 顧客編號或登入狀態。Shopify、官網氣泡與 Biz3 各自驗證，切換 Shopify 帳號或登出 Shopify 不會連動氣泡。Biz3 收到失效連結時保留正在進行的對話和草稿。商店兌換失敗時顯示原始錯誤，保留原頁對話位置與客服游標，失敗頁不讀原對話，客人再次發問時才另開對話。
+跨站連結只攜帶五分鐘內有效的單次代碼。兩端的氣泡已驗證為同一個帳號時，才接續近期文字與已讀的客服回覆。訪客只帶本次導覽說明及設定提議。主題不傳 Shopify 顧客編號或登入狀態。Shopify、官網氣泡與 Biz3 各自驗證，切換 Shopify 帳號或登出 Shopify 不會連動氣泡。Biz3 收到失效連結時保留正在進行的對話和草稿，並回報 `expired` 讓模型說明。商店兌換失敗時顯示原始錯誤（連結失效且已有訪客身分時，前面加上模型寫的一句），保留原頁對話位置與客服游標，失敗頁不讀原對話，客人再次發問時才另開對話。
 
 日本站與 Global 共用 `?embed=assistant&lang=…` 和 `src/StorefrontAssistant.js`。依父視窗的實際來源決定店別，語言僅影響顯示。兩站共用氣泡登入，各自保存對話編號。查單依已驗證的信箱查詢所在商店，日本店使用 JP#，Global 使用 US#。父页和 iframe 通过 `postMessage` 相互校验来源和窗口。停靠或窗口尺寸改变时，助手通过 `biz-chat:layout` 报告按钮中心，父页只在该处显示 iframe。拖动和展开时中心为 `null`，父页解除裁切。开发环境可用 `REACT_APP_STOREFRONT_ORIGIN` 指定本地店铺来源。
 

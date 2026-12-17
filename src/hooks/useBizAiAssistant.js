@@ -1,5 +1,5 @@
 import { useMemo, useState, useEffect } from 'react';
-import { actionReply } from '@/components/ai-assistant/useAiAssistant';
+import { actionReply, wordOutcome } from '@/components/ai-assistant/useAiAssistant';
 import { ACTION_TYPES } from '@constants/messageConstants';
 import { sendMessage } from '@hooks/useWebSocket.ts';
 import WebSocketManager, { WS_STATUS } from '@/websocket/WebSocketManager.ts';
@@ -56,6 +56,9 @@ const request = (scope, params, signal) =>
       });
   });
 
+// 畫面回報的結果交給後端的模型寫成一句。唯讀，不觸發工具或寫入。
+const outcome = (scope, params) => request(scope, { ...params, op: 'outcome' }).then((data) => data?.text);
+
 /**
  * AI 指令对话框（@/components/ai-assistant）在 Biz3 里的接入：经 WebSocket 路由 biz3AiChat 收发，
  * 附带浏览器时区（定时任务按它换算时间）与界面语言（回复语言判不出时用它），文案取自 i18n。
@@ -68,7 +71,7 @@ const request = (scope, params, signal) =>
  */
 export default function useBizAiAssistant(account, code) {
   const content = useAiAssistantContent();
-  const expired = content.labels.errors.HANDOFF_INVALID;
+  const { lang } = content.labels;
   const scope = useAccountScope(account);
   const [imported, setImported] = useState();
   const initialConversation = scope && imported?.scope === scope ? imported : undefined;
@@ -81,29 +84,33 @@ export default function useBizAiAssistant(account, code) {
       if (document.hidden || status !== WS_STATUS.CONNECTED || !scope.current() || !takeAssistantLink(code)) return;
       const sessionId = biz3utils.generateUUID();
       const { ui, apply, isCurrent, feedback } = prepareUi(undefined, sessionId);
+      const word = (fact, language) =>
+        wordOutcome({ outcome: (params) => outcome(scope, params) }, { sessionId, lang: language || lang }, fact);
       try {
         const data = await request(scope, { op: 'handoff', sessionId, code, devices: ui.devices });
         if (!isCurrent()) return;
         // 只接續導覽及提議。確認必須來自客人在新畫面上的下一句話。
         const { target, deviceName, itemName, value } = data.uiAction;
-        const result = await apply({ target, deviceName, itemName, value }, isCurrent, data.replyLanguage);
+        const result = await apply({ target, deviceName, itemName, value }, isCurrent);
         if (!isCurrent()) return;
         const messages = [...data.messages];
-        const { text, followUp, failed } = actionReply(result, feedback);
-        if ((failed || text) && messages.at(-1)?.role === 'assistant') messages.pop();
-        if (text) messages.push({ role: 'assistant', text });
-        setImported({ scope, sessionId, store: data.store, messages, followUp });
+        const { outcome: fact, followUp, failed } = actionReply(result, feedback);
+        const row = fact && (await word(fact, data.replyLanguage));
+        if (!isCurrent()) return;
+        if ((failed || fact) && messages.at(-1)?.role === 'assistant') messages.pop();
+        if (row) messages.push(row);
+        // 沒有寫成句子的結果不能成為可確認的提議。
+        const next = !row || row.role === 'assistant' ? followUp : feedback;
+        setImported({ scope, sessionId, store: data.store, messages, followUp: next });
       } catch (error) {
         if (!isCurrent()) return;
         // 拒絕的連結沒有建立新對話，保留目前的訊息、草稿和客服收件位置。
-        reportFailure(
-          'assistant.handoff',
-          error.detail || error.code || error.message,
-          error.code === 'HANDOFF_INVALID' ? expired : undefined
-        );
+        const row = error.code === 'HANDOFF_INVALID' && (await word({ code: 'expired' }));
+        if (!isCurrent()) return;
+        reportFailure('assistant.handoff', error.detail || error.code || error.message, row?.text);
       }
     });
-  }, [code, scope, prepareUi, expired]);
+  }, [code, scope, prepareUi, lang]);
 
   const transport = useMemo(
     () => ({
@@ -118,6 +125,7 @@ export default function useBizAiAssistant(account, code) {
         return () => WebSocketManager.unsubscribe(ACTION_TYPES.BIZ3_AI_CHAT, handler);
       },
       request: (params) => request(scope, params),
+      outcome: (params) => outcome(scope, params),
       support: (params, signal) => request(scope, { ...params, op: 'support' }, signal),
     }),
     [scope, prepareUi]

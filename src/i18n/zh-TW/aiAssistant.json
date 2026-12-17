@@ -11,24 +11,7 @@
     "examples": "打開玄關的鎖\n玄關的電量還有多少？\n明天早上 8 點開冷氣並打開玄關的鎖\nSESAME 5 怎麼換電池？\n我訂的商品到哪了？",
     "placeholder": "例如：幫玄關上鎖",
     "action": {
-      "continueBiz": "開啟 Biz3",
-      "expired": "無法接續對話，請確認登入的帳號並重新取得連結。",
-      "unconfirmed": "無法確認設定是否已生效。請先查看裝置設定，系統不會自動重試。",
-      "cancelled": "畫面、帳號或權限已變更，未執行操作。",
-      "choose": "目前無法確定是哪台裝置，畫面沒有切換。",
-      "loading": "裝置資料尚未讀取完成，請稍後再試。",
-      "unsupported": "此機型請從裝置設定頁手動設定。",
-      "appearance": "外觀",
-      "profileName": "個人名稱",
-      "dark": "深色",
-      "light": "淺色",
-      "on": "開啟",
-      "off": "關閉",
-      "confirmChange": "要把「{{setting}}」改成「{{value}}」嗎？",
-      "saved": "已將「{{setting}}」改成「{{value}}」。",
-      "sent": "已送出「{{setting}}」設為「{{value}}」的指令，請在裝置確認。",
-      "select": "請先從清單選擇要查看的項目。",
-      "invalid": "這個值不在可用範圍內，請參考畫面上的選項。設定沒有變更。"
+      "continueBiz": "開啟 Biz3"
     },
     "history": {
       "title": "對話紀錄",

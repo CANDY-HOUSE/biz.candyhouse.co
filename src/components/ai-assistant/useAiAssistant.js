@@ -20,12 +20,40 @@ const newId = () => {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
 };
 
-// 同站與跨站共用同一筆回覆。宿主提供確認或錯誤時取代導覽說明，純追問只綁定狀態。
+// 同站與跨站共用同一筆回覆。宿主回報結果時取代導覽說明，純追問只綁定狀態。
 export function actionReply(result, feedback) {
   return {
-    text: typeof result === 'string' ? result : result?.text,
+    outcome: result?.outcome,
     followUp: result?.followUp ? { ...feedback, ...result.followUp } : feedback,
     failed: feedback?.navigation?.status === 'failed',
+  };
+}
+
+// 畫面回報的結果交給模型寫成一句，不會拋錯。error 是畫面自己的錯誤碼，原樣附在句子後面。
+export async function wordOutcome(transport, { sessionId, lang }, outcome, error) {
+  let failure;
+  try {
+    const text = await transport.outcome?.({ sessionId, requestId: newId(), lang, outcome });
+    if (typeof text === 'string' && text.trim())
+      return error ? { role: 'error', text, code: error.code, detail: error.detail } : { role: 'assistant', text };
+  } catch (thrown) {
+    failure = thrown;
+  }
+  // 模型寫不出句子時不代寫，原樣顯示代碼與事實。
+  return {
+    role: 'error',
+    code: failure?.code || 'INTERNAL_ERROR',
+    detail: [
+      error?.code,
+      outcome.code,
+      outcome.target,
+      outcome.device,
+      outcome.value,
+      error?.detail,
+      failure?.detail || (!failure?.code && failure?.message),
+    ]
+      .filter(Boolean)
+      .join(' '),
   };
 }
 
@@ -147,6 +175,7 @@ export const CLIENT_ERRORS = { TIMEOUT: 'TIMEOUT', SEND_FAILED: 'SEND_FAILED' };
  *   send 收到 { requestId, sessionId, text, timezone, lang }，失敗時拋錯或回傳 rejected Promise。
  *   subscribe 收到的 res 形如 { sessionId, requestId, op: 'reply' | 'error', data }，会话失效时可调用 sync；
  *   conversation 可选，仅通过 load() 和 save(id) 让宿主在换页后沿用对话编号；
+ *   outcome 可選，收到 { sessionId, requestId, lang, outcome } 後回傳模型為這個結果寫的一句，見 README；
  *   对不上当前会话与在途请求的（如对话记录 request 的回复）直接忽略。
  *   transport 对象应保持引用稳定（useMemo），否则每次渲染都会重新订阅。
  * @param {boolean} [options.active]  對話是否可見
@@ -176,6 +205,8 @@ export default function useAiAssistant({
   const lateRef = useRef(new Set()); // 本会话里已超时、仍可能迟到的 requestId
   const onReplyRef = useRef(onReply);
   onReplyRef.current = onReply;
+  const langRef = useRef(lang);
+  langRef.current = lang;
   const visible = useRef(active);
   visible.current = active;
   const followUp = useRef(resume?.followUp);
@@ -233,8 +264,10 @@ export default function useAiAssistant({
         data.text &&
         visible.current &&
         !document.hidden;
+      // 帶介面操作的回覆要等結果寫成句子才結束等待，期間不能再發問。
+      const held = action && inflight && !data.reset;
       if (data?.reset) reset(op === 'reply' ? res.sessionId : null);
-      else if (execute) {
+      else if (held) {
         turn.executing = true;
         clearTimeout(turn.timer);
       } else if (inflight) finish();
@@ -254,33 +287,50 @@ export default function useAiAssistant({
         show(data?.text);
         return onReplyRef.current?.(data);
       }
-      if (!execute) {
-        show(data.notices);
-        return append({ role: 'error', code: 'UI_CANCELLED' });
-      }
-      if (progress) show(data.text);
+      const context = { sessionId: res.sessionId, lang: data.replyLanguage || langRef.current };
+      const current = () => (held ? turn === inflightRef.current : res.sessionId === sessionRef.current);
       try {
+        if (!execute) {
+          show(data.notices);
+          followUp.current = undefined;
+          const row = await wordOutcome(
+            transport,
+            context,
+            { code: 'cancelled', target: action.target },
+            { code: 'UI_CANCELLED' }
+          );
+          // 遲到的回覆可能排在新一輪之後，不能清掉新一輪的提議。
+          if (current()) append(row, followUp.current);
+          return;
+        }
+        if (progress) show(data.text);
         const result = await turn.apply(
           action,
-          () => turn === inflightRef.current && !!turn.apply && visible.current && !document.hidden,
-          data.replyLanguage
+          () => turn === inflightRef.current && !!turn.apply && visible.current && !document.hidden
         );
-        if (turn !== inflightRef.current) return;
-        const { text, followUp: next, failed } = actionReply(result, turn.feedback);
-        if (!progress) show(failed || text ? data.notices : data.text, next);
+        if (!current()) return;
+        const { outcome, followUp: next, failed } = actionReply(result, turn.feedback);
+        if (!progress) show(failed || outcome ? data.notices : data.text, outcome ? undefined : next);
         if (!failed) onReplyRef.current?.(data);
         if (result?.href) append({ role: 'assistant', href: result.href, language: action.replyLanguage });
-        else show(text, next);
+        else if (outcome) {
+          const row = await wordOutcome(transport, context, outcome);
+          // 沒有寫成句子的結果不能成為可確認的提議。
+          if (current()) append(row, row.role === 'assistant' ? next : turn.feedback);
+        }
       } catch (error) {
-        if (turn === inflightRef.current) {
+        if (current()) {
           if (!progress) show(data.notices);
-          append(
-            { role: 'error', code: 'UI_UNKNOWN', detail: [error.code, error.message].filter(Boolean).join(' ') },
-            turn.feedback
+          const row = await wordOutcome(
+            transport,
+            context,
+            { code: 'unconfirmed', target: action.target },
+            { code: 'UI_UNKNOWN', detail: [error.code, error.message].filter(Boolean).join(' ') }
           );
+          if (current()) append(row, turn.feedback);
         }
       } finally {
-        if (turn === inflightRef.current) finish();
+        if (held && turn === inflightRef.current) finish();
       }
     };
     const restore = () => inbox.start(sessionRef.current, transport.conversation?.loadSupport?.());

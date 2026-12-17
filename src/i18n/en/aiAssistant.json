@@ -11,24 +11,7 @@
     "examples": "Unlock the front door\nWhat's the front door's battery level?\nTurn on the air conditioner and unlock the front door tomorrow at 8am\nHow do I replace the SESAME 5 battery?\nWhere’s my order?",
     "placeholder": "e.g. Lock the front door",
     "action": {
-      "continueBiz": "Open Biz3",
-      "expired": "Couldn’t continue the conversation. Check your account and request a new link.",
-      "unconfirmed": "Couldn’t confirm the change. Check the device settings. I won’t retry automatically.",
-      "cancelled": "No action taken. The screen, account or permissions changed.",
-      "choose": "I couldn’t identify a single device. The page hasn’t changed.",
-      "loading": "Still loading device settings. Please try again shortly.",
-      "unsupported": "For this model, use the device settings page to change this manually.",
-      "appearance": "Appearance",
-      "profileName": "Display name",
-      "dark": "Dark",
-      "light": "Light",
-      "on": "On",
-      "off": "Off",
-      "confirmChange": "Change “{{setting}}” to “{{value}}”?",
-      "saved": "Changed “{{setting}}” to “{{value}}”.",
-      "sent": "Sent the request to set “{{setting}}” to “{{value}}”. Please check the device.",
-      "select": "Choose the item you want to view from the list.",
-      "invalid": "That value is unavailable. Check the options on the page. No changes were made."
+      "continueBiz": "Open Biz3"
     },
     "history": {
       "title": "Conversation history",

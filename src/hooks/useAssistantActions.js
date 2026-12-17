@@ -1,6 +1,5 @@
 import { useCallback, useContext, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
-import { useTranslation } from 'react-i18next';
 import { useSettingsNavigate } from '@/components/settingsSubPage';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
 import {
@@ -13,14 +12,7 @@ import {
 } from '@/routes/assistant';
 import { appEvent } from '@/services/appNavigation';
 import { navigationVersion, shopLink, shopDestinations } from '@/services/assistantHandoff';
-import {
-  assistantSettings,
-  bleSetting,
-  canAssist,
-  settingChoices,
-  settingLabel,
-  settingValue,
-} from '@/services/assistantSettings';
+import { assistantSettings, bleSetting, canAssist, settingChoices, settingValue } from '@/services/assistantSettings';
 import { matchesControlValue } from './useAssistantControl';
 
 function pageParams(page) {
@@ -101,13 +93,16 @@ export function prepareAssistantTurn(live, scope, previous, request, input) {
   }
   const feedback = { companyID, version };
 
-  async function apply(action, active = () => true, replyLanguage) {
+  async function apply(action, active = () => true) {
     const { target, value, confirmed } = action;
     const current = live.current;
     const { location, gStripe, navigate, assistantControl } = current;
-    const t = replyLanguage ? (key, options) => current.t(key, { ...options, lng: replyLanguage }) : current.t;
     if (!confirmed && !shopDestinations.includes(target)) feedback.navigation = { target, status: 'failed' };
-    const cancelled = t('aiAssistant.action.cancelled');
+    // 畫面只回報核對過的事實，句子由模型撰寫。
+    const report = (code, device, value) => ({
+      outcome: { code, ...(pages.includes(target) && { target }), ...(device && { device }), ...(value && { value }) },
+    });
+    const cancelled = report('cancelled');
     const moved = start.location.key !== location.key;
     if (
       !isCurrent() ||
@@ -134,8 +129,8 @@ export function prepareAssistantTurn(live, scope, previous, request, input) {
 
     const before = assistantPage(action, start);
     // 客人沒有點選預設設備，依發問時的位置、最新清單和權限重新解析。
-    const page = assistantPage(action, { ...current, t, location: moved ? start.location : location });
-    if (page.error) return page.error;
+    const page = assistantPage(action, { ...current, location: moved ? start.location : location });
+    if (page.error) return report(page.error, action.deviceName);
     const { device, pathname, search, state } = page;
     if (before.error || !samePage(before, page) || before.device?.deviceUUID !== device?.deviceUUID) return cancelled;
     const id = device?.deviceUUID;
@@ -173,17 +168,15 @@ export function prepareAssistantTurn(live, scope, previous, request, input) {
         return cancelled;
       assistantControl.current = null;
       await control.save(proposal.value.raw);
-      return t(target === 'hubLed' ? 'aiAssistant.action.sent' : 'aiAssistant.action.saved', {
-        setting: settingLabel(target, device, t),
-        value: proposal.value.label,
-      });
+      return report(target === 'hubLed' ? 'sent' : 'saved', name, proposal.value.code);
     }
     if (confirmed) return capable && matches && continuing && offer.value ? save(offer) : cancelled;
 
-    const chosen = settingValue(target, value, t);
+    const chosen = settingValue(target, value);
+    const invalid = () => report('invalid', name, typeof value === 'string' && value);
     if (direct && continuing) {
       delete feedback.navigation;
-      return chosen ? save({ ...offer, value: chosen }) : t('aiAssistant.action.invalid');
+      return chosen ? save({ ...offer, value: chosen }) : invalid();
     }
     const followUp = { request, version, target, companyID, id, name, value: chosen };
     const ble = capable && value !== null && bleSetting(target, device);
@@ -201,34 +194,27 @@ export function prepareAssistantTurn(live, scope, previous, request, input) {
     feedback.navigation.status = 'requested';
     feedback.request = request;
     feedback.page = { pathname, search, state };
-    if (page.select) return t('aiAssistant.action.select');
+    if (page.select) return report('select');
     if (value === null) return;
     if (!capable) {
-      if (settings.includes(target)) return t('aiAssistant.action.unsupported');
+      if (settings.includes(target)) return report('manual', name);
       return;
     }
-    if (value !== undefined && !chosen) return t('aiAssistant.action.invalid');
-    if (ble?.error) return t(ble.error);
+    if (value !== undefined && !chosen) return invalid();
+    if (ble?.error) return report(ble.error, name);
     if (direct) return save(followUp);
     // 缺值時由模型追問。只有畫面能核對實際待寫入的值並要求確認。
     if (!chosen) return { followUp };
-    return {
-      text: t('aiAssistant.action.confirmChange', {
-        setting: settingLabel(target, device, t),
-        value: chosen.label,
-      }),
-      followUp,
-    };
+    return { ...report('confirm', name, chosen.code), followUp };
   }
   return { ui, apply, isCurrent, feedback };
 }
 
 export default function useAssistantActions(scope, store) {
   const context = useContext(GlobalStateContext);
-  const { t } = useTranslation();
   const navigate = useSettingsNavigate();
   const location = useLocation();
   const live = useRef();
-  live.current = { ...context, location, navigate, t, store };
+  live.current = { ...context, location, navigate, store };
   return useCallback((offer, request, input) => prepareAssistantTurn(live, scope, offer, request, input), [scope]);
 }
