@@ -3,6 +3,8 @@
     "title": "Select your WiFi network",
     "refresh": "↓You can pull to refresh",
     "password": "Please enter the WiFi password",
-    "close": "Close"
+    "close": "Close",
+    "connecting": "Connecting to the network. Please wait.",
+    "noPassword": "Join Without Password"
   }
 }

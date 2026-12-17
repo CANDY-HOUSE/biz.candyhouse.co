@@ -48,6 +48,8 @@ export const sheetCardSx = {
   '& > :not(:last-child)': { borderBottom: hairline },
 };
 
+const shakeFrames = [0, -10, 10, -8, 8, -4, 4, 0].map((x) => `translateX(${x}px)`);
+
 /* 全项目唯一的弹窗外壳：最上面一行左边取消、正中标题、右边主要操作（加粗），下面放内容。
  * 各页面直接用它；全局弹窗（setModalContent，见 biz/CustomModal）的外壳也是它。
  * 要人确认时：有话要说明（删了不能恢复、会发生什么）用它；没有要说明的、只是「做 / 不做」用底部菜单 ActionMenu。
@@ -70,12 +72,18 @@ export function Sheet({
   maxWidth = 'xs',
   dismissable = true,
   page = false,
+  shake = 0,
   onClose,
   onConfirm,
   children,
 }) {
   const { t } = useTranslation();
   const asPage = useMediaQuery((theme) => theme.breakpoints.down('sm')) && page;
+  const paper = useRef(null);
+  /* shake 每变一次，整个弹窗左右抖一下：确认被拒（如必填项还空着）时用 */
+  useEffect(() => {
+    if (shake) paper.current?.animate({ transform: shakeFrames }, 400);
+  }, [shake]);
   return (
     <Dialog
       open={open}
@@ -84,6 +92,7 @@ export function Sheet({
       maxWidth={typeof maxWidth === 'number' ? false : maxWidth}
       {...(asPage && { TransitionComponent: SlideUp })}
       PaperProps={{
+        ref: paper,
         sx: {
           m: '16px',
           width: 'calc(100% - 32px)',

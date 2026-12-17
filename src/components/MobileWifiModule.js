@@ -4,7 +4,7 @@ import PageHeader from '@/components/PageHeader';
 import WifiNetworkStatus from './WifiNetworkStatus';
 import { resolveNetSwitchInfo } from './Hub3ProNetworkSwitch';
 import PeripheralDeviceSetting from './PeripheralDeviceSetting';
-import AppHubWifi, { useSetupWifi } from './AppHubWifi';
+import AppHubWifi, { hasWifiScan, useSetupWifi } from './AppHubWifi';
 import { deviceDetailFor } from '@/services/deviceDetail';
 import { deviceService, isAppHome } from '@/services/deviceService';
 import BleStatusBar from './BleStatusBar';
@@ -67,7 +67,7 @@ const MobileWifiModule = (props) => {
 };
 
 const ExistingWifiModule = ({ active = true }) => {
-  const { gManageDevice, gIot, gMediaType, gStripe } = useContext(GlobalStateContext);
+  const { gManageDevice, gIot, gMediaType, gStripe, setSnackbarValue } = useContext(GlobalStateContext);
   const operationFailed = useOperationFailed();
   const [searchParams] = useSearchParams();
   const did = searchParams.get('deviceUUID') || '';
@@ -100,8 +100,11 @@ const ExistingWifiModule = ({ active = true }) => {
     };
   }, [did, hubReady]);
   const scannedHub = useRef('');
+  // A hub joining a network returns no scan results; the list it gave before is shown instead.
+  const cannotScan = nativeDevice?.hub?.network?.isBindingAPWork && hasWifiScan(did);
   useEffect(() => {
     if (!isAppHome || watchedHub !== did || !nativeDevice?.bleConnected || scannedHub.current === did) return;
+    if (cannotScan) return;
     // One scan per visit; the drawer reuses these results, including an in-flight scan.
     // Scanning again on every reconnect would loop forever on a hub that drops the connection mid-scan.
     const start = setTimeout(() => {
@@ -369,10 +372,32 @@ const ExistingWifiModule = ({ active = true }) => {
   );
 
   const bleAvailable = isAppHome && !!nativeDevice?.bleConnected;
+  // The APP ignores scans during an update, so the network list would stay empty.
+  const updating = nativeDevice?.hub?.otaProgress >= 0 && nativeDevice?.hub?.otaProgress < 100;
+  const wifiRowDisabled = isAppHome && (!bleAvailable || updating);
+  const openWifi = () => {
+    setWifiOpen(true);
+    if (cannotScan) return;
+    // The native scan gate reuses an active scan or results less than 30 seconds old.
+    requestNative('hubSettings', { deviceUUID: did, operation: 'scan' }).catch((e) =>
+      operationFailed('components/MobileWifiModule.ExistingWifiModule', e)
+    );
+  };
+  // What needs the hub online opens the network list instead of failing later.
+  // Away from the hub the cloud state decides, and a guest key holder cannot set the network.
+  const requireNetwork = () => {
+    const network = bleAvailable && nativeDevice.hub?.network;
+    if (!network || network.isIoTWork || !wifiCredentialsVisible || updating) return true;
+    // Any other flag set means the hub is already on its way online.
+    if (Object.values(network).some(Boolean))
+      setSnackbarValue({ open: true, severity: 'info', msg: t('hubWifi.connecting') });
+    else openWifi();
+    return false;
+  };
 
   return (
     <Box
-      data-refresh-disabled={nativeDevice?.hub?.otaProgress >= 0 && nativeDevice?.hub?.otaProgress < 100}
+      data-refresh-disabled={updating}
       sx={{
         ...scrollPageSx,
         '&::-webkit-scrollbar': {
@@ -397,17 +422,12 @@ const ExistingWifiModule = ({ active = true }) => {
               {/* 蓝牙没连上时这一行置灰、点了不动：原因由页面顶部的状态条说明 */}
               <ListItem
                 ref={wifiRow}
-                aria-disabled={isAppHome && !bleAvailable}
-                sx={isAppHome && !bleAvailable ? { opacity: 0.38 } : undefined}
+                aria-disabled={wifiRowDisabled}
+                sx={wifiRowDisabled ? { opacity: 0.38 } : undefined}
                 onClick={() => {
-                  if (isAppHome) {
-                    if (!bleAvailable) return;
-                    setWifiOpen(true);
-                    // The native scan gate reuses an active scan or results less than 30 seconds old.
-                    requestNative('hubSettings', { deviceUUID: did, operation: 'scan' }).catch((e) =>
-                      operationFailed('components/MobileWifiModule.ExistingWifiModule', e)
-                    );
-                  } else appOnly();
+                  if (wifiRowDisabled) return;
+                  if (isAppHome) openWifi();
+                  else appOnly();
                 }}
               >
                 <ListItemText
@@ -468,7 +488,7 @@ const ExistingWifiModule = ({ active = true }) => {
               <Divider variant="middle" sx={{ opacity: 0.4 }} />
             </>
           )}
-          <UpgradeFirmware device={currentDevice} bleAvailable={bleAvailable} />
+          <UpgradeFirmware device={currentDevice} bleAvailable={bleAvailable} allowStart={requireNetwork} />
           <Divider variant="middle" sx={{ opacity: 0.4 }} />
           <SliderSetting
             rowRef={ledRow}
@@ -523,7 +543,7 @@ const ExistingWifiModule = ({ active = true }) => {
         <SettingsGroup>
           {/* Hub3 Pro 隐藏 Matter 栏；其它机型仍显示 */}
           {!isHub3Pro && (
-            <ListItem ref={matterRow} onClick={isRequestMatter ? null : handleOpenMatter}>
+            <ListItem ref={matterRow} onClick={isRequestMatter ? null : () => requireNetwork() && handleOpenMatter()}>
               <ListItemText primary={t('pages.sesameAccessControlDevice.index.Matter')} />
               <ListItemIcon sx={{ minWidth: 'auto', justifyContent: 'center', display: 'flex', alignItems: 'center' }}>
                 {isRequestMatter ? <CircularProgress size={16} /> : <QrCode />}
@@ -552,6 +572,7 @@ const ExistingWifiModule = ({ active = true }) => {
                   <>
                     <ListItem
                       onClick={() => {
+                        if (!requireNetwork()) return;
                         setModePick(jemaModes[o.index]);
                         setModeMenu(o.index);
                       }}

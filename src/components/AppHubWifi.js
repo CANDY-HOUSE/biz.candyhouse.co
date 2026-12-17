@@ -8,9 +8,13 @@ import { deviceService, isAppHome } from '@/services/deviceService';
 import { lockSettingsInteraction } from './lockSettingsInteraction';
 import AppRefreshIndicator from './AppRefreshIndicator';
 import { failureReason } from '@/services/operationFailure';
-import { Sheet, SheetField, sheetCardSx } from './Sheet';
+import { Sheet, SheetAction, SheetField, sheetCardSx } from './Sheet';
 import { useFailureToast, useOperationFailed } from '@/hooks/useFailureToast';
 import BleStatusBar from './BleStatusBar';
+
+// A hub that drops the connection mid-scan, or cannot scan while it joins a network, still offers its last list.
+const lastScan = {};
+export const hasWifiScan = (deviceUUID) => !!lastScan[deviceUUID.toUpperCase()];
 
 // A hub has to join WiFi before it is usable, so registration opens the network list first.
 export function useSetupWifi(enabled = true) {
@@ -30,15 +34,15 @@ export default function AppHubWifi({ deviceUUID, onClose, connectAfterPassword =
   const { t } = useTranslation();
   const operationFailed = useOperationFailed();
   const devices = useSyncExternalStore(deviceService.subscribe, deviceService.getSnapshot);
-  const device = devices[deviceUUID.toUpperCase()];
-  // A hub that drops the connection mid-scan takes its results with it; the last list stays pickable.
-  const scanned = useRef([]);
-  if (device?.hub?.wifiScan?.length) scanned.current = device.hub.wifiScan;
-  const networks = [...scanned.current].sort((a, b) => b.rssi - a.rssi);
+  const id = deviceUUID.toUpperCase();
+  const device = devices[id];
+  if (device?.hub?.wifiScan?.length) lastScan[id] = device.hub.wifiScan;
+  const networks = [...(lastScan[id] || [])].sort((a, b) => b.rssi - a.rssi);
   const scanning = !!device?.hub?.wifiScanning;
   const [busy, setBusy] = useState(false);
   const [selected, setSelected] = useState(null);
   const [password, setPassword] = useState('');
+  const [shake, setShake] = useState(0);
   const [failed, setFailed] = useState(false);
   useFailureToast(failed || !!device?.hub?.wifiScanFailed, 'components/AppHubWifi');
   const [pullDistance, setPullDistance] = useState(0);
@@ -71,6 +75,11 @@ export default function AppHubWifi({ deviceUUID, onClose, connectAfterPassword =
     } finally {
       setBusy(false);
     }
+  };
+  // The scan does not say which networks are open, so an empty password is sent only from its own row.
+  const confirm = () => {
+    if (password) connect();
+    else setShake((count) => count + 1);
   };
   // The settings page owns scanning; this drawer subscribes and can explicitly refresh.
   return (
@@ -173,8 +182,9 @@ export default function AppHubWifi({ deviceUUID, onClose, connectAfterPassword =
         busy={busy}
         canConfirm={!!device?.bleConnected}
         confirmLabel={t('bizui.common.confirm')}
+        shake={shake}
         onClose={() => setSelected(null)}
-        onConfirm={connect}
+        onConfirm={confirm}
       >
         <Box sx={sheetCardSx}>
           <SheetField
@@ -185,8 +195,13 @@ export default function AppHubWifi({ deviceUUID, onClose, connectAfterPassword =
             value={password}
             disabled={busy}
             onChange={setPassword}
-            onEnter={connect}
+            onEnter={confirm}
           />
+        </Box>
+        <Box sx={sheetCardSx}>
+          <SheetAction disabled={busy || !!password || !device?.bleConnected} onClick={connect}>
+            {t('hubWifi.noPassword')}
+          </SheetAction>
         </Box>
       </Sheet>
     </Drawer>

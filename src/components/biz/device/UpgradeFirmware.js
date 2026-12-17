@@ -54,7 +54,13 @@ const receiveGatewayFirmware = (iotDeviceUUID, data) => {
   gatewayListener?.(iotDeviceUUID, data);
 };
 
-const UpgradeFirmware = ({ device: currentDevice, Hub3DeviceUUID, bleAvailable = false, readOnly = false }) => {
+const UpgradeFirmware = ({
+  device: currentDevice,
+  Hub3DeviceUUID,
+  bleAvailable = false,
+  readOnly = false,
+  allowStart,
+}) => {
   const nativeDevices = useSyncExternalStore(deviceService.subscribe, deviceService.getSnapshot);
   const native = nativeDevices[currentDevice.deviceUUID?.toUpperCase()];
   const peripheral = isPeripheralModel(currentDevice.deviceModel);
@@ -573,6 +579,7 @@ const UpgradeFirmware = ({ device: currentDevice, Hub3DeviceUUID, bleAvailable =
         aria-disabled={offline}
         onClick={() => {
           if (readOnly || offline) return;
+          if (allowStart && !allowStart()) return;
           if (
             !face3Remote &&
             !isAppHome &&

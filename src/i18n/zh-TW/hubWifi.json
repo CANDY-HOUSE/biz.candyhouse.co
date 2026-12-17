@@ -3,6 +3,8 @@
     "title": "選擇您的WiFi網路",
     "refresh": "↓您可以下拉刷新",
     "password": "請輸入 WiFi 密碼",
-    "close": "關閉"
+    "close": "關閉",
+    "connecting": "正在連接網路，請稍候",
+    "noPassword": "不使用密碼連接"
   }
 }

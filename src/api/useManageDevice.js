@@ -227,7 +227,14 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
       const companyID = gStripe.customerInfo.companyID;
       let message = { action: ACTION_TYPES.BIZ3_MANAGE_DEVICE, op: 'del', companyID, items };
       if (!companyID) return refuse(message, cb, 'no_company');
-      request(message, cb);
+      // 删掉的当场从清单去掉：重新读的清单回来前，页面不该还画着它、替它发请求
+      request(message, (reply) => {
+        if (reply.success) {
+          const removed = new Set(items.map((item) => item.deviceUUID.toUpperCase()));
+          setCompanyDevices((devices) => devices.filter((device) => !removed.has(device.deviceUUID?.toUpperCase())));
+        }
+        cb(reply);
+      });
     },
     [gStripe.customerInfo.companyID, request, refuse]
   );
