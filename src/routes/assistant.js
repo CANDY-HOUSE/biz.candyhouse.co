@@ -126,6 +126,15 @@ export function pagesNeedingDevice(pages, context) {
   );
 }
 
+// 每種裝置頁面適用哪些裝置，以清單索引回報給模型，避免替沒有該設定的裝置開頁。
+export function deviceFits(pages, devices, context) {
+  return Object.fromEntries(
+    pages
+      .filter((target) => Object.hasOwn(devicePages, target))
+      .map((target) => [target, devices.flatMap((d, i) => (supportsDevicePage(target, d, context) ? [i] : []))])
+  );
+}
+
 function resolveDevice(action, context) {
   const { gManageDevice, t } = context;
   if (!gManageDevice.devicesLoaded) return { error: t('aiAssistant.action.loading') };

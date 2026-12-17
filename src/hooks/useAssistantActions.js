@@ -7,6 +7,7 @@ import {
   assistantPages,
   assistantPage,
   currentDeviceId,
+  deviceFits,
   matchesDeviceMentions,
   pagesNeedingDevice,
 } from '@/routes/assistant';
@@ -65,12 +66,14 @@ export function prepareAssistantTurn(live, scope, previous, request, input) {
   const pages = assistantPages(start);
   const settings = pages.filter((key) => canAssist(key));
   const currentId = currentDeviceId(start.location);
+  const named = start.gManageDevice.companyDevices.filter((d) => d.deviceName);
   const ui = {
     pages,
     needsDevice: pagesNeedingDevice(pages, start),
     // 把真實的裝置名稱交給模型辨認，客人不必逐字輸入。導覽時仍以當下的清單和權限重新解析。
     ...(start.gManageDevice.devicesLoaded && {
-      devices: start.gManageDevice.companyDevices.map((d) => d.deviceName).filter(Boolean),
+      devices: named.map((d) => d.deviceName),
+      fits: deviceFits(pages, named, start),
       currentDevice:
         currentId && start.gManageDevice.companyDevices.find((d) => d.deviceUUID === currentId)?.deviceName,
     }),

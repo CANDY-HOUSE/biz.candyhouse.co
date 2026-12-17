@@ -168,6 +168,10 @@ test('導覽只回報需要選裝置的頁面，單一相容機型或目前的�
     state.gManageDevice.companyDevices.map((d) => d.deviceName)
   );
   assert.doesNotMatch(JSON.stringify({ ...list.ui, devices: undefined }), /玄關|後門|客廳/);
+  // 每種裝置頁面適用哪些裝置以索引回報：角度設定只列門鎖，不含集線器。
+  const names = list.ui.fits[angle.target].map((i) => list.ui.devices[i]);
+  assert.ok(names.includes(lock.deviceName) && names.includes('後門'));
+  assert.ok(list.ui.fits.hubSettings.every((i) => !names.includes(list.ui.devices[i])));
   assert.equal(await list.apply(angle), 'aiAssistant.action.choose');
   assert.equal(state.location.key, 'list');
   await turn().apply({ ...angle, deviceName: '後門' });
