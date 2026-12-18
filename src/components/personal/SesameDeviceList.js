@@ -201,10 +201,12 @@ const SortableItemComponent = ({
         stateInfo: { ...device.stateInfo, wm2State: true, CHSesame2Status: native.bleState.toLowerCase() },
       }
     : device;
-  const isExpanded = !(isAppHome && isDragging) && expandedDevices.includes(device.deviceUUID);
   const { t } = useTranslation();
   // Hub3 与 Hub3 Pro 都有遥控器列表，共用展开箭头逻辑
   const isHub3 = device.deviceModel === 'hub_3' || gUtils.isHub3Pro(device.deviceModel);
+  // App 首頁的遙控器清單預設展開，讓客人看得到裡面有東西。清單只記錄客人點過、和預設不同的裝置。
+  const isExpanded =
+    !(isAppHome && isDragging) && expandedDevices.includes(device.deviceUUID) !== (isAppHome && isHub3);
 
   const style = {
     transform: transform ? `translate3d(0, ${transform.y}px, 0)` : undefined,
@@ -444,7 +446,7 @@ const appExpandedSx = {
   '& .MuiIconButton-root': { width: 60 },
 };
 
-const expandedStorageKey = 'appHome.expandedDevices';
+const expandedStorageKey = 'appHome.toggledDevices';
 
 const loadExpandedDevices = () => {
   if (!isAppHome) return [];
@@ -477,7 +479,7 @@ const SesameDeviceList = ({
 }) => {
   const { t } = useTranslation();
   const [sortableData, setSortableData] = useState(devices);
-  const [expandedDevices, setExpandedDevices] = useState(loadExpandedDevices); // 存储展开的设备 UUID
+  const [expandedDevices, setExpandedDevices] = useState(loadExpandedDevices); // 和預設展開狀態不同的裝置 UUID
   const [isDragging, setIsDragging] = useState(false);
 
   useEffect(() => {
