@@ -204,9 +204,8 @@ const SortableItemComponent = ({
   const { t } = useTranslation();
   // Hub3 与 Hub3 Pro 都有遥控器列表，共用展开箭头逻辑
   const isHub3 = device.deviceModel === 'hub_3' || gUtils.isHub3Pro(device.deviceModel);
-  // App 首頁的遙控器清單預設展開，讓客人看得到裡面有東西。清單只記錄客人點過、和預設不同的裝置。
-  const isExpanded =
-    !(isAppHome && isDragging) && expandedDevices.includes(device.deviceUUID) !== (isAppHome && isHub3);
+  // 遙控器清單預設展開，讓客人看得到裡面有東西。清單只記錄客人點過、和預設不同的裝置。拖曳期間暫時收合，放手後恢復。
+  const isExpanded = !isDragging && expandedDevices.includes(device.deviceUUID) !== isHub3;
 
   const style = {
     transform: transform ? `translate3d(0, ${transform.y}px, 0)` : undefined,
@@ -240,10 +239,6 @@ const SortableItemComponent = ({
   // 处理整个 item 点击事件
   const handleItemClick = (_e) => {
     if (sortableIsDragging) return;
-
-    if (isHub3 && isExpanded && !isAppHome) {
-      toggleExpanded(device.deviceUUID);
-    }
     callRowClick?.(index);
   };
 
@@ -449,7 +444,6 @@ const appExpandedSx = {
 const expandedStorageKey = 'appHome.toggledDevices';
 
 const loadExpandedDevices = () => {
-  if (!isAppHome) return [];
   try {
     return JSON.parse(localStorage.getItem(expandedStorageKey)) || [];
   } catch (_) {
@@ -506,7 +500,6 @@ const SesameDeviceList = ({
   const handleDragStart = (_event) => {
     cancelAppPullRefresh();
     setIsDragging(true);
-    if (!isAppHome) setExpandedDevices([]);
   };
 
   const handleDragEnd = (event) => {
@@ -525,12 +518,10 @@ const SesameDeviceList = ({
   const toggleExpanded = (deviceUUID) => {
     setExpandedDevices((prev) => {
       const next = prev.includes(deviceUUID) ? prev.filter((uuid) => uuid !== deviceUUID) : [...prev, deviceUUID];
-      if (isAppHome) {
-        try {
-          localStorage.setItem(expandedStorageKey, JSON.stringify(next));
-        } catch (_) {
-          // Only the next launch loses the expanded rows.
-        }
+      try {
+        localStorage.setItem(expandedStorageKey, JSON.stringify(next));
+      } catch (_) {
+        // Only the next launch loses the expanded rows.
       }
       return next;
     });
