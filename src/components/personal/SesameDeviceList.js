@@ -161,7 +161,6 @@ const SortableItemComponent = ({
   enableDrag,
   expandedDevices,
   toggleExpanded,
-  isDragging,
   localOnly,
   selected,
 }) => {
@@ -204,8 +203,9 @@ const SortableItemComponent = ({
   const { t } = useTranslation();
   // Hub3 与 Hub3 Pro 都有遥控器列表，共用展开箭头逻辑
   const isHub3 = device.deviceModel === 'hub_3' || gUtils.isHub3Pro(device.deviceModel);
-  // 遙控器清單預設展開，讓客人看得到裡面有東西。清單只記錄客人點過、和預設不同的裝置。拖曳期間暫時收合，放手後恢復。
-  const isExpanded = !isDragging && expandedDevices.includes(device.deviceUUID) !== isHub3;
+  // 遙控器清單預設展開，讓客人看得到裡面有東西。清單只記錄客人點過、和預設不同的裝置。
+  // 拖曳時不收合：卡片高度一變，手指底下的位置就會跑掉，客人會放錯地方。
+  const isExpanded = expandedDevices.includes(device.deviceUUID) !== isHub3;
 
   const style = {
     transform: transform ? `translate3d(0, ${transform.y}px, 0)` : undefined,
@@ -402,7 +402,7 @@ const SortableItemComponent = ({
         </ButtonBase>
       )}
 
-      {!localOnly && (isScriptBot || webScripts) && !sortableIsDragging && (
+      {!localOnly && (isScriptBot || webScripts) && (
         <Collapse in={isExpanded} timeout="auto" unmountOnExit sx={appExpandedSx}>
           <BotScriptList
             deviceUUID={device.deviceUUID}
@@ -423,8 +423,8 @@ const SortableItemComponent = ({
           />
         </Collapse>
       )}
-      {/* Hub3 设备的遥控器列表 - 拖拽时不显示 */}
-      {!localOnly && isHub3 && !sortableIsDragging && (
+      {/* Hub3 设备的遥控器列表 */}
+      {!localOnly && isHub3 && (
         <Collapse in={isExpanded} timeout="auto" unmountOnExit sx={appExpandedSx}>
           <Box sx={{ px: 3, pb: 1 }}>
             <MobileHub3RemoteList deviceUUID={device.deviceUUID} device={device} editable={false} />
@@ -474,7 +474,6 @@ const SesameDeviceList = ({
   const { t } = useTranslation();
   const [sortableData, setSortableData] = useState(devices);
   const [expandedDevices, setExpandedDevices] = useState(loadExpandedDevices); // 和預設展開狀態不同的裝置 UUID
-  const [isDragging, setIsDragging] = useState(false);
 
   useEffect(() => {
     setSortableData(devices);
@@ -499,12 +498,9 @@ const SesameDeviceList = ({
 
   const handleDragStart = (_event) => {
     cancelAppPullRefresh();
-    setIsDragging(true);
   };
 
   const handleDragEnd = (event) => {
-    setIsDragging(false);
-
     const { active, over } = event;
     if (over && active.id !== over.id) {
       const oldIndex = sortableData.findIndex((device) => device.deviceUUID === active.id);
@@ -533,7 +529,6 @@ const SesameDeviceList = ({
       collisionDetection={closestCenter}
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
-      onDragCancel={() => setIsDragging(false)}
       modifiers={[restrictToVerticalAxis]}
     >
       <SortableContext items={sortableData.map((device) => device.deviceUUID)} strategy={verticalListSortingStrategy}>
@@ -560,7 +555,6 @@ const SesameDeviceList = ({
                 enableDrag={!!onDragEnd}
                 expandedDevices={expandedDevices}
                 toggleExpanded={toggleExpanded}
-                isDragging={isDragging}
                 selected={device.deviceUUID === selectedUUID}
               />
             ))}
