@@ -111,9 +111,14 @@ export default function Face3Frame({ device, recording = null, onStartLive, chat
   } = useFace3Context();
   const deviceUUID = (device?.deviceUUID || '').toUpperCase();
   useEffect(() => (deviceUUID ? watchAiDevice(deviceUUID) : undefined), [deviceUUID, watchAiDevice]);
-  /* 这台的高级功能设置：画面框一出现就从云端读一次（别处改过的在这里跟上） */
+  /* 这台的高级功能设置：画面框一出现就从云端读一次；页面重新显示时再读（门铃上改过的在这里跟上） */
   useEffect(() => {
     loadSettings(deviceUUID);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') loadSettings(deviceUUID, true);
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
   }, [deviceUUID, loadSettings]);
 
   /* 这台的实时会话（没在看时为 undefined）。同时在看别的台不影响这里 */
@@ -282,6 +287,7 @@ export default function Face3Frame({ device, recording = null, onStartLive, chat
             >
               <Face3Services
                 deviceUUID={deviceUUID}
+                onLoad={loadSettings}
                 onSave={saveSettings}
                 aiOn={isAiOn(deviceUUID) && !aiStopping}
                 aiPending={aiPending[deviceUUID]}

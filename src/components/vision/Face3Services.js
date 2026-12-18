@@ -252,11 +252,13 @@ const SummonButton = ({ on, pending, stopping, queued, disabled, onClick }) => {
 
 /**
  * deviceUUID / onSave(deviceUUID, patch)：哪台设备、存设置的函数（Face3Provider 的 saveSettings）
+ * onLoad(deviceUUID)：从云端重读这台的设置（Face3Provider 的 loadSettings），点开时调一次
  * aiState：AI 会话的阶段（PREPARING / LISTENING / …，没有会话或已结束时不用给），召唤上之后显示在「召唤 AI」下面
  * aiOn / aiPending / aiStopping / aiQueued / onToggleAi：AI 的状态和开关。排队中显示为开、可点：关掉即取消排队
  */
 export default function Face3Services({
   deviceUUID,
+  onLoad,
   onSave,
   aiOn = false,
   aiPending = false,
@@ -377,7 +379,10 @@ export default function Face3Services({
       </Popover>
       <ButtonBase
         ref={buttonRef}
-        onClick={() => setOpen(!open)}
+        onClick={() => {
+          if (!open) onLoad?.(deviceUUID);
+          setOpen(!open);
+        }}
         aria-expanded={open}
         aria-label={t('face3.pro.title')}
         aria-pressed={pro || aiLive}

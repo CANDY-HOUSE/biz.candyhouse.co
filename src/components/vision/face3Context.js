@@ -120,7 +120,8 @@ export function Face3Provider({ children }) {
   }, []);
 
   /* ── 高级功能的设置（云端一台一份；这次打开期间读到的那份在 face3Pro，不存本机）──
-     loadSettings：画面框挂载时读这台的；未登录不读（都当作没开）。
+     loadSettings：画面框挂载时读这台的；未登录不读（都当作没开）。门铃上也能改这些开关而云端不通知这边，
+     所以页面重新显示、点开高级功能时再读一次（quiet：没读到不提示，页面刚切回来时连接可能还没恢复）。
      saveSettings：先改界面上的那份（立刻跟着变），再存云端。各台另记一份「云端确认过的」开关：
      存上了就记进去；这台在路上的保存都回来后，界面一律回到它 —— 没存上的那几项自然改回去，
      连点几下、有的成有的败时也不会停在和云端不一样的值上。没存上时提示。 */
@@ -128,13 +129,13 @@ export function Face3Provider({ children }) {
   const saving = useRef(new Map()); // 大写 UUID → 在路上的保存数
   const saveSeq = useRef(0);
   const loadSettings = useCallback(
-    async (deviceUUID) => {
+    async (deviceUUID, quiet = false) => {
       const id = String(deviceUUID || '').toUpperCase();
       if (!signedIn || !id) return;
       const seq = saveSeq.current;
       const response = await requestSettings(id);
       if (!response?.success || !response.data) {
-        if (!response?.success)
+        if (!response?.success && !quiet)
           notifyOperationFailure(
             setSnackbarValue,
             'components/vision/face3Context.loadSettings',
