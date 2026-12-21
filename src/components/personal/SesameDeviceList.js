@@ -132,13 +132,14 @@ const FitName = ({ children }) => {
     };
     fit();
     const observer = new ResizeObserver(fit);
-    observer.observe(el.parentElement);
+    observer.observe(el);
     return () => observer.disconnect();
   }, [children]);
   return (
     <Typography
       ref={ref}
       sx={{
+        flex: '1 1 0',
         minWidth: 0,
         fontSize: nameSize,
         fontWeight: 600,
@@ -155,7 +156,6 @@ const FitName = ({ children }) => {
 };
 
 const SortableItemComponent = ({
-  index,
   device,
   callRowClick,
   gIot,
@@ -241,13 +241,15 @@ const SortableItemComponent = ({
   // 处理箭头图标点击事件
   const handleArrowClick = (e) => {
     e.stopPropagation();
+    // 鍵盤拖曳進行中不切換，也不向原生 App 要腳本
+    if (sortableIsDragging) return;
     setExpanded(device.deviceUUID, !isExpanded);
     if (isScriptBot && !isExpanded) requestNative('scripts', { deviceUUID: device.deviceUUID }).catch(reportError);
   };
 
   // 处理整个 item 点击事件
   const handleItemClick = (_e) => {
-    callRowClick?.(index);
+    callRowClick?.(device);
   };
 
   const handleSwitchClick = (e) => {
@@ -305,16 +307,7 @@ const SortableItemComponent = ({
             <BatteryBadge level={batteryLevel} />
             {hasFwUpdate && <Error sx={{ color: 'error.main', fontSize: 19 }} />}
           </Stack>
-          <Box
-            sx={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              minWidth: 0,
-              height: nameLineHeight,
-              mt: '8px',
-            }}
-          >
+          <Box sx={{ display: 'flex', alignItems: 'center', minWidth: 0, height: nameLineHeight, mt: '8px' }}>
             <FitName>{device.deviceName}</FitName>
             {/* Hub3 右侧没有开关：在名称这一行的右栏示意空调遥控器的状态 */}
             {!localOnly && device.deviceModel === 'hub_3' && <AirStatusSummary remoteList={remoteList} />}
@@ -409,32 +402,29 @@ const SortableItemComponent = ({
         </ButtonBase>
       )}
 
-      {footer === 'scripts' && (
-        <Collapse in={isExpanded} timeout="auto" unmountOnExit sx={appExpandedSx}>
-          <BotScriptList
-            deviceUUID={device.deviceUUID}
-            scripts={bot.scripts}
-            onReorder={webScripts ? appOnly : bot.reorder}
-            onError={reportError}
-            onRun={(scriptIndex) =>
-              webScripts && device.stateInfo?.wm2State !== true
-                ? appOnly()
-                : native?.bleConnected
-                  ? runNative(scriptIndex)
-                  : gIot.sendCommandToWM2({
-                      device_id: device.deviceUUID,
-                      sescretKey: device.secretKey,
-                      cmd: 170 + scriptIndex,
-                    })
-            }
-          />
-        </Collapse>
-      )}
-      {/* Hub3 设备的遥控器列表 */}
-      {footer === 'remotes' && (
+      {footer && (
         <Collapse in={isExpanded} timeout="auto" unmountOnExit>
           <Box sx={{ pl: 3, pr: `${cardTrailingPad}px`, pb: 1 }}>
-            <MobileHub3RemoteList deviceUUID={device.deviceUUID} device={device} editable={false} />
+            {footer === 'remotes' ? (
+              <MobileHub3RemoteList deviceUUID={device.deviceUUID} device={device} editable={false} />
+            ) : (
+              <BotScriptList
+                scripts={bot.scripts}
+                onReorder={webScripts ? appOnly : bot.reorder}
+                onError={reportError}
+                onRun={(scriptIndex) =>
+                  webScripts && device.stateInfo?.wm2State !== true
+                    ? appOnly()
+                    : native?.bleConnected
+                      ? runNative(scriptIndex)
+                      : gIot.sendCommandToWM2({
+                          device_id: device.deviceUUID,
+                          sescretKey: device.secretKey,
+                          cmd: 170 + scriptIndex,
+                        })
+                }
+              />
+            )}
           </Box>
         </Collapse>
       )}
@@ -443,23 +433,13 @@ const SortableItemComponent = ({
 };
 
 const nameLineHeight = 27;
-const appExpandedSx = {
-  // Line the script play buttons up under the card's main button.
-  '& .MuiIconButton-root': { width: 60 },
-};
 
 // 客人對每台裝置展開區的選擇：{ [deviceUUID]: 是否展開 }。沒選過的裝置不在裡面，照預設顯示。
 const expandedStorageKey = 'deviceList.expanded';
 
 const loadExpanded = () => {
   try {
-    const stored = JSON.parse(localStorage.getItem(expandedStorageKey));
-    if (stored) return stored;
-    // 舊版只記「展開的裝置」清單：轉成明確的選擇，轉一次就刪掉舊紀錄
-    const legacy = JSON.parse(localStorage.getItem('appHome.expandedDevices')) || [];
-    localStorage.removeItem('appHome.expandedDevices');
-    localStorage.removeItem('appHome.toggledDevices');
-    return Object.fromEntries(legacy.map((uuid) => [uuid, true]));
+    return JSON.parse(localStorage.getItem(expandedStorageKey)) || {};
   } catch (_) {
     return {};
   }
@@ -556,11 +536,10 @@ const SesameDeviceList = ({
               if (isAppHome && document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
             }}
           >
-            {sortableData.map((device, index) => (
+            {sortableData.map((device) => (
               <SortableItemComponent
                 key={device.deviceUUID}
                 localOnly={localOnly}
-                index={index}
                 device={device}
                 callRowClick={callRowClick}
                 gIot={gIot}

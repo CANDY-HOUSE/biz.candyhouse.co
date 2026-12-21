@@ -1,7 +1,7 @@
 import useAssistantControl from '@/hooks/useAssistantControl';
 // Hub3RemoteList.js
 import ActionMenu, { ActionMenuItem } from './ActionMenu';
-import React, { useState, useContext, useEffect } from 'react';
+import React, { useState, useContext } from 'react';
 import { createSearchParams } from 'react-router-dom';
 import { useSettingsNavigate } from '@/components/settingsSubPage';
 import { Box, Typography, Divider, List, ListItem, ListItemText, ListItemIcon } from '@mui/material';
@@ -17,11 +17,11 @@ import { useOperationFailed } from '@/hooks/useFailureToast';
 export default function MobileHub3RemoteList({ deviceUUID, editable = true, device: listDevice }) {
   const { gManageDevice } = useContext(GlobalStateContext);
   const { t } = useTranslation();
-  const [device, setDevice] = useState({
-    stateInfo: {
-      remoteList: [],
-    },
-  });
+  // 編輯頁以裝置詳情為準，首頁卡片以清單裡的那一筆為準
+  const sameDevice = (item) => item?.deviceUUID?.toUpperCase() === deviceUUID?.toUpperCase();
+  const detail = sameDevice(gManageDevice.deviceStatus) ? gManageDevice.deviceStatus : null;
+  const currentListDevice = listDevice || gManageDevice.companyDevices.find(sameDevice);
+  const device = (editable ? detail || currentListDevice : currentListDevice || detail) || { deviceUUID };
 
   // 菜单相关状态
   const [selectedRemote, setSelectedRemote] = useState(null);
@@ -41,24 +41,6 @@ export default function MobileHub3RemoteList({ deviceUUID, editable = true, devi
     textOverflow: 'ellipsis',
     whiteSpace: 'nowrap',
   };
-
-  // 获取设备信息
-  useEffect(() => {
-    const sameDevice = (item) => item?.deviceUUID?.toUpperCase() === deviceUUID?.toUpperCase();
-    const detail = sameDevice(gManageDevice.deviceStatus) ? gManageDevice.deviceStatus : null;
-    const currentListDevice = listDevice || gManageDevice.companyDevices.find(sameDevice);
-    const foundDevice = editable ? detail || currentListDevice : currentListDevice || detail;
-    if (foundDevice) {
-      const deviceWithSafeRemoteList = {
-        ...foundDevice,
-        stateInfo: {
-          ...foundDevice.stateInfo,
-          remoteList: foundDevice.stateInfo?.remoteList || [],
-        },
-      };
-      setDevice(deviceWithSafeRemoteList);
-    } else setDevice({ deviceUUID, stateInfo: { remoteList: [] } });
-  }, [deviceUUID, editable, listDevice, gManageDevice.deviceStatus, gManageDevice.companyDevices]);
 
   // 添加遥控器的处理函数
   const handleAddRemote = () => {

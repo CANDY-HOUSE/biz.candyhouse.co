@@ -20,6 +20,7 @@ import {
 } from '@dnd-kit/sortable';
 import { restrictToVerticalAxis } from '@dnd-kit/modifiers';
 import { cancelAppPullRefresh } from '@/services/appPullRefresh';
+import { cardTrailingSlotSx } from './deviceCardLayout';
 
 function ScriptRow({ script, onRun, disabled }) {
   const { setNodeRef, attributes, listeners, transform, transition } = useSortable({ id: script.id, disabled });
@@ -51,9 +52,7 @@ function ScriptRow({ script, onRun, disabled }) {
         disableRipple
         aria-label={script.name}
         sx={{
-          width: 104,
-          flexShrink: 0,
-          mr: '-8px',
+          ...cardTrailingSlotSx,
           color: 'primary.main',
           '&.Mui-disabled': { color: 'primary.main' },
         }}
@@ -104,7 +103,7 @@ export default function BotScriptList({ scripts, onRun, onError, onReorder }) {
     }
   };
   return (
-    <Box sx={{ ...lockSettingsInteraction, px: 3, pb: 1 }}>
+    <Box sx={lockSettingsInteraction}>
       <DndContext
         sensors={sensors}
         collisionDetection={closestCenter}
