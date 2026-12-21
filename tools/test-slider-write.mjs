@@ -511,7 +511,7 @@ async function promptEditor(t) {
     view[key] = props;
     return props.children ?? null;
   };
-  let translate = (key) => key;
+  const translate = (key) => key;
   const mocks = {
     '@/context/GlobalContextProvider': { GlobalStateContext },
     'react-i18next': { useTranslation: () => ({ t: translate }) },
@@ -519,15 +519,16 @@ async function promptEditor(t) {
     '@/components/SettingsGroup': { SettingsRow: capture('row') },
     '@/components/Sheet': {
       Sheet: capture('sheet'),
-      SheetAction: children,
+      SheetAction: (props) => capture(props.children)(props),
       SheetLabel: children,
       SheetNote: children,
-      SheetField: capture('field'),
+      SheetField: (props) => capture(props.label === 'face3.aiPrompt.greeting' ? 'greeting' : 'field')(props),
     },
   };
   const { failureMessage } = loadAssistant('@/services/operationFailure');
   const failed = (_, cause, text) => notices.push({ msg: failureMessage(translate, cause, text) });
-  mocks['@/hooks/useFailureToast'] = { useOperationFailed: () => failed };
+  let operationFailed = failed;
+  mocks['@/hooks/useFailureToast'] = { useOperationFailed: () => operationFailed };
   const { default: Editor } = loadAssistant('@/components/vision/Face3AiPromptSetting', mocks);
   const setSnackbarValue = (notice) => notices.push(notice);
   function Screen() {
@@ -546,7 +547,7 @@ async function promptEditor(t) {
     notices,
     reply,
     refresh: () => {
-      translate = (key) => key;
+      operationFailed = (...args) => failed(...args);
       return render();
     },
     fail: (request, message) => act(async () => receive({ ...request, success: false, message })),
@@ -575,6 +576,72 @@ test('接待設定的唯讀回覆沒有編輯版本，仍可正常顯示狀態',
   assert.equal(view.row.value, 'face3.aiPrompt.custom');
   assert.equal(view.row.onClick, undefined);
   assert.deepEqual(notices, []);
+});
+
+test('接待設定預設留空，即使舊服務回傳內建規則也不預覽或填入', async (t) => {
+  const { requests, view, open, reply } = await promptEditor(t);
+  await open();
+  await reply(requests.at(-1), {
+    editVersion: 'one',
+    instructions: '',
+    defaults: { instructions: 'System rules', greeting: 'Hello' },
+  });
+  assert.equal(view.field.value, '');
+  assert.equal(view.field.placeholder, undefined);
+  assert.equal(view.greeting, undefined);
+  assert.equal(view['face3.aiPrompt.fillDefaults'], undefined);
+  assert.equal(view['face3.aiPrompt.clear'].disabled, true);
+  assert.equal(view.sheet.canConfirm, false);
+  assert.ok(requests.every(({ op }) => op === 'aiPromptGet'));
+});
+
+test('接待設定原樣保留舊開場白與規則順序，合併計算上限，偏好可單獨修改', async (t) => {
+  const { requests, view, open, reply } = await promptEditor(t);
+  const instructions = 'Opening line: Hello\n\nMemo:\n- 主人验证方式: 人脸\n\n\n宅配: 今天請放門口。';
+  const greeting = '歡迎！';
+  const maxBytes = Buffer.byteLength(JSON.stringify({ instructions, greeting }));
+  await open();
+  await reply(requests.at(-1), { editVersion: 'one', instructions, greeting, maxBytes });
+  assert.equal(view.field.value, instructions);
+  assert.equal(view.greeting.value, greeting);
+  assert.equal(view.sheet.canConfirm, false);
+  await act(async () => view.greeting.onChange(greeting + 'A'));
+  assert.equal(view.sheet.canConfirm, false);
+  await act(async () => view.greeting.onChange(greeting));
+  const edited = instructions.replace('人脸', '指纹');
+  await act(async () => view.field.onChange(edited));
+  assert.equal(view.sheet.canConfirm, true);
+  let saving;
+  await act(async () => {
+    saving = view.sheet.onConfirm();
+  });
+  const request = requests.at(-1);
+  assert.equal(request.instructions, edited);
+  assert.equal(request.greeting, greeting);
+  assert.equal(request.editVersion, 'one');
+  await reply(request, { editVersion: 'two', instructions: edited, greeting });
+  await saving;
+});
+
+test('清空接待草稿一併清空舊開場白，確認儲存時才送出', async (t) => {
+  const { requests, view, open, reply } = await promptEditor(t);
+  await open();
+  await reply(requests.at(-1), { editVersion: 'one', instructions: '來客請按鈴。', greeting: '你好' });
+  await act(async () => view['face3.aiPrompt.clear'].onClick());
+  assert.equal(view.field.value, '');
+  assert.equal(view.greeting.value, '');
+  assert.equal(view.sheet.canConfirm, true);
+  assert.ok(requests.every(({ op }) => op === 'aiPromptGet'));
+  let saving;
+  await act(async () => {
+    saving = view.sheet.onConfirm();
+  });
+  const request = requests.at(-1);
+  assert.equal(request.instructions, '');
+  assert.equal(request.greeting, '');
+  await reply(request, { editVersion: 'two', instructions: '', greeting: '' });
+  await saving;
+  assert.equal(view.row.value, 'face3.aiPrompt.empty');
 });
 
 test('接待草稿沿用開始編輯時的版本，收到衝突保留草稿，關閉再開取得新記憶', async (t) => {

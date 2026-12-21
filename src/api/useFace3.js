@@ -112,7 +112,7 @@ const useFace3 = () => {
     []
   );
   /**
-   * 接待設定以每台門鈴為單位。aiPromptGet 回傳 canEdit、instructions、greeting、maxBytes 和 defaults，僅可編輯者收到 editVersion。
+   * 接待設定以每台門鈴為單位。aiPromptGet 回傳 canEdit、instructions、greeting 和 maxBytes，僅可編輯者收到 editVersion。
    * aiPromptSet 帶回編輯時讀到的 editVersion。雲端若已更新則回 memo_conflict，成功時回傳新版本。
    */
   const getFace3AiPrompt = useCallback(
