@@ -340,7 +340,8 @@ const SortableItemComponent = ({
                   onExpand={() => {
                     if (!isExpanded && !sortableIsDragging) toggleExpanded(device.deviceUUID);
                   }}
-                  sx={{ mt: '36px', mr: '6px' }}
+                  // 右邊距讓圓點的中心和下方遙控器列的狀態圖示、其他卡片的開關按鈕在同一條垂直線上
+                  sx={{ mt: '36px', mr: '15px' }}
                 />
               )}
               <VIotSwitch
