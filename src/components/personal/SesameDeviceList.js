@@ -10,6 +10,7 @@ import { isScriptBotModel } from '@/services/botScripts';
 import { deviceService, isAppHome } from '@/services/deviceService';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
 import BotScriptList from './BotScriptList';
+import { cardSwitchSize, cardTrailingPad } from './deviceCardLayout';
 import React, {
   useState,
   useEffect,
@@ -141,7 +142,7 @@ const FitName = ({ children }) => {
         minWidth: 0,
         fontSize: nameSize,
         fontWeight: 600,
-        lineHeight: '27px',
+        lineHeight: `${nameLineHeight}px`,
         color: ios.label,
         whiteSpace: 'nowrap',
         overflow: 'hidden',
@@ -159,8 +160,8 @@ const SortableItemComponent = ({
   callRowClick,
   gIot,
   enableDrag,
-  expandedDevices,
-  toggleExpanded,
+  expanded,
+  setExpanded,
   localOnly,
   selected,
 }) => {
@@ -168,6 +169,7 @@ const SortableItemComponent = ({
     attributes,
     listeners,
     setNodeRef,
+    setActivatorNodeRef,
     transform,
     transition,
     isDragging: sortableIsDragging,
@@ -201,11 +203,19 @@ const SortableItemComponent = ({
       }
     : device;
   const { t } = useTranslation();
-  // Hub3 与 Hub3 Pro 都有遥控器列表，共用展开箭头逻辑
-  const isHub3 = device.deviceModel === 'hub_3' || gUtils.isHub3Pro(device.deviceModel);
-  // 遙控器清單預設展開，讓客人看得到裡面有東西。清單只記錄客人點過、和預設不同的裝置。
-  // 拖曳時不收合：卡片高度一變，手指底下的位置就會跑掉，客人會放錯地方。
-  const isExpanded = expandedDevices.includes(device.deviceUUID) !== isHub3;
+  // 卡片下方的展開區：種類只由機種決定，沒有內容就沒有展開區。Hub3 与 Hub3 Pro 都有遥控器列表。
+  const remoteList = device.stateInfo?.remoteList;
+  const footer = localOnly
+    ? null
+    : device.deviceModel === 'hub_3' || gUtils.isHub3Pro(device.deviceModel)
+      ? remoteList?.length > 0
+        ? 'remotes'
+        : null
+      : isScriptBot || webScripts
+        ? 'scripts'
+        : null;
+  // 遙控器清單預設展開，讓客人看得到裡面有東西；客人自己選過的以客人的為準。
+  const isExpanded = !!footer && (expanded[device.deviceUUID] ?? footer === 'remotes');
 
   const style = {
     transform: transform ? `translate3d(0, ${transform.y}px, 0)` : undefined,
@@ -231,14 +241,12 @@ const SortableItemComponent = ({
   // 处理箭头图标点击事件
   const handleArrowClick = (e) => {
     e.stopPropagation();
-    if (sortableIsDragging) return;
-    toggleExpanded(device.deviceUUID);
+    setExpanded(device.deviceUUID, !isExpanded);
     if (isScriptBot && !isExpanded) requestNative('scripts', { deviceUUID: device.deviceUUID }).catch(reportError);
   };
 
   // 处理整个 item 点击事件
   const handleItemClick = (_e) => {
-    if (sortableIsDragging) return;
     callRowClick?.(index);
   };
 
@@ -246,7 +254,6 @@ const SortableItemComponent = ({
     e.stopPropagation();
   };
 
-  const expandable = !localOnly && (isHub3 || isScriptBot || webScripts);
   const batteryLevel = native?.bleConnected
     ? (native.batteryPercentage ?? device.stateInfo.batteryPercentage)
     : device.stateInfo.batteryPercentage;
@@ -273,32 +280,44 @@ const SortableItemComponent = ({
       }}
     >
       <ListItem
+        ref={setActivatorNodeRef}
         {...(enableDrag ? attributes : {})}
         {...(enableDrag ? listeners : {})}
         onClick={handleItemClick}
         sx={{
           display: 'flex',
           justifyContent: 'space-between',
-          alignItems: expandable ? 'flex-start' : 'center',
-          minHeight: expandable ? 0 : 104,
+          alignItems: footer ? 'flex-start' : 'center',
+          minHeight: footer ? 0 : 104,
           pl: '20px',
-          pr: '10px',
+          pr: `${cardTrailingPad}px`,
           pt: '14px',
-          pb: expandable ? 0 : '14px',
+          pb: footer ? 0 : '14px',
           cursor: callRowClick ? 'pointer' : undefined,
           transition: 'background-color 0.2s ease',
           '&:active:not(:has(button:active))': { bgcolor: ios.pressed },
           ...hoverSx({ bgcolor: ios.pressed }),
         }}
       >
-        <Box sx={{ position: 'relative', flexGrow: 1, minWidth: 0, pt: expandable ? '11px' : 0 }}>
+        <Box sx={{ position: 'relative', flexGrow: 1, minWidth: 0, pt: footer ? '11px' : 0 }}>
           <Stack direction="row" spacing="10px" alignItems="center" sx={{ minHeight: 22 }}>
             <DeviceLinkIcons native={native} device={device} />
             <BatteryBadge level={batteryLevel} />
             {hasFwUpdate && <Error sx={{ color: 'error.main', fontSize: 19 }} />}
           </Stack>
-          <Box sx={{ display: 'flex', alignItems: 'center', minWidth: 0, mt: '8px' }}>
+          <Box
+            sx={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              minWidth: 0,
+              height: nameLineHeight,
+              mt: '8px',
+            }}
+          >
             <FitName>{device.deviceName}</FitName>
+            {/* Hub3 右侧没有开关：在名称这一行的右栏示意空调遥控器的状态 */}
+            {!localOnly && device.deviceModel === 'hub_3' && <AirStatusSummary remoteList={remoteList} />}
           </Box>
           {native?.showBle && !native.bleConnected && native.bleState && native.bleState !== 'noBleSignal' && (
             <Typography
@@ -309,7 +328,7 @@ const SortableItemComponent = ({
                 fontSize: 13,
                 color: ios.tertiaryLabel,
                 // Floats in the card's bottom padding so the name does not jump when it appears; a footer row leaves no room.
-                ...(!expandable && {
+                ...(!footer && {
                   position: 'absolute',
                   top: '100%',
                   left: 0,
@@ -325,59 +344,46 @@ const SortableItemComponent = ({
         </Box>
         <Box
           // With a footer row the button keeps the plain card's position and may reach into the footer's height.
-          sx={{ display: 'flex', alignItems: 'center', flexShrink: 0, mb: expandable ? '-10px' : 0 }}
+          sx={{ display: 'flex', alignItems: 'center', flexShrink: 0, mb: footer ? '-10px' : 0 }}
           onClick={handleSwitchClick}
         >
           {gUtils.isHub3Pro(device.deviceModel) ? (
             // Hub3 Pro：继电器与 JEM-A 门锁按钮排一行，按显示个数缩放
-            <Hub3ProOutputs device={device} gIot={gIot} localOnly={localOnly} baseSize={appSwitchProps.size} />
+            <Hub3ProOutputs device={device} gIot={gIot} localOnly={localOnly} baseSize={cardSwitchSize} />
           ) : (
-            <>
-              {/* Hub3 右侧没有开关：示意空调遥控器的状态，点击展开遥控器列表 */}
-              {!localOnly && device.deviceModel === 'hub_3' && (
-                <AirStatusSummary
-                  remoteList={device.stateInfo?.remoteList}
-                  onExpand={() => {
-                    if (!isExpanded && !sortableIsDragging) toggleExpanded(device.deviceUUID);
-                  }}
-                  // 右邊距讓圓點的中心和下方遙控器列的狀態圖示、其他卡片的開關按鈕在同一條垂直線上
-                  sx={{ mt: '36px', mr: '15px' }}
-                />
-              )}
-              <VIotSwitch
-                model={device.deviceModel}
-                deviceUUID={device.deviceUUID}
-                gIot={gIot}
-                defaultState={getDeviceLockState(shownDevice)}
-                onCommandStart={
-                  isAppHome && !localOnly
-                    ? () => {
-                        reportDeviceLocation(device, gStripe.customerInfo.subUUID);
-                      }
+            <VIotSwitch
+              model={device.deviceModel}
+              deviceUUID={device.deviceUUID}
+              gIot={gIot}
+              defaultState={getDeviceLockState(shownDevice)}
+              onCommandStart={
+                isAppHome && !localOnly
+                  ? () => {
+                      reportDeviceLocation(device, gStripe.customerInfo.subUUID);
+                    }
+                  : undefined
+              }
+              disabled={localOnly && !native?.bleConnected}
+              onCommand={
+                native?.bleConnected
+                  ? () => runNative(isScriptBot ? (localOnly ? native.scriptIndex : bot.selected) : undefined)
+                  : undefined
+              }
+              position={
+                native?.bleConnected
+                  ? native.position
+                  : device.stateInfo?.wm2State === true && Number.isFinite(device.stateInfo?.position)
+                    ? Math.trunc((device.stateInfo.position * 360) / 1024)
                     : undefined
-                }
-                disabled={localOnly && !native?.bleConnected}
-                onCommand={
-                  native?.bleConnected
-                    ? () => runNative(isScriptBot ? (localOnly ? native.scriptIndex : bot.selected) : undefined)
-                    : undefined
-                }
-                position={
-                  native?.bleConnected
-                    ? native.position
-                    : device.stateInfo?.wm2State === true && Number.isFinite(device.stateInfo?.position)
-                      ? Math.trunc((device.stateInfo.position * 360) / 1024)
-                      : undefined
-                }
-                botIndex={isScriptBot && !localOnly ? bot.selected : native?.scriptIndex}
-                shareKey={device.secretKey}
-                {...appSwitchProps}
-              />
-            </>
+              }
+              botIndex={isScriptBot && !localOnly ? bot.selected : native?.scriptIndex}
+              shareKey={device.secretKey}
+              size={cardSwitchSize}
+            />
           )}
         </Box>
       </ListItem>
-      {expandable && (
+      {footer && (
         <ButtonBase
           {...(enableDrag ? listeners : {})}
           onClick={handleArrowClick}
@@ -398,12 +404,12 @@ const SortableItemComponent = ({
             ...hoverSx({ bgcolor: ios.pressed }),
           }}
         >
-          {t(isHub3 ? 'pages.ir.remote.remoteControl' : 'botSettings.script')}
+          {t(footer === 'remotes' ? 'pages.ir.remote.remoteControl' : 'botSettings.script')}
           <DisclosureChevron open={isExpanded} sx={isExpanded ? { color: ios.tint } : undefined} />
         </ButtonBase>
       )}
 
-      {!localOnly && (isScriptBot || webScripts) && (
+      {footer === 'scripts' && (
         <Collapse in={isExpanded} timeout="auto" unmountOnExit sx={appExpandedSx}>
           <BotScriptList
             deviceUUID={device.deviceUUID}
@@ -425,9 +431,9 @@ const SortableItemComponent = ({
         </Collapse>
       )}
       {/* Hub3 设备的遥控器列表 */}
-      {!localOnly && isHub3 && (
-        <Collapse in={isExpanded} timeout="auto" unmountOnExit sx={appExpandedSx}>
-          <Box sx={{ px: 3, pb: 1 }}>
+      {footer === 'remotes' && (
+        <Collapse in={isExpanded} timeout="auto" unmountOnExit>
+          <Box sx={{ pl: 3, pr: `${cardTrailingPad}px`, pb: 1 }}>
             <MobileHub3RemoteList deviceUUID={device.deviceUUID} device={device} editable={false} />
           </Box>
         </Collapse>
@@ -436,19 +442,26 @@ const SortableItemComponent = ({
   );
 };
 
-const appSwitchProps = { size: 62 };
+const nameLineHeight = 27;
 const appExpandedSx = {
   // Line the script play buttons up under the card's main button.
   '& .MuiIconButton-root': { width: 60 },
 };
 
-const expandedStorageKey = 'appHome.toggledDevices';
+// 客人對每台裝置展開區的選擇：{ [deviceUUID]: 是否展開 }。沒選過的裝置不在裡面，照預設顯示。
+const expandedStorageKey = 'deviceList.expanded';
 
-const loadExpandedDevices = () => {
+const loadExpanded = () => {
   try {
-    return JSON.parse(localStorage.getItem(expandedStorageKey)) || [];
+    const stored = JSON.parse(localStorage.getItem(expandedStorageKey));
+    if (stored) return stored;
+    // 舊版只記「展開的裝置」清單：轉成明確的選擇，轉一次就刪掉舊紀錄
+    const legacy = JSON.parse(localStorage.getItem('appHome.expandedDevices')) || [];
+    localStorage.removeItem('appHome.expandedDevices');
+    localStorage.removeItem('appHome.toggledDevices');
+    return Object.fromEntries(legacy.map((uuid) => [uuid, true]));
   } catch (_) {
-    return [];
+    return {};
   }
 };
 
@@ -474,7 +487,7 @@ const SesameDeviceList = ({
 }) => {
   const { t } = useTranslation();
   const [sortableData, setSortableData] = useState(devices);
-  const [expandedDevices, setExpandedDevices] = useState(loadExpandedDevices); // 和預設展開狀態不同的裝置 UUID
+  const [expanded, setExpandedState] = useState(loadExpanded);
 
   useEffect(() => {
     setSortableData(devices);
@@ -512,16 +525,14 @@ const SesameDeviceList = ({
     }
   };
 
-  const toggleExpanded = (deviceUUID) => {
-    setExpandedDevices((prev) => {
-      const next = prev.includes(deviceUUID) ? prev.filter((uuid) => uuid !== deviceUUID) : [...prev, deviceUUID];
-      try {
-        localStorage.setItem(expandedStorageKey, JSON.stringify(next));
-      } catch (_) {
-        // Only the next launch loses the expanded rows.
-      }
-      return next;
-    });
+  const setExpanded = (deviceUUID, open) => {
+    const next = { ...expanded, [deviceUUID]: open };
+    setExpandedState(next);
+    try {
+      localStorage.setItem(expandedStorageKey, JSON.stringify(next));
+    } catch (_) {
+      // Only the next launch loses the choice.
+    }
   };
 
   return (
@@ -554,8 +565,8 @@ const SesameDeviceList = ({
                 callRowClick={callRowClick}
                 gIot={gIot}
                 enableDrag={!!onDragEnd}
-                expandedDevices={expandedDevices}
-                toggleExpanded={toggleExpanded}
+                expanded={expanded}
+                setExpanded={setExpanded}
                 selected={device.deviceUUID === selectedUUID}
               />
             ))}

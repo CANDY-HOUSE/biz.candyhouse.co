@@ -4,6 +4,7 @@ import { alpha } from '@mui/material/styles';
 import PowerSettingsNewRoundedIcon from '@mui/icons-material/PowerSettingsNewRounded';
 import { useTranslation } from 'react-i18next';
 import { AIR_FAN_SPEED_KEYS, AIR_OFF_COLORS, getAirMode, parseAirState } from '../utils/airState.js';
+import { cardTrailingSlotSx } from '@/components/personal/deviceCardLayout';
 import { FanIcon, getWindDirectionIcon } from './AirIcons.js';
 
 const MAX_SUMMARY_DOTS = 3;
@@ -47,13 +48,12 @@ const AirDot = ({ state, title, sx }) => {
  * 首页 Hub3 卡片右侧的空调示意（详细信息展开遥控器列表看）：
  *   - 一台空调：状态圆点，开机时再加温度
  *   - 多台空调：每台一个状态圆点叠在一起（最多 3 个，其余显示 +N）
- * 点击展开遥控器列表（已展开时由调用方忽略）。只算空调遥控器，其他品类和自学习遥控器没有状态，不显示。
+ * 只是状态示意，不是按钮。只算空调遥控器，其他品类和自学习遥控器没有状态，不显示。
  * 状态是最近一次发出的设定，从没操作过时为空调页的默认状态。没有空调遥控器时不显示。
  *
  * @param {object[]} p.remoteList Hub3 的遥控器列表（stateInfo.remoteList）
- * @param {function} p.onExpand   () => void
  */
-export const AirStatusSummary = ({ remoteList, onExpand, sx }) => {
+export const AirStatusSummary = ({ remoteList }) => {
   const entries = useMemo(
     () => (remoteList || []).map((remote) => ({ remote, state: parseAirState(remote) })).filter((e) => e.state),
     [remoteList]
@@ -66,23 +66,9 @@ export const AirStatusSummary = ({ remoteList, onExpand, sx }) => {
 
   return (
     <Box
-      role="button"
+      role="img"
       aria-label={entries.map((e) => e.remote.alias).join(', ')}
-      onClick={(e) => {
-        e.stopPropagation();
-        onExpand();
-      }}
-      sx={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 0.75,
-        flexShrink: 0,
-        cursor: 'pointer',
-        WebkitTapHighlightColor: 'transparent',
-        transition: 'opacity 0.15s ease',
-        '&:active': { opacity: 0.6 },
-        ...sx,
-      }}
+      sx={{ ...cardTrailingSlotSx, gap: 0.75 }}
     >
       <Box sx={{ display: 'flex', alignItems: 'center' }}>
         {shown.map(({ remote, state }, i) => (
@@ -144,10 +130,7 @@ export const AirStatusInline = ({ remote }) => {
 
   if (!state.power) {
     return (
-      <Box
-        title={t('pages.ir.remote.airStatusOff')}
-        sx={{ display: 'flex', flexShrink: 0, mx: 1, color: 'text.disabled' }}
-      >
+      <Box title={t('pages.ir.remote.airStatusOff')} sx={{ ...cardTrailingSlotSx, color: 'text.disabled' }}>
         <PowerSettingsNewRoundedIcon sx={{ fontSize: 18 }} />
       </Box>
     );
@@ -156,7 +139,7 @@ export const AirStatusInline = ({ remote }) => {
   const mode = getAirMode(state.mode);
   const WindIcon = getWindDirectionIcon(state.windDirection);
   return (
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0, mx: 1, color: 'text.secondary' }}>
+    <Box sx={{ ...cardTrailingSlotSx, gap: 1, color: 'text.secondary' }}>
       <Box title={t(mode.titleKey)} sx={{ display: 'flex', color: mode.colors[0] }}>
         <mode.Icon sx={{ fontSize: 17 }} />
       </Box>
