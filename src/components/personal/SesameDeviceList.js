@@ -259,6 +259,8 @@ const SortableItemComponent = ({
         borderRadius: ios.cardRadius,
         overflow: 'hidden',
         position: 'relative',
+        // 卡片裡的上下層只在卡片裡算，不會蓋到別張卡片
+        isolation: 'isolate',
         zIndex: sortableIsDragging ? 1 : undefined,
         boxShadow: sortableIsDragging
           ? '0 8px 24px rgba(0,0,0,0.12)'
@@ -270,8 +272,8 @@ const SortableItemComponent = ({
     >
       <ListItem
         ref={setActivatorNodeRef}
-        {...(enableDrag ? attributes : {})}
-        {...(enableDrag ? listeners : {})}
+        {...attributes}
+        {...listeners}
         onClick={handleItemClick}
         sx={{
           display: 'flex',
@@ -315,8 +317,10 @@ const SortableItemComponent = ({
           )}
         </Box>
         <Box
-          // 右欄不參與高度，只對文字置中：按鈕比文字高的部分上下等量伸出去
+          // 右欄不參與高度，只對文字置中：按鈕比文字高的部分上下等量伸出去，伸到展開列上面時點到的是按鈕
           sx={{
+            position: 'relative',
+            zIndex: 1,
             display: 'flex',
             alignItems: 'center',
             flexShrink: 0,
@@ -370,7 +374,7 @@ const SortableItemComponent = ({
       </ListItem>
       {footer && (
         <ButtonBase
-          {...(enableDrag ? listeners : {})}
+          {...listeners}
           onClick={handleArrowClick}
           aria-expanded={isExpanded}
           sx={{
@@ -477,7 +481,7 @@ const SesameDeviceList = ({
       <VerticalSortable
         ids={devices.map((device) => device.deviceUUID)}
         keyboard
-        onMove={(from, to) => onDragEnd?.(arrayMove(devices, from, to), from, to)}
+        onMove={(from, to) => onDragEnd?.(arrayMove(devices, from, to), to)}
       >
         <List
           disablePadding

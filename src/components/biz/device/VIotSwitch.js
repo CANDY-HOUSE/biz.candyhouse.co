@@ -93,7 +93,7 @@ const VIotSwitch = ({
   onCommand,
   onCommandStart,
   position,
-  size = 51,
+  size,
   pad,
   botIndex,
   disabled = false,

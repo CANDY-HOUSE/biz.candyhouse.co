@@ -99,7 +99,7 @@ const MobileContactList = ({ contacts, callRowClick, callSearch, callAdd, onDrag
       <VerticalSortable
         ids={contacts.map((user) => user.subUUID)}
         keyboard
-        onMove={(from, to) => onDragEnd?.(arrayMove(contacts, from, to), from, to)}
+        onMove={(from, to) => onDragEnd?.(arrayMove(contacts, from, to), to)}
       >
         <List
           disablePadding

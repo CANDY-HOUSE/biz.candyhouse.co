@@ -1,6 +1,6 @@
 // 裝置卡片的版面只在這裡定義，卡片本身和卡片裡的每一列都讀這裡，不各自湊數字。
-export const cardSwitchSize = 62; // 主按鈕的圓
-export const cardSwitchPad = 8; // 主按鈕圓外的點擊留白
+const cardSwitchSize = 62; // 主按鈕的圓
+const cardSwitchPad = 8; // 主按鈕圓外的點擊留白
 export const cardTrailingPad = 10; // 卡片右緣到右欄的距離
 
 // 右欄一排 count 個圓鈕：圓多大、圓外留白多少、排尾補多少，讓最右那顆圓的右緣不隨顆數移動。

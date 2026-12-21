@@ -50,11 +50,12 @@ export function VerticalSortable({ ids, keyboard, onMove, children }) {
   );
 }
 
-/** 一列的排序接線，外加位移的 style；listeners / attributes 掛在哪裡由各列自己決定。 */
+/** 一列的排序接線，外加位移的 style；listeners / attributes 掛在哪裡由各列自己決定。不能排序的列兩者都是空的。 */
 export function useSortableRow(id, disabled) {
   const row = useSortable({ id, disabled });
   return {
     ...row,
+    attributes: disabled ? undefined : row.attributes,
     style: {
       transform: row.transform ? `translate3d(0, ${row.transform.y}px, 0)` : undefined,
       transition: row.transition,

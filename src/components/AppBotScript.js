@@ -70,6 +70,8 @@ export default function AppBotScript() {
   const { t } = useTranslation();
   const [script, setScript] = useState(null);
   const [busy, setBusy] = useState(false);
+  // 正在寫進 Bot 的那一份：寫入期間先顯示它，失敗就回到 Bot 上確認過的內容
+  const [sending, setSending] = useState(null);
   const [error, setError] = useState(false);
   useFailureToast(error, 'components/AppBotScript');
   const [retry, setRetry] = useState(0);
@@ -107,6 +109,7 @@ export default function AppBotScript() {
     }
     if (busy || !bot.connected) return;
     setBusy(true);
+    setSending(next);
     setError(false);
     try {
       const { data } = await requestNative('botSettings', { deviceUUID, index, operation: 'write', ...next });
@@ -118,6 +121,7 @@ export default function AppBotScript() {
     } catch (e) {
       setError(failureReason(e));
     } finally {
+      setSending(null);
       setBusy(false);
     }
   };
@@ -130,7 +134,7 @@ export default function AppBotScript() {
     value === 255 ? t('botSettings.forever') : t('botSettings.seconds', { value: (value / 10).toFixed(1) });
   const disabled = busy || !(bot.connected || bot.readOnly) || !script || !!pendingCloud;
   // Cloud actions are display-only while disconnected; edits always start from the script read from the device.
-  const shown = script ?? (bot.connected ? null : (bot.scriptData?.[index] ?? null));
+  const shown = sending ?? script ?? (bot.connected ? null : (bot.scriptData?.[index] ?? null));
   return (
     <Box
       sx={{

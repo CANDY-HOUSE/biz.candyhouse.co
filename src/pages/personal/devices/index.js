@@ -9,9 +9,9 @@ import { SesameNavIcon } from '@/components/biz/layout/navIcons';
 import MasterDetail, { useMasterDetail } from '@/components/MasterDetail';
 import { biz3utils } from '@/utils/biz3utils';
 import { gUtils } from '@/utils/gUtils';
-import GenericDeviceListContainer from '@/components/biz/device/GenericDeviceListContainer';
+import useSearch from '@/hooks/useSearch';
 import AddSheet from '@/components/biz/device/AddSheet';
-import { DevicesEmpty } from '@/components/personal/SesameDeviceList';
+import SesameDeviceList, { DevicesEmpty } from '@/components/personal/SesameDeviceList';
 import CheckTable from '@/components/biz/CheckTable';
 import { SheetAction, SheetLabel, sheetCardSx } from '@/components/Sheet';
 import { useNavigateUtils } from '@/hooks/useNavigateUtils';
@@ -51,6 +51,7 @@ const Devices = ({ category = 'all' }) => {
   const ssmDevices = config.devices(gManageDevice);
   // Dragging shows the new order before the server confirms it.
   const [listDevices, proposeOrder] = useOptimisticOrder(ssmDevices, 'deviceUUID');
+  const { rows, query, setQuery } = useSearch(listDevices, (device) => device.deviceName);
 
   const handleOpenModal = useCallback(() => {
     if (!config.importable) return;
@@ -215,10 +216,8 @@ const Devices = ({ category = 'all' }) => {
   );
 
   const handleDragEnd = useCallback(
-    (newData, _, newIndex) => {
-      if (!ssmDevices.some((device) => device.orderKey)) return;
+    (newData, newIndex) => {
       const moved = newData[newIndex];
-      if (!moved) return;
       const prevKey = newData
         .slice(0, newIndex)
         .reverse()
@@ -231,7 +230,7 @@ const Devices = ({ category = 'all' }) => {
         ids
       );
     },
-    [gManageDevice, ssmDevices, proposeOrder]
+    [gManageDevice, proposeOrder]
   );
 
   // The selection replaces the list's history entry, so back leaves the list as before.
@@ -280,32 +279,32 @@ const Devices = ({ category = 'all' }) => {
     [selectDevice]
   );
 
-  const canDrag = config.sortable && ssmDevices.some((device) => device.orderKey);
-  const dragEndHandler = canDrag ? handleDragEnd : undefined;
+  // 搜尋中只看得到一部分裝置，排序會把這一部分當成全部，所以搜尋時不能拖曳
+  const canDrag = config.sortable && !query && ssmDevices.some((device) => device.orderKey);
 
   // The APP adds devices from its own screen, so the list has no add button there.
   const addSheet = isAppHome ? undefined : addDeviceComp;
 
   // No device to show, and no search box: a spinner until the list has been read, then the hint alone.
+  const onAdd = addSheet && (() => addSheetRef.current.handleOpen());
+  const withAdd = (content) => (
+    <AddSheet ref={addSheetRef} popupComponent={addSheet}>
+      {content}
+    </AddSheet>
+  );
+
   if (!gManageDevice.companyDevices.length) {
-    return (
-      <AddSheet ref={addSheetRef} popupComponent={addSheet}>
-        <DevicesEmpty
-          loading={!gManageDevice.devicesLoaded}
-          onAdd={addSheet && (() => addSheetRef.current.handleOpen())}
-        />
-      </AddSheet>
-    );
+    return withAdd(<DevicesEmpty loading={!gManageDevice.devicesLoaded} onAdd={onAdd} />);
   }
 
-  const list = (
-    <GenericDeviceListContainer
-      ref={addSheetRef}
-      dataSource={listDevices}
-      onDragEnd={dragEndHandler}
-      onItemClick={handleItemClick}
-      popupComponent={addSheet}
+  const list = withAdd(
+    <SesameDeviceList
+      devices={rows}
       gIot={gIot}
+      onDragEnd={canDrag ? handleDragEnd : undefined}
+      callSearch={setQuery}
+      callAdd={onAdd}
+      callRowClick={handleItemClick}
       selectedUUID={selectedUUID}
     />
   );
