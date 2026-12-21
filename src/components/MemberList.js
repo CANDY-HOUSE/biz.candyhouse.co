@@ -1,7 +1,8 @@
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef } from 'react';
 import { Box } from '@mui/material';
 import { createSearchParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
+import useOptimisticOrder from '@/hooks/useOptimisticOrder';
 import AddEmployee from '@/components/biz/device/AddEmployee';
 import ContactAdd from '@/components/ContactAdd';
 import AddSheet from '@/components/biz/device/AddSheet';
@@ -79,9 +80,7 @@ const ContactCards = ({ items, rows, query, onSearch }) => {
   const masterDetail = useMasterDetail();
   const selectedUUID = masterDetail ? searchParams.get('uid') : null;
   // Dragging shows the new order before the server confirms it.
-  const [ordered, setOrdered] = useState(null);
-  useEffect(() => setOrdered(null), [items, query]);
-  const contacts = ordered || rows;
+  const [contacts, proposeOrder] = useOptimisticOrder(rows, 'subUUID');
 
   // The selection replaces the list's history entry, so back leaves the list as before.
   const selectContact = useCallback(
@@ -155,13 +154,12 @@ const ContactCards = ({ items, rows, query, onSearch }) => {
         query
           ? null
           : (newData) => {
-              setOrdered(newData);
+              const settle = proposeOrder(newData.map((item) => item.subUUID));
               gManageEmployee.reorderEmployees(
                 newData.map((item, index) => ({ friendUUID: item.subUUID, rank: -index })),
                 (response) => {
-                  if (response.success) return;
-                  setOrdered(null);
-                  gManageEmployee.getEmployees();
+                  settle();
+                  if (!response.success) gManageEmployee.getEmployees();
                 }
               );
             }

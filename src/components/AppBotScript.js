@@ -1,8 +1,6 @@
 import { requestNative } from '@/services/appBridge';
 import PageHeader from '@/components/PageHeader';
-import { DndContext, MouseSensor, TouchSensor, closestCenter, useSensor, useSensors } from '@dnd-kit/core';
-import { SortableContext, useSortable, arrayMove, verticalListSortingStrategy } from '@dnd-kit/sortable';
-import { restrictToVerticalAxis } from '@dnd-kit/modifiers';
+import { VerticalSortable, useSortableRow, arrayMove } from './VerticalSortable';
 import { useEffect, useRef, useState } from 'react';
 import { Box, Button, Drawer, IconButton, ListItem, Typography } from '@mui/material';
 import { Add, DeleteOutline, RotateRight, RotateLeft, Stop, Pause } from '@mui/icons-material';
@@ -25,10 +23,11 @@ const icons = [RotateRight, RotateLeft, Stop, Pause];
 const times = Array.from({ length: 255 }, (_, i) => i + 1);
 function ActionRow({ position, disabled, onDelete, children }) {
   const touch = useRef(null);
-  const { setNodeRef, attributes, listeners, transform, transition } = useSortable({ id: position, disabled });
+  const { setNodeRef, attributes, listeners, style } = useSortableRow(position, disabled);
   return (
     <ListItem
       ref={setNodeRef}
+      style={style}
       {...attributes}
       {...listeners}
       onTouchStart={(event) => {
@@ -55,8 +54,6 @@ function ActionRow({ position, disabled, onDelete, children }) {
         gap: 1,
         '&:not(:last-child)': { boxShadow: `inset 0 -0.5px 0 ${ios.separator}` },
         touchAction: 'pan-y',
-        transform: transform ? `translateY(${transform.y}px)` : undefined,
-        transition,
       }}
     >
       {children}
@@ -68,10 +65,6 @@ export default function AppBotScript() {
   const deviceUUID = params.get('deviceUUID') || '';
   const index = Number(params.get('index'));
   const back = useSettingsBack();
-  const sensors = useSensors(
-    useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
-    useSensor(TouchSensor, { activationConstraint: { delay: 350, tolerance: 8 } })
-  );
   const bot = useBotScripts(deviceUUID, undefined, false, true);
   const appOnly = useAppOnlyNotice();
   const { t } = useTranslation();
@@ -201,66 +194,62 @@ export default function AppBotScript() {
           {t('bizui.common.retry')}
         </Button>
       )}
-      <DndContext
-        sensors={sensors}
-        collisionDetection={closestCenter}
-        modifiers={[restrictToVerticalAxis]}
-        onDragEnd={({ active, over }) => {
-          if (!disabled && over && active.id !== over.id)
-            persist({ ...script, actions: arrayMove(script.actions, active.id, over.id) });
+      <VerticalSortable
+        ids={shown?.actions.map((_, i) => i) || []}
+        keyboard={false}
+        onMove={(from, to) => {
+          if (!disabled) persist({ ...script, actions: arrayMove(script.actions, from, to) });
         }}
       >
-        <SortableContext items={shown?.actions.map((_, i) => i) || []} strategy={verticalListSortingStrategy}>
-          <Box sx={{ ...groupCardSx, mx: '16px', mb: '24px', display: shown?.actions.length ? 'block' : 'none' }}>
-            {shown?.actions.map((action, position) => {
-              const Icon = icons[action.type];
-              return (
-                <ActionRow
-                  key={position}
-                  position={position}
+        <Box sx={{ ...groupCardSx, mx: '16px', mb: '24px', display: shown?.actions.length ? 'block' : 'none' }}>
+          {shown?.actions.map((action, position) => {
+            const Icon = icons[action.type];
+            return (
+              <ActionRow
+                key={position}
+                position={position}
+                disabled={disabled}
+                onDelete={() => persist({ ...script, actions: script.actions.filter((_, i) => i !== position) })}
+              >
+                <IconButton
+                  disableRipple
                   disabled={disabled}
-                  onDelete={() => persist({ ...script, actions: script.actions.filter((_, i) => i !== position) })}
+                  aria-label={t(`botSettings.type${action.type}`)}
+                  onClick={() => change(position, { type: (action.type + 1) % 4 })}
                 >
-                  <IconButton
-                    disableRipple
-                    disabled={disabled}
-                    aria-label={t(`botSettings.type${action.type}`)}
-                    onClick={() => change(position, { type: (action.type + 1) % 4 })}
-                  >
-                    <Icon />
-                  </IconButton>
-                  <Button
-                    disableRipple
-                    disabled={disabled}
-                    sx={{
-                      flex: 1,
-                      justifyContent: 'flex-start',
-                      color: ios.label,
-                      fontWeight: 500,
-                      fontSize: 17,
-                    }}
-                    onClick={() => {
-                      if (bot.readOnly) return appOnly();
-                      setEditing(position);
-                      if (!action.time) change(position, { time: 1 });
-                    }}
-                  >
-                    {label(action.time)}
-                  </Button>
-                  <IconButton
-                    disableRipple
-                    disabled={disabled}
-                    aria-label={t('pages.ir.remote.delete')}
-                    onClick={() => persist({ ...script, actions: script.actions.filter((_, i) => i !== position) })}
-                  >
-                    <DeleteOutline />
-                  </IconButton>
-                </ActionRow>
-              );
-            })}
-          </Box>
-        </SortableContext>
-      </DndContext>
+                  <Icon />
+                </IconButton>
+                <Button
+                  disableRipple
+                  disabled={disabled}
+                  sx={{
+                    flex: 1,
+                    justifyContent: 'flex-start',
+                    color: ios.label,
+                    fontWeight: 500,
+                    fontSize: 17,
+                  }}
+                  onClick={() => {
+                    if (bot.readOnly) return appOnly();
+                    setEditing(position);
+                    if (!action.time) change(position, { time: 1 });
+                  }}
+                >
+                  {label(action.time)}
+                </Button>
+                <IconButton
+                  disableRipple
+                  disabled={disabled}
+                  aria-label={t('pages.ir.remote.delete')}
+                  onClick={() => persist({ ...script, actions: script.actions.filter((_, i) => i !== position) })}
+                >
+                  <DeleteOutline />
+                </IconButton>
+              </ActionRow>
+            );
+          })}
+        </Box>
+      </VerticalSortable>
       <Drawer anchor="bottom" open={editing !== null} onClose={() => setEditing(null)}>
         {editing !== null && script?.actions[editing] && (
           <LockSettingWheel

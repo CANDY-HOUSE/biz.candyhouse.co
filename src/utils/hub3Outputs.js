@@ -28,7 +28,3 @@ export const hub3JemaMode = (relayInfo, index) => {
 // 每个 enableKey 是否使能，供设置页开关使用
 export const hub3OutputEnableMap = (relayInfo) =>
   Object.fromEntries(HUB3_OUTPUTS.map((o) => [o.enableKey, isHub3OutputEnabled(relayInfo, o)]));
-
-// 卡片上一行放的按钮越多越小：2 个及以下保持原尺寸，3 个缩到 80%，4 个缩到 66%
-export const hub3OutputButtonSize = (baseSize, count) =>
-  count >= 4 ? Math.round(baseSize * 0.66) : count === 3 ? Math.round(baseSize * 0.8) : baseSize;

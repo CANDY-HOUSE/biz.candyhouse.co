@@ -94,6 +94,7 @@ const VIotSwitch = ({
   onCommandStart,
   position,
   size = 51,
+  pad,
   botIndex,
   disabled = false,
 }) => {
@@ -193,8 +194,6 @@ const VIotSwitch = ({
         </IconButton>
       );
     }
-    // 按钮缩小后边距也跟着收，四个一行才放得下
-    const hub3ButtonSx = size < 51 ? { p: '4px' } : undefined;
     if (gUtils.isHub3Pro(model) && Number.isInteger(jemaIndex)) {
       // JEM-A 门锁按运行模式动作：
       //   A 单次解锁：点一下发解锁，操作盘到时自动上锁
@@ -211,7 +210,6 @@ const VIotSwitch = ({
       return (
         <IconButton
           disabled={disabled}
-          sx={hub3ButtonSx}
           onClick={(e) => {
             e.stopPropagation();
             execute(async () => {
@@ -242,7 +240,6 @@ const VIotSwitch = ({
       return (
         <IconButton
           disabled={disabled}
-          sx={hub3ButtonSx}
           onClick={(e) => {
             e.stopPropagation();
             if (disabled) return;
@@ -291,6 +288,8 @@ const VIotSwitch = ({
             position: 'relative',
             display: 'inline-flex',
             ...(shaking ? { animation: `${shake} 60ms linear infinite alternate` } : {}),
+            // 圓外的點擊留白由使用它的版面決定；沒給就是按鈕的預設值
+            ...(pad !== undefined && { '& .MuiIconButton-root': { p: `${pad}px` } }),
             '& .MuiIconButton-root:active > div': { transform: 'scale(0.9)' },
           }}
         >

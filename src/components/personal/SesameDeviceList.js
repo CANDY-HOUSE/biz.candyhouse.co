@@ -3,14 +3,22 @@ import { bleStateLabel } from '@/services/blePresentation';
 import { reportFailure } from '@/services/operationFailure';
 import { useOperationFailed } from '@/hooks/useFailureToast';
 import { reportDeviceLocation } from '@/services/deviceLocation';
-import { cancelAppPullRefresh } from '@/services/appPullRefresh';
 import { useBotScripts } from '@/hooks/useBotScripts';
 import { useAppOnlyNotice } from '@/hooks/useBleSnapshot';
 import { isScriptBotModel } from '@/services/botScripts';
 import { deviceService, isAppHome } from '@/services/deviceService';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
 import BotScriptList from './BotScriptList';
-import { cardSwitchSize, cardTrailingPad } from './deviceCardLayout';
+import {
+  cardSwitchRow,
+  cardTrailingPad,
+  cardTextTop,
+  cardTextHeight,
+  cardMinHeight,
+  cardStatusRowHeight,
+  cardNameGap,
+  cardNameLineHeight,
+} from './deviceCardLayout';
 import React, {
   useState,
   useEffect,
@@ -24,23 +32,7 @@ import { Box, ButtonBase, List, ListItem, Stack, Collapse, Typography } from '@m
 import DeviceLinkIcons from '@/components/DeviceLinkIcons';
 import { BatteryBadge } from '../biz/device/BatteryLevel';
 import VIotSwitch from '../biz/device/VIotSwitch';
-import {
-  DndContext,
-  closestCenter,
-  TouchSensor,
-  useSensor,
-  useSensors,
-  KeyboardSensor,
-  MouseSensor,
-} from '@dnd-kit/core';
-import {
-  arrayMove,
-  SortableContext,
-  verticalListSortingStrategy,
-  useSortable,
-  sortableKeyboardCoordinates,
-} from '@dnd-kit/sortable';
-import { restrictToVerticalAxis } from '@dnd-kit/modifiers';
+import { VerticalSortable, useSortableRow, arrayMove } from '@/components/VerticalSortable';
 import { DataSearch } from '../biz/device/DataSearch';
 import MobileHub3RemoteList from '@/components/MobileHub3RemoteList';
 import { AirStatusSummary } from '@/pages/personal/devices/wifi-module/ir/components/AirRemoteStatus.js';
@@ -51,7 +43,7 @@ import { listSearchSx } from '@/services/appNavigation';
 import { useTranslation } from 'react-i18next';
 import { gUtils } from '@/utils/gUtils';
 import { Error } from '@mui/icons-material';
-import { HUB3_OUTPUTS, isHub3OutputEnabled, hub3OutputButtonSize, hub3JemaMode } from '@/utils/hub3Outputs';
+import { HUB3_OUTPUTS, isHub3OutputEnabled, hub3JemaMode } from '@/utils/hub3Outputs';
 
 const getDeviceLockState = (device) => {
   if (device.stateInfo?.hasOwnProperty('wm2State') && device.stateInfo.wm2State !== true) {
@@ -88,11 +80,9 @@ const getJemaLockState = (device, jemaIndex) => {
 };
 
 // Hub3 Pro 一行最多 4 个按钮（继电器 1/2、门锁 1/2），设置里关掉的那一路不显示
-const Hub3ProOutputs = ({ device, gIot, localOnly, baseSize = 51 }) => {
+const Hub3ProOutputs = ({ device, gIot, localOnly, outputs, size, pad }) => {
   const relayInfo = device.stateInfo?.relayInfo;
-  const shown = HUB3_OUTPUTS.filter((o) => isHub3OutputEnabled(relayInfo, o));
-  const size = hub3OutputButtonSize(baseSize, shown.length);
-  return shown.map((o) => (
+  return outputs.map((o) => (
     <VIotSwitch
       key={`${o.kind}${o.index}`}
       model={device.deviceModel}
@@ -100,6 +90,7 @@ const Hub3ProOutputs = ({ device, gIot, localOnly, baseSize = 51 }) => {
       gIot={gIot}
       shareKey={device.secretKey}
       size={size}
+      pad={pad}
       disabled={localOnly}
       {...(o.kind === 'relay'
         ? { relayIndex: o.index, relayEnabled: !localOnly, defaultState: getRelayLockState(device, o.index) }
@@ -143,7 +134,7 @@ const FitName = ({ children }) => {
         minWidth: 0,
         fontSize: nameSize,
         fontWeight: 600,
-        lineHeight: `${nameLineHeight}px`,
+        lineHeight: `${cardNameLineHeight}px`,
         color: ios.label,
         whiteSpace: 'nowrap',
         overflow: 'hidden',
@@ -170,13 +161,9 @@ const SortableItemComponent = ({
     listeners,
     setNodeRef,
     setActivatorNodeRef,
-    transform,
-    transition,
+    style,
     isDragging: sortableIsDragging,
-  } = useSortable({
-    id: device.deviceUUID,
-    disabled: !enableDrag,
-  });
+  } = useSortableRow(device.deviceUUID, !enableDrag);
 
   const nativeDevices = useSyncExternalStore(deviceService.subscribe, deviceService.getSnapshot);
   const native = isAppHome ? nativeDevices[device.deviceUUID.toUpperCase()] : null;
@@ -217,11 +204,6 @@ const SortableItemComponent = ({
   // 遙控器清單預設展開，讓客人看得到裡面有東西；客人自己選過的以客人的為準。
   const isExpanded = !!footer && (expanded[device.deviceUUID] ?? footer === 'remotes');
 
-  const style = {
-    transform: transform ? `translate3d(0, ${transform.y}px, 0)` : undefined,
-    transition,
-  };
-
   // 带着选中进来（如从视觉页点卡片）时把这台滚到可见处；在列表里点选不滚
   const cardRef = useRef(null);
   const setCardRef = useCallback(
@@ -259,6 +241,11 @@ const SortableItemComponent = ({
   const batteryLevel = native?.bleConnected
     ? (native.batteryPercentage ?? device.stateInfo.batteryPercentage)
     : device.stateInfo.batteryPercentage;
+  // Hub3 Pro：继电器与 JEM-A 门锁按钮排一行，设置里关掉的那一路不显示
+  const outputs = gUtils.isHub3Pro(device.deviceModel)
+    ? HUB3_OUTPUTS.filter((o) => isHub3OutputEnabled(device.stateInfo?.relayInfo, o))
+    : null;
+  const switchRow = cardSwitchRow(outputs?.length);
   const hasFwUpdate =
     device.stateInfo?.currentFwVer && device.stateInfo?.currentFwVer !== device.stateInfo?.latestFwVer;
 
@@ -289,60 +276,64 @@ const SortableItemComponent = ({
         sx={{
           display: 'flex',
           justifyContent: 'space-between',
-          alignItems: footer ? 'flex-start' : 'center',
-          minHeight: footer ? 0 : 104,
+          alignItems: 'flex-start',
+          // 沒有展開列時，名稱下方的留白仍屬於這一列：整張卡片才都能點、能拖
+          ...(!footer && { minHeight: cardMinHeight }),
           pl: '20px',
           pr: `${cardTrailingPad}px`,
-          pt: '14px',
-          pb: footer ? 0 : '14px',
+          pt: `${cardTextTop}px`,
+          pb: 0,
           cursor: callRowClick ? 'pointer' : undefined,
           transition: 'background-color 0.2s ease',
           '&:active:not(:has(button:active))': { bgcolor: ios.pressed },
           ...hoverSx({ bgcolor: ios.pressed }),
         }}
       >
-        <Box sx={{ position: 'relative', flexGrow: 1, minWidth: 0, pt: footer ? '11px' : 0 }}>
-          <Stack direction="row" spacing="10px" alignItems="center" sx={{ minHeight: 22 }}>
+        <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+          <Stack direction="row" spacing="10px" alignItems="center" sx={{ minHeight: cardStatusRowHeight }}>
             <DeviceLinkIcons native={native} device={device} />
             <BatteryBadge level={batteryLevel} />
             {hasFwUpdate && <Error sx={{ color: 'error.main', fontSize: 19 }} />}
           </Stack>
-          <Box sx={{ display: 'flex', alignItems: 'center', minWidth: 0, height: nameLineHeight, mt: '8px' }}>
+          <Box
+            sx={{
+              display: 'flex',
+              alignItems: 'center',
+              minWidth: 0,
+              height: cardNameLineHeight,
+              mt: `${cardNameGap}px`,
+            }}
+          >
             <FitName>{device.deviceName}</FitName>
             {/* Hub3 右侧没有开关：在名称这一行的右栏示意空调遥控器的状态 */}
             {!localOnly && device.deviceModel === 'hub_3' && <AirStatusSummary remoteList={remoteList} />}
           </Box>
           {native?.showBle && !native.bleConnected && native.bleState && native.bleState !== 'noBleSignal' && (
-            <Typography
-              noWrap
-              sx={{
-                display: 'block',
-                mt: '4px',
-                fontSize: 13,
-                color: ios.tertiaryLabel,
-                // Floats in the card's bottom padding so the name does not jump when it appears; a footer row leaves no room.
-                ...(!footer && {
-                  position: 'absolute',
-                  top: '100%',
-                  left: 0,
-                  right: 0,
-                  mt: 0,
-                  lineHeight: '18px',
-                }),
-              }}
-            >
+            <Typography noWrap sx={{ display: 'block', fontSize: 13, lineHeight: '18px', color: ios.tertiaryLabel }}>
               {bleStateLabel(native.bleState)}
             </Typography>
           )}
         </Box>
         <Box
-          // With a footer row the button keeps the plain card's position and may reach into the footer's height.
-          sx={{ display: 'flex', alignItems: 'center', flexShrink: 0, mb: footer ? '-10px' : 0 }}
+          // 右欄不參與高度，只對文字置中：按鈕比文字高的部分上下等量伸出去
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            flexShrink: 0,
+            height: cardTextHeight,
+            mr: `${switchRow.endInset}px`,
+          }}
           onClick={handleSwitchClick}
         >
-          {gUtils.isHub3Pro(device.deviceModel) ? (
-            // Hub3 Pro：继电器与 JEM-A 门锁按钮排一行，按显示个数缩放
-            <Hub3ProOutputs device={device} gIot={gIot} localOnly={localOnly} baseSize={cardSwitchSize} />
+          {outputs ? (
+            <Hub3ProOutputs
+              device={device}
+              gIot={gIot}
+              localOnly={localOnly}
+              outputs={outputs}
+              size={switchRow.size}
+              pad={switchRow.pad}
+            />
           ) : (
             <VIotSwitch
               model={device.deviceModel}
@@ -371,7 +362,8 @@ const SortableItemComponent = ({
               }
               botIndex={isScriptBot && !localOnly ? bot.selected : native?.scriptIndex}
               shareKey={device.secretKey}
-              size={cardSwitchSize}
+              size={switchRow.size}
+              pad={switchRow.pad}
             />
           )}
         </Box>
@@ -432,8 +424,6 @@ const SortableItemComponent = ({
   );
 };
 
-const nameLineHeight = 27;
-
 // 客人對每台裝置展開區的選擇：{ [deviceUUID]: 是否展開 }。沒選過的裝置不在裡面，照預設顯示。
 const expandedStorageKey = 'deviceList.expanded';
 
@@ -466,44 +456,7 @@ const SesameDeviceList = ({
   selectedUUID,
 }) => {
   const { t } = useTranslation();
-  const [sortableData, setSortableData] = useState(devices);
   const [expanded, setExpandedState] = useState(loadExpanded);
-
-  useEffect(() => {
-    setSortableData(devices);
-  }, [devices]);
-
-  const sensors = useSensors(
-    useSensor(MouseSensor, {
-      activationConstraint: {
-        distance: 5,
-      },
-    }),
-    useSensor(TouchSensor, {
-      activationConstraint: {
-        delay: 250,
-        tolerance: 5,
-      },
-    }),
-    useSensor(KeyboardSensor, {
-      coordinateGetter: sortableKeyboardCoordinates,
-    })
-  );
-
-  const handleDragStart = (_event) => {
-    cancelAppPullRefresh();
-  };
-
-  const handleDragEnd = (event) => {
-    const { active, over } = event;
-    if (over && active.id !== over.id) {
-      const oldIndex = sortableData.findIndex((device) => device.deviceUUID === active.id);
-      const newIndex = sortableData.findIndex((device) => device.deviceUUID === over.id);
-      const updatedDevices = arrayMove(sortableData, oldIndex, newIndex);
-      setSortableData(updatedDevices);
-      onDragEnd && onDragEnd(updatedDevices, oldIndex, newIndex);
-    }
-  };
 
   const setExpanded = (deviceUUID, open) => {
     const next = { ...expanded, [deviceUUID]: open };
@@ -516,43 +469,39 @@ const SesameDeviceList = ({
   };
 
   return (
-    <DndContext
-      sensors={sensors}
-      collisionDetection={closestCenter}
-      onDragStart={handleDragStart}
-      onDragEnd={handleDragEnd}
-      modifiers={[restrictToVerticalAxis]}
-    >
-      <SortableContext items={sortableData.map((device) => device.deviceUUID)} strategy={verticalListSortingStrategy}>
-        <Box sx={{ width: '100%' }}>
-          <Box sx={listSearchSx}>
-            <DataSearch callSearch={callSearch} placeholder={t('appHome.searchDevices')} onAdd={callAdd} />
-          </Box>
-          <Typography sx={appSectionLabelSx}>{t('appHome.deviceCount', { count: sortableData.length })}</Typography>
-          <List
-            disablePadding
-            sx={{ px: '16px', pb: '16px' }}
-            onTouchMoveCapture={() => {
-              if (isAppHome && document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
-            }}
-          >
-            {sortableData.map((device) => (
-              <SortableItemComponent
-                key={device.deviceUUID}
-                localOnly={localOnly}
-                device={device}
-                callRowClick={callRowClick}
-                gIot={gIot}
-                enableDrag={!!onDragEnd}
-                expanded={expanded}
-                setExpanded={setExpanded}
-                selected={device.deviceUUID === selectedUUID}
-              />
-            ))}
-          </List>
-        </Box>
-      </SortableContext>
-    </DndContext>
+    <Box sx={{ width: '100%' }}>
+      <Box sx={listSearchSx}>
+        <DataSearch callSearch={callSearch} placeholder={t('appHome.searchDevices')} onAdd={callAdd} />
+      </Box>
+      <Typography sx={appSectionLabelSx}>{t('appHome.deviceCount', { count: devices.length })}</Typography>
+      <VerticalSortable
+        ids={devices.map((device) => device.deviceUUID)}
+        keyboard
+        onMove={(from, to) => onDragEnd?.(arrayMove(devices, from, to), from, to)}
+      >
+        <List
+          disablePadding
+          sx={{ px: '16px', pb: '16px' }}
+          onTouchMoveCapture={() => {
+            if (isAppHome && document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
+          }}
+        >
+          {devices.map((device) => (
+            <SortableItemComponent
+              key={device.deviceUUID}
+              localOnly={localOnly}
+              device={device}
+              callRowClick={callRowClick}
+              gIot={gIot}
+              enableDrag={!!onDragEnd}
+              expanded={expanded}
+              setExpanded={setExpanded}
+              selected={device.deviceUUID === selectedUUID}
+            />
+          ))}
+        </List>
+      </VerticalSortable>
+    </Box>
   );
 };
 

@@ -2,33 +2,14 @@ import React, { useState } from 'react';
 import { Box, Button, IconButton } from '@mui/material';
 import { lockSettingsInteraction } from '../lockSettingsInteraction';
 import PlayArrowIcon from '@mui/icons-material/PlayArrow';
-import {
-  DndContext,
-  closestCenter,
-  MouseSensor,
-  TouchSensor,
-  KeyboardSensor,
-  useSensor,
-  useSensors,
-} from '@dnd-kit/core';
-import {
-  SortableContext,
-  useSortable,
-  arrayMove,
-  verticalListSortingStrategy,
-  sortableKeyboardCoordinates,
-} from '@dnd-kit/sortable';
-import { restrictToVerticalAxis } from '@dnd-kit/modifiers';
-import { cancelAppPullRefresh } from '@/services/appPullRefresh';
+import { VerticalSortable, useSortableRow, arrayMove } from '@/components/VerticalSortable';
+import useOptimisticOrder from '@/hooks/useOptimisticOrder';
 import { cardTrailingSlotSx } from './deviceCardLayout';
 
 function ScriptRow({ script, onRun, disabled }) {
-  const { setNodeRef, attributes, listeners, transform, transition } = useSortable({ id: script.id, disabled });
+  const { setNodeRef, attributes, listeners, style } = useSortableRow(script.id, disabled);
   return (
-    <Box
-      ref={setNodeRef}
-      sx={{ display: 'flex', transform: transform ? `translateY(${transform.y}px)` : undefined, transition }}
-    >
+    <Box ref={setNodeRef} style={style} sx={{ display: 'flex' }}>
       <Button
         disabled={disabled}
         onClick={() => onRun(script.id)}
@@ -65,13 +46,7 @@ function ScriptRow({ script, onRun, disabled }) {
 
 export default function BotScriptList({ scripts, onRun, onError, onReorder }) {
   const [busy, setBusy] = useState(false);
-  const [pendingScripts, setPendingScripts] = useState(null);
-  const orderedScripts = pendingScripts ?? scripts;
-  const sensors = useSensors(
-    useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
-    useSensor(TouchSensor, { activationConstraint: { delay: 350, tolerance: 8 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
-  );
+  const [orderedScripts, proposeOrder] = useOptimisticOrder(scripts, 'id');
   const run = async (id) => {
     if (busy) return;
     setBusy(true);
@@ -83,40 +58,28 @@ export default function BotScriptList({ scripts, onRun, onError, onReorder }) {
       setBusy(false);
     }
   };
-  const reorder = async ({ active, over }) => {
-    if (!over || active.id === over.id || busy) return;
-    const ids = orderedScripts.map((script) => script.id);
-    const from = ids.indexOf(active.id);
-    const to = ids.indexOf(over.id);
-    if (from < 0 || to < 0) return;
-    const next = arrayMove(orderedScripts, from, to);
+  const reorder = async (from, to) => {
+    if (busy) return;
+    const ids = arrayMove(orderedScripts, from, to).map((script) => script.id);
     // Keep the dropped order visible while the existing save request completes.
-    setPendingScripts(next);
+    const settle = proposeOrder(ids);
     setBusy(true);
     try {
-      await onReorder(next.map((script) => script.id));
+      await onReorder(ids);
     } catch (error) {
       onError(error);
     } finally {
-      setPendingScripts(null);
+      settle();
       setBusy(false);
     }
   };
   return (
     <Box sx={lockSettingsInteraction}>
-      <DndContext
-        sensors={sensors}
-        collisionDetection={closestCenter}
-        modifiers={[restrictToVerticalAxis]}
-        onDragEnd={reorder}
-        onDragStart={cancelAppPullRefresh}
-      >
-        <SortableContext items={orderedScripts.map((script) => script.id)} strategy={verticalListSortingStrategy}>
-          {orderedScripts.map((script) => (
-            <ScriptRow key={script.id} script={script} onRun={run} disabled={busy} />
-          ))}
-        </SortableContext>
-      </DndContext>
+      <VerticalSortable ids={orderedScripts.map((script) => script.id)} keyboard onMove={reorder}>
+        {orderedScripts.map((script) => (
+          <ScriptRow key={script.id} script={script} onRun={run} disabled={busy} />
+        ))}
+      </VerticalSortable>
     </Box>
   );
 }

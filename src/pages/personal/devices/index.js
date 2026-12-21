@@ -1,6 +1,7 @@
-import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useMemo, useRef } from 'react';
 import { createSearchParams, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
+import useOptimisticOrder from '@/hooks/useOptimisticOrder';
 import { Box } from '@mui/material';
 import DeviceDetailPanel from '@/components/DeviceDetailPanel';
 import { DetailPanelContext } from '@/components/detailPanelContext';
@@ -48,9 +49,8 @@ const Devices = ({ category = 'all' }) => {
   const masterDetail = useMasterDetail();
   const selectedUUID = masterDetail ? searchParams.get('deviceUUID') : null;
   const ssmDevices = config.devices(gManageDevice);
-  const [orderRollback, setOrderRollback] = useState(0);
-  // A new array makes the list drop the order a row was dragged into.
-  const listDevices = useMemo(() => [...ssmDevices], [ssmDevices, orderRollback]);
+  // Dragging shows the new order before the server confirms it.
+  const [listDevices, proposeOrder] = useOptimisticOrder(ssmDevices, 'deviceUUID');
 
   const handleOpenModal = useCallback(() => {
     if (!config.importable) return;
@@ -224,15 +224,14 @@ const Devices = ({ category = 'all' }) => {
         .reverse()
         .find((device) => device.orderKey)?.orderKey;
       const nextKey = newData.slice(newIndex + 1).find((device) => device.orderKey)?.orderKey;
+      const ids = newData.map((device) => device.deviceUUID);
       gManageDevice.updateDeviceOrderKey(
         { subUUID: moved.subUUID, deviceUUID: moved.deviceUUID, prevKey, nextKey },
-        (res) => {
-          if (!res.success) setOrderRollback((count) => count + 1);
-        },
-        newData.map((device) => device.deviceUUID)
+        proposeOrder(ids),
+        ids
       );
     },
-    [gManageDevice, ssmDevices]
+    [gManageDevice, ssmDevices, proposeOrder]
   );
 
   // The selection replaces the list's history entry, so back leaves the list as before.

@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import AppRefreshIndicator from './AppRefreshIndicator';
 import { routeOf } from '@/routes/manifest';
-import { cancelPullRefreshEvent } from '@/services/appPullRefresh';
 
 export default function AppPullRefresh() {
   const { pathname } = useLocation();
@@ -80,14 +79,12 @@ export default function AppPullRefresh() {
     document.addEventListener('touchmove', move, { passive: false });
     document.addEventListener('touchend', end);
     document.addEventListener('touchcancel', reset);
-    window.addEventListener(cancelPullRefreshEvent, reset);
     return () => {
       if (frame !== null) cancelAnimationFrame(frame);
       document.removeEventListener('touchstart', begin);
       document.removeEventListener('touchmove', move);
       document.removeEventListener('touchend', end);
       document.removeEventListener('touchcancel', reset);
-      window.removeEventListener(cancelPullRefreshEvent, reset);
     };
   }, [pathname]);
   return <AppRefreshIndicator distance={distance} refreshing={refreshing} threshold={threshold} />;

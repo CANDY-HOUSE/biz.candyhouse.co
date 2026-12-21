@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { Box, List, ListItem, Typography } from '@mui/material';
 import KeyboardArrowRightIcon from '@mui/icons-material/KeyboardArrowRight';
 import { useTranslation } from 'react-i18next';
@@ -8,24 +8,7 @@ import ListEmpty from '@/components/ListEmpty';
 import { listSearchSx } from '@/services/appNavigation';
 import { DataSearch } from './biz/device/DataSearch';
 import Avatar from '@mui/material/Avatar';
-import {
-  DndContext,
-  closestCenter,
-  TouchSensor,
-  useSensor,
-  MouseSensor,
-  useSensors,
-  KeyboardSensor,
-} from '@dnd-kit/core';
-import {
-  arrayMove,
-  SortableContext,
-  verticalListSortingStrategy,
-  useSortable,
-  sortableKeyboardCoordinates,
-} from '@dnd-kit/sortable';
-import { restrictToVerticalAxis } from '@dnd-kit/modifiers';
-import { cancelAppPullRefresh } from '@/services/appPullRefresh';
+import { VerticalSortable, useSortableRow, arrayMove } from './VerticalSortable';
 import { ContactsNavIcon } from './biz/layout/navIcons';
 
 export const ContactsEmpty = ({ loading, onAdd }) => (
@@ -35,15 +18,7 @@ export const ContactsEmpty = ({ loading, onAdd }) => (
 );
 
 const SortableContactItem = ({ index, user, callRowClick, enableDrag, selected }) => {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
-    id: user.subUUID,
-    disabled: !enableDrag,
-  });
-
-  const style = {
-    transform: transform ? `translate3d(0, ${transform.y}px, 0)` : undefined,
-    transition,
-  };
+  const { attributes, listeners, setNodeRef, style, isDragging } = useSortableRow(user.subUUID, !enableDrag);
 
   const handleItemClick = () => {
     if (isDragging) return;
@@ -114,75 +89,38 @@ const SortableContactItem = ({ index, user, callRowClick, enableDrag, selected }
 
 const MobileContactList = ({ contacts, callRowClick, callSearch, callAdd, onDragEnd, selectedUUID }) => {
   const { t } = useTranslation();
-  const [sortableData, setSortableData] = useState(contacts);
-
-  useEffect(() => {
-    setSortableData(contacts);
-  }, [contacts]);
-
-  const sensors = useSensors(
-    useSensor(MouseSensor, {
-      activationConstraint: {
-        distance: 5,
-      },
-    }),
-    useSensor(TouchSensor, {
-      activationConstraint: {
-        delay: 250,
-        tolerance: 5,
-      },
-    }),
-    useSensor(KeyboardSensor, {
-      coordinateGetter: sortableKeyboardCoordinates,
-    })
-  );
-
-  const handleDragEnd = (event) => {
-    const { active, over } = event;
-    if (over && active.id !== over.id) {
-      const oldIndex = sortableData.findIndex((user) => user.subUUID === active.id);
-      const newIndex = sortableData.findIndex((user) => user.subUUID === over.id);
-      const updatedContacts = arrayMove(sortableData, oldIndex, newIndex);
-      setSortableData(updatedContacts);
-      onDragEnd && onDragEnd(updatedContacts, oldIndex, newIndex);
-    }
-  };
 
   return (
-    <DndContext
-      sensors={sensors}
-      collisionDetection={closestCenter}
-      onDragStart={cancelAppPullRefresh}
-      onDragEnd={handleDragEnd}
-      modifiers={[restrictToVerticalAxis]}
-    >
-      <SortableContext items={sortableData.map((user) => user.subUUID)} strategy={verticalListSortingStrategy}>
-        <Box sx={{ width: '100%' }}>
-          <Box sx={listSearchSx}>
-            <DataSearch callSearch={callSearch} placeholder={t('appHome.searchContacts')} onAdd={callAdd} />
-          </Box>
-          <Typography sx={appSectionLabelSx}>{t('appHome.contactCount', { count: sortableData.length })}</Typography>
-          <List
-            disablePadding
-            sx={{ mx: '16px', mb: '16px', bgcolor: ios.card, borderRadius: ios.cardRadius, overflow: 'hidden' }}
-            onTouchMoveCapture={() => {
-              if (isAppHome && document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
-            }}
-          >
-            {sortableData.map((user, index) => (
-              <SortableContactItem
-                key={user.subUUID}
-                index={index}
-                user={user}
-                callRowClick={callRowClick}
-                enableDrag={!!onDragEnd}
-                selected={user.subUUID === selectedUUID}
-              />
-            ))}
-          </List>
-        </Box>
-      </SortableContext>
-    </DndContext>
+    <Box sx={{ width: '100%' }}>
+      <Box sx={listSearchSx}>
+        <DataSearch callSearch={callSearch} placeholder={t('appHome.searchContacts')} onAdd={callAdd} />
+      </Box>
+      <Typography sx={appSectionLabelSx}>{t('appHome.contactCount', { count: contacts.length })}</Typography>
+      <VerticalSortable
+        ids={contacts.map((user) => user.subUUID)}
+        keyboard
+        onMove={(from, to) => onDragEnd?.(arrayMove(contacts, from, to), from, to)}
+      >
+        <List
+          disablePadding
+          sx={{ mx: '16px', mb: '16px', bgcolor: ios.card, borderRadius: ios.cardRadius, overflow: 'hidden' }}
+          onTouchMoveCapture={() => {
+            if (isAppHome && document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
+          }}
+        >
+          {contacts.map((user, index) => (
+            <SortableContactItem
+              key={user.subUUID}
+              index={index}
+              user={user}
+              callRowClick={callRowClick}
+              enableDrag={!!onDragEnd}
+              selected={user.subUUID === selectedUUID}
+            />
+          ))}
+        </List>
+      </VerticalSortable>
+    </Box>
   );
 };
 
