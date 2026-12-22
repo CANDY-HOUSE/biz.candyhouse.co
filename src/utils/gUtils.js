@@ -23,79 +23,6 @@ const uuidsToNames = (uuids, alltouchs) => {
   }, []);
 };
 
-const includesIgnoreCase = (str, key) => {
-  return typeof str === 'string' && str.toUpperCase().includes(key);
-};
-
-const findSearchList = (key, list, tagList) => {
-  console.log('搜索设备', key, list, tagList);
-  const upperKey = key.toUpperCase(); // Convert key to uppercase once
-  return list.filter((item) => {
-    if (includesIgnoreCase(item.name, upperKey)) return true;
-    if (includesIgnoreCase(item.cardID, upperKey)) return true;
-    if (includesIgnoreCase(item.fingerID, upperKey)) return true;
-    if (includesIgnoreCase(item.passwordID, upperKey)) return true;
-    if (
-      item.uuids &&
-      (item.uuids.some((i) => includesIgnoreCase(i, upperKey)) ||
-        uuidsToNames(item.uuids, tagList).some((i) => includesIgnoreCase(i, upperKey)))
-    )
-      return true;
-    if (includesIgnoreCase(item.deviceName, upperKey)) return true;
-    if (includesIgnoreCase(item.deviceModel, upperKey)) return true;
-
-    if (Array.isArray(item.groupName) && item.groupName.some((i) => includesIgnoreCase(i, upperKey))) return true;
-
-    return false;
-  });
-};
-
-function toCardInfo(id, t, n) {
-  console.log('toCardInfo', id, t, n);
-  if (!id) {
-    return;
-  }
-  if (!t) {
-    t = 0;
-  }
-  if (typeof id !== 'string') {
-    id = String(id); // 确保 id 是字符串
-  }
-  if (typeof n !== 'string') {
-    n = String(n); // 确保 n 是字符串
-  }
-
-  let hexString = '';
-  hexString += 'F0';
-  hexString += t.toString(16).padStart(2, '0').toUpperCase();
-  let idLength = id.length / 2; // ID 的长度是十六进制字符数的一半
-  hexString += idLength.toString(16).padStart(2, '0').toUpperCase();
-  hexString += id.toUpperCase();
-  let encoder = new TextEncoder();
-  let nameBuffer = encoder.encode(n);
-  let nameHex = Array.from(nameBuffer, (byte) => byte.toString(16).padStart(2, '0'))
-    .join('')
-    .toUpperCase();
-  let nameLength = nameHex.length / 2;
-  hexString = hexString.padEnd(38, 'F');
-  hexString += nameLength.toString(16).padStart(2, '0').toUpperCase();
-  hexString += nameHex;
-  hexString = hexString.padEnd(80, '0');
-  return hexString;
-}
-
-function uniqueByProperty(list, key) {
-  const seen = new Set();
-
-  return list.filter((item) => {
-    const keyValue = item[key];
-    if (seen.has(keyValue)) {
-      return false;
-    }
-    seen.add(keyValue);
-    return true;
-  });
-}
 function binaryToDecimal(hexString) {
   try {
     return hexString
@@ -110,7 +37,6 @@ function binaryToDecimal(hexString) {
 }
 
 function timeToDate(time) {
-  //  console.log("timeToDate",time)
   const date = new Date(time * 1000);
 
   const year = date.getFullYear();
@@ -301,13 +227,6 @@ const isDeviceKeyGuest = (sesameKeylevel) => {
   return sesameKeylevel === 2;
 };
 
-const hasListObj = (listA, listB, pc) => {
-  return listA.some((itemA) => listB.some((itemB) => itemB[pc] === itemA[pc]));
-};
-const hasObj = (listA, listB, pc) => {
-  return listA.some((itemA) => itemA[pc] === listB[pc]);
-};
-
 const readQrcode = (imgUrl, call) => {
   return biz3utils.readQrcode(imgUrl, call);
 };
@@ -362,11 +281,8 @@ const isSupportRechargeableBattery = (model) => {
 export const gUtils = {
   csvUtils,
   uuidsToNames,
-  findSearchList,
-  toCardInfo,
   binaryToDecimal,
   timeToDate,
-  uniqueByProperty,
   allTags,
   pageNames,
   isWifiModel,
@@ -376,8 +292,6 @@ export const gUtils = {
   isLockModel,
   canPasswordControl,
   readQrcode,
-  hasListObj,
-  hasObj,
   isBotModel,
   isOPSModel,
   isHub3Pro,

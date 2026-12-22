@@ -6,13 +6,6 @@ import { sesameTouchProAuthType } from '@constants/sesameTouchProAuthType';
 import { modelNameByProductType } from '@/constants/sesameDeviceModel';
 import { PATHS } from '@/routes/manifest';
 
-const hasListObj = (listA, listB, pc) => {
-  return listA.some((itemA) => listB.some((itemB) => itemB[pc] === itemA[pc]));
-};
-const hasObj = (listA, listB, pc) => {
-  return listA.some((itemA) => itemA[pc] === listB[pc]);
-};
-
 // 与手机APP保持一致
 const modelName = modelNameByProductType;
 
@@ -55,7 +48,6 @@ const getMatterProductTypeFromModelName = (model_name) => {
     26: 255,
     27: 255,
     28: 255,
-    // 29: 255,
     30: 255,
     31: 255,
     32: 0,
@@ -95,19 +87,6 @@ const parseUserQrcode = (text) => {
   const friendUUID = urlParams.get(qrMode.QR_FRIEND);
   if (urlParams.get('t') !== qrMode.QR_FRIEND || !friendUUID) return null;
   return { friendID: friendUUID.toLowerCase() };
-};
-
-const readUserQrcode = (imgUrl, call) => {
-  if (!imgUrl) return;
-  new Decoder()
-    .scan(URL.createObjectURL(imgUrl))
-    .then((result) => {
-      call(null, parseUserQrcode(result.data));
-    })
-    .catch((error) => {
-      console.error('数据data', error);
-      call(error);
-    });
 };
 
 // 从二维码 URL（含 sk 参数）解析出设备信息
@@ -179,7 +158,6 @@ const readQrcodeUrl = (imgUrl, call) => {
 
 function hexStringToUint8Array(hexString) {
   if (hexString === undefined || hexString === null) {
-    // throw new Error('hexString is undefined or null');
     return [];
   }
   if (hexString.length % 2 !== 0) {
@@ -478,13 +456,10 @@ const hub3TopicId = (deviceUuid) => {
 
 export const biz3utils = {
   parseUserQrcode,
-  readUserQrcode,
   readQrcode,
   readQrcodeUrl,
   parseDeviceKeyFromUrl,
   writeQrcode,
-  hasListObj,
-  hasObj,
   hexStringToUint8Array,
   stringToUint8Array,
   insertUUIDIsolationCharacter,
@@ -501,7 +476,6 @@ export const biz3utils = {
   generateUserQRCodeBySubUUID,
   openEnvSnapshot,
   generateUUID,
-  generateNoDashUUID,
   buildNameUUIDMappedDataList,
   getProductTypeFromModelName,
   getMatterProductTypeFromModelName,

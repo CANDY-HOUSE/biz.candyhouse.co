@@ -1,12 +1,13 @@
 import { Box, CircularProgress } from '@mui/material';
 import { useTranslation } from 'react-i18next';
+import { pullRefreshThreshold } from '@/hooks/usePullRefresh';
 
 // In-flow space moves the page content without changing sortable transforms. The spinner is the one every loading
 // state uses: its arc follows the pull, then turns while refreshing.
-export default function AppRefreshIndicator({ distance = 0, refreshing = false, threshold = 70 }) {
+export default function AppRefreshIndicator({ distance = 0, refreshing = false }) {
   const { t } = useTranslation();
   const height = refreshing ? Math.max(distance, 56) : distance;
-  const progress = Math.max(0, Math.min(distance / threshold, 1));
+  const progress = Math.max(0, Math.min(distance / pullRefreshThreshold, 1));
   return (
     <Box
       style={{ height, transition: distance > 0 ? 'none' : undefined }}

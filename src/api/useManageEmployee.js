@@ -1,4 +1,5 @@
 import { appSessionRevision } from '@/services/appSession';
+import { createListRefresh } from '@/services/listRefresh';
 import { useTranslation } from 'react-i18next';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { gConfig } from '@constants/gConfig';
@@ -47,18 +48,27 @@ export const useManageEmployee = (gAuth, gStripe) => {
     []
   );
 
+  const [employeeRefresh] = useState(() =>
+    createListRefresh(
+      (message) =>
+        request(message, () => {
+          setEmployeesLoaded(true);
+          employeeRefresh.settle();
+        }),
+      (message) => WebSocketManager.isQueued(message)
+    )
+  );
+  // 换账号时，上一个账号排队的请求会被丢弃，不会有回包。
+  useEffect(() => WebSocketManager.onAccountChange(employeeRefresh.lost), [employeeRefresh]);
   const getEmployees = useCallback(() => {
     let companyID = gStripe.customerInfo.companyID;
     if (!companyID) return;
-    request(
-      {
-        action: ACTION_TYPES.BIZ3_MANAGE_EMPLOYEE,
-        companyID,
-        op: 'get',
-      },
-      () => setEmployeesLoaded(true)
-    );
-  }, [gStripe.customerInfo.companyID, request]);
+    employeeRefresh.request({
+      action: ACTION_TYPES.BIZ3_MANAGE_EMPLOYEE,
+      companyID,
+      op: 'get',
+    });
+  }, [gStripe.customerInfo.companyID, employeeRefresh]);
 
   const getEmployeeGroups = useCallback(() => {
     let companyID = gStripe.customerInfo.companyID;
@@ -564,8 +574,10 @@ export const useManageEmployee = (gAuth, gStripe) => {
 
   useEffect(() => {
     if (!isAppHome || gStripe.customerInfo.isAnonymous !== false) return;
-    return WebSocketManager.onConnectionIdChange(() => getEmployees());
-  }, [gStripe.customerInfo.isAnonymous, getEmployees]);
+    return WebSocketManager.onConnectionIdChange(() => {
+      if (!employeeRefresh.pending()) getEmployees();
+    });
+  }, [gStripe.customerInfo.isAnonymous, getEmployees, employeeRefresh]);
 
   useWebSocket(ACTION_TYPES.BIZ3_MANAGE_EMPLOYEE, handleEmployeesResponse);
   useWebSocket(ACTION_TYPES.BIZ3_MANAGE_EMPLOYEE_GROUP, handleEmployeesResponse);

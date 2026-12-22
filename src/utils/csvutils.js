@@ -1,8 +1,6 @@
 import { saveAs } from 'file-saver';
 import Papa from 'papaparse';
 import { gUtils } from './gUtils';
-// import { useLocation } from 'react'
-import * as XLSX from 'xlsx';
 import { Buffer } from 'buffer';
 import { PATHS } from '@/routes/manifest';
 import i18n, { languages } from '@/i18n';
@@ -151,7 +149,7 @@ function processDeviceHistoryItem(item) {
   return processedItem;
 }
 
-function downloadTemplate(format) {
+async function downloadTemplate(format) {
   try {
     let data = [];
     const pathname = window.location.pathname;
@@ -171,6 +169,7 @@ function downloadTemplate(format) {
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
       saveAs(blob, 'sesamebiz.csv');
     } else if (format === 'excel') {
+      const XLSX = await import('xlsx');
       const worksheet = XLSX.utils.json_to_sheet(data);
       const workbook = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(workbook, worksheet, 'Sheet1');
@@ -240,7 +239,6 @@ function downloadLists(list, isCsv = true, fileName = 'sesamebiz', pathname = wi
     deviceModel: 'csv.header.model',
     deviceUUID: 'csv.header.deviceUUID',
     battery: 'csv.header.battery',
-    //  battery: "連携するセサミ",
   };
   const headersCfpCards = {
     name: 'csv.header.cardName',
@@ -251,12 +249,10 @@ function downloadLists(list, isCsv = true, fileName = 'sesamebiz', pathname = wi
   const headersFingers = {
     name: 'csv.header.fingerName',
     fingerID: 'csv.header.id',
-    // id: "インデックス",
     memberName: 'csv.header.user',
   };
   const headersPasswords = {
     name: 'csv.header.passcodeName',
-    // t: "インデックス",
     passwordID: 'csv.header.passcode',
   };
   console.log('pathname', pathname);
@@ -333,12 +329,12 @@ function downloadLists(list, isCsv = true, fileName = 'sesamebiz', pathname = wi
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
     saveAs(blob, `${fileName}.csv`);
   } else {
-    downloadExcel(newList, pathname, fileName);
+    downloadExcel(newList, pathname, fileName).catch((error) => reportFailure('utils/csvutils.downloadExcel', error));
   }
   // 取得第一項的標題並當成CSV標題
 }
 
-const downloadExcel = (data, pathname, fileName = 'sesamebiz') => {
+const downloadExcel = async (data, pathname, fileName = 'sesamebiz') => {
   let processedData = {};
   if (pathname === PATHS.accessControl.cards || pathname === PATHS.cards.index) {
     const authDevices = i18n.t('csv.header.authDevices');
@@ -353,6 +349,7 @@ const downloadExcel = (data, pathname, fileName = 'sesamebiz') => {
     }));
   }
 
+  const XLSX = await import('xlsx');
   // 创建工作簿
   const workbook = XLSX.utils.book_new();
 

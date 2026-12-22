@@ -124,5 +124,5 @@ export const useIrLearning = ({ hub3DeviceId, remoteUuid, enabled, lazy = false,
     };
   }, [enabled, hub3DeviceId, lazy, subscribe, setMode]);
 
-  return { isLearnMode, isConnected, toggleLearnMode, enterLearnMode, exitLearnMode };
+  return { isLearnMode, isConnected, toggleLearnMode };
 };

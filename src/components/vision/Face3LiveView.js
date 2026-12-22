@@ -11,7 +11,6 @@ import { useTranslation } from 'react-i18next';
 import { getFace3ViewerEnvironmentError, kvsProtocol, protocolForMode } from './protocols';
 import {
   canRecord,
-  canSaveMedia,
   captureVideoFrame,
   extensionForMime,
   mediaFileName,
@@ -177,10 +176,6 @@ function Face3LiveView({
   const mediaName = device?.deviceName || device?.deviceUUID;
   const takeSnapshot = async () => {
     if (snapshotBusy) return;
-    if (!canSaveMedia('image')) {
-      notify('info', 'face3.snapshotUnsupported');
-      return;
-    }
     setSnapshotBusy(true);
     try {
       const blob = await captureVideoFrame(videoRef.current);
@@ -219,10 +214,6 @@ function Face3LiveView({
   const recordStartingRef = useRef(false);
   const startRecording = async () => {
     if (recorderRef.current || recordStartingRef.current || record.saving) return;
-    if (!canSaveMedia('video')) {
-      notify('info', 'face3.recordSaveUnsupported');
-      return;
-    }
     const video = videoRef.current;
     const stream = video?.srcObject;
     if (!canRecord() || !stream) {

@@ -8,7 +8,6 @@ import AppBotScript from '@/components/AppBotScript';
 import DeviceUserList from '@/components/DeviceUserList';
 import AppRegistration from '@/components/AppRegistration';
 import DeviceSetting from '@/components/DeviceSetting';
-import AppAutoUnlock from '@/components/AppAutoUnlock';
 import AppLockAngle from '@/components/AppLockAngle';
 import { HubDetailPage, LockDetailPage, RegionDetailPage } from '@/components/DeviceDetailPage';
 import {
@@ -36,6 +35,7 @@ import Devices from '@personal/devices';
 import Me from '@personal/me';
 import { PATHS as P, ROUTES } from './manifest';
 
+const AppAutoUnlock = deferredComponent(() => import('@/components/AppAutoUnlock'));
 const VCards = deferredComponent(() => import('@biz/access-control/cards/cards'));
 const PasswordDetails = deferredComponent(() => import('@biz/access-control/password/passworddetails'));
 const Passwords = deferredComponent(() => import('@biz/access-control/password/passwords'));

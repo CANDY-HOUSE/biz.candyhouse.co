@@ -55,6 +55,11 @@ export async function appOperation(op, body, { account, guestIdentityId, languag
   );
 }
 
+// Never queued: the command waiting for this signature must not run late after a reconnect.
+export function signGuestKey(deviceUUID, secretKey, token) {
+  return send({ op: 'signGuestKey', body: { deviceId: deviceUUID.toUpperCase(), token, secretKey } }, () => true);
+}
+
 // Read-only requests from the signed-in web page run under the socket's own user and may wait for it to connect.
 export function webOperation(op, body, deviceUUID) {
   return send({ op, body, deviceUUID }, () => true, true);

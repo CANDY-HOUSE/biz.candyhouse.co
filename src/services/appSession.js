@@ -4,13 +4,13 @@ import { Buffer } from 'buffer';
 import i18n, { normalizeLanguage } from '../i18n';
 import { envConfig } from '../env_config';
 import { isAppShell, requestNative } from './appBridge';
-import { claimGuestDevices } from './guestDevices';
 import { reportFailure } from './operationFailure';
+import { restoreSystemSession, retrySystemLogout, systemLoginId, systemLogoutId, systemSession } from './systemAuth';
 
 let nativeState;
 let nativeRefreshing;
 // What the host can do does not change with the account: kept when a sign-in or sign-out drops nativeState.
-let hostCapabilities;
+let hostCapabilities = [];
 let guestToken;
 let guestRefreshing;
 let initialToken;
@@ -31,30 +31,26 @@ const tokenClaims = (token) => {
   }
 };
 // 憑證屬於哪個帳號；不知道就是空字串
-export const tokenSubject = (token) => String(tokenClaims(token).sub ?? '');
+export const tokenSubject = (token) => String((typeof token === 'string' ? tokenClaims(token) : token)?.sub ?? '');
 // 憑證還能用：離到期超過一分鐘
 export const isTokenFresh = (token) => tokenClaims(token).exp * 1000 > Date.now() + 60000;
 
 const nativeSession = () => {
   if (!nativeRefreshing) {
+    const generation = sessionGeneration;
     nativeRefreshing = requestNative('session')
       .then(({ data }) => {
-        if (!data || (data.signedIn !== true && data.signedIn !== false) || (data.signedIn && !data.token))
-          throw new Error('Session unavailable');
-        // Older H5 shells return a guest token instead of a separate installation identity.
-        const guestIdentityId =
-          data.guestIdentityId || (!data.signedIn && data.token ? tokenPayload(data.token).identity_id : null);
-        hostCapabilities = Array.isArray(data.capabilities) ? data.capabilities : null;
+        if (generation !== sessionGeneration) throw new Error('Session changed');
+        if (!data?.guestIdentityId) throw new Error('Installation identity unavailable');
+        hostCapabilities = Array.isArray(data.capabilities) ? data.capabilities : [];
         nativeState = {
-          token: data.signedIn ? data.token : null,
-          signedIn: data.signedIn,
-          guestIdentityId,
+          guestIdentityId: data.guestIdentityId,
           language: data.language,
         };
         return nativeState;
       })
       .finally(() => {
-        nativeRefreshing = null;
+        if (sessionGeneration === generation) nativeRefreshing = null;
       });
   }
   return nativeRefreshing;
@@ -102,7 +98,7 @@ const guestSession = () => {
       const credentials = await Auth.currentCredentials();
       if (!credentials?.accessKeyId || !credentials.secretAccessKey || credentials.authenticated)
         throw new Error('Guest credentials unavailable');
-      if (!nativeState?.guestIdentityId) throw new Error('Installation identity unavailable; update the app');
+      if (!nativeState?.guestIdentityId) throw new Error('Installation identity unavailable');
       const { ok, status, data } = await postAppApi('/web_route', { scene: 'app-session' }, credentials, {
         appidentifyid: nativeState.guestIdentityId,
       });
@@ -112,58 +108,85 @@ const guestSession = () => {
       guestToken = data.token;
       return guestToken;
     })().finally(() => {
-      guestRefreshing = null;
+      if (sessionGeneration === generation) guestRefreshing = null;
     });
   }
   return guestRefreshing;
 };
 
-// Shells that predate the capabilities field support NFC binding and the notification widget.
-const LEGACY_CAPABILITIES = ['nfc', 'widget'];
-export const appHostSupports = (capability) => (hostCapabilities ?? LEGACY_CAPABILITIES).includes(capability);
+export const appHostSupports = (capability) => hostCapabilities.includes(capability);
 
-// signInFirst: a chance to sign in before the session is decided, when native hands over no session of its own.
-export async function prepareAppSession(signInFirst) {
-  // Native only hands over existing sessions/keys; new guest credentials belong to Biz.
+export async function prepareAppSession(signInFirst, cleanup) {
   if (isAppShell) {
-    const { language, signedIn } = await nativeSession();
+    const { language } = await nativeSession();
     if (language) await i18n.changeLanguage(normalizeLanguage(language) || 'en');
-    if (signInFirst && !signedIn) await signInFirst();
+    if (signInFirst && !systemLoginId() && !systemLogoutId()) await signInFirst();
   }
-  initialToken = await currentAppToken();
+  initialToken = await currentAppToken(true, cleanup);
 }
-export async function currentAppToken() {
+export async function currentUserSession() {
   try {
-    const token = (await Auth.currentSession()).getIdToken().getJwtToken();
-    anonymous = false;
-    return token;
+    return await Auth.currentSession();
   } catch (error) {
-    if (!isAppShell) throw error;
-    if (!nativeState || (nativeState.signedIn && !isTokenFresh(nativeState.token))) await nativeSession();
-    if (nativeState.signedIn) {
-      if (!isTokenFresh(nativeState.token)) throw new Error('User session unavailable');
-      anonymous = false;
-      return nativeState.token;
-    }
-    const token = isTokenFresh(guestToken) ? guestToken : await guestSession();
-    anonymous = true;
-    return token;
+    if (error !== 'No current user' && error?.message !== 'No current user') throw error;
+    return null;
   }
 }
-export async function retireAppSession() {
+
+export async function currentAppToken(restore = false, cleanup) {
+  const active = systemSession();
+  if (active) {
+    if (active.loginId !== systemLoginId()) throw new Error('Session changed');
+    return active;
+  }
+  const generation = sessionGeneration;
+  const session = await currentUserSession();
+  if (generation !== sessionGeneration) throw new Error('Session changed');
+  if (session) {
+    anonymous = false;
+    return session.getIdToken().getJwtToken();
+  }
+  if (restore && systemLoginId()) {
+    const restored = await restoreSystemSession();
+    if (restored) {
+      anonymous = false;
+      return restored;
+    }
+  }
+  if (!isAppShell) throw new Error('No current user');
+  if (!nativeState) await nativeSession();
+  if (restore && systemLogoutId()) {
+    cleanup?.retireDevices();
+    await requestNative('retireSession');
+    if (cleanup)
+      retrySystemLogout(cleanup.clearKey).catch((error) =>
+        reportFailure('services/appSession.systemLogout', error, i18n.t('pages.login.SystemLogoutPending'))
+      );
+  }
+  const token = isTokenFresh(guestToken) ? guestToken : await guestSession();
+  anonymous = true;
+  return token;
+}
+export async function retireAppSession(revoked = false) {
+  if (revoked) resetAppSession();
+  if (isAppShell) await requestNative('retireSession');
+  if (!revoked) resetAppSession();
+}
+
+function resetAppSession() {
   sessionGeneration++;
   nativeState = undefined;
+  nativeRefreshing = null;
+  guestRefreshing = null;
   guestToken = null;
   initialToken = null;
   anonymous = false;
-  if (isAppShell) await requestNative('retireSession');
 }
 
-// 剛登入成功：把訪客時加的裝置記到這個帳號，並結束訪客的工作階段。
+// 登入只結束原會話，訪客裝置由使用者另行確認。
 // 登入已經成立，這裡出錯只回報原因，不算登入失敗
-export async function adoptUserSession(session) {
+export async function adoptUserSession() {
   try {
-    claimGuestDevices(session.getIdToken().payload.sub);
     await retireAppSession();
   } catch (error) {
     reportFailure('services/appSession.adoptUserSession', error);
@@ -172,12 +195,12 @@ export async function adoptUserSession(session) {
 
 // Account binding only; business requests do not need AWS credentials or API keys.
 export async function appRequestContext(expectedSub) {
+  const generation = sessionGeneration;
   const token = await currentAppToken();
-  const payload = tokenPayload(token);
-  const subject = anonymous ? payload.identity_id : payload.sub;
+  const subject = anonymous ? tokenPayload(token).identity_id : tokenSubject(token);
   if (!subject || (expectedSub && subject !== expectedSub)) throw new Error('Session changed');
   if (!nativeState) await nativeSession();
-  const generation = sessionGeneration;
+  if (generation !== sessionGeneration) throw new Error('Session changed');
   return {
     subject,
     identityId: nativeState.guestIdentityId,

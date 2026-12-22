@@ -1109,7 +1109,6 @@ export const useRemoteCtrl = (gAuth, gStripe, setSnackbarValue) => {
     loadMoreRemotes,
     clearSearchResults,
     setRemoteList,
-    setIsLoading,
     setSearchResults,
     sendIR,
     updateRemoteState,

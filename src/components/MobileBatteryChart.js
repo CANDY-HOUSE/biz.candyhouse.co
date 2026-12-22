@@ -5,7 +5,7 @@ import { Box, Typography, Switch, List, ListItem, ListItemText } from '@mui/mate
 import { ACTION_TYPES } from '@constants/messageConstants';
 import { useWebSocket } from '@hooks/useWebSocket.ts';
 import { useCallbacks } from '@/hooks/useCallbacks';
-import MobileBatteryTrendChart from './MobileBatteryTrendChart';
+import deferredComponent from './deferredComponent';
 import { useTranslation } from 'react-i18next';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
 import { gUtils } from '@/utils/gUtils';
@@ -13,6 +13,8 @@ import { gConfig } from '@constants/gConfig';
 import { formatDateTime, formatNumericDate } from '@/utils/dateTime';
 import { useSettingsBack, useSettingsSearchParams } from '@/components/settingsSubPage';
 import { isAppHome } from '@/services/deviceService';
+
+const MobileBatteryTrendChart = deferredComponent(() => import('./MobileBatteryTrendChart'));
 
 const MobileBatteryChart = ({ deviceUUID: userDeviceUUID }) => {
   const { gManageDevice, gMediaType } = useContext(GlobalStateContext);

@@ -168,7 +168,6 @@ const RemoteMatch = () => {
           if (matchResponse.success) {
             console.log('match successful:', matchResponse);
             const matchedList = parseMatchResults(matchResponse.data.matches, parseInt(remote.type));
-            // const matchedList = matchResponse.data.matches
             if (matchedList.length === 0) {
               console.log('no match results found');
             } else {

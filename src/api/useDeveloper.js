@@ -2,7 +2,7 @@ import { useCallback } from 'react';
 import { useWebSocket } from '@hooks/useWebSocket.ts';
 import { ACTION_TYPES } from '@constants/messageConstants.js';
 import { useCallbacks } from '../hooks/useCallbacks.js';
-import { Cmac } from '@/utils/Cmac.js';
+import { signCommand } from '@/services/commandSign';
 import { biz3utils } from '@/utils/biz3utils.js';
 
 const API = {
@@ -72,7 +72,7 @@ export const useDeveloper = (gStripe, gAuth) => {
     async ({ device_id, cmd, sescretKey }, cb) => {
       let uuid = gStripe.customerInfo.subUUID;
       const history = biz3utils.uuidBuffer(uuid);
-      const sign = await Cmac.cmacTime(sescretKey);
+      const sign = await signCommand(device_id, sescretKey);
       return invokeAPI({
         func: API.WEBAPI_DEVICE_TRIGGER,
         body: { cmd, history, sign, device_id },

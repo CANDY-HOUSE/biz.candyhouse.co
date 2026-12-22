@@ -15,7 +15,7 @@ import { Face3Provider } from './components/vision/face3Context';
 import './i18n';
 import { pageRoutes } from './routes/routes';
 import RoutePage from './routes/RoutePage';
-import { PATHS } from './routes/manifest';
+import { PATHS, routeOf } from './routes/manifest';
 import './styles/global.css';
 import NativePageTheme from './theme/NativePageTheme';
 import { iosColorStyles } from './theme/appHomeStyle';
@@ -31,6 +31,7 @@ import AppTopBar from './components/AppTopBar';
 import usePageColors from './hooks/usePageColors';
 import AppQrScanner from './components/AppQrScanner';
 import AppInternalTest from './components/AppInternalTest';
+import AppGuestTransfer from './components/AppGuestTransfer';
 import AppOfflineDevices, { AppOfflineStateContext } from './components/AppOfflineDevices';
 import { currentAppToken } from './services/appSession';
 import { appRouteInfo, appTabTopBarHeight, appTopBarHeight } from './services/appNavigation';
@@ -80,6 +81,8 @@ const AppContent = () => {
     );
   };
 
+  if (isAppHome && gAuth.isSigningOut) return <PageLoading />;
+
   if (isAppHome && !gManageDevice.devicesLoaded && location.pathname === PATHS.root) {
     return (
       <AppOfflineDevices
@@ -93,15 +96,13 @@ const AppContent = () => {
     );
   }
 
-  if (isAppHome && gAuth.isSigningOut) return <PageLoading />;
-
   if (isAppHome && !allowedRoutes.length && location.pathname !== PATHS.login) return <PageLoading />;
 
   if (!isAppHome && gStripe.isPending) return <PageLoading />;
 
   return (
     <>
-      {isAppHome && <AppPullRefresh />}
+      {isAppHome && routeOf(location.pathname)?.pullRefresh && <AppPullRefresh key={location.pathname} />}
       <Routes>
         <Route path={PATHS.login} element={<LoginIndex />} />
         <Route element={<Layout />}>
@@ -232,6 +233,7 @@ const App = () => {
               <BizAiAssistant />
               {isAppHome && <AppQrScanner />}
               {isAppHome && <AppInternalTest />}
+              {isAppHome && <AppGuestTransfer />}
             </GlobalContextProvider>
           </AppBootstrap>
         </AppFrame>

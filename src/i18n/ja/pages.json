@@ -7,6 +7,10 @@
       "Login": "ログイン",
       "EnterVerificationCode": "メールに送信された確認コードを入力して下さい",
       "ReturnToMailInput": "前ページに戻る",
+      "SystemLogin": "CANDY HOUSE でログイン",
+      "SystemConflict": "{{email}} でログイン済みです。ログアウトしてからもう一度お試しください。",
+      "SystemLogoutPending": "この端末からログアウトしました。接続が戻ると、サーバーでもログアウトを再試行します。",
+      "SystemTimeout": "ログインの有効時間が切れました。もう一度お試しください。",
       "LoginFailed": "ログインに失敗しました。しばらくしてから再度お試しください",
       "VerificationCodeIncorrect": "確認コードが正しくありません。もう一度ログインしてください"
     },

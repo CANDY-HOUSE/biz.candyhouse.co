@@ -1,5 +1,4 @@
 import { isAppShell, notifyNative, requestNative } from '@/services/appBridge';
-import { appHostSupports } from '@/services/appSession';
 
 /**
  * Vision（Face3）几个页面共用的小工具（纯函数，不含 React 钩子）：
@@ -139,10 +138,6 @@ export function recordingSources(stream) {
   };
 }
 
-/** APP 壳里存相册要壳提供对应接口；旧壳没有，提前告诉用户，免得录完才发现存不了 */
-const NATIVE_SAVE_CAPABILITY = { image: 'saveImage', video: 'saveVideo' };
-export const canSaveMedia = (kind) => !isAppShell || appHostSupports(NATIVE_SAVE_CAPABILITY[kind]);
-
 /* 交给壳时按片发：3 分钟录像上百 MB，整段 base64 当一条消息，壳那边解析时内存会爆 */
 const NATIVE_SAVE_CHUNK_BYTES = 1024 * 1024;
 
@@ -192,8 +187,7 @@ const download = (blob, fileName) => {
 
 /**
  * 保存照片 / 视频（kind: 'image' | 'video'），按环境选：
- *   APP 壳 —— 壳声明了 saveImage / saveVideo 能力就交给它存相册；旧壳没有这个接口，抛 'unsupported'
- *              （WebView 里 <a download> 和 blob 链接都不可靠，不去试）
+ *   APP 壳 —— 交给壳存相册（WebView 里 <a download> 和 blob 链接都不可靠，不去试）
  *   手机浏览器 —— 能分享文件就走系统分享面板（可选"存储图像 / 存储视频"）；用户取消会抛 AbortError。
  *                 分享要求刚有过点击（录制到时长上限自动停止时就没有），被拒则改为下载
  *   其余（PC 浏览器）—— 直接下载
@@ -202,7 +196,6 @@ const download = (blob, fileName) => {
 export async function saveMedia(blob, fileName, kind = 'image') {
   const mimeType = blob.type || (kind === 'image' ? 'image/jpeg' : 'video/mp4');
   if (isAppShell) {
-    if (!canSaveMedia(kind)) throw new Error('unsupported');
     await saveToApp(blob, fileName, mimeType, kind);
     return 'saved';
   }

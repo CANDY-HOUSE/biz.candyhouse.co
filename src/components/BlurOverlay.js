@@ -18,7 +18,6 @@ export default function BlurOverlay({ enabled = false, blurAmount = 10, opacity 
         userSelect: enabled ? 'none' : 'auto',
         overflow: 'hidden !important',
         touchAction: enabled ? 'none' : 'auto',
-        // transition: 'filter 0.3s ease, opacity 0.3s ease',
       }}
     >
       {children}

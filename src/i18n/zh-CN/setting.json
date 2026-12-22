@@ -1,5 +1,7 @@
 {
   "setting": {
+    "transferGuestDevices": "转移游客设备",
+    "transferGuestConfirm": "确认将本机的以下游客设备转移到 {{email}}？转移完成后，这些设备将从游客列表中移除。",
     "enableNotification": "通知",
     "notificationEnabled": "已获得通知权限",
     "notificationDisabled": "未获得通知权限",
@@ -7,6 +9,9 @@
     "darkMode": "深色模式",
     "loginRegist": "登入 / 注册",
     "logout": "登出",
+    "logoutAll": "退出所有设备",
+    "logoutAllConfirm": "确认在使用 CANDY HOUSE 统一登录的所有设备上退出 {{email}}，并解除 LINE、X 等已接入渠道的绑定？设备和钥匙会保留。离线设备联网后才会退出。请另行确认各商城和独立登录的设备是否已退出。",
+    "logoutAllFailed": "未能确认所有设备已退出。请检查网络后重试。",
     "deleteAccount": "删除账号",
     "deleteOrg": "删除组织",
     "deleteOrgConfirm": "删除后当前组织中所有数据将不可恢复（app数据不受影响），确定继续吗？",

@@ -139,16 +139,22 @@ const aesCmac = async function (hexkey, message) {
   return uint8ArrayToHexString(result).substring(0, 8);
 };
 
-async function cmacTime(key) {
+function timeMessage() {
   const date = Math.floor(Date.now() / 1000);
   const buffer = new ArrayBuffer(4);
   const view = new DataView(buffer);
   view.setUint32(0, date, true); // true 表示使用 little-endian 字节序
   const fullMessage = new Uint8Array(buffer);
-  const message = fullMessage.slice(1, 4); // 截取索引1到3的字节
-  return await aesCmac(key, message);
+  return fullMessage.slice(1, 4); // 截取索引1到3的字节
 }
+
+async function cmacTime(key) {
+  return await aesCmac(key, timeMessage());
+}
+
+const timeToken = () => uint8ArrayToHexString(timeMessage());
 
 export const Cmac = {
   cmacTime,
+  timeToken,
 };

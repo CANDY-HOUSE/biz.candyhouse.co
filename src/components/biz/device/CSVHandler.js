@@ -5,7 +5,6 @@ import FileUploadIcon from '@mui/icons-material/FileUpload';
 
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { gUtils } from '@/utils/gUtils';
-import * as XLSX from 'xlsx';
 import { LoadingButton } from '@mui/lab';
 import { capsuleButtonSx } from './tableSkin';
 import { SheetAction, SheetLabel, SheetNote, sheetCardSx, useModalBar } from '@/components/Sheet';
@@ -57,6 +56,7 @@ const uploadCsv = async (e, set, failed) => {
       rows = data;
     } else if (fileExtension === 'xlsx' || fileExtension === 'xls') {
       const data = new Uint8Array(await file.arrayBuffer());
+      const XLSX = await import('xlsx');
       const workbook = XLSX.read(data, { type: 'array' });
       const firstSheetName = workbook.SheetNames[0];
       const worksheet = workbook.Sheets[firstSheetName];

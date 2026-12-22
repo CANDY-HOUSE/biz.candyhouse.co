@@ -120,7 +120,7 @@ module.exports = {
         '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
       },
     },
-    { files: ['tools/*.mjs'], env: { node: true, es2022: true } },
+    { files: ['tools/*.mjs', 'qa/**/*.mjs'], env: { node: true, es2022: true } },
     {
       files: ['src/components/biz/device/DataTable.js'],
       rules: { 'no-restricted-imports': ['error', ...muiImports, pickerImport] },

@@ -1,6 +1,7 @@
 import { Auth } from '@aws-amplify/auth';
 import { requestNative } from './appBridge';
-import { adoptUserSession, appHostSupports, postAppApi } from './appSession';
+import { adoptUserSession, appHostSupports, appSessionRevision, currentUserSession, postAppApi } from './appSession';
+import { systemSession } from './systemAuth';
 
 /**
  * Restore key: after the user moves to a new phone, the APP signs them in with a key the system carried over,
@@ -27,12 +28,14 @@ const native = async (operation, options) => {
 
 export const skipRestoreSignIn = () => localStorage.setItem(TRIED, '1');
 
+let creating;
+
 // First launch on a phone the user moved to: sign in with the carried-over key. Any failure leaves the usual sign-in.
 export async function restoreSignIn() {
   if (!appHostSupports(CAPABILITY) || localStorage.getItem(TRIED)) return;
   try {
     // An install that has had a session is not a phone the user just moved to: when that session ends, they sign in again.
-    if (await Auth.currentSession().catch(() => null)) {
+    if (await currentUserSession()) {
       skipRestoreSignIn();
       return;
     }
@@ -54,7 +57,7 @@ export async function restoreSignIn() {
     const session = (await Auth.sendCustomChallengeAnswer(user, restored.data.ticket)).signInUserSession;
     skipRestoreSignIn();
     if (!session) return;
-    await adoptUserSession(session);
+    await adoptUserSession();
   } catch (error) {
     console.warn('[restoreKey] sign-in skipped', error);
   }
@@ -65,28 +68,50 @@ export async function restoreSignIn() {
 export async function keepRestoreKey() {
   if (!appHostSupports(CAPABILITY)) return;
   try {
-    const session = await Auth.currentSession().catch(() => null);
-    if (!session) return;
-    const { sub } = session.getIdToken().payload;
+    const revision = appSessionRevision();
+    const system = systemSession();
+    const session = system || (await Auth.currentSession().catch(() => null));
+    if (!session || revision !== appSessionRevision()) return;
+    const sub = system ? system.sub : session.getIdToken().payload.sub;
+    const loginId = system?.loginId;
     const kept = JSON.parse(localStorage.getItem(KEPT) || 'null');
-    if (kept?.sub === sub && (kept.credentialId || Date.now() - kept.failedAt < RETRY_MS)) return;
-    localStorage.setItem(KEPT, JSON.stringify({ sub, failedAt: Date.now() }));
-    const credentials = await Auth.currentCredentials();
-    const options = await api(credentials, { op: 'registerOptions' });
-    if (!options.ok) throw new Error(`registerOptions ${options.status}`);
-    const response = await native('create', options.data.options);
-    const registered = await api(credentials, { op: 'register', response });
-    if (!registered.ok) throw new Error(`register ${registered.status}`);
-    localStorage.setItem(KEPT, JSON.stringify({ sub, credentialId: registered.data.credentialId }));
+    if (kept?.sub === sub && kept.loginId === loginId && (kept.credentialId || Date.now() - kept.failedAt < RETRY_MS))
+      return;
+    localStorage.setItem(KEPT, JSON.stringify({ sub, loginId, failedAt: Date.now() }));
+    const credentials = system ? null : await Auth.currentCredentials();
+    const register = async (body) => {
+      if (system) return system.restore(body);
+      const result = await api(credentials, body);
+      if (!result.ok) throw new Error(`${body.op} ${result.status}`);
+      return result.data;
+    };
+    const { options } = await register({ op: 'registerOptions' });
+    if (revision !== appSessionRevision()) return;
+    const pending = native('create', options);
+    creating = pending;
+    const response = await pending.finally(() => {
+      if (creating === pending) creating = null;
+    });
+    if (revision !== appSessionRevision()) return;
+    const { credentialId } = await register({ op: 'register', response });
+    if (revision !== appSessionRevision() || !credentialId) return;
+    localStorage.setItem(KEPT, JSON.stringify({ sub, loginId, credentialId }));
   } catch (error) {
     console.warn('[restoreKey] key not kept', error);
   }
 }
 
 // Signing out: the key must not sign this account back in, here or on a phone restored from this one.
-export async function dropRestoreKey() {
+export async function dropRestoreKey(loginId) {
   if (!appHostSupports(CAPABILITY)) return;
   const kept = JSON.parse(localStorage.getItem(KEPT) || 'null');
+  if (loginId) {
+    if (kept && kept.loginId !== loginId) return;
+    await creating?.catch(() => {});
+    await native('clear');
+    localStorage.removeItem(KEPT);
+    return;
+  }
   await native('clear').catch((error) => console.warn('[restoreKey] key not cleared', error));
   if (!kept?.credentialId) return;
   await Auth.currentCredentials()

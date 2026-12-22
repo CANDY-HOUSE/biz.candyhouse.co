@@ -86,28 +86,6 @@ export default function CfpContent({ cc, pc, fc, faceCount, palmCount, call, mod
             onClick={() => call(gConfig.sesameTouchProAuthType.palm)}
             isShow={gUtils.isShowType(model, gConfig.sesameTouchProAuthType.palm)}
           />
-          {/* <CfpContentCount
-            count={fc}
-            name="指紋数"
-            onClick={() => call(gConfig.sesameTouchProAuthType.finger)}
-            isShow={gUtils.isShowType(model, gConfig.sesameTouchProAuthType.finger)}
-            number={fpCount}
-          />
-          /*
-          <CfpContentCount
-            count={faceCount}
-            name="人脸"
-            onClick={() => call(gConfig.sesameTouchProAuthType.face)}
-            isShow={gUtils.isShowType(model, gConfig.sesameTouchProAuthType.face)}
-            number={pwCount}
-          />
-          <CfpContentCount
-            count={palmCount}
-            name="手掌"
-            onClick={() => call(gConfig.sesameTouchProAuthType.palm)}
-            isShow={gUtils.isShowType(model, gConfig.sesameTouchProAuthType.palm)}
-            number={pwCount}
-          /> */}
         </Stack>
       </Box>
     </>

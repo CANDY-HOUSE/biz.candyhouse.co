@@ -155,7 +155,6 @@ const deviceGroup = ({ clickCall }) => [
 
     options: {
       customBodyRender: (value, _dataIndex, _rowIndex) => {
-        //    console.log("集体开关", value, dataIndex, rowIndex)
         return (
           <Box sx={{ display: 'flex' }}>
             <Button
@@ -408,29 +407,6 @@ const employeeList = () => [
     },
   },
 ];
-
-const touchColumns = ({ datas, listNames }) => {
-  const ssmColums = ssmDevices(datas, listNames);
-  const findLockStateIdx = ssmColums.findIndex((it) => it.name === 'deviceUUID');
-  ssmColums.splice(findLockStateIdx, 1, {
-    name: 'stateInfo',
-    label: i18n.t('bizui.columns.linkedSesame'),
-    options: {
-      customBodyRender: (value, _tableMeta) => {
-        if (!value.sesameDevices?.length) return '';
-        return value.sesameDevices?.map((item) => {
-          const displayName = listNames.find((it) => it.deviceUUID === item)?.deviceName;
-          if (displayName) {
-            return <Chip key={item} label={displayName} style={{ margin: '5px' }} />;
-          } else {
-            return null;
-          }
-        });
-      },
-    },
-  });
-  return ssmColums;
-};
 
 const ssmDevices = ({ datas, gIot }) => [
   {
@@ -685,7 +661,6 @@ const passwordColumns = ({ ref, listDevices }) => [
 
 export const DataTableColumns = {
   cardColumns,
-  touchColumns,
   deviceGroup,
   groupMember,
   groupMemberKey,

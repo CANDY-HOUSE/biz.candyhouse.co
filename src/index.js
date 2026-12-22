@@ -23,7 +23,10 @@ function loadBizAnalytics() {
 const root = ReactDOM.createRoot(document.getElementById('root'));
 const mount = (element) => root.render(<React.StrictMode>{element}</React.StrictMode>);
 
-if (storefront) {
+if (/^\/auth(?:\/|$)/i.test(window.location.pathname)) {
+  window.history.replaceState(null, '', '/');
+  window.location.reload();
+} else if (storefront) {
   const connect = (event) => {
     if (event.source !== window.parent || event.data !== 'biz-chat:connect') return;
     const store = storeForOrigin(event.origin);

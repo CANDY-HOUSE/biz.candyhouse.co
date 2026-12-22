@@ -10,6 +10,7 @@ import AppRefreshIndicator from './AppRefreshIndicator';
 import { failureReason } from '@/services/operationFailure';
 import { Sheet, SheetAction, SheetField, sheetCardSx } from './Sheet';
 import { useFailureToast, useOperationFailed } from '@/hooks/useFailureToast';
+import { usePullRefresh } from '@/hooks/usePullRefresh';
 import BleStatusBar from './BleStatusBar';
 
 // A hub that drops the connection mid-scan, or cannot scan while it joins a network, still offers its last list.
@@ -45,8 +46,7 @@ export default function AppHubWifi({ deviceUUID, onClose, connectAfterPassword =
   const [shake, setShake] = useState(0);
   const [failed, setFailed] = useState(false);
   useFailureToast(failed || !!device?.hub?.wifiScanFailed, 'components/AppHubWifi');
-  const [pullDistance, setPullDistance] = useState(0);
-  const pull = useRef(null);
+  const [list, setList] = useState(null);
   const scanPending = useRef(false);
   const request = (operation, data = {}) => requestNative('hubSettings', { deviceUUID, operation, ...data });
   const scan = async () => {
@@ -61,6 +61,7 @@ export default function AppHubWifi({ deviceUUID, onClose, connectAfterPassword =
       scanPending.current = false;
     }
   };
+  const pullDistance = usePullRefresh(!busy && !scanning && !!device?.bleConnected, scan, list);
   const connect = async () => {
     if (busy || !device?.bleConnected) return;
     setBusy(true);
@@ -100,37 +101,7 @@ export default function AppHubWifi({ deviceUUID, onClose, connectAfterPassword =
       </Box>
       <BleStatusBar deviceUUID={deviceUUID} top={0} />
       <AppRefreshIndicator distance={pullDistance} refreshing={scanning} />
-      <Box
-        sx={{ flex: 1, overflowY: 'auto', overscrollBehavior: 'contain' }}
-        onTouchStart={(e) => {
-          setPullDistance(0);
-          pull.current =
-            !busy && !scanning && device?.bleConnected && e.currentTarget.scrollTop === 0 && e.touches.length === 1
-              ? { x: e.touches[0].clientX, y: e.touches[0].clientY, distance: 0 }
-              : null;
-        }}
-        onTouchMove={(e) => {
-          if (!pull.current) return;
-          const dy = e.touches[0].clientY - pull.current.y;
-          const dx = Math.abs(e.touches[0].clientX - pull.current.x);
-          if (e.touches.length !== 1 || dy < 0 || dx > Math.max(12, dy) || e.currentTarget.scrollTop > 0) {
-            pull.current = null;
-            setPullDistance(0);
-            return;
-          }
-          pull.current.distance = Math.min(dy, 100);
-          setPullDistance(pull.current.distance);
-        }}
-        onTouchCancel={() => {
-          pull.current = null;
-          setPullDistance(0);
-        }}
-        onTouchEnd={() => {
-          if (pull.current?.distance >= 70) scan();
-          pull.current = null;
-          setPullDistance(0);
-        }}
-      >
+      <Box ref={setList} sx={{ flex: 1, overflowY: 'auto', overscrollBehavior: 'contain' }}>
         <List disablePadding>
           {networks.map(({ ssid, rssi }) => {
             const Signal = rssi > -50 ? Wifi : rssi > -70 ? Wifi2Bar : Wifi1Bar;

@@ -182,7 +182,6 @@ const UpgradeFirmware = ({
       versionDue.current = true;
       versionAttempts.current = 0;
       versionNextTry.current = Date.now() + 3000;
-      gManageDevice.getDeviceStatus(currentDevice.deviceUUID);
     }, 1000);
     return () => clearTimeout(timer);
   }, [appHub, native?.hub?.otaProgress, currentDevice.deviceUUID]);

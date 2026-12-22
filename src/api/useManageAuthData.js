@@ -8,7 +8,7 @@ import { biz3utils } from '@/utils/biz3utils.js';
 import useOperateIoT from '@hooks/useOperateIoT.js';
 import { gConfig } from '@constants/gConfig.js';
 import { Buffer } from 'buffer';
-import { debounce } from 'lodash';
+import debounce from 'lodash/debounce';
 import i18n from '@/i18n';
 import { credentialCountKey, credentialLimit } from '@/services/peripheralSettings';
 import { isAppHome } from '@/services/deviceService';
@@ -354,13 +354,6 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
           break;
         case PubedOtpChanged:
           if (message.data?.deviceUUID) setOtpChange({ deviceUUID: message.data.deviceUUID, at: Date.now() });
-          break;
-        case 'postCards':
-        case 'postPasscodes':
-          // fetchNfcCards();
-          break;
-        case 'delCards':
-          // fetchNfcCards();
           break;
         default:
           break;

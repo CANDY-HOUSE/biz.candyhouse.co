@@ -1,8 +1,8 @@
 import { isBotModel, isScriptBotModel } from '@/services/botScripts';
 import { appPromotion } from '@/services/appPromotion';
+import { appShop } from '@/services/appShop';
 import { receiveAssistantLink } from '@/services/assistantHandoff';
 import { appOperation } from '@/services/appOperations';
-import { migrateDeviceOrder } from '@/services/deviceOrderMigration';
 import { isPeripheralModel } from '@/services/peripheralSettings';
 import usePeripheralSettings from '@/hooks/usePeripheralSettings';
 import { setEnvId } from '@/utils/envIdentity';
@@ -72,7 +72,6 @@ export default function AppHomeRuntime() {
     };
   }, [context.gStripe.customerInfo.subUUID]);
   const tabIndex = useRef(null);
-  const orderMigrationRefreshed = useRef(new Set());
   const devicesFailure = useRef(null);
   const guestKeyFailures = useRef(new Set());
   const loadingAccount = useRef(false);
@@ -94,22 +93,27 @@ export default function AppHomeRuntime() {
   }, [context.gAuth.loginState, context.gStripe.customerInfo.companyID]);
   useEffect(() => {
     if (!isAppHome) return;
+    const shop = appShop();
     const go = (target, replace = false) => {
       const url = new URL(target, window.location.origin);
       if (url.origin !== window.location.origin) {
         // 外部網址在 APP 的網頁檢視開；開不了就交給系統瀏覽器
         const external = url.href;
         if ([URLs.url, URLs.globalShop].includes(url.origin)) url.searchParams.set('sesameApp', '1');
-        requestNative('openWebPage', { url: url.href })
-          .catch(() => requestNative('external', { url: external }))
-          .catch(showError);
+        const open = () =>
+          requestNative('openWebPage', { url: url.href })
+            .catch(() => requestNative('external', { url: external }))
+            .catch(showError);
+        shop.open(url, open).catch((error) => showError(error, t('appHome.shopLoginFailed')));
         return;
       }
+      shop.cancel();
       navigate({ pathname: url.pathname, search: url.search }, { replace });
     };
     // 只有新收到的原生連結或推播能取代待接續的對話，App 內的按鈕只負責導頁。
     const navigateFromNative = (target) => {
-      if (!receiveAssistantLink(target)) go(target);
+      if (receiveAssistantLink(target)) shop.cancel();
+      else go(target);
     };
     const back = () => {
       if (closeTopAppLayer()) return;
@@ -262,7 +266,7 @@ export default function AppHomeRuntime() {
       else if (type === 'navigate') navigateFromNative(data);
       else if (type === 'back') back();
       else if (type === 'resume' || type === 'push') refresh();
-      else if (type === 'error') showError(data);
+      else if (type === 'error') showError(data, data === 'shop_failed' ? t('appHome.shopLoginFailed') : undefined);
       else if (type === 'permissionDenied') showError(data, t('appHome.permissionDenied'));
     });
     const navigateTo = ({ detail }) => go(detail);
@@ -275,6 +279,7 @@ export default function AppHomeRuntime() {
     const early = takeEarlyNavigate();
     if (early) navigateFromNative(early);
     return () => {
+      shop.cancel();
       unsubscribe();
       window.removeEventListener('app-refresh', refresh);
       window.removeEventListener('app-navigate', navigateTo);
@@ -308,15 +313,7 @@ export default function AppHomeRuntime() {
       try {
         const { data } = await requestNative('pushInfo');
         if (!sameAccount()) return;
-        // Hosts that report a platform bind with it; older hosts send the token alone.
-        if (!guest)
-          await appOperation(
-            'bindPush',
-            data.platform ? { pushToken: data.pushToken, platform: data.platform } : data.pushToken,
-            {
-              account,
-            }
-          );
+        if (!guest) await appOperation('bindPush', { pushToken: data.pushToken, platform: data.platform }, { account });
         if (!sameAccount()) return;
         const response = await appOperation(
           'subscribePush',
@@ -325,7 +322,7 @@ export default function AppHomeRuntime() {
             topicName: 'app_announcements',
             pushToken: data.pushToken,
             appIdentifyId: data.appIdentifyId,
-            platform: data.platform || 'android',
+            platform: data.platform,
             env: data.env,
           },
           { account, language: data.language }
@@ -391,7 +388,6 @@ export default function AppHomeRuntime() {
           if (!sameAccount()) return;
           await requestNative('keysUploaded', { deviceUUID: key.deviceUUID });
         }
-        if (keys.length && sameAccount()) current.current.context.gManageDevice.getCompanyDevices();
         if (guest || !sameAccount()) return;
         const migrations = guestDevices().filter((item) => item.target === account && item.subUUID !== account);
         for (const source of new Set(migrations.map((item) => item.subUUID))) {
@@ -477,31 +473,15 @@ export default function AppHomeRuntime() {
     : t('appHome.unloginHistoryTag');
   useEffect(() => {
     if (!isAppHome || !context.gManageDevice.devicesLoaded) return;
-    let active = true;
-    const account = context.gStripe.customerInfo.subUUID;
     requestNative('devices', {
       devices: context.gManageDevice.companyDevices,
       historyTag: context.gStripe.customerInfo.envId,
       historyName,
     })
       .then(() => {
-        if (active && current.current.context.gStripe.customerInfo.subUUID === account)
-          return migrateDeviceOrder(account);
-        return false;
-      })
-      .then((migrated) => {
         devicesFailure.current = null;
-        if (
-          migrated &&
-          current.current.context.gStripe.customerInfo.subUUID === account &&
-          !orderMigrationRefreshed.current.has(account)
-        ) {
-          orderMigrationRefreshed.current.add(account);
-          current.current.context.gManageDevice.getCompanyDevices();
-        }
       })
       .catch((error) => {
-        /* Retry on the next successfully received list; do not mark a failed migration. */
         const reason = failureReason(error);
         // Runs on every list change: the same failure is reported once, not on each retry.
         if (devicesFailure.current === reason) return;
@@ -512,14 +492,10 @@ export default function AppHomeRuntime() {
           failureMessage(t, error)
         );
       });
-    return () => {
-      active = false;
-    };
   }, [
     context.gManageDevice.companyDevices,
     context.gManageDevice.devicesLoaded,
     context.gStripe.customerInfo.envId,
-    context.gStripe.customerInfo.subUUID,
     historyName,
   ]);
   return null;

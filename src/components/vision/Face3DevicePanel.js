@@ -10,7 +10,7 @@ import { Face3FrameClose, Face3RecordingTools } from './Face3Toolbar';
 import { useFace3Context } from './face3Context';
 import { useFace3Settings } from './face3Pro';
 import Face3EventRecordings, { recordingErrorKey, recordingTime } from './Face3EventRecordings';
-import { canSaveMedia, mediaFileName, saveMedia } from './face3Utils';
+import { mediaFileName, saveMedia } from './face3Utils';
 
 const NO_PLAYBACK = { selected: null, media: null, playError: '' };
 
@@ -121,17 +121,13 @@ function Face3DevicePanel({ deviceUUID: rawDeviceUUID, deviceName = '', keyLevel
   const deleting = deleteStep === 'deleting';
   const [removedRecIds, setRemovedRecIds] = useState(() => new Set());
 
-  /* 下载：用播放地址把视频取回来，再按环境保存（PC 下载 / 手机分享面板 / APP 需壳支持，同实时录制）。
+  /* 下载：用播放地址把视频取回来，再按环境保存（PC 下载 / 手机分享面板 / APP 存相册，同实时录制）。
      S3 桶允许跨域 GET，所以前端能直接取。声音在 MP4 自带的音轨里（固件直接录进 MP4），下载的就是带声音的文件。
      不走缓存：画面框里的 <video> 播过同一地址时，缓存里那份是不带跨域头的，fetch 读到它会被 CORS 拦下 */
   const downloadRecording = async () => {
     const item = playback.selected;
     const url = playback.media?.mp4;
     if (!item || !url || downloading) return;
-    if (!canSaveMedia('video')) {
-      notify('info', 'face3.recordSaveUnsupported');
-      return;
-    }
     setDownloading(true);
     try {
       const response = await fetch(url, { cache: 'no-store' });

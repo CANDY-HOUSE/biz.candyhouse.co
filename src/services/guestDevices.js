@@ -1,7 +1,10 @@
 // Only migration metadata is persisted here; BLE secrets remain in native key storage.
 const storageKey = 'appGuestDevices';
 export const guestDevices = () => JSON.parse(localStorage.getItem(storageKey) || '[]');
-const save = (items) => localStorage.setItem(storageKey, JSON.stringify(items));
+const save = (items) => {
+  localStorage.setItem(storageKey, JSON.stringify(items));
+  window.dispatchEvent(new Event('app-guest-devices'));
+};
 
 export function rememberGuestDevices(subUUID, devices) {
   if (!subUUID) return;

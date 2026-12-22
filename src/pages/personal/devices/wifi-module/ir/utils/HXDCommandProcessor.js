@@ -173,30 +173,4 @@ export class HXDCommandProcessor {
     this.code = code;
     return this;
   }
-
-  // Getter methods
-  getPower() {
-    return this.power;
-  }
-  getTemperature() {
-    return this.temperature;
-  }
-  getModel() {
-    return this.mode;
-  }
-  getFanSpeed() {
-    return this.fanSpeed;
-  }
-  getWindDirection() {
-    return this.windDirection;
-  }
-  getAutoDirection() {
-    return this.autoWindDirection;
-  }
-  getKey() {
-    return this.key;
-  }
-  getCode() {
-    return this.code;
-  }
 }

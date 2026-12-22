@@ -157,17 +157,6 @@ const genUuid = () => {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 };
 
-// 取得（或首次生成并持久化）web 端 identifyId
-export const getIdentifyId = () => {
-  let id = lsGet(IDENTIFY_KEY);
-  if (!id) {
-    id = genUuid();
-    lsSet(IDENTIFY_KEY, id);
-  }
-  idbSet(IDENTIFY_KEY, id); // 同步写入 IndexedDB 做持久备份
-  return id;
-};
-
 // 异步取得 identifyId：先 await 启动时的 IndexedDB 恢复，确保即使 localStorage 被清（登出/手动）
 // 也能从 IndexedDB 恢复出同一个值，而不会错误地重新生成。
 export const ensureIdentifyId = async () => {

@@ -5,11 +5,10 @@ import { lockSettingsInteraction } from './lockSettingsInteraction';
 
 const modes = ['normal', 'circle', 'longPress'];
 
-// Bot 1 only; shells that predate the mode setting never report botMode, so the row stays hidden.
+// Bot 1 only.
 export default function AppBotMode({ deviceUUID }) {
   const { t } = useTranslation();
-  const { settings, connected, busy, readOnly, command } = useAppLockSettings(deviceUUID);
-  if (!readOnly && settings.botMode === undefined) return null;
+  const { settings, connected, busy, command } = useAppLockSettings(deviceUUID);
   const disabled = !connected || busy;
   return (
     <Box sx={lockSettingsInteraction}>

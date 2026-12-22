@@ -1,5 +1,6 @@
 import { appSessionRevision } from '@/services/appSession';
 import { createDevicePageCollector } from '@/services/devicePages';
+import { createListRefresh } from '@/services/listRefresh';
 import { isAppHome } from '@/services/deviceService';
 import { useEffect, useMemo, useState, useCallback, useRef } from 'react';
 import { gUtils } from '@/utils/gUtils';
@@ -7,6 +8,7 @@ import { gConfig } from '@constants/gConfig';
 import { ACTION_TYPES } from '@constants/messageConstants';
 import { useWebSocket } from '@hooks/useWebSocket.ts';
 import { useCallbacks } from '../hooks/useCallbacks.js';
+import { personalSpace } from './useStripeInfo';
 import WebSocketManager, { WS_STATUS } from '@/websocket/WebSocketManager.ts';
 import i18n from '@/i18n';
 
@@ -39,10 +41,14 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
 
   const companyPages = useRef(createDevicePageCollector());
   const userPages = useRef(createDevicePageCollector());
+  const [companyRefresh] = useState(() => createListRefresh(request, (message) => WebSocketManager.isQueued(message)));
+  // APP 启动时和账号资料同时读的清单：账号资料到之前先放在这里，不提前结束离线画面。
+  const earlyDevices = useRef(null);
 
   const handleManageDeviceResponse = useCallback(
     (message) => {
       if (message.action !== ACTION_TYPES.BIZ3_MANAGE_DEVICE) return;
+      if (message.op === 'getCompanyDevice') companyRefresh.settle();
       settleReply(
         message,
         `api/useManageDevice.${message.op}`,
@@ -59,7 +65,9 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
           const collector = message.op === PubedCompanyDevice ? companyPages : userPages;
           const complete = collector.current({ list, page, totalPage });
           if (complete !== null) {
-            if (message.op === PubedCompanyDevice) {
+            if (message.op === PubedCompanyDevice && !gStripe.customerInfo.companyID) {
+              earlyDevices.current = complete;
+            } else if (message.op === PubedCompanyDevice) {
               setCompanyDevices(complete);
               setDevicesLoaded(true);
             } else {
@@ -101,6 +109,20 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
       }
     });
   }, []);
+
+  useEffect(() => {
+    const lost = () => {
+      companyRefresh.lost();
+      earlyDevices.current = null;
+    };
+    const stopLost = WebSocketManager.onSocketLost(lost);
+    // 换账号时，上一个账号排队的请求会被丢弃，不会有回包。
+    const stopAccount = WebSocketManager.onAccountChange(lost);
+    return () => {
+      stopLost();
+      stopAccount();
+    };
+  }, [companyRefresh]);
 
   useEffect(() => {
     if (gAuth.loginState === gConfig.loginState.loginOut) {
@@ -155,17 +177,32 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
               : device.stateInfo,
           }
         : device;
+    if (earlyDevices.current) earlyDevices.current = earlyDevices.current.map(mergeStateInfo);
     setCompanyDevices((prevDevices) => prevDevices.map(mergeStateInfo));
     setDeviceStatus((prevDevice) => mergeStateInfo(prevDevice));
   }, []);
+
+  // APP 的空间固定，不必等账号资料回来才读清单。
+  useEffect(() => {
+    if (!isAppHome || gAuth.loginState !== gConfig.loginState.login) return;
+    if (gStripe.customerInfo.companyID || !navigator.onLine) return;
+    companyRefresh.request({
+      action: ACTION_TYPES.BIZ3_MANAGE_DEVICE,
+      op: 'getCompanyDevice',
+      companyID: personalSpace,
+    });
+  }, [gAuth.loginState, gStripe.customerInfo.companyID, companyRefresh]);
 
   useEffect(() => {
     if (!gStripe.customerInfo.companyID) {
       return;
     }
     if (isAppHome) {
-      setDevicesLoaded(false);
-      setCompanyDevices([]);
+      const early = earlyDevices.current;
+      earlyDevices.current = null;
+      setDevicesLoaded(!!early);
+      setCompanyDevices(early ?? []);
+      if (early || companyRefresh.pending()) return;
       companyPages.current = createDevicePageCollector();
     }
     getCompanyDevices();
@@ -218,9 +255,8 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
   const getCompanyDevices = useCallback(() => {
     const companyID = gStripe.customerInfo.companyID;
     if (!companyID) return;
-    let message = { action: ACTION_TYPES.BIZ3_MANAGE_DEVICE, op: 'getCompanyDevice', companyID };
-    request(message);
-  }, [request, gStripe.customerInfo.companyID]);
+    companyRefresh.request({ action: ACTION_TYPES.BIZ3_MANAGE_DEVICE, op: 'getCompanyDevice', companyID });
+  }, [companyRefresh, gStripe.customerInfo.companyID]);
 
   const removeSesameDevices = useCallback(
     (items, cb) => {
@@ -354,10 +390,11 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
   useEffect(() => {
     const unsubscribe = WebSocketManager.onConnectionIdChange((newConnectionId) => {
       console.log('【Device】检测到 WebSocket connectionId 变化:', newConnectionId);
-      getCompanyDevices();
+      // 在途的那次就是在新连接上发出的，订阅已经跟着它建立。
+      if (!companyRefresh.pending()) getCompanyDevices();
     });
     return () => unsubscribe();
-  }, [getCompanyDevices]);
+  }, [getCompanyDevices, companyRefresh]);
 
   const switchRechargebleBattery = useCallback(
     ({ deviceUUID, isRechargeBattery }, cb) => {

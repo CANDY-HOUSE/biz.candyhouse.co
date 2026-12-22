@@ -11,6 +11,7 @@
     "networkError": "Unable to connect. Check your network and retry.",
     "noBleDevices": "Bluetooth devices not found",
     "noBleDevicesDescription": "1. Is phone Bluetooth on?\n2. Restarting phone may resolve the problem.\n3. Is the unregistered device nearby?\n4. To reset the registered device, please press the reset button with a pin until the LED light turns off.",
+    "shopLoginFailed": "Couldn’t sign in to the store. Please try again.",
     "loginRequired": "Please log in",
     "unsupportedQr": "Unsupported QR code",
     "refreshing": "Refreshing",

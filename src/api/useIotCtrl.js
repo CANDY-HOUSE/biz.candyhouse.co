@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { Cmac } from '@/utils/Cmac';
+import { signCommand } from '@/services/commandSign';
 import { useWebSocket } from '@hooks/useWebSocket.ts';
 import { ACTION_TYPES } from '@constants/messageConstants.js';
 import { biz3utils } from '@/utils/biz3utils.js';
@@ -48,7 +48,7 @@ export const useIotCtrl = (gAuth, gStripe, gManageDevice) => {
 
   const sendCommandToWM2 = useCallback(
     async ({ device_id, cmd = 88, sescretKey }) => {
-      const sign = await Cmac.cmacTime(sescretKey);
+      const sign = await signCommand(device_id, sescretKey);
       const history = iotHistoryTag(gStripe.customerInfo.subUUID);
       const msgData = {
         action: ACTION_TYPES.BIZ3_TRIGGER_LOCKER,
@@ -130,7 +130,7 @@ export const useIotCtrl = (gAuth, gStripe, gManageDevice) => {
       const topic = `wm2${biz3utils.hub3TopicId(hub3_id)}cmd`;
       console.log('==> topic', topic);
 
-      const sign = await Cmac.cmacTime(secretKey);
+      const sign = await signCommand(device_id, secretKey);
       const signArray = biz3utils.hexStringToUint8Array(sign);
 
       const cmdArray = new Uint8Array(1);
@@ -138,19 +138,6 @@ export const useIotCtrl = (gAuth, gStripe, gManageDevice) => {
 
       // device_id 转为 Uint8Array
       const didArray = biz3utils.stringToUint8Array(device_id);
-
-      /* 使用 BIZ3_OPERATE_IOT 时， connectionId 在云端自动添加 , 
-         本来想借用 sendCommandToWM2， 把 connectionId 添加到 history 中 ， 
-          WebSocketManager.getConnectionId() 方法已实现， 暂时保留此方法
-         */
-      // 取得 connectionId 并转为 Uint8Array
-      // const cid = WebSocketManager.getConnectionId(); // base64 字符串
-      // console.log('==> cid', cid);
-      // const cidArray = Buffer.from(cid, 'base64');
-      // console.log('==> cidArray', cidArray);
-
-      // 拼接 signArray + cmdArray + didArray + cidArray
-      // const totalLength = signArray.length + cmdArray.length + didArray.length + cidArray.length;
 
       const totalLength = signArray.length + cmdArray.length + didArray.length;
       let payloadArray = new Uint8Array(totalLength);
@@ -161,7 +148,6 @@ export const useIotCtrl = (gAuth, gStripe, gManageDevice) => {
       offset += cmdArray.length;
       payloadArray.set(didArray, offset);
       offset += didArray.length;
-      // payloadArray.set(cidArray, offset);
 
       if (Object.keys(iotPayload).length > 0) {
         switch (cmd) {

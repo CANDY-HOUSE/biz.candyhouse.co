@@ -65,7 +65,6 @@ const createAppTheme = (palette) =>
   createTheme({
     palette,
     typography: {
-      // letterSpacing: '10px',
       fontFamily: "'Noto Sans JP', sans-serif",
       h2: {
         fontSize: '22px',

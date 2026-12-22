@@ -36,17 +36,20 @@ export function loadAssistant(filename, mocks = {}) {
     ['@mui/material', {}],
     ['react-i18next', {}],
   ]);
+  modules.delete(moduleId(filename, ''));
   for (const [name, value] of Object.entries(mocks)) modules.set(moduleId(name, ''), value);
   function load(id) {
     if (modules.has(id)) return modules.get(id);
     if (!id.startsWith('src/')) return require(id);
     if (!compiled.has(id)) {
-      const filename = path.join(root, id + '.js');
+      const typescript = id.endsWith('.ts');
+      const filename = path.join(root, typescript ? id : id + '.js');
       const { code } = transformSync(readFileSync(filename, 'utf8'), {
         filename,
         babelrc: false,
         configFile: false,
         plugins: [
+          ...(typescript ? [scripts.resolve('@babel/plugin-transform-typescript')] : []),
           scripts.resolve('@babel/plugin-transform-modules-commonjs'),
           [scripts.resolve('@babel/plugin-transform-react-jsx'), { runtime: 'automatic' }],
         ],

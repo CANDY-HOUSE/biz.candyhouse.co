@@ -28,13 +28,16 @@ async function rememberShell(response, resources = []) {
     let complete = false;
     try {
       const manifest = await fetch('/asset-manifest.json', { cache: 'no-store' });
+      if (!manifest.ok) throw new Error('Manifest unavailable');
       const { files } = await manifest.json();
       assets = Object.values(files).map(assetUrl).filter(Boolean);
+      if (!required.length || !assets.length) return;
       // A deployment changed between HTML and manifest requests: keep the last complete shell.
       if (required.some((url) => !assets.includes(url))) return;
       complete = true;
     } catch (_) {
       // The dev server has no manifest. Cache its loaded entry resources, never hot-update traffic.
+      if (!['localhost', '127.0.0.1', '[::1]'].includes(new URL(self.location.origin).hostname)) return;
     }
     assets = [...new Set([...required, ...assets])].filter((url) => !url.includes('.hot-update.'));
     if (!assets.length) return;
@@ -99,6 +102,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
+  if (url.pathname === '/auth' || url.pathname.startsWith('/auth/')) return;
   if (request.mode === 'navigate' && url.searchParams.get('appHome') === '1') {
     // Keep the cached shell usable when the network hangs, as well as when it is disconnected.
     const controller = new AbortController();

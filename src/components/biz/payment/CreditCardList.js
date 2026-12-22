@@ -15,8 +15,6 @@ export default function CreditCardList() {
 
   return (
     <Box>
-      {/* <List disablePadding> */}
-      {/* {JSON.stringify(gStripe.subscription.id)} */}
       {gStripe.cardList.length > 0 &&
         gStripe.cardList.map((row, _index) => (
           <ListItemButton
@@ -90,7 +88,6 @@ export default function CreditCardList() {
             </Hider>
           </ListItemButton>
         ))}
-      {/* </List> */}
     </Box>
   );
 }

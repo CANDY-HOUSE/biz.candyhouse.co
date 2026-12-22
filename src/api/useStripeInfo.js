@@ -6,6 +6,7 @@ import { useCallbacks } from '../hooks/useCallbacks.js';
 import { gUtils } from '@/utils/gUtils.js';
 import { collectEnvInfo, ensureIdentifyId, isEnvReportEnabled } from '@/utils/envIdentity.js';
 
+export const personalSpace = 'ch_CandyhouseMobile';
 const INIT_CUSTOMER = {
   name: '',
   companyID: '',
@@ -46,7 +47,7 @@ export const useStripeInfo = (gAuth) => {
       };
     }
     if (companies.length === 0) return {};
-    const rootUser = companies.find((company) => company.feeLevel?.isRootUser === true);
+    const rootUser = companies.find((company) => !company.isSesameApp && company.feeLevel?.isRootUser === true);
     if (rootUser)
       return {
         ...rootUser,
@@ -55,6 +56,7 @@ export const useStripeInfo = (gAuth) => {
     const maxLevelUser = companies
       .filter((c) => !c.isSesameApp)
       .reduce((max, c) => (!max || c.feeLevel?.level > max.feeLevel?.level ? c : max), null);
+    if (!maxLevelUser) return {};
     return {
       ...maxLevelUser,
       ...maxLevelUser.feeLevel,
@@ -217,10 +219,10 @@ export const useStripeInfo = (gAuth) => {
   useWebSocket(ACTION_TYPES.BIZ3_MANAGE_COMPANY, handleCompaniesResponse);
 
   const biz3GetCustomerInfo = useCallback(
-    (email) => {
+    (space) => {
       const message = {
         action: ACTION_TYPES.BIZ3_GET_LOGIN_INFO,
-        email,
+        email: space || personalSpace,
       };
       request(message);
       setIsPending(true);
@@ -423,7 +425,6 @@ export const useStripeInfo = (gAuth) => {
     addCompany,
     deleteCompany,
     companies,
-    getCompanies,
     updateCompanyName,
     priorityCompany,
   };

@@ -6,6 +6,10 @@ import { appUpdateEnabled } from '@/services/appBuildVersion';
 import { reportFailure } from '@/services/operationFailure';
 import { tokenSubject } from '@/services/appSession';
 
+type ConnectionAuth = string | { sub: string; loginId: string; ticket: () => Promise<string>; recheck: () => void };
+
+const queueOwner = (auth: ConnectionAuth) => (typeof auth === 'string' ? tokenSubject(auth) : auth.loginId);
+
 // 聊天會夾帶短效交接碼，收發及佇列都只記錄操作與關聯編號。
 function logMessage(message: any) {
   if (message.action !== ACTION_TYPES.BIZ3_AI_CHAT) return message;
@@ -44,7 +48,8 @@ class WebSocketManager {
   private readonly SLEEP_THRESHOLD = 5000;
   // 断线期间的待发消息。owner 记排队时的账号，换账号后不能替新账号补发。
   private messageQueue: { owner: string; message: any }[] = [];
-  private authenticatedToken: string = '';
+  private authenticatedToken: ConnectionAuth = '';
+  private pendingTicket: Promise<string> | null = null;
   private accountListeners = new Set<() => void>();
   private connectionId: string = '';
   private connectionFailureCallback: ((_token: string) => Promise<boolean>) | null = null;
@@ -149,7 +154,7 @@ class WebSocketManager {
     return () => this.accountListeners.delete(callback);
   }
 
-  private setAuthenticatedToken(token: string) {
+  private setAuthenticatedToken(token: ConnectionAuth) {
     const previous = this.getAccountSubject();
     this.authenticatedToken = token;
     if (previous !== this.getAccountSubject()) this.accountListeners.forEach((notify) => notify());
@@ -181,7 +186,7 @@ class WebSocketManager {
     }, this.SLEEP_CHECK_INTERVAL);
   }
 
-  public connect(token: string) {
+  public connect(token: ConnectionAuth) {
     if (!token) {
       console.error('【WS】无效的 token');
       return;
@@ -191,7 +196,8 @@ class WebSocketManager {
       this.wakeUpConnection();
       return;
     }
-    if (this.ws) {
+    if (this.authenticatedToken === token && this.pendingTicket) return;
+    if (this.ws || this.pendingTicket) {
       this.closeConnection();
     }
     this.setAuthenticatedToken(token);
@@ -201,6 +207,7 @@ class WebSocketManager {
 
   /** @param discardQueue 登出时传 true，丢弃断线期间排队未发的消息 */
   public closeConnection(discardQueue = false) {
+    this.pendingTicket = null;
     if (discardQueue) this.messageQueue = [];
     this.clearAllTimers();
     if (this.ws) {
@@ -214,10 +221,6 @@ class WebSocketManager {
     this.ws = null;
     this.setAuthenticatedToken('');
     this.updateStatus(WS_STATUS.DISCONNECTED);
-  }
-
-  public getConnectionId() {
-    return this.connectionId;
   }
 
   public setConnectionFailureCallback(callback: (_token: string) => Promise<boolean>) {
@@ -270,7 +273,11 @@ class WebSocketManager {
       this.reconnectTimer = null;
       console.log(`【WS】尝试重连... (次数:${this.retryCount + 1}) 延迟:${Math.floor(delay)}ms`);
       this.retryCount++;
-      if (this.retryCount === this.MAX_RETRIES_BEFORE_TOKEN_CHECK && this.connectionFailureCallback) {
+      if (
+        typeof this.authenticatedToken === 'string' &&
+        this.retryCount === this.MAX_RETRIES_BEFORE_TOKEN_CHECK &&
+        this.connectionFailureCallback
+      ) {
         console.log('【WS】重试多次失败，检查 token');
         const tokenRefreshed = await this.connectionFailureCallback(this.authenticatedToken);
         if (tokenRefreshed) {
@@ -287,9 +294,23 @@ class WebSocketManager {
     return navigator.onLine;
   }
 
-  private initWebSocket(token: string) {
+  private async initWebSocket(auth: ConnectionAuth) {
+    if (!auth || this.pendingTicket) return;
     try {
       this.updateStatus(WS_STATUS.CONNECTING);
+      let token;
+      if (typeof auth === 'string') token = auth;
+      else {
+        const pending = auth.ticket();
+        this.pendingTicket = pending;
+        try {
+          token = await pending;
+          if (pending !== this.pendingTicket) return;
+        } finally {
+          if (pending === this.pendingTicket) this.pendingTicket = null;
+        }
+      }
+      if (auth !== this.authenticatedToken) return;
       const releaseSubscription = appUpdateEnabled
         ? `&appReleaseOrigin=${encodeURIComponent(window.location.origin)}`
         : '';
@@ -301,7 +322,6 @@ class WebSocketManager {
         this.socketLost();
       }
       this.ws = new WebSocket(wsUrl);
-      console.log('【WS】WebSocket实例已创建: ', this.ws);
       if (this.connectionTimeoutTimer) clearTimeout(this.connectionTimeoutTimer);
       this.connectionTimeoutTimer = setTimeout(() => {
         if (this.ws && this.ws.readyState !== WebSocket.OPEN) {
@@ -310,8 +330,11 @@ class WebSocketManager {
         }
       }, this.connectionTimeout);
       this.setupWebSocketHandlers();
-    } catch (error) {
-      console.error('【WS】WebSocket初始化失败:', error);
+    } catch (error: any) {
+      if (auth !== this.authenticatedToken) return;
+      // 不打 message：建连地址带着令牌。
+      console.error('【WS】WebSocket初始化失败', error?.name, error?.status ?? '');
+      this.updateStatus(WS_STATUS.DISCONNECTED);
       this.handleReconnect();
     }
   }
@@ -345,19 +368,25 @@ class WebSocketManager {
       if (message.action !== 'biz3AppOperations' && message.op !== 'eventRecPlay')
         console.log(`【WS 收到消息⬇${new Date().toLocaleString()}】`, message.action, logMessage(message));
       this.lastActiveTime = Date.now();
+      if (
+        typeof this.authenticatedToken !== 'string' &&
+        message.code === 403 &&
+        message.message === 'Session unavailable'
+      )
+        this.authenticatedToken.recheck();
       this.notifySubscribers(message);
     };
     socket.onclose = (event) => {
       if (socket !== this.ws) return;
       this.updateStatus(WS_STATUS.DISCONNECTED);
       this.socketLost();
-      console.log('【WS】WebSocket连接关闭', event, new Date().toLocaleString());
+      console.log('【WS】WebSocket连接关闭', event.code, new Date().toLocaleString());
       this.clearAllTimers();
       this.handleReconnect();
     };
-    socket.onerror = (event) => {
+    socket.onerror = () => {
       if (socket !== this.ws) return;
-      console.error('【WS】WebSocket错误:', event);
+      console.error('【WS】WebSocket错误');
     };
   }
 
@@ -452,8 +481,12 @@ class WebSocketManager {
     }
     if (this.ws?.readyState !== WebSocket.OPEN) {
       const text = JSON.stringify(message);
-      if (keepDuplicates || !this.messageQueue.some((item) => JSON.stringify(item.message) === text))
-        this.messageQueue.push({ owner: tokenSubject(this.authenticatedToken), message });
+      const owner = queueOwner(this.authenticatedToken);
+      if (
+        keepDuplicates ||
+        !this.messageQueue.some((item) => item.owner === owner && JSON.stringify(item.message) === text)
+      )
+        this.messageQueue.push({ owner, message });
       console.log('【WS】WebSocket未连接，消息已加入队列', message.action, message.op);
       return;
     }
@@ -465,8 +498,10 @@ class WebSocketManager {
     this.messageQueue = this.messageQueue.filter((item) => item.message !== message);
   }
 
+  /** 还在排队，而且连上后会发出；其他账号排队的会被丢弃，不算。 */
   public isQueued(message: any) {
-    return this.messageQueue.some((item) => item.message === message);
+    const owner = queueOwner(this.authenticatedToken);
+    return this.messageQueue.some((item) => item.message === message && (!item.owner || item.owner === owner));
   }
 
   private transmit(message: any) {
@@ -479,7 +514,7 @@ class WebSocketManager {
     if (this.messageQueue.length > 0) {
       console.log({ '【WS】检查队列消息': JSON.stringify(this.messageQueue.map((item) => logMessage(item.message))) });
     }
-    const owner = tokenSubject(this.authenticatedToken);
+    const owner = queueOwner(this.authenticatedToken);
     while (this.messageQueue.length > 0 && this.ws?.readyState === WebSocket.OPEN) {
       const { owner: queuedOwner, message } = this.messageQueue[0];
       // 登录前排队的（owner 为空）照常发；其他账号排队的直接丢弃。

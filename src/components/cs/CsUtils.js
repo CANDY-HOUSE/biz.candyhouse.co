@@ -260,41 +260,6 @@ export const checkRange = (csvData) => {
       name1: Number(row.Name.substring(3)),
     }))
     .sort((a, b) => b.name1 - a.name1);
-  // .map((row) => ({ ...row, name1: Number(row.Name.substring(3)) }))
-  // .sort((a, b) => {
-  //   if (a.name1 < b.name1) return 1;
-  //   if (a.name1 > b.name1) return -1;
-  //   return 1;
-  // });
-
-  // データの中から、Yamato配送が始まる位置を見つけるために入れていた。
-  // const csvDataStart = sortedData.findIndex((item) => isYamatoShipping(item['Shipping Method']));
-  // const targetData = csvDataStart >= 0 ? sortedData.slice(csvDataStart) : sortedData;
-
-  // const afterCheckAndSortData = [];
-  // for (const item of targetData) {
-  //   const shippedPartialYamato =
-  //     item['Fulfillment Status'] === 'partial' &&
-  //     item['Lineitem fulfillment status'] === 'fulfilled' &&
-  //     isYamatoShipping(item['Shipping Method']);
-  //   const fulfilledYamato = item['Fulfillment Status'] === 'fulfilled' && isYamatoShipping(item['Shipping Method']);
-  //   if (shippedPartialYamato || fulfilledYamato) break;
-  //   afterCheckAndSortData.push(item);
-  // }
-
-  // const afterCheckAndSortData = sortedData.filter((item) => {
-  //   const fulfillmentStatus = String(item['Fulfillment Status'] || '').toLowerCase();
-  //   // const lineitemStatus = String(item['Lineitem fulfillment status'] || '').toLowerCase();
-
-  //   const isYamato = isYamatoShipping(item['Shipping Method']);
-
-  //   const isUnfulfilled = fulfillmentStatus === 'unfulfilled' || fulfillmentStatus === '未発送';
-
-  //   // const isPartialUnfulfilled = fulfillmentStatus === 'partial' && lineitemStatus !== 'fulfilled';
-
-  //   return isYamato && isUnfulfilled;
-  //   // return isYamato && (isUnfulfilled || isPartialUnfulfilled);
-  // });
 
   const targetOrderNames = new Set();
 
@@ -312,7 +277,6 @@ export const checkRange = (csvData) => {
   const afterCheckAndSortData = sortedData.filter((item) => targetOrderNames.has(item.Name));
 
   return [
-    // targetData[0]?.Name ?? '',
     afterCheckAndSortData[0]?.Name ?? '',
     afterCheckAndSortData[afterCheckAndSortData.length - 1]?.Name ?? '',
     afterCheckAndSortData,

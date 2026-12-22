@@ -23,10 +23,5 @@ export const ACTION_TYPES = {
   BIZ3_GET_HUB3_PRO_DIAG: 'biz3GetHub3ProDiag',
 };
 
-export const STATUS_TYPES = {
-  SUCCESS: 'success',
-  ERROR: 'error',
-};
-
 // webSocket 心跳包定时器间隔, 单位: 毫秒
 export const WS_HEARTBEAT_INTERVAL_MS = 60000 * 5; // 5分钟
