@@ -77,11 +77,12 @@ export const syncLink = (fresh = false) =>
   exclusive('sync', async () => {
     const session = await currentUserSession();
     if (!session) return false;
-    if (fresh) localStorage.removeItem(LOGOUT);
-    await sendLogout();
+    if (!fresh) await sendLogout();
     const id = localStorage.getItem(LINK);
     const token = session.getIdToken().getJwtToken();
     const link = await post('', { token, fresh, ...(id && { id }) });
+    // 伺服端回了編號才是已改以這次登入為準，之前待補送的登出才作廢；否則留著，下次照樣補送
+    if (fresh && link.id) localStorage.removeItem(LOGOUT);
     if (link.id) localStorage.setItem(LINK, link.id);
     return link.signedOut === true;
   });
