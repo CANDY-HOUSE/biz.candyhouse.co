@@ -7,10 +7,6 @@
       "Login": "登录",
       "EnterVerificationCode": "输入电子邮件中发送的验证码",
       "ReturnToMailInput": "返回上一页",
-      "SystemLogin": "使用 CANDY HOUSE 登录",
-      "SystemConflict": "{{email}} 已登录。请先退出，再重新登录。",
-      "SystemLogoutPending": "已在本机退出，联网后会重试服务端退出。",
-      "SystemTimeout": "登录超时，请重试。",
       "LoginFailed": "登录失败，请稍后再试",
       "VerificationCodeIncorrect": "验证码错误，请重新登录"
     },

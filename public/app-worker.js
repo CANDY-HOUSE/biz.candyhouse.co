@@ -102,7 +102,6 @@ self.addEventListener('fetch', (event) => {
     return;
   }
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
-  if (url.pathname === '/auth' || url.pathname.startsWith('/auth/')) return;
   if (request.mode === 'navigate' && url.searchParams.get('appHome') === '1') {
     // Keep the cached shell usable when the network hangs, as well as when it is disconnected.
     const controller = new AbortController();

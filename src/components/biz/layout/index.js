@@ -1,5 +1,5 @@
 import deferredComponent from '@/components/deferredComponent';
-import { ModalSheet, NameSheet, Sheet, SheetText } from '@/components/Sheet';
+import { ModalSheet, NameSheet } from '@/components/Sheet';
 import { appTabBarHeight, appTabPaths } from '@/services/appNavigation';
 import { isAppHome } from '@/services/deviceService';
 import { ios, pullDownMenuSx } from '@/theme/appHomeStyle';
@@ -335,17 +335,6 @@ const Layout = () => {
                 >
                   {t('setting.logout')}
                 </MenuItem>
-                {!isAppHome && gAuth.systemSignedIn && (
-                  <MenuItem
-                    sx={{ padding: '10px 50px', color: ios.red }}
-                    onClick={() => {
-                      setAnchorEl(null);
-                      gAuth.requestLogoutAll();
-                    }}
-                  >
-                    {t('setting.logoutAll')}
-                  </MenuItem>
-                )}
               </Menu>
             </Toolbar>
 
@@ -446,21 +435,6 @@ const Layout = () => {
             <Outlet />
           </Grid2>
         </Grid2>
-        {gAuth.logoutAll && (
-          <Sheet
-            open
-            danger
-            title={t('setting.logoutAll')}
-            confirmLabel={t('setting.logout')}
-            busy={gAuth.logoutAll.busy}
-            onClose={gAuth.logoutAll.onClose}
-            onConfirm={gAuth.logoutAll.onConfirm}
-          >
-            <Box sx={{ overflowWrap: 'anywhere' }}>
-              <SheetText>{t('setting.logoutAllConfirm', { email: gAuth.logoutAll.email })}</SheetText>
-            </Box>
-          </Sheet>
-        )}
         <ModalSheet open={Boolean(csTool)} maxWidth="sm" onClose={() => setCsTool(null)}>
           {csTool && (
             <csTool.View

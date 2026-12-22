@@ -379,9 +379,6 @@ const MobileMyHomepage = () => {
           <Box sx={{ height: '300px' }} />
           <Box sx={appCardSx}>
             <AppActionRow title={t('setting.logout')} color={ios.tint} onClick={handleLogout} />
-            {gAuth.systemSignedIn && (
-              <AppActionRow title={t('setting.logoutAll')} color={ios.red} onClick={gAuth.requestLogoutAll} />
-            )}
           </Box>
           <Box sx={{ height: '800px' }} />
           <Box sx={appCardSx}>

@@ -96,7 +96,7 @@ export function requestNative(action, payload = {}) {
         pending.delete(requestId);
         reject(new Error('Native operation timed out'));
       },
-      action === 'auth.open' ? 305000 : action === 'register' ? 90000 : action === 'shop.open' ? 65000 : 30000
+      action === 'register' ? 90000 : 30000
     );
     pending.set(requestId, { resolve, reject, timer });
     connection.then(() => {

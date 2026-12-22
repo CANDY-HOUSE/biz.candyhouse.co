@@ -11,7 +11,7 @@ import { URLs } from '@constants/URLs';
 import { gUtils } from '@/utils/gUtils';
 import LanguageMenu from '@/components/LanguageMenu';
 import { useOperationFailed } from '@/hooks/useFailureToast';
-import { Sheet, SheetField, SheetText } from '@/components/Sheet';
+import { SheetField } from '@/components/Sheet';
 import { ios } from '@/theme/appHomeStyle';
 
 // The page keeps the plain page background (so the APP's top bar matches it); the field is a grey rounded box on it.
@@ -41,43 +41,6 @@ const LoginIndex = () => {
   const [isVerifyCode, setVerifying] = useState(false); //判斷顯示輸入mail或顯示輸入密嗎
   const [isSigning, setIsSigning] = useState(false); //circle progress
   const [searchParams] = useSearchParams();
-  const [authorizing, setAuthorizing] = useState(null);
-  const [conflict, setConflict] = useState(null);
-
-  useEffect(() => () => authorizing?.abort(), [authorizing]);
-
-  const authorize = async () => {
-    if (authorizing) {
-      authorizing.abort();
-      setAuthorizing(null);
-      return;
-    }
-    const controller = new AbortController();
-    setAuthorizing(controller);
-    try {
-      const previous = await gAuth.handleSystemLogin(controller.signal);
-      if (previous && !controller.signal.aborted) setConflict(previous);
-    } catch (error) {
-      if (!controller.signal.aborted && error.message !== 'auth_cancelled') {
-        const message = error.message === 'auth_timeout' ? 'pages.login.SystemTimeout' : 'pages.login.LoginFailed';
-        operationFailed('pages/login.authorize', error, t(message));
-      }
-    } finally {
-      if (!controller.signal.aborted) setAuthorizing(null);
-    }
-  };
-
-  const endPreviousLogin = async () => {
-    setConflict(null);
-    setSending(true);
-    try {
-      await conflict.signOut();
-    } catch (error) {
-      operationFailed('pages/login.endPreviousLogin', error);
-    } finally {
-      setSending(false);
-    }
-  };
 
   // The APP's back leaves the page from the code step too, on purpose: returning to the mail step invites a second
   // login, which sends a second code and leaves the user with two mails. Only the page's own button goes back.
@@ -100,17 +63,14 @@ const LoginIndex = () => {
   };
 
   useEffect(() => {
-    if (gAuth.systemSignedIn) {
-      navigate(PATHS.root, { replace: true });
-      return;
-    }
+    const signedIn = localStorage.getItem('curLogin') || gAuth.linkSignedIn;
     const mail = searchParams.get('email')?.trim();
     const code = searchParams.get('code')?.trim();
     // A login link (?email=&code=): log in as that account, whoever is logged in now.
     if (mail && code) {
       setMail(mail);
       setSending(true);
-      const signedOut = localStorage.getItem('curLogin') ? gAuth.handleSignout() : Promise.resolve();
+      const signedOut = signedIn ? gAuth.handleSignout() : Promise.resolve();
       signedOut.then((result) => {
         if (isAppHome && result?.success === false) {
           setSending(false);
@@ -121,7 +81,7 @@ const LoginIndex = () => {
       });
       return;
     }
-    if (localStorage.getItem('curLogin') && !isAppHome) {
+    if (signedIn && !isAppHome) {
       navigate(PATHS.root); // 如果已经登录，直接跳转到首页
     }
   }, []);
@@ -152,7 +112,7 @@ const LoginIndex = () => {
 
   // The login button and Enter in the mail field: log in, or say why not.
   const submitMail = () => {
-    if (sending || authorizing || !loginMail) return;
+    if (sending || !loginMail) return;
     if (gUtils.isValidEmail(loginMail)) requestCode(loginMail);
     else setSnackbarValue({ open: true, severity: 'info', msg: t('pages.login.EmailAddressFormatIsIncorrect') });
   };
@@ -225,21 +185,12 @@ const LoginIndex = () => {
               />
             </Box>
             <ButtonBase
-              disabled={sending || Boolean(authorizing) || !loginMail}
+              disabled={sending || !loginMail}
               onClick={submitMail}
               sx={{ ...buttonSx, opacity: loginMail ? 1 : 0.4 }}
             >
               {sending ? <CircularProgress size={22} color="inherit" /> : t('pages.login.Login')}
             </ButtonBase>
-            {gAuth.canSystemLogin && (
-              <ButtonBase
-                disabled={sending}
-                onClick={authorize}
-                sx={{ ...buttonSx, bgcolor: ios.fill, color: ios.tint }}
-              >
-                {t(authorizing ? 'bizui.common.cancel' : 'pages.login.SystemLogin')}
-              </ButtonBase>
-            )}
             <Typography sx={{ ...noteSx, mt: '16px' }}>
               <Trans
                 i18nKey="pages.login.Agreement"
@@ -249,17 +200,6 @@ const LoginIndex = () => {
           </>
         )}
       </Box>
-      {conflict && (
-        <Sheet
-          open
-          title={t('pages.login.SystemLogin')}
-          confirmLabel={t('setting.logout')}
-          onClose={() => setConflict(null)}
-          onConfirm={endPreviousLogin}
-        >
-          <SheetText>{t('pages.login.SystemConflict', { email: conflict.email })}</SheetText>
-        </Sheet>
-      )}
     </Box>
   );
 };

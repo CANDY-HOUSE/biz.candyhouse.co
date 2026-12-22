@@ -17,7 +17,7 @@ function PrivateRoute({ children }) {
       if (isAppHome) return;
       let loginStripe = localStorage.getItem('curLogin');
       let shouldFetchUserInfo = false;
-      if (gAuth.loginState === gConfig.loginState.loginOut && (loginStripe || gAuth.systemSignedIn)) {
+      if (gAuth.loginState === gConfig.loginState.loginOut && (loginStripe || gAuth.linkSignedIn)) {
         shouldFetchUserInfo = true;
       }
       if (shouldFetchUserInfo && !hasFetchedUserInfo.current) {

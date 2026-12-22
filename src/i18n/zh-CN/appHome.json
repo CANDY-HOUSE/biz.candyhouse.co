@@ -11,7 +11,6 @@
     "networkError": "无法连接，请检查网络后重试",
     "noBleDevices": "未发现蓝牙设备",
     "noBleDevicesDescription": "1. 您的手机蓝牙开启了吗？\n2. 重启手机有时可解决问题。\n3. 附近有未注册设备吗？\n4. 用针戳复位键直到LED灯熄灭以重置设备",
-    "shopLoginFailed": "商城登录失败，请重试。",
     "loginRequired": "请登录",
     "unsupportedQr": "不支持此二维码",
     "refreshing": "刷新中",

@@ -5,7 +5,6 @@ import i18n, { normalizeLanguage } from '../i18n';
 import { envConfig } from '../env_config';
 import { isAppShell, requestNative } from './appBridge';
 import { reportFailure } from './operationFailure';
-import { restoreSystemSession, retrySystemLogout, systemLoginId, systemLogoutId, systemSession } from './systemAuth';
 
 let nativeState;
 let nativeRefreshing;
@@ -31,7 +30,7 @@ const tokenClaims = (token) => {
   }
 };
 // 憑證屬於哪個帳號；不知道就是空字串
-export const tokenSubject = (token) => String((typeof token === 'string' ? tokenClaims(token) : token)?.sub ?? '');
+export const tokenSubject = (token) => String(tokenClaims(token).sub ?? '');
 // 憑證還能用：離到期超過一分鐘
 export const isTokenFresh = (token) => tokenClaims(token).exp * 1000 > Date.now() + 60000;
 
@@ -116,13 +115,14 @@ const guestSession = () => {
 
 export const appHostSupports = (capability) => hostCapabilities.includes(capability);
 
-export async function prepareAppSession(signInFirst, cleanup) {
+// signInFirst：确定身份前先尝试免验证码登录
+export async function prepareAppSession(signInFirst) {
   if (isAppShell) {
     const { language } = await nativeSession();
     if (language) await i18n.changeLanguage(normalizeLanguage(language) || 'en');
-    if (signInFirst && !systemLoginId() && !systemLogoutId()) await signInFirst();
   }
-  initialToken = await currentAppToken(true, cleanup);
+  await signInFirst?.();
+  initialToken = await currentAppToken();
 }
 export async function currentUserSession() {
   try {
@@ -133,12 +133,7 @@ export async function currentUserSession() {
   }
 }
 
-export async function currentAppToken(restore = false, cleanup) {
-  const active = systemSession();
-  if (active) {
-    if (active.loginId !== systemLoginId()) throw new Error('Session changed');
-    return active;
-  }
+export async function currentAppToken() {
   const generation = sessionGeneration;
   const session = await currentUserSession();
   if (generation !== sessionGeneration) throw new Error('Session changed');
@@ -146,34 +141,14 @@ export async function currentAppToken(restore = false, cleanup) {
     anonymous = false;
     return session.getIdToken().getJwtToken();
   }
-  if (restore && systemLoginId()) {
-    const restored = await restoreSystemSession();
-    if (restored) {
-      anonymous = false;
-      return restored;
-    }
-  }
   if (!isAppShell) throw new Error('No current user');
   if (!nativeState) await nativeSession();
-  if (restore && systemLogoutId()) {
-    cleanup?.retireDevices();
-    await requestNative('retireSession');
-    if (cleanup)
-      retrySystemLogout(cleanup.clearKey).catch((error) =>
-        reportFailure('services/appSession.systemLogout', error, i18n.t('pages.login.SystemLogoutPending'))
-      );
-  }
   const token = isTokenFresh(guestToken) ? guestToken : await guestSession();
   anonymous = true;
   return token;
 }
-export async function retireAppSession(revoked = false) {
-  if (revoked) resetAppSession();
+export async function retireAppSession() {
   if (isAppShell) await requestNative('retireSession');
-  if (!revoked) resetAppSession();
-}
-
-function resetAppSession() {
   sessionGeneration++;
   nativeState = undefined;
   nativeRefreshing = null;

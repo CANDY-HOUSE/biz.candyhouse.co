@@ -2,28 +2,16 @@ import { preserveGuestDevices } from '@/services/guestDevices';
 import { preserveRemovedDevices } from '@/services/removedDevices';
 import {
   adoptUserSession,
-  appHostSupports,
   appSessionRevision,
   currentAppToken,
-  currentUserSession,
-  isGuestAppSession,
   retireAppSession,
   initialAppToken,
   isTokenFresh,
 } from '@/services/appSession';
-import {
-  endSystemLogin,
-  preserveSystemLogout,
-  retrySystemLogout,
-  startSystemLogin,
-  systemAuthEnabled,
-  systemLoginId,
-  systemSession,
-  watchSystemSession,
-} from '@/services/systemAuth';
+import { endLink, linkSignedIn, preserveLinkLogout, syncLink, watchLink } from '@/services/accountLink';
 import { dropRestoreKey, keepRestoreKey, skipRestoreSignIn } from '@/services/restoreKey';
 import { isAppHome } from '@/services/deviceService';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { gConfig } from '@constants/gConfig.js';
 import WebSocketManager from '../websocket/WebSocketManager.ts';
 import { Auth } from '@aws-amplify/auth';
@@ -55,18 +43,7 @@ export const useAuthState = () => {
   );
   const [isClearData, setIsClearData] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
-  const [logoutAll, setLogoutAll] = useState(null);
-  const submittingAll = useRef(false);
-  const pendingRetirement = useRef(null);
   const [user, setUser] = useState({});
-
-  const clearSystemKey = async (id) => {
-    if (pendingRetirement.current === id) {
-      await retireAppSession(true);
-      pendingRetirement.current = null;
-    }
-    await dropRestoreKey(id);
-  };
 
   useEffect(() => {
     const checkAuthStatus = async () => {
@@ -82,7 +59,6 @@ export const useAuthState = () => {
         console.log('会话无效', error);
         // 退出登录
         if (!isAppHome) {
-          if (systemAuthEnabled && error?.message === 'No current user' && !localStorage.getItem('curLogin')) return;
           // 'No current user' 是本来就没登录，不是失败。
           if (error !== 'No current user' && error?.message !== 'No current user')
             reportFailure('api/useAuthState.checkAuthStatus', error, i18n.t('appHome.loginRequired'));
@@ -147,22 +123,14 @@ export const useAuthState = () => {
       }
     };
     Hub.listen('auth', authListener);
-    const stopWatching = watchSystemSession(
-      () => {
-        WebSocketManager.closeConnection(true);
-        if (systemSession()?.loginId !== systemLoginId()) {
-          window.location.replace(isAppHome ? PATHS.root + '?appHome=1' : PATHS.login);
-          return;
-        }
-        handleSignout(undefined, systemSession());
-      },
-      (error) => reportFailure('api/useAuthState.systemLogout', error, i18n.t('pages.login.SystemLogoutPending')),
-      clearSystemKey
+    const stopWatching = watchLink(
+      () => handleSignout(),
+      () => window.location.replace(isAppHome ? `${PATHS.root}?appHome=1` : PATHS.root)
     );
     checkAuthStatus();
     WebSocketManager.setConnectionFailureCallback(handleConnectionFailure);
     return () => {
-      stopWatching?.();
+      stopWatching();
       Hub.remove('auth', authListener);
     };
   }, []);
@@ -201,39 +169,27 @@ export const useAuthState = () => {
       });
   };
 
-  const handleSignout = async (cb, revokedSession, confirmed = false) => {
-    const system = systemSession();
-    if (revokedSession && revokedSession !== system) throw new Error('Session changed');
+  // endShared：用户主动退出，商城的共用登录一起结束。登录失效或已在别处退出时只清本机
+  const handleSignout = async (cb, endShared = false) => {
     if (isAppHome) setIsSigningOut(true);
     let failure = null;
-    let canClear = !isAppHome && !system;
+    let canClear = !isAppHome;
     try {
-      if (system && system.loginId !== systemLoginId()) throw new Error('Session changed');
-      if (isAppHome || system) {
-        if (isAppHome && revokedSession) pendingRetirement.current = system.loginId;
-        else await retireAppSession();
-        if (system) endSystemLogin(system);
+      if (isAppHome) {
+        await retireAppSession();
         canClear = true;
       }
-      if (!system) {
-        await dropRestoreKey();
-        await Auth.forgetDevice().catch(() => {});
-        await Auth.signOut();
-      }
+      await dropRestoreKey();
+      await Auth.forgetDevice().catch(() => {});
+      await Auth.signOut();
     } catch (error) {
       failure = error;
     }
     if (canClear) {
+      if (endShared) await endLink();
       clearCache();
       skipRestoreSignIn();
       setIsClearData(true);
-      if (system) {
-        try {
-          await retrySystemLogout(clearSystemKey, confirmed ? system.loginId : undefined);
-        } catch (error) {
-          failure = error;
-        }
-      }
     } else {
       setIsSigningOut(false);
     }
@@ -244,25 +200,10 @@ export const useAuthState = () => {
     return result;
   };
 
-  const confirmLogoutAll = async () => {
-    if (!logoutAll || submittingAll.current) return;
-    submittingAll.current = true;
-    setLogoutAll({ ...logoutAll, busy: true });
-    try {
-      await logoutAll.session.logoutAll();
-      await handleSignout(undefined, logoutAll.session, true);
-    } catch (error) {
-      reportFailure('api/useAuthState.logoutAll', error, i18n.t('setting.logoutAllFailed'));
-    } finally {
-      submittingAll.current = false;
-      setLogoutAll(null);
-    }
-  };
-
   const clearCache = () => {
     setLoginState(gConfig.loginState.loginOut);
     WebSocketManager.closeConnection(true);
-    preserveSystemLogout(() => {
+    preserveLinkLogout(() => {
       if (isAppHome) preserveRemovedDevices(() => preserveGuestDevices(() => localStorage.clear()));
       else localStorage.clear();
     });
@@ -293,6 +234,7 @@ export const useAuthState = () => {
       keepRestoreKey();
     }
     autoLogin(session.getIdToken().getJwtToken());
+    syncLink(true);
     setIsClearData(false);
     setTimeout(() => {
       cb && cb(user);
@@ -300,29 +242,12 @@ export const useAuthState = () => {
   };
 
   const currentUserInfo = async () => {
-    if (systemSession()) return { attributes: { email: systemSession().email } };
     const res = await Auth.currentUserInfo();
     return res;
   };
 
-  const canSystemLogin =
-    systemAuthEnabled && !systemSession() && (!isAppHome || (appHostSupports('systemAuth') && isGuestAppSession()));
-  const handleSystemLogin = async (signal) => {
-    if (!canSystemLogin || (await currentUserSession())) throw new Error('Session changed');
-    if (!signal.aborted) return startSystemLogin(signal, dropRestoreKey, adoptUserSession);
-  };
-
   return {
-    systemSignedIn: Boolean(systemSession()),
-    requestLogoutAll: () => systemSession() && setLogoutAll({ session: systemSession() }),
-    logoutAll: logoutAll && {
-      email: logoutAll.session.email,
-      busy: logoutAll.busy,
-      onClose: () => setLogoutAll(null),
-      onConfirm: confirmLogoutAll,
-    },
-    canSystemLogin,
-    handleSystemLogin,
+    linkSignedIn: linkSignedIn(),
     autoLogin,
     loginState,
     setLoginState,
@@ -330,7 +255,7 @@ export const useAuthState = () => {
     isSigningOut,
     handleSign,
     handleChallenge,
-    handleSignout,
+    handleSignout: (cb) => handleSignout(cb, true),
     currentUserInfo,
   };
 };

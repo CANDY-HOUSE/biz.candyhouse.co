@@ -1,6 +1,5 @@
 import { isBotModel, isScriptBotModel } from '@/services/botScripts';
 import { appPromotion } from '@/services/appPromotion';
-import { appShop } from '@/services/appShop';
 import { receiveAssistantLink } from '@/services/assistantHandoff';
 import { appOperation } from '@/services/appOperations';
 import { isPeripheralModel } from '@/services/peripheralSettings';
@@ -93,27 +92,22 @@ export default function AppHomeRuntime() {
   }, [context.gAuth.loginState, context.gStripe.customerInfo.companyID]);
   useEffect(() => {
     if (!isAppHome) return;
-    const shop = appShop();
     const go = (target, replace = false) => {
       const url = new URL(target, window.location.origin);
       if (url.origin !== window.location.origin) {
         // 外部網址在 APP 的網頁檢視開；開不了就交給系統瀏覽器
         const external = url.href;
         if ([URLs.url, URLs.globalShop].includes(url.origin)) url.searchParams.set('sesameApp', '1');
-        const open = () =>
-          requestNative('openWebPage', { url: url.href })
-            .catch(() => requestNative('external', { url: external }))
-            .catch(showError);
-        shop.open(url, open).catch((error) => showError(error, t('appHome.shopLoginFailed')));
+        requestNative('openWebPage', { url: url.href })
+          .catch(() => requestNative('external', { url: external }))
+          .catch(showError);
         return;
       }
-      shop.cancel();
       navigate({ pathname: url.pathname, search: url.search }, { replace });
     };
     // 只有新收到的原生連結或推播能取代待接續的對話，App 內的按鈕只負責導頁。
     const navigateFromNative = (target) => {
-      if (receiveAssistantLink(target)) shop.cancel();
-      else go(target);
+      if (!receiveAssistantLink(target)) go(target);
     };
     const back = () => {
       if (closeTopAppLayer()) return;
@@ -266,7 +260,7 @@ export default function AppHomeRuntime() {
       else if (type === 'navigate') navigateFromNative(data);
       else if (type === 'back') back();
       else if (type === 'resume' || type === 'push') refresh();
-      else if (type === 'error') showError(data, data === 'shop_failed' ? t('appHome.shopLoginFailed') : undefined);
+      else if (type === 'error') showError(data);
       else if (type === 'permissionDenied') showError(data, t('appHome.permissionDenied'));
     });
     const navigateTo = ({ detail }) => go(detail);
@@ -279,7 +273,6 @@ export default function AppHomeRuntime() {
     const early = takeEarlyNavigate();
     if (early) navigateFromNative(early);
     return () => {
-      shop.cancel();
       unsubscribe();
       window.removeEventListener('app-refresh', refresh);
       window.removeEventListener('app-navigate', navigateTo);

@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import i18n from '@/i18n';
 import { isAppShell } from '@/services/appBridge';
 import { prepareAppSession } from '@/services/appSession';
-import { systemLoginId, systemSession } from '@/services/systemAuth';
-import { dropRestoreKey, keepRestoreKey, restoreSignIn, skipRestoreSignIn } from '@/services/restoreKey';
+import { linkSignIn } from '@/services/accountLink';
+import { keepRestoreKey, restoreSignIn } from '@/services/restoreKey';
 import {
   createSnackbarNotifier,
   failureMessage,
@@ -17,16 +17,18 @@ import AppOfflineDevices, { AppOfflineStateContext } from './AppOfflineDevices';
 import { PageLoading } from './deferredComponent';
 import GSnackbar from './SnackBar';
 
+const signInFirst = async () => {
+  await linkSignIn();
+  await restoreSignIn();
+};
+
 export default function AppBootstrap({ children }) {
   const location = useLocation();
-  const [ready, setReady] = useState(() => !isAppShell && !systemLoginId());
-  const [{ devices, retired }, setOffline] = useState({ devices: null, retired: false });
-  const setDevices = useCallback(
-    (rows) => setOffline((state) => (state.retired === retired ? { devices: rows, retired } : state)),
-    [retired]
-  );
-  const showOffline = isAppShell && location.pathname === '/' && !retired;
-  const localState = useMemo(() => ({ devices, setDevices }), [devices, setDevices]);
+  // 浏览器里已登录就直接进入，未登录先看商城有没有登录
+  const [ready, setReady] = useState(() => !isAppShell && Boolean(localStorage.getItem('curLogin')));
+  const [devices, setDevices] = useState(null);
+  const showOffline = isAppShell && location.pathname === '/';
+  const localState = useMemo(() => ({ devices, setDevices }), [devices]);
   const [connecting, setConnecting] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [toast, showToast] = useState({ open: false, msg: '' });
@@ -44,21 +46,13 @@ export default function AppBootstrap({ children }) {
     if (ready || !navigator.onLine) return;
     let active = true;
     setConnecting(true);
-    prepareAppSession(restoreSignIn, {
-      clearKey: dropRestoreKey,
-      retireDevices() {
-        setOffline({ devices: null, retired: true });
-      },
-    })
+    prepareAppSession(signInFirst)
       .then(() => {
-        if (isAppShell) {
-          if (systemSession()) skipRestoreSignIn();
-          keepRestoreKey();
-        }
+        if (isAppShell) keepRestoreKey();
         if (active) setReady(true);
       })
       .catch((error) => {
-        if (!isAppShell && !systemLoginId()) {
+        if (!isAppShell) {
           if (active) setReady(true);
           return;
         }
@@ -96,7 +90,7 @@ export default function AppBootstrap({ children }) {
         children
       ) : showOffline ? (
         <AppOfflineDevices retry={() => setAttempt((value) => value + 1)} connecting={connecting} />
-      ) : !isAppShell || connecting || retired ? (
+      ) : !isAppShell || connecting ? (
         <PageLoading />
       ) : null}
       {!ready && <GSnackbar value={toast} />}

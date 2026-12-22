@@ -7,10 +7,6 @@
       "Login": "Login",
       "EnterVerificationCode": "Enter the verification code sent to your email",
       "ReturnToMailInput": "Back to previous page",
-      "SystemLogin": "Sign in with CANDY HOUSE",
-      "SystemConflict": "{{email}} is already signed in. Sign out first, then try again.",
-      "SystemLogoutPending": "Signed out on this device. We’ll retry signing out on the server when you’re online.",
-      "SystemTimeout": "Sign-in timed out. Please try again.",
       "LoginFailed": "Login failed. Please try again later.",
       "VerificationCodeIncorrect": "Incorrect verification code. Please log in again."
     },
