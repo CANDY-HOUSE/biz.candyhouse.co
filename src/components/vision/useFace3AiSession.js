@@ -118,7 +118,7 @@ export function useFace3AiSession({ accountId, deviceIds: devices, request, onSe
   }, [devices, onSessionState, request, update, watched]);
 
   /* 只看本页亲眼看到的阶段变化（同一会话前后两次），打开页面时已经是这个状态的不处理：
-     - 排队结束、分到 AI 开始启动：再唤醒一次设备。唤醒只在点开关时做过，排队几分钟后设备可能已不再应答，
+     - 排队结束、分到 AI 开始启动：再唤醒一次设备。云端只在 start 时唤醒过，排队几分钟后设备可能已不再应答，
        Bridge 连不上设备，AI 拿不到门口画面会以 BRIDGE_MEDIA_TIMEOUT 结束。
      - 以 NOTIFIED_END_REASONS 里的原因结束：提示一次。 */
   const previousSessions = useRef(EMPTY);
@@ -180,13 +180,7 @@ export function useFace3AiSession({ accountId, deviceIds: devices, request, onSe
           result = await request(deviceId, 'stop', { sessionId: current.sessionId }, signal);
         } else if (!isFace3AiActive(expected)) {
           resume = prepareForStart();
-          const awakened = await wake(deviceId, signal);
-          if (cancelled()) return;
-          if (!awakened.success) {
-            onError(awakened);
-            return;
-          }
-
+          // 云端收到 start 会同时唤醒门铃；叫不醒时撤回会话，回包就是唤醒失败的原因
           const requestId = scope.startIds.get(deviceId) || biz3utils.generateUUID();
           scope.startIds.set(deviceId, requestId);
           result = await request(deviceId, 'start', { requestId }, signal);
@@ -204,7 +198,7 @@ export function useFace3AiSession({ accountId, deviceIds: devices, request, onSe
         update(deviceId, { pending: false });
       }
     },
-    [accountId, onError, request, scope, sessions, update, wake]
+    [accountId, onError, request, scope, sessions, update]
   );
 
   /** 立即查一次这台的会话状态（同时订阅推送），结果按 mergeSession 并进 sessions；返回 status 的回包 */

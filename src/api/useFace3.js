@@ -13,7 +13,7 @@ import { localFailure } from '@/services/operationFailure';
  *     op: 'issue'    设备侧调用，签发一张券        —— 手机不会用到
  *     op: 'wake'     本 hook 调用，唤醒设备开始推流（云端下发给设备的 action 为 face3Wake）
  *     op: 'viewer'   本 hook 调用，按 mode 取观看端凭证（KVS 临时凭证 / LiveKit token）
- *     op: 'aiSession' 启动、查询或停止设备的共享 AI 会话；status 同时订阅该设备的会话状态
+ *     op: 'aiSession' 启动（云端同时唤醒设备）、查询或停止设备的共享 AI 会话；status 同时订阅该设备的会话状态
  *     op: 'aiSessionState' 云端推送：订阅过的设备 AI 会话阶段变化（data: { deviceId, session }）
  *     op: 'aiChatHistory' 文字代聊的历史（AI 会话里的对话文字），按页读
  *
@@ -198,11 +198,16 @@ const useFace3 = () => {
     []
   );
 
-  const requestAiSession = useCallback(
-    (deviceId, operation, fields, signal) =>
-      recordingRequests.current.request('aiSession', { deviceId, operation, ...fields }, signal, 'clientRequestId'),
-    []
-  );
+  const requestAiSession = useCallback((deviceId, operation, fields, signal) => {
+    // start 由云端同时唤醒设备，和 wake 一样先清掉上一次的推流状态
+    if (operation === 'start') setFace3StreamStates((states) => ({ ...states, [deviceId]: null }));
+    return recordingRequests.current.request(
+      'aiSession',
+      { deviceId, operation, ...fields },
+      signal,
+      'clientRequestId'
+    );
+  }, []);
 
   /**
    * 文字代聊的历史（Face3_qr op:aiChatHistory）：AI 会话里访客、AI、主人代说的对话文字，云端落库。
