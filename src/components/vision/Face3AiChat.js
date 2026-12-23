@@ -281,31 +281,32 @@ function Bubble({ message, ownerInitial, onResend }) {
   );
 }
 
-/* 还没读到的消息：与气泡同高、同位置的灰块（带头像），读到后原地换成消息 */
-const BubbleSkeleton = ({ mine = false, width }) => {
-  const color = { bgcolor: 'rgba(44,44,46,0.72)', [DOCKED]: { bgcolor: ios.fill } };
-  return (
-    <Box
-      aria-hidden
-      sx={{
-        display: 'flex',
-        flexDirection: mine ? 'row-reverse' : 'row',
-        alignItems: 'flex-end',
-        flexShrink: 0,
-        gap: '6px',
-      }}
-    >
-      <Skeleton variant="circular" width={AVATAR_SIZE} height={AVATAR_SIZE} sx={{ flexShrink: 0, ...color }} />
-      <Skeleton
-        variant="rectangular"
-        width={width}
-        height={BUBBLE_HEIGHT}
-        sx={{ borderRadius: '14px', [mine ? 'borderBottomRightRadius' : 'borderBottomLeftRadius']: '6px', ...color }}
-      />
-    </Box>
-  );
-};
-const HISTORY_SKELETON = [{ width: '56%' }, { width: '42%', mine: true }, { width: '68%' }, { width: '50%' }];
+/* 还没读到的消息：与气泡同高的灰条，让出头像的宽度，读到后原地换成消息。
+   颜色只比背景稍微突出：叠在画面上时用浅色，放进页面时用页面的灰 */
+const BubbleSkeleton = ({ mine = false, width }) => (
+  <Skeleton
+    animation="wave"
+    variant="rectangular"
+    width={width}
+    height={BUBBLE_HEIGHT}
+    sx={{
+      flexShrink: 0,
+      alignSelf: mine ? 'flex-end' : 'flex-start',
+      mx: '28px',
+      borderRadius: '14px',
+      [mine ? 'borderBottomRightRadius' : 'borderBottomLeftRadius']: '6px',
+      bgcolor: 'rgba(255,255,255,0.08)',
+      /* 默认等 0.5 秒才开始扫，读得快时就看不到了 */
+      '&::after': {
+        background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.08), transparent)',
+        animationDelay: '0s',
+        animationDuration: '1.5s',
+      },
+      [DOCKED]: { bgcolor: ios.pressed },
+    }}
+  />
+);
+const HISTORY_SKELETON = [{ width: '56%' }, { width: '42%', mine: true }, { width: '50%' }];
 
 /**
  * 文字代聊，渲染进画面框 Face3Frame 给的那一层：平时整个叠在画面框上，消息像直播留言一样在左下角；
