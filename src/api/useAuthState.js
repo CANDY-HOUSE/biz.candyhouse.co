@@ -7,11 +7,13 @@ import {
   retireAppSession,
   initialAppToken,
   isTokenFresh,
+  isSessionGone,
+  isSessionRejected,
 } from '@/services/appSession';
 import { endLink, preserveLinkLogout, syncLink, watchLink } from '@/services/accountLink';
 import { dropRestoreKey, keepRestoreKey, skipRestoreSignIn } from '@/services/restoreKey';
 import { isAppHome } from '@/services/deviceService';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { gConfig } from '@constants/gConfig.js';
 import WebSocketManager from '../websocket/WebSocketManager.ts';
 import { Auth } from '@aws-amplify/auth';
@@ -34,9 +36,6 @@ const AUTH_EVENTS = {
   USER_DELETED: 'userDeleted',
 };
 
-// Cognito rejected the session itself; any other refresh failure (offline, throttling) is temporary.
-const SESSION_REJECTED = ['NotAuthorizedException', 'UserNotFoundException', 'PasswordResetRequiredException'];
-
 export const useAuthState = () => {
   // 有沒有登入只看登入憑證：啟動時已確認有，就是已登入
   const [loginState, setLoginState] = useState(
@@ -45,6 +44,7 @@ export const useAuthState = () => {
   const [isClearData, setIsClearData] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [user, setUser] = useState({});
+  const temporaryFailure = useRef(null);
 
   useEffect(() => {
     const checkAuthStatus = async () => {
@@ -52,31 +52,35 @@ export const useAuthState = () => {
       try {
         const jwtToken = await currentAppToken();
         if (revision !== appSessionRevision()) return;
+        temporaryFailure.current = null;
         setLoginState(gConfig.loginState.login);
         console.log('会话有效');
         WebSocketManager.connect(jwtToken);
       } catch (error) {
         if (revision !== appSessionRevision()) return;
         console.log('会话无效', error);
-        // 退出登录
-        if (!isAppHome) {
-          // 'No current user' 是本来就没登录，不是失败。
-          if (error !== 'No current user' && error?.message !== 'No current user')
+        // App 沒登入時是訪客；被 Cognito 拒絕由下面的 tokenRefresh_failure 登出
+        if (isAppHome) return;
+        if (isSessionGone(error)) {
+          // 登入不在了：登出並清掉本機殘留。更新憑證時被拒絕的，下面已經先登出，走不到這裡
+          if (isSessionRejected(error))
             reportFailure('api/useAuthState.checkAuthStatus', error, i18n.t('appHome.loginRequired'));
           handleSignout();
+        } else if (temporaryFailure.current !== failureReason(error)) {
+          // 其他失敗是暫時的：保留登入，把原因告訴使用者。連不上期間會一再重試，同一個原因只說一次
+          temporaryFailure.current = failureReason(error);
+          reportFailure('api/useAuthState.checkAuthStatus', error);
         }
-        // A failed refresh is not a sign-out: retain the native offline device scope.
       }
     };
     const handleConnectionFailure = async (currentToken) => {
       console.log('【Auth】WebSocket 重试多次失败，检查 token 有效期');
       if (isTokenFresh(currentToken)) {
         console.log('【Auth】憑證還在有效期內，繼續退避重連');
-        return false;
+        return;
       }
       console.log('【Auth】憑證已到期或快到期，重新取得');
       await checkAuthStatus();
-      return true;
     };
     const authListener = ({ payload }) => {
       const { event, data } = payload;
@@ -99,7 +103,7 @@ export const useAuthState = () => {
         case AUTH_EVENTS.TOKEN_REFRESH_FAILURE:
           console.log('令牌刷新失败', data);
           // 处理令牌刷新失败
-          if (!isAppHome || SESSION_REJECTED.includes(data?.code)) {
+          if (isSessionRejected(data)) {
             reportFailure('api/useAuthState.tokenRefresh', data, i18n.t('appHome.loginRequired'));
             handleSignout();
           }

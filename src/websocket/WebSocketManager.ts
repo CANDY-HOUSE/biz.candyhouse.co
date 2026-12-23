@@ -47,7 +47,7 @@ class WebSocketManager {
   private authenticatedToken: string = '';
   private accountListeners = new Set<() => void>();
   private connectionId: string = '';
-  private connectionFailureCallback: ((_token: string) => Promise<boolean>) | null = null;
+  private connectionFailureCallback: ((_token: string) => Promise<void>) | null = null;
   private readonly MAX_RETRIES_BEFORE_TOKEN_CHECK = 3;
   private currentStatus: WS_STATUS = WS_STATUS.DISCONNECTED;
   private statusListeners: Set<(_status: WS_STATUS) => void> = new Set();
@@ -216,7 +216,7 @@ class WebSocketManager {
     this.updateStatus(WS_STATUS.DISCONNECTED);
   }
 
-  public setConnectionFailureCallback(callback: (_token: string) => Promise<boolean>) {
+  public setConnectionFailureCallback(callback: (_token: string) => Promise<void>) {
     this.connectionFailureCallback = callback;
   }
 
@@ -266,14 +266,14 @@ class WebSocketManager {
       this.reconnectTimer = null;
       console.log(`【WS】尝试重连... (次数:${this.retryCount + 1}) 延迟:${Math.floor(delay)}ms`);
       this.retryCount++;
-      if (this.retryCount === this.MAX_RETRIES_BEFORE_TOKEN_CHECK && this.connectionFailureCallback) {
+      // 重試多次還連不上就問憑證是不是到期了，之後每次重試前都問：憑證暫時換不到時，網路一回來就能換到
+      if (this.retryCount >= this.MAX_RETRIES_BEFORE_TOKEN_CHECK && this.connectionFailureCallback) {
         console.log('【WS】重试多次失败，检查 token');
-        const tokenRefreshed = await this.connectionFailureCallback(this.authenticatedToken);
-        if (tokenRefreshed) {
-          console.log('【WS】Token 已刷新，重置计数器');
-          this.retryCount = 0;
-          return;
-        }
+        const token = this.authenticatedToken;
+        const socket = this.ws;
+        await this.connectionFailureCallback(token);
+        // 等待期間連線已被別人接手（換了憑證重連、主動重連、或已登出）：這次重試作廢
+        if (token !== this.authenticatedToken || socket !== this.ws) return;
       }
       this.initWebSocket(this.authenticatedToken);
     }, delay);

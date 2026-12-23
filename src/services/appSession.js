@@ -124,11 +124,23 @@ export async function prepareAppSession(signInFirst) {
   await signInFirst?.();
   initialToken = await currentAppToken();
 }
+// 登入不在了只有兩種：本來就沒登入，或 Cognito 拒絕了這個登入。其他失敗（離線、限流）是暫時的，不算登出
+const SESSION_REJECTED = ['NotAuthorizedException', 'UserNotFoundException', 'PasswordResetRequiredException'];
+// 這個瀏覽器沒有可用的登入：完全沒有，或登入庫發現本機存的登入不完整（它不經網路就下的結論，重試也一樣）
+const NO_USER = [
+  'No current user',
+  'Local storage is missing an ID Token, Please authenticate',
+  'Cannot retrieve a new session. Please authenticate.',
+];
+const isNoUser = (error) => NO_USER.includes(typeof error === 'string' ? error : error?.message);
+export const isSessionRejected = (error) => SESSION_REJECTED.includes(error?.code);
+export const isSessionGone = (error) => isNoUser(error) || isSessionRejected(error);
+
 export async function currentUserSession() {
   try {
     return await Auth.currentSession();
   } catch (error) {
-    if (error !== 'No current user' && error?.message !== 'No current user') throw error;
+    if (!isNoUser(error)) throw error;
     return null;
   }
 }

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import i18n from '@/i18n';
 import { isAppShell } from '@/services/appBridge';
-import { prepareAppSession } from '@/services/appSession';
+import { isSessionGone, prepareAppSession } from '@/services/appSession';
 import { linkSignIn } from '@/services/accountLink';
 import { keepRestoreKey, restoreSignIn } from '@/services/restoreKey';
 import {
@@ -52,7 +52,8 @@ export default function AppBootstrap({ children }) {
         if (active) setReady(true);
       })
       .catch((error) => {
-        if (!isAppShell) {
+        // 瀏覽器裡確定沒登入就進入（去登入頁）。其他失敗是暫時的：不當成沒登入，回報原因後重試
+        if (!isAppShell && isSessionGone(error)) {
           if (active) setReady(true);
           return;
         }
