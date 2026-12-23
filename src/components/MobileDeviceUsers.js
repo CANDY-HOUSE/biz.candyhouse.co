@@ -293,14 +293,17 @@ const MobileDeviceUsers = ({
               >
                 {t('pages.sesameAccessControlDevice.index.ModifyGuestKeyTag')}
               </ActionMenuItem>
-              <ActionMenuItem
-                onClick={() => {
-                  setDrawerOpen(false);
-                  onShareGuestQRCode(selectedUser);
-                }}
-              >
-                {t('pages.sesameAccessControlDevice.index.ShareTheKey')}
-              </ActionMenuItem>
+              {/* 限时钥匙只发给公司成员，云端也不给它生成二维码 */}
+              {!selectedUser.startAt && (
+                <ActionMenuItem
+                  onClick={() => {
+                    setDrawerOpen(false);
+                    onShareGuestQRCode(selectedUser);
+                  }}
+                >
+                  {t('pages.sesameAccessControlDevice.index.ShareTheKey')}
+                </ActionMenuItem>
+              )}
             </>
           )}
           <ActionMenuItem
