@@ -1,3 +1,4 @@
+import { initialAppToken } from '@/services/appSession';
 import { isAppHome } from '@/services/deviceService';
 import React, { useContext, useEffect, useRef, useState } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
@@ -17,7 +18,8 @@ function PrivateRoute({ children }) {
       if (isAppHome) return;
       let loginStripe = localStorage.getItem('curLogin');
       let shouldFetchUserInfo = false;
-      if (gAuth.loginState === gConfig.loginState.loginOut && (loginStripe || gAuth.linkSignedIn)) {
+      // curLogin 要等公司資料回來才有。啟動時已確認這個瀏覽器有登入（輸入驗證碼或免驗證碼都算）就是已登入，重新載入後也一樣
+      if (gAuth.loginState === gConfig.loginState.loginOut && (loginStripe || initialAppToken())) {
         shouldFetchUserInfo = true;
       }
       if (shouldFetchUserInfo && !hasFetchedUserInfo.current) {

@@ -17,10 +17,6 @@ const FAILED = 'accountLinkFailed';
 const enabled =
   window.location.origin === 'https://biz.candyhouse.co' && window.top === window && (!isAppHome || isAppShell);
 
-let signedIn = false;
-// 本次打开是免验证码登录的，此时还没有 curLogin
-export const linkSignedIn = () => signedIn;
-
 async function post(path, body) {
   const response = await fetch(ENDPOINT + path, {
     method: 'POST',
@@ -68,7 +64,6 @@ export const linkSignIn = () =>
     window.sessionStorage.removeItem(FAILED);
     localStorage.setItem(LINK, id);
     if (isAppHome) await adoptUserSession();
-    signedIn = true;
     return true;
   });
 
@@ -95,7 +90,6 @@ export const endLink = () =>
 
 export function preserveLinkLogout(clear) {
   const id = localStorage.getItem(LOGOUT);
-  signedIn = false;
   clear();
   if (id !== null) localStorage.setItem(LOGOUT, id);
 }

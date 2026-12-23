@@ -8,7 +8,7 @@ import {
   initialAppToken,
   isTokenFresh,
 } from '@/services/appSession';
-import { endLink, linkSignedIn, preserveLinkLogout, syncLink, watchLink } from '@/services/accountLink';
+import { endLink, preserveLinkLogout, syncLink, watchLink } from '@/services/accountLink';
 import { dropRestoreKey, keepRestoreKey, skipRestoreSignIn } from '@/services/restoreKey';
 import { isAppHome } from '@/services/deviceService';
 import { useEffect, useState } from 'react';
@@ -173,12 +173,11 @@ export const useAuthState = () => {
   const handleSignout = async (cb, endShared = false) => {
     if (isAppHome) setIsSigningOut(true);
     let failure = null;
-    let canClear = !isAppHome;
+    let canClear = false;
     try {
-      if (isAppHome) {
-        await retireAppSession();
-        canClear = true;
-      }
+      // 瀏覽器裡沒有原生端要等，這一步只是把啟動時記下的登入歸零：登出後登入頁才不會以為還登入著
+      await retireAppSession();
+      canClear = true;
       await dropRestoreKey();
       await Auth.forgetDevice().catch(() => {});
       await Auth.signOut();
@@ -247,7 +246,6 @@ export const useAuthState = () => {
   };
 
   return {
-    linkSignedIn: linkSignedIn(),
     autoLogin,
     loginState,
     setLoginState,

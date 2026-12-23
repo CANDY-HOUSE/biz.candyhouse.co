@@ -1,4 +1,5 @@
 import { openLinkInApp } from '@/services/appNavigation';
+import { initialAppToken, isGuestAppSession } from '@/services/appSession';
 import { isAppHome } from '@/services/deviceService';
 import React, { useState, useEffect, useContext } from 'react';
 import { parsePath, useNavigate, useSearchParams } from 'react-router-dom';
@@ -63,7 +64,8 @@ const LoginIndex = () => {
   };
 
   useEffect(() => {
-    const signedIn = localStorage.getItem('curLogin') || gAuth.linkSignedIn;
+    // App 裡沒登入時拿到的是訪客憑證，不算已登入
+    const signedIn = localStorage.getItem('curLogin') || (!isGuestAppSession() && initialAppToken());
     const mail = searchParams.get('email')?.trim();
     const code = searchParams.get('code')?.trim();
     // A login link (?email=&code=): log in as that account, whoever is logged in now.
