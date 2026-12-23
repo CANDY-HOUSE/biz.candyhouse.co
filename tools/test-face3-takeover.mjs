@@ -174,10 +174,16 @@ async function setupInput(t, props) {
       ButtonBase: box('button'),
       CircularProgress: () => null,
       IconButton: box('button'),
-      TextField: ({ value, onChange, placeholder, disabled }) =>
-        createElement('input', { value, onChange, placeholder, disabled }),
+      TextField: ({ value, onChange, placeholder, disabled, InputProps }) =>
+        createElement(
+          'div',
+          null,
+          createElement('input', { value, onInput: onChange, readOnly: true, placeholder, disabled }),
+          InputProps.endAdornment
+        ),
       Typography: box('p'),
     },
+    '@mui/system': { keyframes: () => '' },
     '@mui/icons-material/ArrowUpwardRounded': () => null,
     '@mui/icons-material/ErrorOutlineRounded': () => null,
     '@mui/icons-material/PersonOutlineRounded': () => null,
@@ -191,32 +197,48 @@ async function setupInput(t, props) {
   const fixed = { status: 'ready', started: true, onEnd: () => {}, onTakeover: (on) => clicked.push(on) };
   const render = (next) => act(async () => root.render(createElement(Face3AiChat, { ...fixed, ...next })));
   await render(props);
-  const find = (label) => [...document.querySelectorAll('button')].find((el) => el.textContent === label);
-  return { render, clicked, input: () => document.querySelector('input'), button: () => find('face3.aiChat.takeover') };
+  const find = (label) => document.querySelector(`[aria-label="${label}"]`);
+  return {
+    render,
+    clicked,
+    input: () => document.querySelector('input'),
+    status: () => document.querySelector('[aria-hidden="false"] > [role="status"]')?.textContent,
+    send: () => find('face3.aiChat.send'),
+    takeover: () => find('face3.aiChat.takeover'),
+    back: () => find('face3.aiChat.backToTyping'),
+  };
 }
 
 const features = (takeover) => ({ say: true, transcript: true, takeover });
 
-test('默认可以打字；AI 接管时输入框不可用，再按一次换回打字', async (t) => {
-  const { render, clicked, input, button } = await setupInput(t, { features: features(false) });
+test('默认可以打字；AI 接管时还是同一个输入框、不能打字，换回打字后草稿还在', async (t) => {
+  const { render, clicked, input, status, send, takeover, back } = await setupInput(t, { features: features(false) });
   assert.equal(input().disabled, false);
-  assert.equal(button().getAttribute('aria-pressed'), 'false');
-  await act(async () => button().click());
+  assert.equal(status(), undefined);
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set.call(input(), '请稍等');
+    input().dispatchEvent(new window.Event('input', { bubbles: true }));
+  });
+  const [box, sendButton, switchButton] = [input(), send(), takeover()];
+  await act(async () => takeover().click());
   await render({ features: features(true) });
+  assert.equal(status(), 'face3.aiChat.takenOver');
   assert.equal(input().disabled, true);
-  assert.equal(input().placeholder, 'face3.aiChat.takenOver');
-  assert.equal(button().getAttribute('aria-pressed'), 'true');
-  await act(async () => button().click());
+  assert.equal(send().disabled, true);
+  assert.ok(input() === box && send() === sendButton && back() === switchButton);
+  await act(async () => back().click());
   assert.deepEqual(clicked, [true, false]);
   await render({ features: features(true), takeoverPending: true });
-  assert.equal(button().disabled, true);
+  assert.equal(back().disabled, true);
+  await render({ features: features(false) });
+  assert.equal(input().value, '请稍等');
 });
 
 test('还没开始打字、AI 还没就绪：不显示「AI 接管」', async (t) => {
-  const { render, input, button } = await setupInput(t, { status: 'preparing' });
-  assert.equal(button(), undefined);
+  const { render, input, status, takeover } = await setupInput(t, { status: 'preparing' });
+  assert.equal(takeover(), null);
   assert.equal(input().disabled, true);
   await render({ features: features(true), status: 'canStart', started: false, onStart: () => {} });
-  assert.equal(button(), undefined);
+  assert.deepEqual([takeover(), status()], [null, undefined]);
   assert.equal(input().disabled, false);
 });

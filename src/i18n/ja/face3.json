@@ -168,7 +168,7 @@
       "ai": "AI",
       "visitor": "訪問者",
       "me": "自分",
-      "placeholder": "入力した文字を AI が読み上げます",
+      "placeholder": "入力を読み上げ",
       "start": "入力した文字を AI が読み上げます",
       "starting": "AI声優が参加中…",
       "end": "終了",
@@ -187,7 +187,8 @@
       "errFailed": "送信できませんでした",
       "errTakeover": "切り替えできませんでした。もう一度お試しください。",
       "takeover": "AI に任せる",
-      "takenOver": "AI が応対中です",
+      "takenOver": "AI 応対中",
+      "backToTyping": "文字入力へ",
       "loadEarlier": "以前のメッセージを表示",
       "historyFailed": "メッセージ履歴を読み込めませんでした"
     },

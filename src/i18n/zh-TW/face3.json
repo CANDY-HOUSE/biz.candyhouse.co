@@ -168,7 +168,7 @@
       "ai": "AI",
       "visitor": "訪客",
       "me": "我",
-      "placeholder": "你打的字，AI 替你唸給訪客聽",
+      "placeholder": "打字，AI 替你唸",
       "start": "你打的字，AI 替你唸給訪客聽",
       "starting": "AI 聲優加入中…",
       "end": "結束",
@@ -188,6 +188,7 @@
       "errTakeover": "切換失敗，請再試一次",
       "takeover": "AI 接管",
       "takenOver": "AI 接管中",
+      "backToTyping": "換回打字",
       "loadEarlier": "查看更早的訊息",
       "historyFailed": "歷史訊息載入失敗"
     },

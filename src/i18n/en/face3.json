@@ -168,7 +168,7 @@
       "ai": "AI",
       "visitor": "Visitor",
       "me": "Me",
-      "placeholder": "The AI reads what you type aloud",
+      "placeholder": "Type to speak",
       "start": "The AI reads what you type aloud",
       "starting": "AI voice is joining…",
       "end": "End",
@@ -187,7 +187,8 @@
       "errFailed": "Couldn't send",
       "errTakeover": "Couldn't switch. Try again.",
       "takeover": "AI takeover",
-      "takenOver": "The AI is answering",
+      "takenOver": "AI replying",
+      "backToTyping": "Type",
       "loadEarlier": "Show earlier messages",
       "historyFailed": "Couldn't load message history"
     },

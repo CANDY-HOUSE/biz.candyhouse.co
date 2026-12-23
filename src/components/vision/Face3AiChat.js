@@ -1,6 +1,7 @@
 import React, { Fragment, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { Avatar, Box, Button, ButtonBase, CircularProgress, IconButton, TextField, Typography } from '@mui/material';
+import { keyframes } from '@mui/system';
 import ArrowUpwardRoundedIcon from '@mui/icons-material/ArrowUpwardRounded';
 import ErrorOutlineRoundedIcon from '@mui/icons-material/ErrorOutlineRounded';
 import PersonOutlineRoundedIcon from '@mui/icons-material/PersonOutlineRounded';
@@ -70,6 +71,100 @@ const BUBBLE_STYLE = {
   owner: { bgcolor: 'rgba(40,174,177,0.92)', [DOCKED]: { ...PLAIN, bgcolor: 'primary.main' } },
   visitor: { bgcolor: 'rgba(44,44,46,0.72)', [DOCKED]: { ...PLAIN, bgcolor: ios.fill, color: 'text.primary' } },
   ai: { bgcolor: 'rgba(22,84,86,0.78)', [DOCKED]: { ...PLAIN, bgcolor: ios.tintFill, color: 'text.primary' } },
+};
+
+/* 打字和 AI 接管共用一个输入框：外框、发送键、切换按钮的位置和大小都不变，只有里面的内容和底色淡入淡出 */
+const FADE = '200ms ease';
+const blink = keyframes`0%, 60%, 100% { opacity: 0.25; } 30% { opacity: 1; }`;
+
+/* 输入框里最右边的按钮：打字时是「AI 接管」，接管中是「换回打字」。两个名称叠在一起，宽度按长的算，切换时按钮不变宽窄 */
+const SwitchButton = ({ takeover, disabled, onClick }) => {
+  const { t } = useTranslation();
+  const labels = [t('face3.aiChat.takeover'), t('face3.aiChat.backToTyping')];
+  return (
+    <ButtonBase
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={labels[takeover ? 1 : 0]}
+      sx={{
+        display: 'grid',
+        flexShrink: 0,
+        alignSelf: 'flex-end',
+        height: 28,
+        mr: '5px',
+        mb: '5px',
+        px: '8px',
+        borderRadius: '14px',
+        fontSize: 12,
+        fontWeight: 500,
+        whiteSpace: 'nowrap',
+        color: '#FFFFFF',
+        bgcolor: 'rgba(255,255,255,0.18)',
+        /* 切换通常很快，等久了才变淡，免得闪一下 */
+        '&.Mui-disabled': { opacity: 0.5, transition: 'opacity 200ms ease 800ms' },
+        [DOCKED]: { color: 'primary.main', bgcolor: ios.tintFill },
+      }}
+    >
+      {labels.map((label, index) => (
+        <Box
+          key={label}
+          component="span"
+          sx={{ gridArea: '1 / 1', opacity: index === (takeover ? 1 : 0) ? 1 : 0, transition: `opacity ${FADE}` }}
+        >
+          {label}
+        </Box>
+      ))}
+    </ButtonBase>
+  );
+};
+
+/* AI 接管中：盖在输入框的文字上，三个点轮流亮表示 AI 正在应答 */
+const TakenOverStatus = ({ on }) => {
+  const { t } = useTranslation();
+  return (
+    <Box
+      aria-hidden={!on}
+      sx={{
+        position: 'absolute',
+        inset: 0,
+        pl: '14px',
+        pr: '6px',
+        display: 'flex',
+        alignItems: 'center',
+        pointerEvents: 'none',
+        color: '#FFFFFF',
+        fontSize: 15,
+        opacity: on ? 1 : 0,
+        transition: `opacity ${FADE}`,
+        [DOCKED]: { color: 'primary.main' },
+      }}
+    >
+      <AiBotLineIcon sx={{ fontSize: 18, mr: '6px', flexShrink: 0 }} />
+      <Box
+        component="span"
+        role="status"
+        sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: 500 }}
+      >
+        {t('face3.aiChat.takenOver')}
+      </Box>
+      <Box component="span" aria-hidden sx={{ display: 'inline-flex', gap: '3px', ml: '6px', flexShrink: 0 }}>
+        {[0, 1, 2].map((index) => (
+          <Box
+            key={index}
+            component="span"
+            sx={{
+              width: 4,
+              height: 4,
+              borderRadius: '50%',
+              bgcolor: 'currentColor',
+              animation: `${blink} 1.2s ${index * 0.2}s infinite`,
+              '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
+            }}
+          />
+        ))}
+      </Box>
+    </Box>
+  );
 };
 
 const AVATAR_SIZE = 22;
@@ -198,7 +293,7 @@ function Bubble({ message, ownerInitial, onResend }) {
  *   转圈中、已开始时才有这个按钮
  * features：房间里 AI 声明的能力 { say, transcript, takeover }。takeover 为真是 AI 接管（它来应答访客，不能打字），
  *   为假是你打字、它只负责念
- * onTakeover(on)：点「AI 接管」时调；takeoverPending：正在切换
+ * onTakeover(on)：点输入框里的「AI 接管」、接管中的「换回打字」时调；takeoverPending：正在切换
  * deviceUUID：哪台设备的对话（显示与否看这台的高级功能设置，见 face3Pro）
  * history（可选）：云端历史的读取状态 { status, next, loadingEarlier, loadEarlier, retry }（useFace3AiChatHistory），
  *   用来在顶部显示「查看更早的消息」、加载失败时的重试
@@ -255,6 +350,7 @@ export default function Face3AiChat({
   const canType = ready && features.say && !takenOver;
   const sending = messages.some((message) => message.role === 'owner' && message.status === 'sending');
   const chars = countChars(draft.trim());
+  const nearLimit = countChars(draft) >= AI_SAY_MAX_CHARS - 20;
   const canSend = canType && !sending && chars > 0 && chars <= AI_SAY_MAX_CHARS;
 
   /* 有新消息（或同一句转写变长）就滚到底；往上翻加载了更早的消息时保持当前看到的位置不动 */
@@ -314,11 +410,13 @@ export default function Face3AiChat({
   else if (!ready && !started) placeholder = t('face3.aiChat.start');
   else if (!ready) placeholder = t('face3.aiChat.hintPreparing');
   else if (!features.say) placeholder = t('face3.aiChat.noSay');
-  else if (takenOver) placeholder = t('face3.aiChat.takenOver');
   const emptyText = ready && !features.say ? t('face3.aiChat.emptyListen') : t('face3.aiChat.emptySay');
 
   const starting = status === 'starting';
   const canSwitch = started && ready;
+  const aiAnswering = canSwitch && features.takeover;
+  /* 可以打字、或刚切给 AI 时都用多行：切换时还是同一个输入框，不重新出现 */
+  const multiline = ready && features.say;
   /* 整个对话（消息、输入框）都是高级功能的一项（文字对话，见 face3Pro）：没点亮时什么都不显示。
      输入框是对话的一部分：对话显示着它就在消息下面，不另设开关（隐藏对话时一起收起，草稿还在）。
      打字要靠房间里的 AI 替你说，所以还没开始时它是只读的（不能置灰 —— 置灰的输入框不收点击）：
@@ -377,8 +475,8 @@ export default function Face3AiChat({
           sx={{
             position: 'absolute',
             left: 0,
-            /* 让出画面底部那一行按钮；有输入框时再让出输入框；有「AI 接管」时连它和两行高的输入框一起让出 */
-            bottom: inputOn ? (canSwitch ? 138 : 84) : 36,
+            /* 让出画面底部那一行按钮和输入框；输入框一律按两行高算，开始、切换、结束时消息都不跳 */
+            bottom: 106,
             /* 没在看实时时画面正中是播放按钮，消息只占左边一条，不压到它 */
             width: status === 'notLive' ? '40%' : 'min(74%, 340px)',
             maxHeight: '60%',
@@ -489,39 +587,6 @@ export default function Face3AiChat({
             },
           }}
         >
-          {/* AI 接管：平时你打字、AI 只负责念；按下后由 AI 应答访客，输入框不可用，再按一次换回打字 */}
-          {canSwitch && (
-            <ButtonBase
-              onClick={() => {
-                if (features.takeover) wantFocus.current = true;
-                onTakeover(!features.takeover);
-              }}
-              disabled={takeoverPending}
-              aria-pressed={features.takeover}
-              sx={{
-                alignSelf: 'flex-start',
-                height: 32,
-                px: '12px',
-                gap: '4px',
-                borderRadius: '16px',
-                fontSize: 13,
-                fontWeight: 500,
-                color: '#FFFFFF',
-                bgcolor: features.takeover ? 'primary.main' : 'rgba(44,44,46,0.72)',
-                backdropFilter: 'blur(12px)',
-                WebkitBackdropFilter: 'blur(12px)',
-                '&.Mui-disabled': { opacity: 0.6 },
-                [DOCKED]: {
-                  ...PLAIN,
-                  color: features.takeover ? 'common.white' : 'primary.main',
-                  bgcolor: features.takeover ? 'primary.main' : ios.fill,
-                },
-              }}
-            >
-              <AiBotLineIcon sx={{ fontSize: 18 }} />
-              {t('face3.aiChat.takeover')}
-            </ButtonBase>
-          )}
           {ready && !features.transcript && (
             <Box
               sx={{
@@ -545,65 +610,99 @@ export default function Face3AiChat({
                 [DOCKED]: { position: 'static' },
               }}
             >
-              <TextField
-                value={draft}
-                onChange={(event) => setDraft(limitChars(event.target.value))}
-                onKeyDown={onKeyDown}
-                inputRef={inputRef}
-                onFocus={startChat}
-                onClick={startChat}
-                placeholder={placeholder}
-                disabled={!canType && !canBegin}
-                /* 能打字时才用多行（自动长高）：多行输入框跟着宽度重算高度，页面刚打开、画面框还在定宽时
-                   会在同一帧里来回变，报 ResizeObserver loop。还不能打字时只是一行提示，用单行 */
-                multiline={canType}
-                maxRows={canType ? 2 : undefined}
-                size="small"
-                fullWidth
-                inputProps={{ 'aria-label': placeholder, readOnly: !canType }}
-                InputProps={{
-                  /* 字数：输入框里的右下角 */
-                  endAdornment: (
-                    <Box
-                      component="span"
-                      sx={{
-                        alignSelf: 'flex-end',
-                        flexShrink: 0,
-                        pl: '8px',
-                        fontSize: 11,
-                        color: 'rgba(255,255,255,0.5)',
-                        [DOCKED]: { color: ios.tertiaryLabel },
-                      }}
-                    >
-                      {countChars(draft)}/{AI_SAY_MAX_CHARS}
-                    </Box>
-                  ),
-                }}
+              <Box
                 sx={{
-                  '& .MuiOutlinedInput-root': {
-                    borderRadius: '18px',
-                    bgcolor: 'rgba(44,44,46,0.72)',
-                    backdropFilter: 'blur(12px)',
-                    WebkitBackdropFilter: 'blur(12px)',
-                    color: '#FFFFFF',
-                    /* 不小于 16px：再小，iOS 在光标落进去时会把整页放大，而且不会自己缩回去 */
-                    fontSize: 16,
-                    lineHeight: 1.4,
-                    px: '14px',
-                    py: '8px',
-                    '& fieldset, &.Mui-focused fieldset': { border: 0 },
-                  },
-                  /* 提示放不下时（窄手机）末尾省略，不被字数挡住半个字 */
-                  '& textarea, & input': { WebkitTextFillColor: 'currentColor', p: 0, textOverflow: 'ellipsis' },
-                  '& textarea::placeholder, & input::placeholder': { color: 'rgba(255,255,255,0.6)', opacity: 1 },
-                  '& .Mui-disabled textarea, & .Mui-disabled input': { WebkitTextFillColor: 'rgba(255,255,255,0.6)' },
-                  [DOCKED]: {
-                    '& .MuiOutlinedInput-root': { ...PLAIN, bgcolor: ios.fill, color: 'text.primary' },
-                    '& textarea::placeholder, & input::placeholder': { color: ios.secondaryLabel },
-                    '& .Mui-disabled textarea, & .Mui-disabled input': { WebkitTextFillColor: ios.secondaryLabel },
-                  },
+                  flex: 1,
+                  minWidth: 0,
+                  display: 'flex',
+                  borderRadius: '18px',
+                  backdropFilter: 'blur(12px)',
+                  WebkitBackdropFilter: 'blur(12px)',
+                  bgcolor: aiAnswering ? BUBBLE_STYLE.ai.bgcolor : 'rgba(44,44,46,0.72)',
+                  transition: `background-color ${FADE}`,
+                  [DOCKED]: { ...PLAIN, bgcolor: aiAnswering ? ios.tintFill : ios.fill },
                 }}
-              />
+              >
+                <Box sx={{ position: 'relative', flex: 1, minWidth: 0 }}>
+                  <TextField
+                    value={draft}
+                    onChange={(event) => setDraft(limitChars(event.target.value))}
+                    onKeyDown={onKeyDown}
+                    inputRef={inputRef}
+                    onFocus={startChat}
+                    onClick={startChat}
+                    placeholder={placeholder}
+                    disabled={!canType && !canBegin}
+                    /* AI 就绪后才用多行（自动长高）：多行输入框跟着宽度重算高度，页面刚打开、画面框还在定宽时
+                       会在同一帧里来回变，报 ResizeObserver loop。还没就绪时只是一行提示，用单行 */
+                    multiline={multiline}
+                    maxRows={multiline ? 2 : undefined}
+                    size="small"
+                    fullWidth
+                    inputProps={{ 'aria-label': placeholder, readOnly: !canType }}
+                    InputProps={{
+                      /* 字数快到上限时才显示，平时把位置留给文字 */
+                      endAdornment: (
+                        <>
+                          {nearLimit && (
+                            <Box
+                              component="span"
+                              sx={{
+                                alignSelf: 'flex-end',
+                                flexShrink: 0,
+                                pl: '8px',
+                                fontSize: 11,
+                                color: 'rgba(255,255,255,0.5)',
+                                [DOCKED]: { color: ios.tertiaryLabel },
+                              }}
+                            >
+                              {countChars(draft)}/{AI_SAY_MAX_CHARS}
+                            </Box>
+                          )}
+                        </>
+                      ),
+                    }}
+                    sx={{
+                      '& .MuiOutlinedInput-root': {
+                        pl: '14px',
+                        pr: canSwitch ? '4px' : '14px',
+                        py: '8px',
+                        color: '#FFFFFF',
+                        opacity: aiAnswering ? 0 : 1,
+                        transition: `opacity ${FADE}`,
+                        /* 不小于 16px：再小，iOS 在光标落进去时会把整页放大，而且不会自己缩回去 */
+                        fontSize: 16,
+                        lineHeight: 1.4,
+                        '& fieldset, &.Mui-focused fieldset': { border: 0 },
+                      },
+                      /* 提示放不下时（窄手机）末尾省略，不被按钮挡住半个字 */
+                      '& textarea, & input': { WebkitTextFillColor: 'currentColor', p: 0, textOverflow: 'ellipsis' },
+                      /* 单行时与多行的一行同高，就绪后换成多行时不差那 1px */
+                      '& input': { height: '1.4em' },
+                      '& textarea::placeholder, & input::placeholder': { color: 'rgba(255,255,255,0.6)', opacity: 1 },
+                      '& .Mui-disabled textarea, & .Mui-disabled input': {
+                        WebkitTextFillColor: 'rgba(255,255,255,0.6)',
+                      },
+                      [DOCKED]: {
+                        '& .MuiOutlinedInput-root': { color: 'text.primary' },
+                        '& textarea::placeholder, & input::placeholder': { color: ios.secondaryLabel },
+                        '& .Mui-disabled textarea, & .Mui-disabled input': { WebkitTextFillColor: ios.secondaryLabel },
+                      },
+                    }}
+                  />
+                  {canSwitch && <TakenOverStatus on={aiAnswering} />}
+                </Box>
+                {canSwitch && (
+                  <SwitchButton
+                    takeover={aiAnswering}
+                    disabled={takeoverPending}
+                    onClick={() => {
+                      wantFocus.current = aiAnswering;
+                      onTakeover(!aiAnswering);
+                    }}
+                  />
+                )}
+              </Box>
               <IconButton
                 onClick={submit}
                 disabled={!canSend}
