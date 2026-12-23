@@ -187,7 +187,7 @@ export function Face3Provider({ children }) {
   );
 
   /* ── 实时画面会话（一台一路，可以同时看几台）── */
-  const [sessions, setSessions] = useState([]); // [{ id, device, protocol, path, pausedForAi, startedAt, hostEl }]
+  const [sessions, setSessions] = useState([]); // [{ id, device, protocol, path, pausedForAi, wokenAt, startedAt, hostEl }]
   /* 各路回报的画面阶段与首次出画耗时：{ [会话编号]: { phase, wait } }，见 Face3LiveSession */
   const [liveInfo, setLiveInfo] = useState({});
   /* 文字代聊：各台的画面框给的那一层（消息、输入框都叠在画面上）和它读到的云端历史，按设备 UUID 存 */
@@ -317,10 +317,13 @@ export function Face3Provider({ children }) {
     },
     [aiSessions, signedIn]
   );
-  const setPausedForAi = useCallback((id, paused) => {
+  /* awake：AI 启动成功，云端已把设备叫醒，画面重连时不必再唤醒（见 Face3LiveView 的 wokenAt） */
+  const setPausedForAi = useCallback((id, paused, awake = false) => {
     setSessions((current) =>
       current.some((s) => uuidOf(s) === id && Boolean(s.pausedForAi) !== paused)
-        ? current.map((s) => (uuidOf(s) === id ? { ...s, pausedForAi: paused } : s))
+        ? current.map((s) =>
+            uuidOf(s) === id ? { ...s, pausedForAi: paused, wokenAt: awake ? Date.now() : s.wokenAt } : s
+          )
         : current
     );
   }, []);
@@ -334,9 +337,9 @@ export function Face3Provider({ children }) {
       toggleAiSession(id, () => {
         openingAi.current.add(id);
         if (playbacks.current.get(id)?.current?.closeDirectViewer(id)) setPausedForAi(id, true);
-        return () => {
+        return (awake) => {
           openingAi.current.delete(id);
-          setPausedForAi(id, false);
+          setPausedForAi(id, false, awake);
         };
       });
     },

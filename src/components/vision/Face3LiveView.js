@@ -131,6 +131,7 @@ function Face3LiveView({
   protocol = kvsProtocol,
   sharedRoom = false,
   paused = false,
+  wokenAt,
   playbackHandle,
   onClose,
   onPhaseChange,
@@ -157,6 +158,7 @@ function Face3LiveView({
   const { setFeatures: setAiFeatures, handlersFor: aiChatHandlers } = aiChat;
   const viewerMode = useRef(null);
   const cancelAttemptRef = useRef(null);
+  const usedWakeRef = useRef(undefined);
   const [phase, setPhase] = useState('connecting'); // connecting | playing | error | ended
   const isPlaying = phase === 'playing';
   /* 回报给外层（画面框上的等待计时：出画即停） */
@@ -723,14 +725,9 @@ function Face3LiveView({
       }
     };
 
-    const environmentError = getFace3ViewerEnvironmentError();
-    if (environmentError) {
-      fail(VIEWER_ERROR_TEXT[environmentError] || 'face3.errLiveUnknown');
-    } else {
-      // 状态推送可能被另一个浏览器接收，不能作为握手的必需条件。
-      deadlineTimer = setTimeout(() => fail('face3.errLiveTimeout'), CALL_TIMEOUT_MS);
-      /* LiveKit 也先唤醒：Bridge 进房后要设备以 KVS Master 应答，设备睡着就一直等到超时。
-         设备已在推流时唤醒只回 already_streaming，不影响已有观看。 */
+    /* LiveKit 也先唤醒：Bridge 进房后要设备以 KVS Master 应答，设备睡着就一直等到超时。
+       设备已在推流时唤醒只回 already_streaming，不影响已有观看。 */
+    const wakeThenRequest = () => {
       wakeTimer = setTimeout(() => fail('face3.errTimeout'), CRED_TIMEOUT_MS);
       try {
         wakeFace3Device(deviceUUID, (message) => {
@@ -749,6 +746,19 @@ function Face3LiveView({
       } catch (error) {
         fail('face3.wakeFailed', failureReason(error));
       }
+    };
+
+    const environmentError = getFace3ViewerEnvironmentError();
+    if (environmentError) {
+      fail(VIEWER_ERROR_TEXT[environmentError] || 'face3.errLiveUnknown');
+    } else {
+      // 状态推送可能被另一个浏览器接收，不能作为握手的必需条件。
+      deadlineTimer = setTimeout(() => fail('face3.errLiveTimeout'), CALL_TIMEOUT_MS);
+      if (wokenAt !== usedWakeRef.current) {
+        /* 刚随 AI 启动叫醒过（wokenAt），直接取凭证。只用一次，之后重连照常先唤醒 */
+        usedWakeRef.current = wokenAt;
+        requestSession(protocol);
+      } else wakeThenRequest();
     }
 
     return () => {
@@ -761,6 +771,7 @@ function Face3LiveView({
     sharedRoom,
     paused,
     requireLiveKit,
+    wokenAt,
     wakeFace3Device,
     viewFace3Device,
     attempt,

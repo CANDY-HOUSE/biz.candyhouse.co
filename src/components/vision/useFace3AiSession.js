@@ -6,6 +6,9 @@ import { biz3utils } from '@/utils/biz3utils';
    启动中、停止中超过这么久没有变化时补查一次，兜住云端写入成功但推送丢失的情况；冷启动出画约 25～30 秒。
    排队中不补查：排队最长 5 分钟，分到 AI 或超时结束都会推送。 */
 const TRANSITION_RECHECK_MS = 45000;
+/* 排队超过这么久才补一次唤醒。启动都会先排队，有空闲 AI 时不到一秒就轮到，设备还醒着；
+   没人看时设备最短 30 秒后休眠，取比它短的值。 */
+const REWAKE_AFTER_QUEUE_MS = 20000;
 const EMPTY = {};
 const PHASE_RANK = { PREPARING: 0, STOPPING: 2, ENDED: 3 };
 /* 会话因这些原因结束时提示：排队超时（AI 名额已满）、设备没有应答（AI 收不到门口画面） */
@@ -118,7 +121,7 @@ export function useFace3AiSession({ accountId, deviceIds: devices, request, onSe
   }, [devices, onSessionState, request, update, watched]);
 
   /* 只看本页亲眼看到的阶段变化（同一会话前后两次），打开页面时已经是这个状态的不处理：
-     - 排队结束、分到 AI 开始启动：再唤醒一次设备。云端只在 start 时唤醒过，排队几分钟后设备可能已不再应答，
+     - 排队久了才分到 AI 开始启动：再唤醒一次设备。云端只在 start 时唤醒过，设备可能已经休眠，
        Bridge 连不上设备，AI 拿不到门口画面会以 BRIDGE_MEDIA_TIMEOUT 结束。
      - 以 NOTIFIED_END_REASONS 里的原因结束：提示一次。 */
   const previousSessions = useRef(EMPTY);
@@ -129,6 +132,7 @@ export function useFace3AiSession({ accountId, deviceIds: devices, request, onSe
       const earlier = before[deviceId];
       if (!session || earlier?.sessionId !== session.sessionId) return;
       if (isFace3AiQueued(earlier) && session.state === 'PREPARING' && !isFace3AiQueued(session)) {
+        if (Date.now() - session.createdAt < REWAKE_AFTER_QUEUE_MS) return;
         const signal = scope.lifetime?.signal;
         if (!signal || signal.aborted) return;
         wake(deviceId, signal).then(
@@ -158,42 +162,35 @@ export function useFace3AiSession({ accountId, deviceIds: devices, request, onSe
       const signal = scope.lifetime?.signal;
       if (!accountId || !signal || signal.aborted || scope.pending.has(deviceId)) return;
       const cancelled = () => signal.aborted || currentScope.current !== scope;
-      const expected = sessions[deviceId];
+      const current = sessions[deviceId];
+      if (current?.state === 'STOPPING') return;
       scope.pending.add(deviceId);
       update(deviceId, { pending: true });
       let resume;
+      let awake = false;
       try {
-        const status = await request(deviceId, 'status', {}, signal);
-        if (cancelled()) return;
-        if (!status.success) {
-          onError(status);
-          return;
-        }
-        const current = status.data.session;
-        update(deviceId, { session: current });
-
         let result;
         if (isFace3AiActive(current)) {
           scope.startIds.delete(deviceId);
-          // A different session appeared after this switch was drawn. Reflect it and wait for a new click.
-          if (current.sessionId !== expected?.sessionId || current.state === 'STOPPING') return;
           result = await request(deviceId, 'stop', { sessionId: current.sessionId }, signal);
-        } else if (!isFace3AiActive(expected)) {
+        } else {
           resume = prepareForStart();
-          // 云端收到 start 会同时唤醒门铃；叫不醒时撤回会话，回包就是唤醒失败的原因
+          /* 云端收到 start 会同时唤醒门铃；叫不醒时撤回会话，回包就是唤醒失败的原因。
+             别人已经开了 AI 时，云端直接返回那一场，不会重复启动。 */
           const requestId = scope.startIds.get(deviceId) || biz3utils.generateUUID();
           scope.startIds.set(deviceId, requestId);
           result = await request(deviceId, 'start', { requestId }, signal);
+          awake = result.success;
           // Keep the same idempotency key when the response was lost.
           if (result.code && result.code < 500) scope.startIds.delete(deviceId);
         }
-        if (cancelled() || !result) return;
+        if (cancelled()) return;
         if (result.success) update(deviceId, { session: result.data.session });
         else onError(result);
       } catch (error) {
         if (!cancelled()) onError(error);
       } finally {
-        resume?.();
+        resume?.(awake);
         scope.pending.delete(deviceId);
         update(deviceId, { pending: false });
       }

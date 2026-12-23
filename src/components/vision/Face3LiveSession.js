@@ -19,7 +19,7 @@ const AI_CHAT_LOG_SCOPE = 'components/vision/Face3LiveSession.aiChat';
  * 所以同时看几台互不影响；换了会话（关掉再开）就是新的一份，不必再按会话编号核对旧值。
  * 画面（Face3LiveView）渲染进这一路常驻的容器 session.hostEl，由画面框的槽位（Face3LiveSlot）挂到页面上。
  *
- * session       { id, device, protocol, path, pausedForAi, startedAt, hostEl }
+ * session       { id, device, protocol, path, pausedForAi, wokenAt, startedAt, hostEl }
  * aiSession     这台的 AI 会话（云端状态），aiPending：开关请求是否在路上
  * intent        点了这台对话的输入框、还没走到能打字：{ device, at }（没有时为 undefined）
  * chatTarget    这台的画面框给文字代聊的那一层；chatHistory：画面框读到的云端历史
@@ -68,6 +68,11 @@ export default function Face3LiveSession({
   useEffect(() => api.registerPlayback(uuid, playback), [api, uuid]);
 
   const sharedAiActive = isFace3AiActive(aiSession);
+  /* 为了打字才打开这一路、AI 还没开：先请 AI，画面等它有结果再连。请 AI 时云端会叫醒设备，画面抢先连就要多唤醒一次 */
+  const [summonFirst, setSummonFirst] = useState(Boolean(intent) && !sharedAiActive);
+  useEffect(() => {
+    if (summonFirst && (session.pausedForAi || sharedAiActive || !intent)) setSummonFirst(false);
+  }, [intent, session.pausedForAi, sharedAiActive, summonFirst]);
   useEffect(() => {
     if (sharedAiActive && session.protocol !== liveKitProtocol) api.switchProtocol(sessionId);
   }, [api, session.protocol, sessionId, sharedAiActive]);
@@ -264,7 +269,8 @@ export default function Face3LiveSession({
       device={device}
       protocol={sharedAiActive ? liveKitProtocol : session.protocol}
       sharedRoom
-      paused={session.pausedForAi}
+      paused={session.pausedForAi || summonFirst}
+      wokenAt={session.wokenAt}
       playbackHandle={playback}
       onClose={close}
       onPhaseChange={onLivePhase}
