@@ -173,8 +173,8 @@
       "stateStopping": "正在退出…",
       "multiView": "多人观看",
       "multiViewDesc": "家人可以同时观看和通话",
-      "textChat": "打字发音",
-      "textChatDesc": "你打的字，AI 替你念给访客听"
+      "textChat": "访客对话",
+      "textChatDesc": "可打字发音，也可让 AI 回答"
     },
     "aiChat": {
       "title": "与访客的对话",
@@ -191,7 +191,7 @@
       "resend": "重发",
       "emptySay": "访客和 AI 的对话会显示在这里；输入文字后，门铃上的 AI 会替你念出来。",
       "emptyListen": "访客和 AI 说的话会显示在这里。",
-      "noSay": "当前 AI 不支持打字发音。",
+      "noSay": "当前 AI 不能念出你打的字。",
       "noTranscript": "当前 AI 不提供访客语音转文字。",
       "errBusy": "上一句还没说完，请稍后再发",
       "errNotReady": "AI 还没准备好，请稍后再试",

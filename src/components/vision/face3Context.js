@@ -147,7 +147,7 @@ export function Face3Provider({ children }) {
       putFace3Settings(id, { loaded: true, canEdit: Boolean(canEdit) });
       /* 读的期间这边存过设置：这份开关可能是存之前的，不用它 */
       if (seq !== saveSeq.current) return;
-      /* 打字发音没存过时是开（云端给的就是 true）；这里只把明确的 false 当关 */
+      /* 访客对话没存过时是开（云端给的就是 true）；这里只把明确的 false 当关 */
       const flags = { pro: pro === true, aiReception: aiReception === true, textChat: textChat !== false };
       settled.current.set(id, flags);
       putFace3Settings(id, flags);

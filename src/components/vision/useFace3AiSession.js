@@ -157,7 +157,7 @@ export function useFace3AiSession({ accountId, deviceIds: devices, request, onSe
     return () => clearTimeout(timer);
   }, [devices, sessions, watched]);
 
-  /* relay：为打字发音请 AI 来，它先只念主人打的字，不问候也不应答访客 */
+  /* relay：为访客对话请 AI 来，它先只念主人打的字，不问候也不应答访客 */
   const toggle = useCallback(
     async (deviceId, prepareForStart, { relay = false } = {}) => {
       const signal = scope.lifetime?.signal;

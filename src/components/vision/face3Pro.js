@@ -6,7 +6,7 @@ import { useSyncExternalStore } from 'react';
  *   pro          高级功能总开关
  *   aiReception  自动接待（有人来访时 AI 代主人接待）。云端还没有按来访自动派 AI 的调度，先只存这个开关，不影响现在的行为；
  *                要让数字人现在就出现在门铃上，用列表里的「召唤 AI」
- *   textChat     打字发音：画面上显示对话和输入框，打的字由 AI 念给访客（开关在 Face3Services 的那一行，对话本身在 Face3AiChat）。
+ *   textChat     访客对话：画面上显示对话和输入框，打的字由 AI 念给访客，也可以让 AI 接管（开关在 Face3Services 的那一行，对话本身在 Face3AiChat）。
  *                没存过时云端按开给：点亮高级功能后默认就有
  *   canEdit      这个账号能不能改；loaded：这次打开后是否已从云端读到
  *

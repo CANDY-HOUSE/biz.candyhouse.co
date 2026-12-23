@@ -173,8 +173,8 @@
       "stateStopping": "退出中…",
       "multiView": "複数人で視聴",
       "multiViewDesc": "家族が同時に視聴・通話できます",
-      "textChat": "文字で話す",
-      "textChatDesc": "入力した文字を AI が読み上げます"
+      "textChat": "訪問者との会話",
+      "textChatDesc": "文字でも AI でも応対可能"
     },
     "aiChat": {
       "title": "訪問者との会話",

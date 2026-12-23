@@ -173,8 +173,8 @@
       "stateStopping": "Leaving…",
       "multiView": "Group viewing",
       "multiViewDesc": "Family can watch and talk at the same time",
-      "textChat": "Type to speak",
-      "textChatDesc": "The AI reads what you type aloud"
+      "textChat": "Visitor chat",
+      "textChatDesc": "Type to speak, or use AI"
     },
     "aiChat": {
       "title": "Conversation with visitor",
