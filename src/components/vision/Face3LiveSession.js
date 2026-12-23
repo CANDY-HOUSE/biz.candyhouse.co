@@ -27,7 +27,7 @@ const AI_CHAT_LOG_SCOPE = 'components/vision/Face3LiveSession.aiChat';
  *                 report(sessionId, { phase, wait })   画面阶段与首次出画耗时回报给画面框
  *                 switchProtocol(sessionId)           AI 开着时这一路改走 LiveKit
  *                 registerPlayback(uuid, ref)          登记关闭直连的把手（开 AI 时用），返回注销函数
- *                 stop(uuid)、beginAiChat(device)、clearIntent(uuid)、toggleAi(device)、
+ *                 stop(uuid)、beginAiChat(device)、clearIntent(uuid)、toggleAi(device, { relay })、
  *                 toggleAiSession(uuid, prepare)、refreshAiSession(uuid)、exitAiWhenIn(uuid)
  */
 export default function Face3LiveSession({
@@ -139,7 +139,7 @@ export default function Face3LiveSession({
   }, [aiChatReady, aiChatStarting.at, aiChatStarting.confirmed, starting, setSnackbarValue, sharedAiActive, t]);
 
   /* 点对话的输入框（Face3Provider 的 beginAiChat 记下 intent）：一路走到能打字，中间输入框转圈 ——
-       这台没开 AI     把 AI 请进房间（同 AI 接待的开关；这一次是临时的，见 summonedAi）
+       这台没开 AI     把 AI 请进房间，只替你念字（relay；这一次是临时的，见 summonedAi）
        AI 开着、已出画 开始聊天（startAiChat：查状态、等就绪，之后的转圈和超时归它）
      请 AI 失败（开关那边已提示）、实时画面出错：安静地放弃；等太久：提示后放弃。
      实时画面被关掉时这一路卸载，intent 由 Face3Provider 清掉 */
@@ -159,7 +159,7 @@ export default function Face3LiveSession({
         if (!aiPending) {
           steps.asked = true;
           summonedAi.current = { on: true, active: false };
-          api.toggleAi(intentDevice);
+          api.toggleAi(intentDevice, { relay: true });
         }
       } else if (aiPending) {
         steps.sawPending = true;
@@ -215,7 +215,7 @@ export default function Face3LiveSession({
     if (sharedAiActive) summoned.active = true;
     else if (summoned.active) summonedAi.current = { on: false, active: false };
   }, [sharedAiActive]);
-  /* 不看这台实时了（这一路卸载）：临时请进来的 AI 还在就关掉，「AI 接待」的开关回到原样 */
+  /* 不看这台实时了（这一路卸载）：临时请进来的 AI 还在就关掉 */
   const latest = useRef({ aiSession, api });
   latest.current = { aiSession, api };
   useEffect(

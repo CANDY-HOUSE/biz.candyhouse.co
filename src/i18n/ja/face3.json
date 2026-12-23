@@ -156,7 +156,7 @@
       "ownerOnly": "オーナーまたは管理者のみ変更できます",
       "title": "プレミアム機能",
       "paid": "有料",
-      "ai": "AI 応対",
+      "ai": "自動応対",
       "aiDesc": "来客時に AI が代わりに応対します",
       "summon": "AI を呼び出す",
       "summonDesc": "ドアベルに AI コンシェルジュを表示します",
@@ -198,6 +198,9 @@
       "errInvalid": "1〜100文字で入力してください。",
       "errNotAllowed": "AIに話させる権限がありません。",
       "errFailed": "送信できませんでした",
+      "errTakeover": "切り替えできませんでした。もう一度お試しください。",
+      "takeover": "AI に任せる",
+      "takenOver": "AI が応対中です",
       "loadEarlier": "以前のメッセージを表示",
       "historyFailed": "メッセージ履歴を読み込めませんでした"
     },

@@ -18,10 +18,11 @@ const SAY_ERROR_TEXT = {
   NOT_READY: 'face3.aiChat.errNotReady',
   INVALID_TEXT: 'face3.aiChat.errInvalid',
   NOT_ALLOWED: 'face3.aiChat.errNotAllowed',
+  TAKEN_OVER: 'face3.aiChat.takenOver',
 };
 
 const NO_MESSAGES = [];
-const NO_FEATURES = { say: false, transcript: false };
+const NO_FEATURES = { say: false, transcript: false, takeover: false };
 
 /* 两句之间隔了这么久（或跨了天、换了一场 AI 会话）就在中间标一下时间，与微信一致 */
 const TIME_GAP_MS = 5 * 60 * 1000;
@@ -195,7 +196,9 @@ function Bubble({ message, ownerInitial, onResend }) {
  * onStart（可选）：点输入框时调；不给就不能点（如设备离线）
  * onEnd（可选）：点发送键右边的「结束」时调 —— 通知 AI 结束对聊（退出房间），输入框回到没开始的样子，之后只看文字。
  *   转圈中、已开始时才有这个按钮
- * features：房间里 AI 声明的能力 { say, transcript }
+ * features：房间里 AI 声明的能力 { say, transcript, takeover }。takeover 为真是 AI 接管（它来应答访客，不能打字），
+ *   为假是你打字、它只负责念
+ * onTakeover(on)：点「AI 接管」时调；takeoverPending：正在切换
  * deviceUUID：哪台设备的对话（显示与否看这台的高级功能设置，见 face3Pro）
  * history（可选）：云端历史的读取状态 { status, next, loadingEarlier, loadEarlier, retry }（useFace3AiChatHistory），
  *   用来在顶部显示「查看更早的消息」、加载失败时的重试
@@ -209,6 +212,8 @@ export default function Face3AiChat({
   onResend,
   onStart,
   onEnd,
+  onTakeover,
+  takeoverPending = false,
   started = false,
   deviceUUID,
 }) {
@@ -246,7 +251,8 @@ export default function Face3AiChat({
   const [draft, setDraft] = useState('');
   const listRef = useRef(null);
   const ready = status === 'ready';
-  const canType = ready && features.say;
+  const takenOver = started && features.takeover;
+  const canType = ready && features.say && !takenOver;
   const sending = messages.some((message) => message.role === 'owner' && message.status === 'sending');
   const chars = countChars(draft.trim());
   const canSend = canType && !sending && chars > 0 && chars <= AI_SAY_MAX_CHARS;
@@ -308,9 +314,11 @@ export default function Face3AiChat({
   else if (!ready && !started) placeholder = t('face3.aiChat.start');
   else if (!ready) placeholder = t('face3.aiChat.hintPreparing');
   else if (!features.say) placeholder = t('face3.aiChat.noSay');
+  else if (takenOver) placeholder = t('face3.aiChat.takenOver');
   const emptyText = ready && !features.say ? t('face3.aiChat.emptyListen') : t('face3.aiChat.emptySay');
 
   const starting = status === 'starting';
+  const canSwitch = started && ready;
   /* 整个对话（消息、输入框）都是高级功能的一项（文字对话，见 face3Pro）：没点亮时什么都不显示。
      输入框是对话的一部分：对话显示着它就在消息下面，不另设开关（隐藏对话时一起收起，草稿还在）。
      打字要靠房间里的 AI 替你说，所以还没开始时它是只读的（不能置灰 —— 置灰的输入框不收点击）：
@@ -369,8 +377,8 @@ export default function Face3AiChat({
           sx={{
             position: 'absolute',
             left: 0,
-            /* 让出画面底部那一行按钮；有输入框时再让出输入框 */
-            bottom: inputOn ? 84 : 36,
+            /* 让出画面底部那一行按钮；有输入框时再让出输入框；有「AI 接管」时连它和两行高的输入框一起让出 */
+            bottom: inputOn ? (canSwitch ? 138 : 84) : 36,
             /* 没在看实时时画面正中是播放按钮，消息只占左边一条，不压到它 */
             width: status === 'notLive' ? '40%' : 'min(74%, 340px)',
             maxHeight: '60%',
@@ -481,6 +489,39 @@ export default function Face3AiChat({
             },
           }}
         >
+          {/* AI 接管：平时你打字、AI 只负责念；按下后由 AI 应答访客，输入框不可用，再按一次换回打字 */}
+          {canSwitch && (
+            <ButtonBase
+              onClick={() => {
+                if (features.takeover) wantFocus.current = true;
+                onTakeover(!features.takeover);
+              }}
+              disabled={takeoverPending}
+              aria-pressed={features.takeover}
+              sx={{
+                alignSelf: 'flex-start',
+                height: 32,
+                px: '12px',
+                gap: '4px',
+                borderRadius: '16px',
+                fontSize: 13,
+                fontWeight: 500,
+                color: '#FFFFFF',
+                bgcolor: features.takeover ? 'primary.main' : 'rgba(44,44,46,0.72)',
+                backdropFilter: 'blur(12px)',
+                WebkitBackdropFilter: 'blur(12px)',
+                '&.Mui-disabled': { opacity: 0.6 },
+                [DOCKED]: {
+                  ...PLAIN,
+                  color: features.takeover ? 'common.white' : 'primary.main',
+                  bgcolor: features.takeover ? 'primary.main' : ios.fill,
+                },
+              }}
+            >
+              <AiBotLineIcon sx={{ fontSize: 18 }} />
+              {t('face3.aiChat.takeover')}
+            </ButtonBase>
+          )}
           {ready && !features.transcript && (
             <Box
               sx={{
@@ -648,6 +689,8 @@ export function Face3AiChatPortal({ chat, slot }) {
       onResend={chat.resend}
       onStart={slot.onStart}
       onEnd={slot.onEnd}
+      onTakeover={chat.setTakeover}
+      takeoverPending={chat.takeoverPending}
       deviceUUID={slot.deviceUUID}
     />,
     slot.target

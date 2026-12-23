@@ -157,8 +157,9 @@ export function useFace3AiSession({ accountId, deviceIds: devices, request, onSe
     return () => clearTimeout(timer);
   }, [devices, sessions, watched]);
 
+  /* relay：为打字发音请 AI 来，它先只念主人打的字，不问候也不应答访客 */
   const toggle = useCallback(
-    async (deviceId, prepareForStart) => {
+    async (deviceId, prepareForStart, { relay = false } = {}) => {
       const signal = scope.lifetime?.signal;
       if (!accountId || !signal || signal.aborted || scope.pending.has(deviceId)) return;
       const cancelled = () => signal.aborted || currentScope.current !== scope;
@@ -179,7 +180,7 @@ export function useFace3AiSession({ accountId, deviceIds: devices, request, onSe
              别人已经开了 AI 时，云端直接返回那一场，不会重复启动。 */
           const requestId = scope.startIds.get(deviceId) || biz3utils.generateUUID();
           scope.startIds.set(deviceId, requestId);
-          result = await request(deviceId, 'start', { requestId }, signal);
+          result = await request(deviceId, 'start', { requestId, ...(relay ? { relay } : {}) }, signal);
           awake = result.success;
           // Keep the same idempotency key when the response was lost.
           if (result.code && result.code < 500) scope.startIds.delete(deviceId);

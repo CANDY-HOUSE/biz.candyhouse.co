@@ -15,7 +15,7 @@ import { useFace3Settings } from './face3Pro';
  *     召唤 AI   —— 行尾是按钮：点了转圈，把 AI 请进房间，门铃上出现数字人；召唤上之后按钮变成「结束」，
  *                  名称下面那行说明换成 AI 此刻的状态（启动中 / 聆听中 / …）（状态、排队、停止中都来自 AI 会话，见 face3Context）
  *     文字对话  —— 行尾的开关管画面上的对话显示还是隐藏；输入框接在对话下面，点它才把 AI 请进来（见 Face3AiChat）
- *     AI 接待   —— 一个开关，只存设置（见 face3Pro；云端按来访自动派 AI 的调度还没做）
+ *     自动接待  —— 一个开关，只存设置（见 face3Pro；云端按来访自动派 AI 的调度还没做）
  *     多人观看  —— 点亮后始终可用，没有开关
  *   各项前面各有一个对勾，点亮了才打；名称下面各有一行小字说明打开后会怎样
  * 这是付费功能：总开关那一行加粗，旁边标着"付费"。
@@ -34,7 +34,7 @@ const PremiumIcon = (props) => (
   </SvgIcon>
 );
 
-/** AI 接待：门铃 */
+/** 自动接待：门铃 */
 const ReceptionLineIcon = (props) => (
   <LineIcon {...props}>
     <path d="M6.5 16.5v-5a5.5 5.5 0 0 1 11 0v5l1.5 2H5l1.5-2z" />
@@ -358,7 +358,7 @@ export default function Face3Services({
           dim={!pro}
           onToggle={() => save({ textChat: !textChat })}
         />
-        {/* AI 接待：只存这个设置，现在不影响行为 */}
+        {/* 自动接待：只存这个设置，现在不影响行为 */}
         <ServiceRow
           icon={<ReceptionLineIcon />}
           label={t('face3.pro.ai')}

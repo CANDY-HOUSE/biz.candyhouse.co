@@ -1,0 +1,222 @@
+import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
+import test from 'node:test';
+import { JSDOM } from 'jsdom';
+import { act, createContext, createElement, forwardRef } from 'react';
+import { createRoot } from 'react-dom/client';
+import { loadAssistant } from './load-assistant.mjs';
+
+function testRoot(t) {
+  const dom = new JSDOM('<div id="root"></div>');
+  globalThis.window = dom.window;
+  globalThis.document = window.document;
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  const root = createRoot(document.getElementById('root'));
+  t.after(async () => {
+    await act(async () => root.unmount());
+    dom.window.close();
+    delete globalThis.IS_REACT_ACT_ENVIRONMENT;
+  });
+  return root;
+}
+
+/* 观看端：AI 在自己的参与者属性里声明能力和当前由谁应答，切换走 RPC */
+function setupViewer(t) {
+  t.mock.method(console, 'info', () => {});
+  globalThis.MediaStream = class {
+    getTracks = () => [];
+    getVideoTracks = () => [];
+    getAudioTracks = () => [];
+  };
+  t.after(() => delete globalThis.MediaStream);
+  const calls = [];
+  let room;
+  let reply = async () => JSON.stringify({ on: true });
+  class RpcError extends Error {}
+  class Room extends EventEmitter {
+    constructor() {
+      super();
+      room = this;
+      this.remoteParticipants = new Map();
+      this.localParticipant = {
+        performRpc: (request) => {
+          calls.push(request);
+          return reply(request);
+        },
+      };
+    }
+    registerTextStreamHandler() {}
+    unregisterTextStreamHandler() {}
+    connect = () => new Promise(() => {});
+    disconnect = async () => {};
+  }
+  const { startFace3LiveKitViewer } = loadAssistant('@/components/vision/protocols/liveKitViewer', {
+    'livekit-client': {
+      Room,
+      RpcError,
+      RoomEvent: new Proxy({}, { get: (_, name) => name }),
+      Track: { Kind: { Audio: 'audio', Video: 'video' }, Source: {} },
+    },
+  });
+  const seen = [];
+  const viewer = startFace3LiveKitViewer(
+    { url: 'wss://example', token: 'token' },
+    { onAiChat: (features) => seen.push(features) }
+  );
+  t.after(() => viewer.close());
+  const publish = (attributes) => {
+    const ai = room.remoteParticipants.get('ai') || { identity: 'ai:s1', attributes: {}, trackPublications: new Map() };
+    ai.attributes = { ...ai.attributes, ...attributes };
+    room.remoteParticipants.set('ai', ai);
+    room.emit('ParticipantAttributesChanged', attributes, ai);
+  };
+  return { viewer, seen, calls, publish, RpcError, answer: (next) => (reply = next) };
+}
+
+test('当前由谁应答跟随 AI 的声明', async (t) => {
+  const { viewer, seen, calls, publish, RpcError, answer } = setupViewer(t);
+  await assert.rejects(viewer.aiTakeover(true), { reason: 'NOT_READY' });
+  publish({ 'face3.features': 'say,transcript,reply', 'face3.takeover': 'off' });
+  assert.equal(seen.at(-1).takeover, false);
+  assert.equal(await viewer.aiTakeover(true), true);
+  const { destinationIdentity, method, payload } = calls[0];
+  assert.deepEqual([destinationIdentity, method, payload], ['ai:s1', 'face3.ai.takeover', '{"on":true}']);
+  /* 别的手机切换时只有这一个属性变 */
+  publish({ 'face3.takeover': 'on' });
+  assert.deepEqual(seen.at(-1), { say: true, transcript: true, takeover: true });
+  answer(async () => {
+    throw new RpcError('NOT_READY');
+  });
+  await assert.rejects(viewer.aiTakeover(false), { reason: 'NOT_READY' });
+});
+
+/* 对话状态：viewer 是观看端，features 是房间里 AI 的声明 */
+async function setupChat(t) {
+  const root = testRoot(t);
+  const { useFace3AiChat } = loadAssistant('@/components/vision/useFace3AiChat');
+  const requests = [];
+  const errors = [];
+  let settle;
+  const viewer = {
+    current: {
+      aiTakeover: (on) => {
+        requests.push(on);
+        return new Promise((resolve, reject) => {
+          settle = { resolve, reject };
+        });
+      },
+    },
+  };
+  const onError = (error) => errors.push(error);
+  let chat;
+  const Page = ({ started }) => {
+    chat = useFace3AiChat(viewer, undefined, undefined, { started, onTakeoverError: onError });
+    return null;
+  };
+  const render = (started) => act(async () => root.render(createElement(Page, { started })));
+  await render(false);
+  return {
+    render,
+    requests,
+    errors,
+    chat: () => chat,
+    offer: (takeover) => act(async () => chat.setFeatures({ say: true, transcript: true, takeover })),
+    settle: (key, value) => act(async () => settle[key](value)),
+  };
+}
+
+test('打字开的 AI 本来就没接管，不用再切换', async (t) => {
+  const { render, requests, offer } = await setupChat(t);
+  await offer(false);
+  await render(true);
+  assert.deepEqual(requests, []);
+});
+
+test('AI 正在接待时点输入框：换成打字；之后由按钮决定，断线重连不再改', async (t) => {
+  const { render, requests, chat, offer, settle } = await setupChat(t);
+  await offer(true);
+  assert.deepEqual(requests, []);
+  await render(true);
+  assert.deepEqual(requests, [false]);
+  assert.equal(chat().takeoverPending, true);
+  await settle('resolve', false);
+  assert.deepEqual([chat().features.takeover, chat().takeoverPending], [false, false]);
+
+  await act(async () => void chat().setTakeover(true));
+  await settle('resolve', true);
+  assert.equal(chat().features.takeover, true);
+  await act(async () => chat().setFeatures(null));
+  await offer(true);
+  assert.deepEqual(requests, [false, true]);
+});
+
+test('切换失败：保持原来的状态并报告', async (t) => {
+  const { render, errors, chat, offer, settle } = await setupChat(t);
+  await offer(false);
+  await render(true);
+  await act(async () => void chat().setTakeover(true));
+  await settle('reject', Object.assign(new Error('NOT_READY'), { reason: 'NOT_READY' }));
+  assert.deepEqual([chat().features.takeover, chat().takeoverPending], [false, false]);
+  assert.equal(errors[0].reason, 'NOT_READY');
+});
+
+async function setupInput(t, props) {
+  const root = testRoot(t);
+  const box = (tag) =>
+    forwardRef(({ children, sx: _sx, component: _component, ...rest }, ref) =>
+      createElement(tag, { ...rest, ref }, children)
+    );
+  const { default: Face3AiChat } = loadAssistant('@/components/vision/Face3AiChat', {
+    '@mui/material': {
+      Avatar: box('span'),
+      Box: box('div'),
+      Button: box('button'),
+      ButtonBase: box('button'),
+      CircularProgress: () => null,
+      IconButton: box('button'),
+      TextField: ({ value, onChange, placeholder, disabled }) =>
+        createElement('input', { value, onChange, placeholder, disabled }),
+      Typography: box('p'),
+    },
+    '@mui/icons-material/ArrowUpwardRounded': () => null,
+    '@mui/icons-material/ErrorOutlineRounded': () => null,
+    '@mui/icons-material/PersonOutlineRounded': () => null,
+    'react-i18next': { useTranslation: () => ({ t: (key) => key, i18n: { language: 'zh-CN' } }) },
+    '@context/GlobalContextProvider': { GlobalStateContext: createContext({}) },
+    '@/components/vision/Face3Toolbar': { AiBotLineIcon: () => null },
+    '@/components/vision/face3Pro': { useFace3Settings: () => ({ pro: true, textChat: true }) },
+    '@/theme/appHomeStyle': { ios: {} },
+  });
+  const clicked = [];
+  const fixed = { status: 'ready', started: true, onEnd: () => {}, onTakeover: (on) => clicked.push(on) };
+  const render = (next) => act(async () => root.render(createElement(Face3AiChat, { ...fixed, ...next })));
+  await render(props);
+  const find = (label) => [...document.querySelectorAll('button')].find((el) => el.textContent === label);
+  return { render, clicked, input: () => document.querySelector('input'), button: () => find('face3.aiChat.takeover') };
+}
+
+const features = (takeover) => ({ say: true, transcript: true, takeover });
+
+test('默认可以打字；AI 接管时输入框不可用，再按一次换回打字', async (t) => {
+  const { render, clicked, input, button } = await setupInput(t, { features: features(false) });
+  assert.equal(input().disabled, false);
+  assert.equal(button().getAttribute('aria-pressed'), 'false');
+  await act(async () => button().click());
+  await render({ features: features(true) });
+  assert.equal(input().disabled, true);
+  assert.equal(input().placeholder, 'face3.aiChat.takenOver');
+  assert.equal(button().getAttribute('aria-pressed'), 'true');
+  await act(async () => button().click());
+  assert.deepEqual(clicked, [true, false]);
+  await render({ features: features(true), takeoverPending: true });
+  assert.equal(button().disabled, true);
+});
+
+test('还没开始打字、AI 还没就绪：不显示「AI 接管」', async (t) => {
+  const { render, input, button } = await setupInput(t, { status: 'preparing' });
+  assert.equal(button(), undefined);
+  assert.equal(input().disabled, true);
+  await render({ features: features(true), status: 'canStart', started: false, onStart: () => {} });
+  assert.equal(button(), undefined);
+  assert.equal(input().disabled, false);
+});

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 export const AI_SAY_MAX_CHARS = 100;
 /* 本次观看期间房间里收到的（之前的从云端历史读）；太长的对话只留最近这些条 */
 const MAX_MESSAGES = 200;
-const NO_FEATURES = Object.freeze({ say: false, transcript: false });
+const NO_FEATURES = Object.freeze({ say: false, transcript: false, takeover: false });
 const NO_HISTORY = Object.freeze([]);
 
 export const countChars = (text) => [...text].length;
@@ -21,15 +21,24 @@ const keepRecent = (list) => (list.length > MAX_MESSAGES ? list.slice(list.lengt
  *   访客  { id: 'visitor:<segment>', role: 'visitor', text, final, at }   同一句按 segment 合并，未定稿时 final=false
  *   AI    { id: 'ai:<reply>', role: 'ai', text, interrupted, at } AI 自己说的一句话，说完（或被打断）才到，每句一条
  *
- * features 每轮连接由观看端的 onAiChat 回报，连接重来时先清空（setFeatures(null)）；
+ * features 每轮连接由观看端的 onAiChat 回报，连接重来时先清空（setFeatures(null)）；其中 takeover 为当前由谁应答访客：
+ *   true 为 AI 接管，false 为主人打字、AI 只负责念；
  * 消息在同一次观看（自动重连 / 手动重试）里保留。
  *
- * @param {{ current: { aiSay?: (text: string, id?: string) => Promise<object> } | null }} viewerRef 当前观看端句柄
+ * @param {{ current: { aiSay?: (text: string, id?: string) => Promise<object> } | null }} viewerRef 当前观看端句柄（另有 aiTakeover(on)）
  * @param {(available: boolean) => void} [onAvailableChange] 能不能用变化时通知（Face3Provider 据此算文字代聊的状态）
  * @param {Array<object>} [history] 这台的云端历史（按时间正序）
+ * @param {{ started?: boolean, onTakeoverError?: (error: Error) => void }} [options]
+ *   started：已经点过输入框、开始打字；onTakeoverError：切换由谁应答没成功
  */
-export function useFace3AiChat(viewerRef, onAvailableChange, history = NO_HISTORY) {
+export function useFace3AiChat(
+  viewerRef,
+  onAvailableChange,
+  history = NO_HISTORY,
+  { started = false, onTakeoverError } = {}
+) {
   const [features, setFeaturesState] = useState(NO_FEATURES);
+  const [takeoverPending, setTakeoverPending] = useState(false);
   const [messages, setMessages] = useState([]);
   const seq = useRef(0);
   /* 主人每句的编号前缀：每次观看不同，同一账号多个页面同时发也不会撞 */
@@ -38,8 +47,39 @@ export function useFace3AiChat(viewerRef, onAvailableChange, history = NO_HISTOR
   const setFeatures = useCallback((next) => {
     const say = Boolean(next?.say);
     const transcript = Boolean(next?.transcript);
-    setFeaturesState((prev) => (prev.say === say && prev.transcript === transcript ? prev : { say, transcript }));
+    const takeover = Boolean(next?.takeover);
+    setFeaturesState((prev) =>
+      prev.say === say && prev.transcript === transcript && prev.takeover === takeover
+        ? prev
+        : { say, transcript, takeover }
+    );
   }, []);
+
+  /** 切换由谁应答访客：true 交给 AI，false 换回打字。没成功时保持原状并回报 */
+  const setTakeover = useCallback(
+    async (on) => {
+      setTakeoverPending(true);
+      try {
+        const takeover = await viewerRef.current.aiTakeover(on);
+        setFeaturesState((prev) => (prev.say ? { ...prev, takeover } : prev));
+      } catch (err) {
+        onTakeoverError?.(err);
+      } finally {
+        setTakeoverPending(false);
+      }
+    },
+    [onTakeoverError, viewerRef]
+  );
+
+  /* 开始打字时 AI 可能正在接待（召唤来的、自动接待的）：换成打字。每次开始只换一次，之后由「AI 接管」按钮决定 */
+  const typingSet = useRef(false);
+  useEffect(() => {
+    if (!started) typingSet.current = false;
+    else if (!typingSet.current && features.say) {
+      typingSet.current = true;
+      if (features.takeover) setTakeover(false);
+    }
+  }, [features.say, features.takeover, setTakeover, started]);
 
   const onTranscript = useCallback(({ segment, text, final }) => {
     if (!text) return;
@@ -142,7 +182,17 @@ export function useFace3AiChat(viewerRef, onAvailableChange, history = NO_HISTOR
   }, [history, messages]);
 
   return useMemo(
-    () => ({ features, available, messages: shown, setFeatures, handlersFor, send, resend }),
-    [features, available, shown, setFeatures, handlersFor, send, resend]
+    () => ({
+      features,
+      available,
+      messages: shown,
+      takeoverPending,
+      setTakeover,
+      setFeatures,
+      handlersFor,
+      send,
+      resend,
+    }),
+    [features, available, shown, takeoverPending, setTakeover, setFeatures, handlersFor, send, resend]
   );
 }

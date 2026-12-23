@@ -328,20 +328,21 @@ export function Face3Provider({ children }) {
     );
   }, []);
   const toggleAi = useCallback(
-    (device) => {
+    (device, options) => {
       if (!signedIn) {
         setSnackbarValue({ open: true, severity: 'info', msg: t('face3.ai.loginRequired') });
         return;
       }
       const id = device.deviceUUID.toUpperCase();
-      toggleAiSession(id, () => {
+      const prepare = () => {
         openingAi.current.add(id);
         if (playbacks.current.get(id)?.current?.closeDirectViewer(id)) setPausedForAi(id, true);
         return (awake) => {
           openingAi.current.delete(id);
           setPausedForAi(id, false, awake);
         };
-      });
+      };
+      toggleAiSession(id, prepare, options);
     },
     [setPausedForAi, setSnackbarValue, signedIn, t, toggleAiSession]
   );
@@ -393,7 +394,7 @@ export function Face3Provider({ children }) {
       exitAiWhenIn: (id) => aiExitWhenIn.current.add(id),
       stop: (id) => sessionApiRef.current.stop(id),
       beginAiChat: (device) => sessionApiRef.current.beginAiChat(device),
-      toggleAi: (device) => sessionApiRef.current.toggleAi(device),
+      toggleAi: (device, options) => sessionApiRef.current.toggleAi(device, options),
       toggleAiSession: (id, prepare) => sessionApiRef.current.toggleAiSession(id, prepare),
       refreshAiSession: (id) => sessionApiRef.current.refreshAiSession(id),
       showAiError: (reason) => sessionApiRef.current.showAiError(reason),
@@ -506,7 +507,7 @@ export function Face3Provider({ children }) {
 /**
  * {
  *   devices, listFace3Recordings, playFace3Recording, deleteFace3Recording,
- *   notify(snackbarValue), isAiOn(deviceUUID), toggleAi(device, enabled),
+ *   notify(snackbarValue), isAiOn(deviceUUID), toggleAi(device),
  *   beginAiChat(device)（点了对话的输入框：请 AI 进房间、等它就绪，一路走到能打字）,
  *   watchAiDevice(deviceUUID)（画面框登记：订阅这台的 AI 状态；返回注销函数）, aiSessions, aiPending,
  *   loadSettings(deviceUUID)、saveSettings(deviceUUID, patch)（高级功能的设置：读 / 存云端，值在 face3Pro 里按设备订阅）,

@@ -156,7 +156,7 @@
       "ownerOnly": "只有擁有者或管理員可以修改",
       "title": "進階功能",
       "paid": "付費",
-      "ai": "AI 接待",
+      "ai": "自動接待",
       "aiDesc": "有人來訪時，AI 代你接待",
       "summon": "召喚 AI",
       "summonDesc": "AI 管家出現在門鈴上",
@@ -198,6 +198,9 @@
       "errInvalid": "內容不能為空，且不超過 100 字",
       "errNotAllowed": "沒有權限讓 AI 代說",
       "errFailed": "傳送失敗",
+      "errTakeover": "切換失敗，請再試一次",
+      "takeover": "AI 接管",
+      "takenOver": "AI 接管中",
       "loadEarlier": "查看更早的訊息",
       "historyFailed": "歷史訊息載入失敗"
     },

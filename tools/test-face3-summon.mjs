@@ -70,7 +70,7 @@ async function setupSummon(t, initial = null) {
     errors,
     replies,
     push: (value) => act(async () => listener({ deviceId: ID, session: value })),
-    toggle: (prepare) => act(async () => api.toggle(ID, prepare)),
+    toggle: (prepare, options) => act(async () => api.toggle(ID, prepare, options)),
     current: () => api.sessions[ID],
   };
 }
@@ -83,6 +83,13 @@ test('点召唤只发一个 start；AI 很快分到时不再补 wake', async (t)
   await summon.push(session());
   assert.deepEqual(summon.sent, [['start', { requestId: 'request-1' }]]);
   assert.deepEqual(resumed, [true]);
+});
+
+test('为打字请来的 AI：告诉云端先不接管', async (t) => {
+  const summon = await setupSummon(t);
+  summon.replies.start = ok(session());
+  await summon.toggle(() => () => {}, { relay: true });
+  assert.deepEqual(summon.sent, [['start', { requestId: 'request-1', relay: true }]]);
 });
 
 test('排队久了才分到 AI：补 wake 一次，门铃可能已经睡了', async (t) => {
@@ -200,7 +207,7 @@ async function setupLiveSession(t, props) {
     switchProtocol: () => {},
     clearIntent: () => {},
     toggleAiSession: () => {},
-    toggleAi: (device) => summoned.push(device.deviceUUID),
+    toggleAi: (device, options) => summoned.push([device.deviceUUID, options]),
   };
   const fixed = {
     session: {
@@ -226,7 +233,7 @@ async function setupLiveSession(t, props) {
 test('点聊天输入框：先召唤，画面等召唤有结果再连', async (t) => {
   const intent = { device: { deviceUUID: ID }, at: Date.now() };
   const { views, summoned, render } = await setupLiveSession(t, { intent });
-  assert.deepEqual(summoned, [ID]);
+  assert.deepEqual(summoned, [[ID, { relay: true }]]);
   assert.ok(views.every((paused) => paused === true));
   await render({ intent, aiPending: true, session: { pausedForAi: true } });
   assert.equal(views.at(-1), true);

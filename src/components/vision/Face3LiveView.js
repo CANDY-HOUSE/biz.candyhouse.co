@@ -154,7 +154,22 @@ function Face3LiveView({
      state 的闭包会拿到旧值。 */
   const viewerRef = useRef(null);
   /* AI 文字对讲（AI 会话期间、LiveKit 观看端才有）：能力随每轮连接重报，消息在本次观看里保留 */
-  const aiChat = useFace3AiChat(viewerRef, aiChatSlot?.onAvailableChange, aiChatSlot?.history?.messages);
+  const onTakeoverError = useCallback(
+    (error) =>
+      notifyOperationFailure(
+        setSnackbarValue,
+        'components/vision/Face3LiveView.takeover',
+        withFailureReason(
+          t(error?.reason === 'NOT_READY' ? 'face3.aiChat.errNotReady' : 'face3.aiChat.errTakeover'),
+          error?.detail
+        )
+      ),
+    [setSnackbarValue, t]
+  );
+  const aiChat = useFace3AiChat(viewerRef, aiChatSlot?.onAvailableChange, aiChatSlot?.history?.messages, {
+    started: Boolean(aiChatSlot?.started),
+    onTakeoverError,
+  });
   const { setFeatures: setAiFeatures, handlersFor: aiChatHandlers } = aiChat;
   const viewerMode = useRef(null);
   const cancelAttemptRef = useRef(null);

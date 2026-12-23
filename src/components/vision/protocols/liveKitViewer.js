@@ -43,24 +43,32 @@ const DOOR_STATE_ATTR = 'face3.door';
    candyhouse-aws ecs/ai-analysis-worker/deploy/fargate/README.md「AI 会话期间的房间接口」）：
      打字代说   RPC face3.ai.say，载荷 {"text"}，数字人按原文说出
      访客转写   文本流 face3.ai.transcript，同一句按 segment 多次推送，final='true' 时定稿
+     AI 接管    RPC face3.ai.takeover，载荷 {"on"}，在主人打字和 AI 应答访客之间切换；当前状态在属性 face3.takeover（on / off）
      AI 发言    文本流 face3.ai.reply，AI 自己说的每句话说完（或被打断）后推送一次，按 reply 编号
-   Worker 就绪后在自己的参与者属性 face3.features 里声明（say,transcript,reply；旧版没有 reply）；
-   没有这个属性就是会话还没就绪或 Worker 版本不支持，不显示入口。 */
+   Worker 就绪后在自己的参与者属性 face3.features 里声明（say,transcript,reply）；
+   没有这个属性就是会话还没就绪，不显示入口。 */
 const AI_PREFIX = 'ai:';
 const AI_FEATURES_ATTR = 'face3.features';
 const AI_SAY_METHOD = 'face3.ai.say';
+const AI_TAKEOVER_METHOD = 'face3.ai.takeover';
+const AI_TAKEOVER_ATTR = 'face3.takeover';
 const AI_TRANSCRIPT_TOPIC = 'face3.ai.transcript';
 const AI_REPLY_TOPIC = 'face3.ai.reply';
-const AI_SAY_ERRORS = new Set(['NOT_READY', 'NOT_ALLOWED', 'INVALID_TEXT', 'BUSY']);
+const AI_ERRORS = new Set(['NOT_READY', 'NOT_ALLOWED', 'INVALID_TEXT', 'BUSY', 'TAKEN_OVER']);
+const NO_AI = { say: false, transcript: false, takeover: false };
 const isAi = (participant) => Boolean(participant?.identity?.startsWith(AI_PREFIX));
 const aiFeaturesOf = (participant) => {
   const list = String(participant?.attributes?.[AI_FEATURES_ATTR] || '')
     .split(',')
     .map((item) => item.trim());
-  return { say: list.includes('say'), transcript: list.includes('transcript') };
+  return {
+    say: list.includes('say'),
+    transcript: list.includes('transcript'),
+    takeover: participant?.attributes?.[AI_TAKEOVER_ATTR] === 'on',
+  };
 };
-/** aiSay 的失败：reason 为服务端的错误名（AI_SAY_ERRORS）或 'failed'，detail 为底层错误的原文 */
-const aiSayError = (reason, detail) => Object.assign(new Error(reason), { reason, detail });
+/** 请求 AI 的失败：reason 为服务端的错误名（AI_ERRORS）或 'failed'，detail 为底层错误的原文 */
+const aiError = (reason, detail) => Object.assign(new Error(reason), { reason, detail });
 
 const logi = (...args) => {
   console.info('[face3LiveKit]', ...args);
@@ -69,10 +77,10 @@ const logi = (...args) => {
 /**
  * @param {{url: string, token: string, identity?: string}} cfg op:"viewer" 返回的 data（mode "livekit"）
  * @param {object} handlers 同 kvsViewer.js 的 startFace3Viewer，另有（AI 会话期间才会触发）：
- *   onAiChat({ say, transcript })                      房间里 AI 提供的能力变化
+ *   onAiChat({ say, transcript, takeover })            房间里 AI 提供的能力、当前由谁应答访客的变化
  *   onTranscript({ segment, text, final, language })   访客说的话（同一 segment 以最新一条为准）
  *   onReply({ id, text, interrupted })                 AI 自己说的一句话（说完或被打断后推送一次）
- * @returns {{ close, setCameraEnabled, setMicrophoneEnabled, setRemoteAudio, aiSay }}
+ * @returns {{ close, setCameraEnabled, setMicrophoneEnabled, setRemoteAudio, aiSay, aiTakeover }}
  */
 export function startFace3LiveKitViewer(
   cfg,
@@ -361,11 +369,11 @@ export function startFace3LiveKitViewer(
 
   /* 当前提供能力的 ai: 参与者。正常只有一个；交接瞬间可能两个都在，取第一个声明了能力的。 */
   let aiIdentity = '';
-  let aiFeatures = { say: false, transcript: false };
+  let aiFeatures = NO_AI;
   const refreshAi = () => {
     if (closed) return;
     let identity = '';
-    let features = { say: false, transcript: false };
+    let features = NO_AI;
     room.remoteParticipants.forEach((participant) => {
       if (identity || !isAi(participant)) return;
       const offered = aiFeaturesOf(participant);
@@ -375,7 +383,7 @@ export function startFace3LiveKitViewer(
       }
     });
     aiIdentity = identity;
-    if (features.say === aiFeatures.say && features.transcript === aiFeatures.transcript) return;
+    if (Object.keys(NO_AI).every((key) => features[key] === aiFeatures[key])) return;
     aiFeatures = features;
     logi('ai features', identity || '-', JSON.stringify(features));
     onAiChat?.({ ...features });
@@ -416,29 +424,41 @@ export function startFace3LiveKitViewer(
     }
   });
 
-  /**
-   * 打字代说：返回即表示 Worker 已受理（不表示说完）。失败抛 aiSayError(reason)。
-   * id 为这句的编号，Worker 落库时沿用，文字代聊的历史里同一句的编号相同（旧版 Worker 忽略它）。
-   */
-  const aiSay = async (text, id) => {
-    if (closed || !aiIdentity || !aiFeatures.say) throw aiSayError('NOT_READY');
+  /** 向房间里的 AI 发一次请求，返回应答里的内容（不是 JSON 时为空对象）。失败抛 aiError(reason) */
+  const askAi = async (method, payload) => {
     let reply;
     try {
       reply = await room.localParticipant.performRpc({
         destinationIdentity: aiIdentity,
-        method: AI_SAY_METHOD,
-        payload: JSON.stringify(id ? { text, id } : { text }),
+        method,
+        payload: JSON.stringify(payload),
       });
     } catch (err) {
-      const reason = err instanceof RpcError && AI_SAY_ERRORS.has(err.message) ? err.message : 'failed';
-      logi('ai say failed', reason, err?.code);
-      throw aiSayError(reason, failureReason(err));
+      const reason = err instanceof RpcError && AI_ERRORS.has(err.message) ? err.message : 'failed';
+      logi('ai request failed', method, reason, err?.code);
+      throw aiError(reason, failureReason(err));
     }
     try {
-      return { speechId: JSON.parse(reply)?.speechId };
+      return JSON.parse(reply) || {};
     } catch {
       return {};
     }
+  };
+
+  /** 切换由谁应答访客：true 为 AI 接管，false 为主人打字。返回切换后的状态 */
+  const aiTakeover = async (on) => {
+    if (closed || !aiIdentity) throw aiError('NOT_READY');
+    return (await askAi(AI_TAKEOVER_METHOD, { on })).on;
+  };
+
+  /**
+   * 打字代说：返回即表示 Worker 已受理（不表示说完）。失败抛 aiError(reason)。
+   * id 为这句的编号，Worker 落库时沿用，文字代聊的历史里同一句的编号相同（旧版 Worker 忽略它）。
+   */
+  const aiSay = async (text, id) => {
+    if (closed || !aiIdentity || !aiFeatures.say) throw aiError('NOT_READY');
+    const { speechId } = await askAi(AI_SAY_METHOD, id ? { text, id } : { text });
+    return { speechId };
   };
 
   const subscribeWanted = (pub, participant) => {
@@ -504,7 +524,7 @@ export function startFace3LiveKitViewer(
     })
     .on(RoomEvent.ParticipantAttributesChanged, (changed, participant) => {
       if (isDoor(participant) && changed && DOOR_STATE_ATTR in changed) onDoorState(changed[DOOR_STATE_ATTR]);
-      if (isAi(participant) && changed && AI_FEATURES_ATTR in changed) refreshAi();
+      if (isAi(participant) && changed && (AI_FEATURES_ATTR in changed || AI_TAKEOVER_ATTR in changed)) refreshAi();
     })
     .on(RoomEvent.Reconnecting, () => startGrace('livekit reconnecting'))
     .on(RoomEvent.Reconnected, () => {
@@ -580,5 +600,6 @@ export function startFace3LiveKitViewer(
       });
     },
     aiSay,
+    aiTakeover,
   };
 }

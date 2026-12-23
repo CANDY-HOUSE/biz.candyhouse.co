@@ -156,7 +156,7 @@
       "ownerOnly": "Only the owner or a manager can change this",
       "title": "Premium features",
       "paid": "Paid",
-      "ai": "AI reception",
+      "ai": "Auto reception",
       "aiDesc": "AI greets visitors for you when someone arrives",
       "summon": "Summon AI",
       "summonDesc": "Show the AI Concierge on the doorbell",
@@ -198,6 +198,9 @@
       "errInvalid": "Enter 1 to 100 characters.",
       "errNotAllowed": "You don't have permission to have the AI speak.",
       "errFailed": "Couldn't send",
+      "errTakeover": "Couldn't switch. Try again.",
+      "takeover": "AI takeover",
+      "takenOver": "The AI is answering",
       "loadEarlier": "Show earlier messages",
       "historyFailed": "Couldn't load message history"
     },
