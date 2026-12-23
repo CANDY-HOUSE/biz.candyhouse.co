@@ -24,8 +24,8 @@ const signInFirst = async () => {
 
 export default function AppBootstrap({ children }) {
   const location = useLocation();
-  // 浏览器里已登录就直接进入，未登录先看商城有没有登录
-  const [ready, setReady] = useState(() => !isAppShell && Boolean(localStorage.getItem('curLogin')));
+  // 先確認這個瀏覽器有沒有登入（沒有就看商城有沒有），再進入
+  const [ready, setReady] = useState(false);
   const [devices, setDevices] = useState(null);
   const showOffline = isAppShell && location.pathname === '/';
   const localState = useMemo(() => ({ devices, setDevices }), [devices]);

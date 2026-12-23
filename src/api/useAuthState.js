@@ -38,8 +38,9 @@ const AUTH_EVENTS = {
 const SESSION_REJECTED = ['NotAuthorizedException', 'UserNotFoundException', 'PasswordResetRequiredException'];
 
 export const useAuthState = () => {
+  // 有沒有登入只看登入憑證：啟動時已確認有，就是已登入
   const [loginState, setLoginState] = useState(
-    isAppHome && initialAppToken() ? gConfig.loginState.login : gConfig.loginState.loginOut
+    initialAppToken() ? gConfig.loginState.login : gConfig.loginState.loginOut
   );
   const [isClearData, setIsClearData] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
@@ -51,7 +52,7 @@ export const useAuthState = () => {
       try {
         const jwtToken = await currentAppToken();
         if (revision !== appSessionRevision()) return;
-        if (isAppHome) setLoginState(gConfig.loginState.login);
+        setLoginState(gConfig.loginState.login);
         console.log('会话有效');
         WebSocketManager.connect(jwtToken);
       } catch (error) {
@@ -175,7 +176,7 @@ export const useAuthState = () => {
     let failure = null;
     let canClear = false;
     try {
-      // 瀏覽器裡沒有原生端要等，這一步只是把啟動時記下的登入歸零：登出後登入頁才不會以為還登入著
+      // 瀏覽器裡沒有原生端要等，這一步只是結束原會話：還在路上的回應不再算數
       await retireAppSession();
       canClear = true;
       await dropRestoreKey();
@@ -248,7 +249,6 @@ export const useAuthState = () => {
   return {
     autoLogin,
     loginState,
-    setLoginState,
     isClearData,
     isSigningOut,
     handleSign,

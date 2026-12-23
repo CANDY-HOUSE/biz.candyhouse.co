@@ -2,6 +2,7 @@ import { isAppHome } from '@/services/deviceService';
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import { useWebSocket } from '@hooks/useWebSocket.ts';
 import { ACTION_TYPES } from '@constants/messageConstants.js';
+import { gConfig } from '@constants/gConfig';
 import { useCallbacks } from '../hooks/useCallbacks.js';
 import { gUtils } from '@/utils/gUtils.js';
 import { collectEnvInfo, ensureIdentifyId, isEnvReportEnabled } from '@/utils/envIdentity.js';
@@ -397,10 +398,11 @@ export const useStripeInfo = (gAuth) => {
     setIsPending(false);
   };
 
+  // 公司資料跟著登入狀態走：登出就清掉；瀏覽器登入就讀，curLogin 記的是上次選的公司。App 由 AppHomeRuntime 讀
   useEffect(() => {
-    if (gAuth.loginState === 'signOut') {
-      reset();
-    }
+    if (gAuth.loginState === gConfig.loginState.loginOut) reset();
+    else if (!isAppHome && gAuth.loginState === gConfig.loginState.login)
+      getCustomerInfo(localStorage.getItem('curLogin'));
   }, [gAuth.loginState]);
 
   return {

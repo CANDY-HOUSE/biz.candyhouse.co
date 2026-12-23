@@ -1,7 +1,7 @@
 import { openLinkInApp } from '@/services/appNavigation';
-import { initialAppToken, isGuestAppSession } from '@/services/appSession';
+import { isGuestAppSession } from '@/services/appSession';
 import { isAppHome } from '@/services/deviceService';
-import React, { useState, useEffect, useContext } from 'react';
+import React, { useState, useEffect, useContext, useRef } from 'react';
 import { parsePath, useNavigate, useSearchParams } from 'react-router-dom';
 import { PATHS, routeOf } from '@/routes/manifest';
 import { GlobalStateContext } from '../context/GlobalContextProvider';
@@ -9,6 +9,7 @@ import { Box, ButtonBase, CircularProgress, Typography } from '@mui/material';
 import { Trans, useTranslation } from 'react-i18next';
 import siteIcon from '@assets/site-icon.png';
 import { URLs } from '@constants/URLs';
+import { gConfig } from '@constants/gConfig';
 import { gUtils } from '@/utils/gUtils';
 import LanguageMenu from '@/components/LanguageMenu';
 import { useOperationFailed } from '@/hooks/useFailureToast';
@@ -63,13 +64,21 @@ const LoginIndex = () => {
     });
   };
 
+  // 登入後要去的頁面
+  const enter = () => {
+    const redirect = parsePath(searchParams.get('redirect') || '');
+    navigate(routeOf(redirect.pathname) ? redirect : PATHS.root);
+  };
+
+  const linkStarted = useRef(false);
   useEffect(() => {
     // App 裡沒登入時拿到的是訪客憑證，不算已登入
-    const signedIn = localStorage.getItem('curLogin') || (!isGuestAppSession() && initialAppToken());
+    const signedIn = gAuth.loginState === gConfig.loginState.login && !isGuestAppSession();
     const mail = searchParams.get('email')?.trim();
     const code = searchParams.get('code')?.trim();
     // A login link (?email=&code=): log in as that account, whoever is logged in now.
-    if (mail && code) {
+    if (mail && code && !linkStarted.current) {
+      linkStarted.current = true;
       setMail(mail);
       setSending(true);
       const signedOut = signedIn ? gAuth.handleSignout() : Promise.resolve();
@@ -83,10 +92,9 @@ const LoginIndex = () => {
       });
       return;
     }
-    if (signedIn && !isAppHome) {
-      navigate(PATHS.root); // 如果已经登录，直接跳转到首页
-    }
-  }, []);
+    // 瀏覽器裡已登入（原本就是、剛輸完驗證碼、或在別處登入後被帶進來）就進去
+    if (signedIn && !isAppHome) enter();
+  }, [gAuth.loginState]);
 
   useEffect(() => {
     if (pagePwd.length === 4) {
@@ -104,9 +112,11 @@ const LoginIndex = () => {
             );
             return;
           }
-          gStripe.getCustomerInfo();
-          const redirect = parsePath(searchParams.get('redirect') || '');
-          navigate(routeOf(redirect.pathname) ? redirect : PATHS.root);
+          // App 裡登入前後登入狀態都是「已登入」（訪客也算），不會觸發上面那一段
+          if (isAppHome) {
+            gStripe.getCustomerInfo();
+            enter();
+          }
         },
       });
     }
