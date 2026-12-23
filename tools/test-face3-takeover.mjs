@@ -172,7 +172,8 @@ async function setupInput(t, props) {
       Box: box('div'),
       Button: box('button'),
       ButtonBase: box('button'),
-      CircularProgress: () => null,
+      CircularProgress: () => createElement('i', { role: 'progressbar' }),
+      Skeleton: () => createElement('i', { className: 'skeleton' }),
       IconButton: box('button'),
       TextField: ({ value, onChange, placeholder, disabled, InputProps }) =>
         createElement(
@@ -241,4 +242,22 @@ test('还没开始打字、AI 还没就绪：不显示「AI 接管」', async (t
   await render({ features: features(true), status: 'canStart', started: false, onStart: () => {} });
   assert.deepEqual([takeover(), status()], [null, undefined]);
   assert.equal(input().disabled, false);
+});
+
+test('聊天记录加载中直接是骨架屏，不转圈；读完才显示记录或空状态', async (t) => {
+  const idle = { status: 'notLive', started: false };
+  const { render } = await setupInput(t, idle);
+  const count = (selector) => document.querySelectorAll(`[role="log"] ${selector}`).length;
+  const text = () => document.querySelector('[role="log"]').textContent;
+  const loading = () => [count('.skeleton') > 0, count('[role="progressbar"]'), text()];
+  assert.deepEqual(loading(), [true, 0, '']);
+  await render({ ...idle, history: { status: 'loading' } });
+  assert.deepEqual(loading(), [true, 0, '']);
+  await render({ ...idle, history: { status: 'ready' } });
+  assert.deepEqual(loading(), [false, 0, 'face3.aiChat.emptySay']);
+  const messages = [{ id: 'visitor:1', role: 'visitor', text: '您好', final: true }];
+  await render({ ...idle, messages, history: { status: 'ready', next: 'n' } });
+  assert.equal(text(), 'face3.aiChat.loadEarlier您好');
+  await render({ ...idle, messages, history: { status: 'ready', next: 'n', loadingEarlier: true } });
+  assert.deepEqual(loading(), [true, 0, '您好']);
 });

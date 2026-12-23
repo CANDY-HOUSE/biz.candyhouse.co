@@ -1,6 +1,16 @@
 import React, { Fragment, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
-import { Avatar, Box, Button, ButtonBase, CircularProgress, IconButton, TextField, Typography } from '@mui/material';
+import {
+  Avatar,
+  Box,
+  Button,
+  ButtonBase,
+  CircularProgress,
+  IconButton,
+  Skeleton,
+  TextField,
+  Typography,
+} from '@mui/material';
 import { keyframes } from '@mui/system';
 import ArrowUpwardRoundedIcon from '@mui/icons-material/ArrowUpwardRounded';
 import ErrorOutlineRoundedIcon from '@mui/icons-material/ErrorOutlineRounded';
@@ -168,6 +178,7 @@ const TakenOverStatus = ({ on }) => {
 };
 
 const AVATAR_SIZE = 22;
+const BUBBLE_HEIGHT = 28; // 一行字的气泡
 /* 主人自己的头像沿用 App 里账号头像的样式（灰色渐变 + 名字首字母，深浅色下都一样） */
 const OWNER_AVATAR_BG = 'linear-gradient(180deg, #A5ABB8 0%, #858994 100%)';
 
@@ -270,6 +281,32 @@ function Bubble({ message, ownerInitial, onResend }) {
   );
 }
 
+/* 还没读到的消息：与气泡同高、同位置的灰块（带头像），读到后原地换成消息 */
+const BubbleSkeleton = ({ mine = false, width }) => {
+  const color = { bgcolor: 'rgba(44,44,46,0.72)', [DOCKED]: { bgcolor: ios.fill } };
+  return (
+    <Box
+      aria-hidden
+      sx={{
+        display: 'flex',
+        flexDirection: mine ? 'row-reverse' : 'row',
+        alignItems: 'flex-end',
+        flexShrink: 0,
+        gap: '6px',
+      }}
+    >
+      <Skeleton variant="circular" width={AVATAR_SIZE} height={AVATAR_SIZE} sx={{ flexShrink: 0, ...color }} />
+      <Skeleton
+        variant="rectangular"
+        width={width}
+        height={BUBBLE_HEIGHT}
+        sx={{ borderRadius: '14px', [mine ? 'borderBottomRightRadius' : 'borderBottomLeftRadius']: '6px', ...color }}
+      />
+    </Box>
+  );
+};
+const HISTORY_SKELETON = [{ width: '56%' }, { width: '42%', mine: true }, { width: '68%' }, { width: '50%' }];
+
 /**
  * 文字代聊，渲染进画面框 Face3Frame 给的那一层：平时整个叠在画面框上，消息像直播留言一样在左下角；
  * 手机的设备详情页里放在画面下方的页面里（见 DOCKED），
@@ -296,7 +333,7 @@ function Bubble({ message, ownerInitial, onResend }) {
  * onTakeover(on)：点输入框里的「AI 接管」、接管中的「换回打字」时调；takeoverPending：正在切换
  * deviceUUID：哪台设备的对话（显示与否看这台的高级功能设置，见 face3Pro）
  * history（可选）：云端历史的读取状态 { status, next, loadingEarlier, loadEarlier, retry }（useFace3AiChatHistory），
- *   用来在顶部显示「查看更早的消息」、加载失败时的重试
+ *   用来在顶部显示「查看更早的消息」、加载失败时的重试；还没读完时显示骨架屏（没给也按还没读完：外面马上就会读）
  */
 export default function Face3AiChat({
   messages = NO_MESSAGES,
@@ -412,6 +449,8 @@ export default function Face3AiChat({
   else if (!features.say) placeholder = t('face3.aiChat.noSay');
   const emptyText = ready && !features.say ? t('face3.aiChat.emptyListen') : t('face3.aiChat.emptySay');
 
+  const historyRead = history?.status === 'ready' || history?.status === 'failed';
+
   const starting = status === 'starting';
   const canSwitch = started && ready;
   const aiAnswering = canSwitch && features.takeover;
@@ -472,6 +511,7 @@ export default function Face3AiChat({
           role="log"
           aria-live="polite"
           aria-label={t('face3.aiChat.title')}
+          aria-busy={!historyRead || Boolean(history.loadingEarlier)}
           sx={{
             position: 'absolute',
             left: 0,
@@ -516,15 +556,15 @@ export default function Face3AiChat({
             },
           }}
         >
-          {history?.next && (
+          {history?.loadingEarlier && <BubbleSkeleton {...HISTORY_SKELETON[0]} />}
+          {history?.next && !history.loadingEarlier && (
             <Button
               size="small"
               onClick={history.loadEarlier}
-              disabled={history.loadingEarlier}
-              startIcon={history.loadingEarlier ? <CircularProgress size={12} color="inherit" /> : null}
               sx={{
                 alignSelf: 'flex-start',
                 flexShrink: 0,
+                height: BUBBLE_HEIGHT,
                 fontSize: 12,
                 color: '#FFFFFF',
                 [DOCKED]: { color: 'primary.main' },
@@ -547,10 +587,10 @@ export default function Face3AiChat({
             </Box>
           )}
           {messages.length === 0 &&
-            (history?.status === 'loading' ? (
-              <CircularProgress size={16} color="inherit" sx={{ flexShrink: 0 }} />
-            ) : (
+            (historyRead ? (
               <Box sx={{ flexShrink: 0 }}>{emptyText}</Box>
+            ) : (
+              HISTORY_SKELETON.map((bubble, index) => <BubbleSkeleton key={index} {...bubble} />)
             ))}
           {messages.map((message, index) => (
             <Fragment key={message.id}>
