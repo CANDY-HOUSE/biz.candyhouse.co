@@ -10,8 +10,8 @@ import SmartToyOutlinedIcon from '@mui/icons-material/SmartToyOutlined';
 import { useTranslation } from 'react-i18next';
 import { PcPage, PcRow, PcSection } from '@/components/PcGrouped';
 import { ios } from '@/theme/appHomeStyle';
-import ListEmpty from '@/components/ListEmpty';
-import { FailureRetry } from '@/components/deferredComponent';
+import { emptyNoteSx } from '@/components/SettingsGroup';
+import { FailureRetry, PageLoading } from '@/components/deferredComponent';
 import CircularProgress from '@mui/material/CircularProgress';
 import { useCallback, useContext, useEffect } from 'react';
 import { ACTION_TYPES } from '@constants/messageConstants';
@@ -80,8 +80,12 @@ const ScheduleList = () => {
       <PcPage title={t('access.scheduleList')}>
         {gSchedule.schedulesFailed ? (
           <FailureRetry error={gSchedule.schedulesFailed} onRetry={getScheduleList} />
+        ) : gSchedule.schedulesLoaded ? (
+          <PcSection>
+            <Box sx={emptyNoteSx}>{t('bizui.table.empty')}</Box>
+          </PcSection>
         ) : (
-          <ListEmpty loading={!gSchedule.schedulesLoaded}>{t('bizui.table.empty')}</ListEmpty>
+          <PageLoading />
         )}
       </PcPage>
     );
