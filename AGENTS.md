@@ -40,7 +40,7 @@ Biz 负责浏览器和 Android / iOS Web APP 的 UI、业务逻辑、状态、�
 ### 表格与列表
 
 - 多列列表用 `components/biz/device/DataTable.js`。卡片外观和窄屏按条展示统一由 `tableSkin.js` 处理。整页列表显式传 `wholePage`。
-- 数据源提供 `xxxLoaded`，传 `loading={!xxxLoaded}`。加载中转圈，`wholePage` 用整页转圈。空列表用 `ListEmpty`，加载完成且无记录才显示空状态文案，只保留标题和新增入口。
+- 数据源提供 `xxxLoaded`，传 `loading={!xxxLoaded}`。加载中转圈，`wholePage` 用整页转圈。卡片式列表空时用 `ListEmpty`，`DataTable` 空时文案显示在白色卡片里。加载完成且无记录才显示空状态文案，只保留标题和新增入口。
 - 点「選択」后才显示勾选圈和批量操作。搜索用 `DataSearch`，导出用 `ExportMenu`。
 - 新增只用首行搜索框右侧的圆形「+」。`DataSearch` 传 `onAdd`，表格传 `callAdd`，空列表传 `ListEmpty` 的 `onAdd`。弹窗用 `AddSheet`。由原生页面新增时不传弹窗内容、不显示该按钮。
 - 全局弹窗选设备或成员用 `components/biz/CheckTable.js`，支持单选和多选。

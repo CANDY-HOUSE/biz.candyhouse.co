@@ -10,7 +10,7 @@ import { gUtils } from '@/utils/gUtils';
 import KeyIcon from '@mui/icons-material/VpnKeyOutlined';
 import RefreshIcon from '@mui/icons-material/RefreshRounded';
 import { AddButton, DataSearch } from './DataSearch';
-import ListEmpty from '@/components/ListEmpty';
+import { PageLoading } from '@/components/deferredComponent';
 import TablePagination from '@mui/material/TablePagination';
 import { Box, Button, CircularProgress, Stack, IconButton, Tooltip, Typography } from '@mui/material';
 import ActionMenu, { ActionMenuItem } from '@/components/ActionMenu';
@@ -197,14 +197,8 @@ export default function DataTable({
   // 工具这一排里有东西才画（对选中行做的事都在「選択」之后）；还没读到时不画。
   const showTools = !(loading && nothing) && Boolean(canExport || callRefresh || showPager || showSelect);
 
-  // 整页的列表（wholePage）这时和卡片式列表是同一个样子：还没读到是整页的转圈，一条都没有是原位的新增按钮和一句话。
-  if (wholePage && nothing) {
-    return (
-      <ListEmpty loading={loading} onAdd={callAdd}>
-        {t('bizui.table.empty')}
-      </ListEmpty>
-    );
-  }
+  // 整页的列表（wholePage）还没读到时是整页的转圈。
+  if (wholePage && nothing && loading) return <PageLoading />;
 
   return (
     <Stack
