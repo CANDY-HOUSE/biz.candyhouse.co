@@ -293,8 +293,7 @@ export default function Face3Frame({ device, recording = null, onStartLive, chat
                 aiPending={aiPending[deviceUUID]}
                 aiStopping={aiStopping}
                 aiQueued={isFace3AiQueued(aiSession)}
-                aiState={isAiOn(deviceUUID) ? aiSession?.state : undefined}
-                onToggleAi={() => toggleAi(device)}
+                onEndAi={() => toggleAi(device)}
               />
             </Box>
             {(live || recording || full) && (

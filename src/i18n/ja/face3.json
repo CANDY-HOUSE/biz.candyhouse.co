@@ -114,7 +114,7 @@
     "speaker": "音声再生",
     "concierge": {
       "group": "AI コンシェルジュ",
-      "hint": "ドアベルの画面に現れ、来訪者に応対する AI です。キャラクターの変更は、ドアベルが次に起動してネットに接続したときに反映されます。応対の設定は、次に AI を呼び出したときに反映されます。"
+      "hint": "ドアベルの画面に現れ、来訪者に応対する AI です。キャラクターの変更は、ドアベルが次に起動してネットに接続したときに反映されます。応対の設定は、次に AI が応対するときに反映されます。"
     },
     "unlockClip": {
       "title": "キャラクター",
@@ -139,7 +139,7 @@
       "clear": "下書きを消去",
       "size": "{{used}} KB 使用中（上限 {{max}} KB）",
       "sizeOver": "{{used}} KB で上限の {{max}} KB を超えています。減らしてから保存してください",
-      "saved": "保存しました。次に AI を呼び出したときに反映されます",
+      "saved": "保存しました。次に AI が応対するときに反映されます",
       "saveFailed": "保存できませんでした。しばらくしてからお試しください",
       "noPermission": "オーナーまたは管理者のみ変更できます",
       "tooLarge": "内容が長すぎます。減らしてから保存してください"
@@ -158,19 +158,6 @@
       "paid": "有料",
       "ai": "自動応対",
       "aiDesc": "来客時に AI が代わりに応対します",
-      "summon": "AI を呼び出す",
-      "summonDesc": "ドアベルに AI コンシェルジュを表示します",
-      "summonAction": "呼び出す",
-      "summonEnd": "終了",
-      "summonCancel": "キャンセル",
-      "summonFailed": "失敗",
-      "stateOn": "呼び出し済み",
-      "stateQueued": "待機中…",
-      "statePreparing": "AI コンシェルジュ起動中…",
-      "stateListening": "聞き取り中",
-      "stateThinking": "考え中",
-      "stateReplying": "返答中",
-      "stateStopping": "退出中…",
       "multiView": "複数人で視聴",
       "multiViewDesc": "家族が同時に視聴・通話できます",
       "textChat": "訪問者との会話",

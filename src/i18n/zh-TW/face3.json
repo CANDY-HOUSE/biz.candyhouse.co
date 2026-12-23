@@ -114,7 +114,7 @@
     "speaker": "播放聲音",
     "concierge": {
       "group": "AI 管家",
-      "hint": "出現在門鈴螢幕上、接待訪客的 AI。更換形象會在門鈴下次開機連網時生效；接待設定會在下次召喚 AI 時生效。"
+      "hint": "出現在門鈴螢幕上、接待訪客的 AI。更換形象會在門鈴下次開機連網時生效；接待設定會在下次 AI 接待時生效。"
     },
     "unlockClip": {
       "title": "形象",
@@ -139,7 +139,7 @@
       "clear": "清空草稿",
       "size": "已用 {{used}} KB，上限 {{max}} KB",
       "sizeOver": "已用 {{used}} KB，超出上限 {{max}} KB，請刪減後再儲存",
-      "saved": "已儲存，下次召喚 AI 時生效",
+      "saved": "已儲存，下次 AI 接待時生效",
       "saveFailed": "儲存失敗，請稍後再試",
       "noPermission": "只有擁有者或管理員可以修改",
       "tooLarge": "內容太長，請刪減後再儲存"
@@ -158,19 +158,6 @@
       "paid": "付費",
       "ai": "自動接待",
       "aiDesc": "有人來訪時，AI 代你接待",
-      "summon": "召喚 AI",
-      "summonDesc": "AI 管家出現在門鈴上",
-      "summonAction": "召喚",
-      "summonEnd": "結束",
-      "summonCancel": "取消",
-      "summonFailed": "未成功",
-      "stateOn": "已召喚",
-      "stateQueued": "排隊中…",
-      "statePreparing": "AI 管家啟動中…",
-      "stateListening": "聆聽中",
-      "stateThinking": "思考中",
-      "stateReplying": "回覆中",
-      "stateStopping": "正在退出…",
       "multiView": "多人觀看",
       "multiViewDesc": "家人可以同時觀看和通話",
       "textChat": "訪客對話",

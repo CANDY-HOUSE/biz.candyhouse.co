@@ -1,8 +1,8 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Box, ButtonBase, CircularProgress, Popover, SvgIcon } from '@mui/material';
+import React, { useRef, useState } from 'react';
+import { Box, ButtonBase, Popover, SvgIcon } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import LineIcon from '@/components/LineIcon';
-import { AiBotLineIcon, frameButtonSx, guardPress } from './Face3Toolbar';
+import { frameButtonSx } from './Face3Toolbar';
 import { useFace3Settings } from './face3Pro';
 
 /**
@@ -11,11 +11,9 @@ import { useFace3Settings } from './face3Pro';
  * 点开，在它上方纵向排开（浮在页面最上层的弹出层，不受画面框大小限制：画面框比列表矮时也不被裁掉，
  * 上方放不下就往下挪到放得下的位置；点别处收起）：
  *   高级功能总开关 —— 点亮（这台设备的设置，存在云端，见 face3Pro）
- *   它点亮的四项，没点亮时变淡、不可用（例外：这台的 AI 会话未结束时「召唤 AI」照常显示状态、可以结束）。顺序：先是现在就能做的（召唤、看对话），再是设置，最后是不用操作的 ——
- *     召唤 AI   —— 行尾是按钮：点了转圈，把 AI 请进房间，门铃上出现数字人；召唤上之后按钮变成「结束」，
- *                  名称下面那行说明换成 AI 此刻的状态（启动中 / 聆听中 / …）（状态、排队、停止中都来自 AI 会话，见 face3Context）
+ *   它点亮的三项，没点亮时变淡、不可用。顺序：先是现在就能做的（看对话），再是设置，最后是不用操作的 ——
  *     文字对话  —— 行尾的开关管画面上的对话显示还是隐藏；输入框接在对话下面，点它才把 AI 请进来（见 Face3AiChat）
- *     自动接待  —— 一个开关，只存设置（见 face3Pro；云端按来访自动派 AI 的调度还没做）
+ *     自动接待  —— 一个开关（见 face3Pro）
  *     多人观看  —— 点亮后始终可用，没有开关
  *   各项前面各有一个对勾，点亮了才打；名称下面各有一行小字说明打开后会怎样
  * 这是付费功能：总开关那一行加粗，旁边标着"付费"。
@@ -94,21 +92,19 @@ const MiniSwitch = ({ on }) => (
   />
 );
 
-/* 一行：对勾（功能项才有）、图标、名称（下面可带一行说明 desc）、行尾的开关或 action（自带的按钮）。
+/* 一行：对勾（功能项才有）、图标、名称（下面可带一行说明 desc）、行尾的开关。
    onToggle 有值时整行是开关，否则只是一行说明；
    dim = 还没点亮，整行变淡 */
 const ServiceRow = ({
   icon,
   label,
   desc,
-  status,
   on = false,
   disabled = false,
   dim = false,
   strong = false,
   tag,
   check,
-  action,
   onToggle,
 }) => {
   const content = (
@@ -127,18 +123,18 @@ const ServiceRow = ({
         <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {label}
         </Box>
-        {/* 名称下面一行小字：平时是说明；有 status（这一项此刻的状态）时换成它，用主题色 */}
-        {(status || desc) && (
+        {/* 名称下面一行小字：说明打开后会怎样 */}
+        {desc && (
           <Box
             component="span"
             sx={{
               fontSize: 11,
               fontWeight: 400,
               lineHeight: '14px',
-              ...(status ? { color: 'primary.main' } : { opacity: 0.7 }),
+              opacity: 0.7,
             }}
           >
-            {status || desc}
+            {desc}
           </Box>
         )}
       </Box>
@@ -161,7 +157,6 @@ const ServiceRow = ({
       )}
       <Box component="span" sx={{ flex: 1 }} />
       {onToggle && <MiniSwitch on={on} />}
-      {action}
     </>
   );
   const rowSx = {
@@ -190,71 +185,10 @@ const ServiceRow = ({
   );
 };
 
-/* 「召唤 AI」行尾的按钮：召唤 / 转圈 / 未成功（几秒后变回 召唤）；召唤上了就变成 结束（排队中是 取消），
-   点了让 AI 退出。召唤上之后 AI 到了哪一步写在名称下面那一行（见 SUMMON_STATE_KEYS） */
-const SUMMON_FAILED_MS = 3000;
-/* AI 会话的阶段 → 名称下面那行状态的文案；没列出的阶段（云端以后新增的）一律显示「已召唤」 */
-const SUMMON_STATE_KEYS = {
-  PREPARING: 'face3.pro.statePreparing',
-  LISTENING: 'face3.pro.stateListening',
-  THINKING: 'face3.pro.stateThinking',
-  REPLYING: 'face3.pro.stateReplying',
-  STOPPING: 'face3.pro.stateStopping',
-};
-const SummonButton = ({ on, pending, stopping, queued, disabled, onClick }) => {
-  const { t } = useTranslation();
-  const asked = useRef(false);
-  const wasPending = useRef(false);
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    const finished = wasPending.current && !pending;
-    wasPending.current = pending;
-    if (!finished || !asked.current) return undefined;
-    asked.current = false;
-    if (on || queued) return undefined;
-    setFailed(true);
-    const timer = setTimeout(() => setFailed(false), SUMMON_FAILED_MS);
-    return () => clearTimeout(timer);
-  }, [on, pending, queued]);
-  const busy = pending || stopping;
-  let label = t('face3.pro.summonAction');
-  if (queued) label = t('face3.pro.summonCancel');
-  else if (on) label = t('face3.pro.summonEnd');
-  else if (failed) label = t('face3.pro.summonFailed');
-  return (
-    <ButtonBase
-      disabled={disabled || busy}
-      aria-pressed={on}
-      aria-busy={busy}
-      onClick={(event) => {
-        asked.current = !on;
-        setFailed(false);
-        onClick(event);
-      }}
-      sx={{
-        flexShrink: 0,
-        minWidth: 56,
-        height: 26,
-        px: '10px',
-        borderRadius: '13px',
-        fontSize: 12,
-        whiteSpace: 'nowrap',
-        color: failed && !busy ? 'error.light' : '#FFFFFF',
-        bgcolor: 'rgba(255,255,255,0.18)',
-        /* 没点亮时整行已经变淡，按钮不再叠一层 */
-        '&.Mui-disabled': { opacity: 1 },
-      }}
-    >
-      {busy ? <CircularProgress size={14} color="inherit" /> : label}
-    </ButtonBase>
-  );
-};
-
 /**
  * deviceUUID / onSave(deviceUUID, patch)：哪台设备、存设置的函数（Face3Provider 的 saveSettings）
  * onLoad(deviceUUID)：从云端重读这台的设置（Face3Provider 的 loadSettings），点开时调一次
- * aiState：AI 会话的阶段（PREPARING / LISTENING / …，没有会话或已结束时不用给），召唤上之后显示在「召唤 AI」下面
- * aiOn / aiPending / aiStopping / aiQueued / onToggleAi：AI 的状态和开关。排队中显示为开、可点：关掉即取消排队
+ * aiOn / aiPending / aiStopping / aiQueued：这台 AI 会话的状态；onEndAi：让 AI 退出（关高级功能时用）
  */
 export default function Face3Services({
   deviceUUID,
@@ -264,8 +198,7 @@ export default function Face3Services({
   aiPending = false,
   aiStopping = false,
   aiQueued = false,
-  aiState,
-  onToggleAi,
+  onEndAi,
 }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -276,15 +209,10 @@ export default function Face3Services({
   const save = (patch) => onSave?.(deviceUUID, patch);
 
   /* AI 会话未结束（含排队、正在退出）。AI 也可能从别的入口（如 AI 助手对话）启动，
-     这时高级功能即使关着，入口也高亮、「召唤 AI」也显示状态并可以结束 */
+     这时高级功能即使关着，入口也高亮 */
   const aiLive = aiOn || aiQueued || aiStopping;
-  const summonEnabled = pro || aiLive;
-  /* 召唤上之后（含排队、正在退出）AI 到了哪一步 */
-  let summonStatus = '';
-  if (summonEnabled && aiQueued) summonStatus = t('face3.pro.stateQueued');
-  else if (summonEnabled && (aiOn || aiStopping)) summonStatus = t(SUMMON_STATE_KEYS[aiState] || 'face3.pro.stateOn');
   const togglePro = () => {
-    if (pro && aiOn) onToggleAi?.();
+    if (pro && aiOn) onEndAi?.();
     save({ pro: !pro });
   };
 
@@ -328,25 +256,6 @@ export default function Face3Services({
           onToggle={togglePro}
         />
         <Box sx={{ mx: '10px', my: '2px', height: '1px', bgcolor: 'rgba(255,255,255,0.15)' }} />
-        {/* 召唤 AI：行尾是按钮，结果写在按钮上；左边的名称不随状态变 */}
-        <ServiceRow
-          icon={<AiBotLineIcon />}
-          label={t('face3.pro.summon')}
-          desc={t('face3.pro.summonDesc')}
-          status={summonStatus}
-          check={pro}
-          dim={!summonEnabled}
-          action={
-            <SummonButton
-              on={summonEnabled && aiOn}
-              pending={summonEnabled && aiPending}
-              stopping={summonEnabled && aiStopping}
-              queued={summonEnabled && aiQueued}
-              disabled={!summonEnabled}
-              onClick={guardPress(onToggleAi)}
-            />
-          }
-        />
         {/* 文字对话：行尾的开关管画面上的对话显示还是隐藏（没点亮时对话本来就不显示，开关显示为关） */}
         <ServiceRow
           icon={<TextChatLineIcon />}
@@ -358,7 +267,7 @@ export default function Face3Services({
           dim={!pro}
           onToggle={() => save({ textChat: !textChat })}
         />
-        {/* 自动接待：只存这个设置，现在不影响行为 */}
+        {/* 自动接待：有人来访时由云端请 AI 来 */}
         <ServiceRow
           icon={<ReceptionLineIcon />}
           label={t('face3.pro.ai')}

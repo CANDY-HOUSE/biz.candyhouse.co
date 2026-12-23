@@ -71,7 +71,7 @@ export function useFace3AiChat(
     [onTakeoverError, viewerRef]
   );
 
-  /* 开始打字时 AI 可能正在接待（召唤来的、自动接待的）：换成打字。每次开始只换一次，之后由「AI 接管」按钮决定 */
+  /* 开始打字时 AI 可能正在接待（如自动接待）：换成打字。每次开始只换一次，之后由「AI 接管」按钮决定 */
   const typingSet = useRef(false);
   useEffect(() => {
     if (!started) typingSet.current = false;

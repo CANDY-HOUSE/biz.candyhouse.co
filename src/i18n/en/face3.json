@@ -114,7 +114,7 @@
     "speaker": "Play sound",
     "concierge": {
       "group": "AI Concierge",
-      "hint": "The AI that appears on the doorbell screen and attends to visitors. A new character applies the next time the doorbell starts up and goes online. Reception settings apply the next time the AI is summoned."
+      "hint": "The AI that appears on the doorbell screen and attends to visitors. A new character applies the next time the doorbell starts up and goes online. Reception settings apply the next time the AI attends to a visitor."
     },
     "unlockClip": {
       "title": "Character",
@@ -139,7 +139,7 @@
       "clear": "Clear draft",
       "size": "{{used}} KB of {{max}} KB used",
       "sizeOver": "{{used}} KB is over the {{max}} KB limit. Shorten it before saving",
-      "saved": "Saved. Applies the next time the AI is summoned",
+      "saved": "Saved. Applies the next time the AI attends to a visitor",
       "saveFailed": "Couldn't save. Please try again later",
       "noPermission": "Only the owner or a manager can change this",
       "tooLarge": "Too long. Shorten it before saving"
@@ -158,19 +158,6 @@
       "paid": "Paid",
       "ai": "Auto reception",
       "aiDesc": "AI greets visitors for you when someone arrives",
-      "summon": "Summon AI",
-      "summonDesc": "Show the AI Concierge on the doorbell",
-      "summonAction": "Summon",
-      "summonEnd": "End",
-      "summonCancel": "Cancel",
-      "summonFailed": "Failed",
-      "stateOn": "Summoned",
-      "stateQueued": "Queued…",
-      "statePreparing": "AI Concierge starting…",
-      "stateListening": "Listening",
-      "stateThinking": "Thinking",
-      "stateReplying": "Replying",
-      "stateStopping": "Leaving…",
       "multiView": "Group viewing",
       "multiViewDesc": "Family can watch and talk at the same time",
       "textChat": "Visitor chat",
