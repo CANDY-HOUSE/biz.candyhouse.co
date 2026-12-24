@@ -8,6 +8,7 @@
       "EnterVerificationCode": "Enter the verification code sent to your email",
       "ReturnToMailInput": "Back to previous page",
       "LoginFailed": "Login failed. Please try again later.",
+      "ShopReturnFailed": "Could not return to the store.",
       "VerificationCodeIncorrect": "Incorrect verification code. Please log in again."
     },
     "sesameAccessControlDevice": {

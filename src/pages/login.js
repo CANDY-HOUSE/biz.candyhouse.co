@@ -44,7 +44,6 @@ const LoginIndex = () => {
   const [loginMail, setMail] = useState('');
   const [isVerifyCode, setVerifying] = useState(false); //判斷顯示輸入mail或顯示輸入密嗎
   const [isSigning, setIsSigning] = useState(false); //circle progress
-  const [leaving, setLeaving] = useState(false); // 正在回商城：只顯示等待，不再露出登入表單
   const [searchParams] = useSearchParams();
 
   // The APP's back leaves the page from the code step too, on purpose: returning to the mail step invites a second
@@ -67,21 +66,8 @@ const LoginIndex = () => {
     });
   };
 
-  // 登入後要去的頁面。從商城被帶來登入的（?shop=）回商城：
-  // 還交不出去（這個登入已在別處登出，正要跟著登出）就留在登入頁；交了卻失敗才說明原因，進 Biz
-  const enter = async () => {
-    const shop = searchParams.get('shop');
-    if (shop) {
-      setLeaving(true);
-      try {
-        if (await answerShopLogin(shop)) return;
-        setLeaving(false);
-        return;
-      } catch (error) {
-        operationFailed('pages/login.enter', error, t('pages.login.LoginFailed'));
-      }
-      setLeaving(false);
-    }
+  // 登入後要去的頁面（從商城被帶來登入的不會到這裡，由 App 的 ShopReturn 帶回商城）
+  const enter = () => {
     const redirect = parsePath(searchParams.get('redirect') || '');
     navigate(routeOf(redirect.pathname) ? redirect : PATHS.root);
   };
@@ -155,8 +141,6 @@ const LoginIndex = () => {
       sx={{ display: 'inline', color: ios.tint, textDecoration: 'none' }}
     />
   );
-
-  if (leaving) return <PageLoading />;
 
   return (
     <Box sx={{ minHeight: 'var(--page-viewport-height)', display: 'flex', alignItems: 'center' }}>
@@ -235,3 +219,17 @@ const LoginIndex = () => {
 };
 
 export default LoginIndex;
+
+// 已登入的人從商城被帶來（?shop=）：不進 Biz，只顯示等待，把登入交回商城。
+// 交不回去時說明原因，留在 Biz。
+export const ShopReturn = ({ shop }) => {
+  const navigate = useNavigate();
+  const { t } = useTranslation();
+  const operationFailed = useOperationFailed();
+  useEffect(() => {
+    answerShopLogin(shop)
+      .catch((error) => operationFailed('pages/login.ShopReturn', error, t('pages.login.ShopReturnFailed')))
+      .then((sent) => sent || navigate(PATHS.root, { replace: true }));
+  }, [shop]);
+  return <PageLoading />;
+};

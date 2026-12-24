@@ -6,7 +6,7 @@ import { Box } from '@mui/material';
 import CssBaseline from '@mui/material/CssBaseline';
 import GlobalStyles from '@mui/material/GlobalStyles';
 import NotFoundPage from '@pages/404';
-import LoginIndex from '@pages/login';
+import LoginIndex, { ShopReturn } from '@pages/login';
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Route, BrowserRouter as Router, Routes, useLocation } from 'react-router-dom';
 import awsconfig from './aws-exports';
@@ -16,6 +16,7 @@ import './i18n';
 import { pageRoutes } from './routes/routes';
 import RoutePage from './routes/RoutePage';
 import { PATHS, routeOf } from './routes/manifest';
+import { gConfig } from '@constants/gConfig';
 import './styles/global.css';
 import NativePageTheme from './theme/NativePageTheme';
 import { iosColorStyles } from './theme/appHomeStyle';
@@ -97,6 +98,10 @@ const AppContent = () => {
   }
 
   if (isAppHome && !allowedRoutes.length && location.pathname !== PATHS.login) return <PageLoading />;
+
+  // 從商城被帶來登入、而且已登入：直接回商城，不必等 Biz 的公司資料
+  const shop = !isAppHome && location.pathname === PATHS.login && new URLSearchParams(location.search).get('shop');
+  if (shop && gAuth.loginState === gConfig.loginState.login) return <ShopReturn shop={shop} />;
 
   if (!isAppHome && gStripe.isPending) return <PageLoading />;
 

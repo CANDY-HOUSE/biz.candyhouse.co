@@ -28,17 +28,21 @@ async function post(path, body, wait = 3000) {
     referrerPolicy: 'no-referrer',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(wait),
+    // 舊瀏覽器沒有這個方法：不設時限，照瀏覽器自己的
+    signal: AbortSignal.timeout?.(wait),
   });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return response.json();
 }
 
-// 各标签页共用登录状态，登录、核对和退出依次进行，退出后不会被在途的请求重新登录
+// 各标签页共用登录状态，登录、核对和退出依次进行，退出后不会被在途的请求重新登录。舊瀏覽器沒有鎖就直接做
+const locked = (task) => (navigator.locks ? navigator.locks.request('accountLink', task) : task());
+
+// 背景同步：失敗不影響 Biz 自己的登入和登出
 async function exclusive(action, task) {
   if (!enabled) return false;
   try {
-    return await navigator.locks.request('accountLink', task);
+    return await locked(task);
   } catch (error) {
     console.warn(`[accountLink] ${action} skipped`, error);
     return false;
@@ -70,8 +74,6 @@ export const linkSignIn = () =>
   });
 
 // fresh：刚输完验证码，以这次登录为准。返回 true 表示这次登录已在别处退出
-// 這個瀏覽器存著的登入已在別處登出：等 Biz 跟著登出，不能再拿它去回商城
-let endedElsewhere = false;
 export const syncLink = (fresh = false) =>
   exclusive('sync', async () => {
     const session = await currentUserSession();
@@ -83,34 +85,29 @@ export const syncLink = (fresh = false) =>
     // 伺服端回了編號才是已改以這次登入為準，之前待補送的登出才作廢；否則留著，下次照樣補送
     if (fresh && link.id) localStorage.removeItem(LOGOUT);
     if (link.id) localStorage.setItem(LINK, link.id);
-    endedElsewhere = link.signedOut === true;
-    return endedElsewhere;
+    return link.signedOut === true;
   });
 
+// 這個登入已在別處登出時要做的事（Biz 跟著登出），由 watchLink 登記
+let signOutHere = () => {};
+
 // 商城在等的那次登入（編號 shop）：交出 Biz 的登入憑證，再回登入伺服器讓它把人帶回商城。
-// 沒送出去時回 false（還沒登入、或這個登入已在別處登出），登入頁留著讓使用者登入；
-// 送了卻失敗會丟出原因，由登入頁告訴使用者。
-// 交出去的那一次只交一次：登入頁在載入公司資料時會重新掛上再問一次，那時拿到的是同一個結果。
-// 沒交出去的不算：還沒登入時問過，登入後要能再交
-const shopAnswers = new Map();
-export const answerShopLogin = (shop) => {
-  if (!shopAnswers.has(shop)) {
-    const forget = () => shopAnswers.delete(shop);
-    const answer = sendShopLogin(shop);
-    shopAnswers.set(shop, answer);
-    answer.then((sent) => sent || forget(), forget);
-  }
-  return shopAnswers.get(shop);
-};
-const sendShopLogin = (shop) =>
-  navigator.locks.request('accountLink', async () => {
+// 這個登入還算不算由伺服器在同一個請求裡判斷：已在別處登出就不收，Biz 跟著登出，使用者重新登入後再交。
+// 回 false 表示沒有東西可交（不在正式站、還沒登入）；交了卻失敗會丟出原因。
+export async function answerShopLogin(shop) {
+  if (!enabled || !/^[\w-]+$/.test(shop)) return false;
+  const answer = await locked(async () => {
     const session = await currentUserSession();
-    if (!enabled || endedElsewhere || !session || !/^[\w-]+$/.test(shop)) return false;
-    const { next } = await post(`/interaction/${shop}`, { token: session.getIdToken().getJwtToken() }, 15000);
-    if (new URL(next).origin !== AUTH) throw new Error(`Unexpected destination ${next}`);
-    window.location.replace(next);
-    return true;
+    const id = localStorage.getItem(LINK);
+    const token = session?.getIdToken().getJwtToken();
+    return token && post(`/interaction/${shop}`, { token, ...(id && { id }) }, 15000);
   });
+  if (!answer) return false;
+  if (answer.signedOut) signOutHere();
+  else if (new URL(answer.next).origin !== AUTH) throw new Error(`Unexpected destination ${answer.next}`);
+  else window.location.replace(answer.next);
+  return true;
+}
 
 export const endLink = () =>
   exclusive('logout', () => {
@@ -127,6 +124,7 @@ export function preserveLinkLogout(clear) {
 // isSignedOut：這個頁面自己還以為沒登入
 export function watchLink(onSignedOut, onSignedIn, isSignedOut) {
   if (!enabled) return () => {};
+  signOutHere = onSignedOut;
   let checking = false;
   const sync = async () => {
     if (await syncLink()) onSignedOut();

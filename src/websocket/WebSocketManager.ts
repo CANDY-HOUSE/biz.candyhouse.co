@@ -55,10 +55,6 @@ class WebSocketManager {
   private socketLostListeners: Set<(_signedOut: boolean) => void> = new Set();
 
   private constructor() {
-    window.addEventListener('beforeunload', () => {
-      this.closeConnection();
-    });
-
     window.addEventListener('offline', () => {
       console.log('【WS】网络断开');
       this.updateStatus(WS_STATUS.DISCONNECTED);
