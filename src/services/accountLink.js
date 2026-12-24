@@ -85,8 +85,14 @@ export const syncLink = (fresh = false) =>
   });
 
 // 商城在等的那次登入（編號 shop）：交出 Biz 的登入憑證，再回登入伺服器讓它把人帶回商城。
-// 沒送出去時回 false；送了卻失敗會丟出原因，由登入頁告訴使用者
-export const answerShopLogin = (shop) =>
+// 沒送出去時回 false；送了卻失敗會丟出原因，由登入頁告訴使用者。
+// 同一次登入只交一次：登入頁在載入公司資料時會重新掛上再問一次，那時拿到的是同一個結果
+const shopAnswers = new Map();
+export const answerShopLogin = (shop) => {
+  if (!shopAnswers.has(shop)) shopAnswers.set(shop, sendShopLogin(shop));
+  return shopAnswers.get(shop);
+};
+const sendShopLogin = (shop) =>
   navigator.locks.request('accountLink', async () => {
     const session = await currentUserSession();
     if (!enabled || !session || !/^[\w-]+$/.test(shop)) return false;

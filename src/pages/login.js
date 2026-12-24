@@ -13,6 +13,7 @@ import { URLs } from '@constants/URLs';
 import { gConfig } from '@constants/gConfig';
 import { gUtils } from '@/utils/gUtils';
 import LanguageMenu from '@/components/LanguageMenu';
+import { PageLoading } from '@/components/deferredComponent';
 import { useOperationFailed } from '@/hooks/useFailureToast';
 import { SheetField } from '@/components/Sheet';
 import { ios } from '@/theme/appHomeStyle';
@@ -43,6 +44,7 @@ const LoginIndex = () => {
   const [loginMail, setMail] = useState('');
   const [isVerifyCode, setVerifying] = useState(false); //判斷顯示輸入mail或顯示輸入密嗎
   const [isSigning, setIsSigning] = useState(false); //circle progress
+  const [leaving, setLeaving] = useState(false); // 正在回商城：只顯示等待，不再露出登入表單
   const [searchParams] = useSearchParams();
 
   // The APP's back leaves the page from the code step too, on purpose: returning to the mail step invites a second
@@ -69,13 +71,13 @@ const LoginIndex = () => {
   const enter = async () => {
     const shop = searchParams.get('shop');
     if (shop) {
-      setSending(true);
+      setLeaving(true);
       try {
         if (await answerShopLogin(shop)) return;
       } catch (error) {
         operationFailed('pages/login.enter', error, t('pages.login.LoginFailed'));
       }
-      setSending(false);
+      setLeaving(false);
     }
     const redirect = parsePath(searchParams.get('redirect') || '');
     navigate(routeOf(redirect.pathname) ? redirect : PATHS.root);
@@ -150,6 +152,8 @@ const LoginIndex = () => {
       sx={{ display: 'inline', color: ios.tint, textDecoration: 'none' }}
     />
   );
+
+  if (leaving) return <PageLoading />;
 
   return (
     <Box sx={{ minHeight: 'var(--page-viewport-height)', display: 'flex', alignItems: 'center' }}>
