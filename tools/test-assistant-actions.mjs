@@ -104,7 +104,7 @@ test('每個路由都有直接入口或需要先選對象的起點，選單項�
       const { ui } = turn();
       assert.ok(ui.pages.length <= 96);
       assert.equal(new Set(ui.pages).size, ui.pages.length);
-      for (const target of ui.pages) {
+      for (const target of ui.pages.filter((page) => page !== 'signOut')) {
         for (const device of devices) {
           const page = assistantPage({ target, deviceName: device.deviceName, itemName: 'A&B' }, state);
           if (page.error) continue;
@@ -1157,4 +1157,27 @@ test('五種舊機型即使畫面可用也不允許助理代設，直接寫入�
     }
     assert.deepEqual(writes, []);
   }
+});
+
+test('登出直接執行，失敗時回報，從官網帶來的連結和已換頁的要求都不執行', async () => {
+  const { turn, state } = setup();
+  let success = true;
+  let calls = 0;
+  state.gAuth = {
+    handleSignout: async () => {
+      calls++;
+      return { success };
+    },
+  };
+  const action = { target: 'signOut', apply: true };
+  assert.ok(turn().ui.pages.includes('signOut'));
+  assert.equal(await turn().apply(action), undefined);
+  success = false;
+  assert.deepEqual(await turn().apply(action), fact('unconfirmed', 'signOut'));
+  assert.equal(calls, 2);
+  assert.deepEqual(await turn().apply({ target: 'signOut', handoff: true }), fact('cancelled', 'signOut'));
+  const late = turn();
+  state.location = { pathname: '/other', key: 'other' };
+  assert.deepEqual(await late.apply(action), fact('cancelled', 'signOut'));
+  assert.equal(calls, 2);
 });

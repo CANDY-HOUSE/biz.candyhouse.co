@@ -505,6 +505,11 @@ export default function storefrontTransport(store = 'jp', origin, remote) {
           data.reset = true;
           saveConversation(resumeKey, null);
         } else if (next && sessionOf(displayed) === sessionId) remember();
+        // 聊天登出後會換成新對話，不能再等氣泡執行導覽。直接請店面登出同一個帳號。
+        if (data.reset && data.uiAction?.target === 'shopLogout') {
+          window.parent.postMessage({ type: 'biz-chat:navigate', target: 'shopLogout' }, origin);
+          delete data.uiAction;
+        }
         reply(data);
       };
       // 同源标签页共用登录 cookie，首次发送也要互斥。忙时不排队，避免稍后才执行设备指令。

@@ -753,3 +753,32 @@ test('官網回報結果只送代碼與目的地，沿用登入標記，不更�
   assert.equal(await tab.outcome(params), '');
   assert.equal(window.localStorage.getItem('storefront.context'), JSON.stringify({ ...context }));
 });
+
+test('登出換成新對話時直接請店面登出，不把動作交給氣泡', async () => {
+  window.location.hash = '#pages=shopHome,shopLogout';
+  const shop = storefront('jp', origins.jp);
+  await shop.connect();
+  const replies = [];
+  const stop = shop.subscribe(({ data }) => replies.push(data));
+  fetch.mock.mockImplementation(async () =>
+    Response.json({
+      ...context,
+      contextTag: 'b'.repeat(64),
+      text: 'ログアウトしました。',
+      reset: true,
+      uiAction: { target: 'shopLogout' },
+    })
+  );
+  try {
+    shop.conversation.save(sessionId);
+    const { ui } = shop.prepareUi();
+    await shop.send({ sessionId, requestId: 'logout-request', text: 'ログアウト', ui });
+  } finally {
+    stop();
+  }
+  assert.deepEqual(replies, [{ text: 'ログアウトしました。', reset: true }]);
+  assert.deepEqual(
+    window.parent.postMessage.mock.calls.map((call) => call.arguments),
+    [[{ type: 'biz-chat:navigate', target: 'shopLogout' }, origins.jp]]
+  );
+});

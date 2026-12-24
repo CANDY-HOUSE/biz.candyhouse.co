@@ -14,6 +14,8 @@ import { navigationVersion, shopLink, shopDestinations } from '@/services/assist
 import { assistantSettings, bleSetting, canAssist, settingChoices, settingValue } from '@/services/assistantSettings';
 import { matchesControlValue } from './useAssistantControl';
 
+const SIGN_OUT = 'signOut';
+
 function pageParams(page) {
   const params = new URLSearchParams(page.search);
   params.delete('appHome');
@@ -61,7 +63,7 @@ export function prepareAssistantTurn(live, scope, previous, request, input) {
   const isCurrent = () => version === navigationVersion() && scope.current();
   const start = live.current;
   const companyID = start.gStripe.customerInfo.companyID;
-  const pages = assistantPages(start);
+  const pages = [...assistantPages(start), SIGN_OUT];
   const settings = pages.filter((key) => canAssist(key));
   const ui = {
     pages,
@@ -100,8 +102,9 @@ export function prepareAssistantTurn(live, scope, previous, request, input) {
   async function apply(action, active = () => true) {
     const { target, value, confirmed } = action;
     const current = live.current;
-    const { location, gStripe, navigate, assistantControl } = current;
-    if (!confirmed && !shopDestinations.includes(target)) feedback.navigation = { target, status: 'failed' };
+    const { location, gAuth, gStripe, navigate, assistantControl } = current;
+    if (!confirmed && target !== SIGN_OUT && !shopDestinations.includes(target))
+      feedback.navigation = { target, status: 'failed' };
     // 畫面只回報核對過的事實，句子由模型撰寫。
     const report = (code, device, value) => {
       const outcome = {
@@ -122,6 +125,12 @@ export function prepareAssistantTurn(live, scope, previous, request, input) {
       (moved && (action.apply || confirmed || location.state?.defaultFor !== start.location.key))
     )
       return report('cancelled');
+    if (target === SIGN_OUT) {
+      // 從官網帶來的連結沒有 apply，不能替客人登出。
+      if (action.apply !== true) return report('cancelled');
+      const { success } = await gAuth.handleSignout();
+      return success ? undefined : report('unconfirmed');
+    }
     if (shopDestinations.includes(target)) {
       if (action.store !== start.store) return report('cancelled');
       const url = shopLink(action);
