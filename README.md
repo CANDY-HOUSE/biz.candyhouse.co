@@ -35,7 +35,7 @@ APP の起動ページはページ URL の設定で指定します。ページ U
 
 - [本番](https://biz.candyhouse.co/)
 
-クラウド接続設定は `src/env_config.js` と `src/aws-exports.js` を参照してください。現在の `env_config.js` は production を選択しています。配信ブランチやページ URL だけではこれらの設定は切り替わりません。ページのドメイン変更時は bridge の信頼元と CORS も合わせて設定します。新ドメインの初回読み込みには通信が必要です。
+クラウド接続設定は `src/env_config.js` と `src/aws-exports.js` を参照してください。`env_config.js` は既定で production を使用し、`REACT_APP_BIZ_ENV=dev` を設定してビルドした場合のみ開発環境を使用します。ページ URL では切り替わりません。公開リポジトリの `env_config.js` は公開環境に固定されており、この変数を参照しません。ページのドメイン変更時は bridge の信頼元と CORS も合わせて設定します。新ドメインの初回読み込みには通信が必要です。
 
 ## 起動とキャッシュ
 
@@ -100,5 +100,5 @@ const back = usePageBack(); // src/hooks/usePageBack.js
 - `centerTitle`：矢印と右側ボタンの間の中央。件数などの数字を含むタイトルや、編集できるタイトルに使います。
 - `EditableText` などの要素を渡すときは `pageHeaderTitleStyle` を使います。
 - `action`：右側のボタン。
-- 独自のヘッダーを持つページは `src/services/appNavigation.js` の `appPageHeaderPaths` に追加します（共通の戻るバー `AppTopBar` が非表示になります）。
+- 独自のヘッダーを持つページは `src/routes/manifest.js` のルートに `appHeader: true` を設定します（共通の戻るバー `AppTopBar` が非表示になります）。
 - App ではドキュメント自体はスクロールせず、ページは `AppFrame`（`src/App.js`）の中でスクロールします。WebView はドキュメントのスクロール中に fixed 要素ごと動かすため、`window` のスクロールに依存しないでください。

@@ -35,7 +35,7 @@ APP 通过页面地址配置指定入口。页面入口与 Biz 云端服务配�
 
 - [正式](https://biz.candyhouse.co/)
 
-云端连接配置见 `src/env_config.js` 和 `src/aws-exports.js`。当前 `env_config.js` 选择 production；部署分支或页面 URL 不会自动切换这些配置。切换页面域名时需同步配置 bridge 信任来源与 CORS；新域名首次使用需要联网加载页面。
+云端连接配置见 `src/env_config.js` 和 `src/aws-exports.js`。`env_config.js` 默认使用 production，构建时设置 `REACT_APP_BIZ_ENV=dev` 才使用开发环境，页面 URL 不会切换配置；公开仓库的 `env_config.js` 固定连接公开环境，不读取该变量。切换页面域名时需同步配置 bridge 信任来源与 CORS；新域名首次使用需要联网加载页面。
 
 ## 启动与缓存
 
@@ -100,5 +100,5 @@ const back = usePageBack(); // src/hooks/usePageBack.js
 - `centerTitle`：位于箭头与右侧按钮之间的中间，用于带数字（如数量）或可编辑的标题。
 - 传 `EditableText` 等元素时使用 `pageHeaderTitleStyle`。
 - `action`：右侧按钮。
-- 自带标题栏的页面需加入 `src/services/appNavigation.js` 的 `appPageHeaderPaths`（会隐藏公共返回栏 `AppTopBar`）。
+- 自带标题栏的页面需在 `src/routes/manifest.js` 的路由上设置 `appHeader: true`（会隐藏公共返回栏 `AppTopBar`）。
 - App 中文档本身不滚动，页面在 `AppFrame`（`src/App.js`）内滚动。WebView 在文档滚动时会连同 fixed 元素一起移动，因此不要依赖 `window` 的滚动。

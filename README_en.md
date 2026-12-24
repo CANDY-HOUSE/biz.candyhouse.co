@@ -35,7 +35,7 @@ The APP entry point is set through its page URL configuration. The page URL and 
 
 - [Production](https://biz.candyhouse.co/)
 
-Cloud connection settings are in `src/env_config.js` and `src/aws-exports.js`. The current `env_config.js` selects production. Deployment branches and page URLs do not automatically change these settings. A page-origin change also requires matching bridge trust and CORS settings; the new origin needs an initial online load.
+Cloud connection settings are in `src/env_config.js` and `src/aws-exports.js`. `env_config.js` uses production by default and the development environment only when built with `REACT_APP_BIZ_ENV=dev`; the page URL does not change these settings. In the public repository, `env_config.js` always connects to the public environment and ignores this variable. A page-origin change also requires matching bridge trust and CORS settings; the new origin needs an initial online load.
 
 ## Startup and caching
 
@@ -100,5 +100,5 @@ const back = usePageBack(); // src/hooks/usePageBack.js
 - `centerTitle`: centered between the arrow and the right buttons, for a title that contains a number such as a count, or that can be edited.
 - For an element such as `EditableText`, use `pageHeaderTitleStyle`.
 - `action`: right side buttons.
-- Pages with their own header go in `appPageHeaderPaths` in `src/services/appNavigation.js` (this hides the shared back bar `AppTopBar`).
+- Pages with their own header set `appHeader: true` on their route in `src/routes/manifest.js` (this hides the shared back bar `AppTopBar`).
 - In the App the document never scrolls; pages scroll inside `AppFrame` (`src/App.js`). The WebView moves even fixed elements while the document scrolls, so do not rely on `window` scrolling.
