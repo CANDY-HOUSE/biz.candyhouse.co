@@ -3,6 +3,7 @@ import { preserveRemovedDevices } from '@/services/removedDevices';
 import {
   adoptUserSession,
   appSessionRevision,
+  isGuestAppSession,
   currentAppToken,
   retireAppSession,
   initialAppToken,
@@ -41,6 +42,8 @@ export const useAuthState = () => {
   const [loginState, setLoginState] = useState(
     initialAppToken() ? gConfig.loginState.login : gConfig.loginState.loginOut
   );
+  const signedOut = useRef(false);
+  signedOut.current = loginState === gConfig.loginState.loginOut;
   const [isClearData, setIsClearData] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [user, setUser] = useState({});
@@ -62,6 +65,8 @@ export const useAuthState = () => {
         // App 沒登入時是訪客；被 Cognito 拒絕由下面的 tokenRefresh_failure 登出
         if (isAppHome) return;
         if (isSessionGone(error)) {
+          // 本來就沒登入：沒有東西要登出，也不清本機資料（App 裡蓋在上面的頁面和 App 共用同一份）
+          if (signedOut.current && !isSessionRejected(error)) return;
           // 登入不在了：登出並清掉本機殘留。更新憑證時被拒絕的，下面已經先登出，走不到這裡
           if (isSessionRejected(error))
             reportFailure('api/useAuthState.checkAuthStatus', error, i18n.t('appHome.loginRequired'));
@@ -130,7 +135,10 @@ export const useAuthState = () => {
     Hub.listen('auth', authListener);
     const stopWatching = watchLink(
       () => handleSignout(),
-      () => window.location.replace(isAppHome ? `${PATHS.root}?appHome=1` : PATHS.root)
+      // 瀏覽器留在原網址重新載入：登入頁會照網址帶的去處走（原本要去的頁面、或回商城）
+      () => (isAppHome ? window.location.replace(`${PATHS.root}?appHome=1`) : window.location.reload()),
+      // App 裡沒登入時拿的是訪客憑證，登入狀態照樣是「已登入」
+      () => signedOut.current || isGuestAppSession()
     );
     checkAuthStatus();
     WebSocketManager.setConnectionFailureCallback(handleConnectionFailure);
@@ -207,10 +215,8 @@ export const useAuthState = () => {
   const clearCache = () => {
     setLoginState(gConfig.loginState.loginOut);
     WebSocketManager.closeConnection(true);
-    preserveLinkLogout(() => {
-      if (isAppHome) preserveRemovedDevices(() => preserveGuestDevices(() => localStorage.clear()));
-      else localStorage.clear();
-    });
+    // 這台 App 的裝置紀錄不跟著帳號走。瀏覽器裡沒有這些資料，但 App 裡蓋在上面的頁面和 App 共用同一份
+    preserveLinkLogout(() => preserveRemovedDevices(() => preserveGuestDevices(() => localStorage.clear())));
     saveAppearance();
   };
 

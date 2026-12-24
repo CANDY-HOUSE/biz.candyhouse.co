@@ -7,8 +7,9 @@ import { isAppHome } from './deviceService';
  * 与商城共用一次登录。Biz 的登录方式不变，只在后台让 auth.candyhouse.co 记住或结束这次登录：
  * 登录后商城免登录；先在商城登录时，用一次性票据代替验证码登录 Biz；在商城退出后，Biz 回到前台时跟着退出。
  * 任何一步失败都不影响 Biz 自己的登录和退出。
+ * 商城自己沒有登入頁：要登入時被帶來 Biz 的登入頁，登入後由 answerShopLogin 把結果交回去。
  */
-const ENDPOINT = 'https://auth.candyhouse.co/link';
+const AUTH = 'https://auth.candyhouse.co';
 // 本机登录对应的共用登录编号
 const LINK = 'accountLink';
 // 已在本机退出、尚未通知到服务端的编号，不知道编号时为空字符串
@@ -17,8 +18,9 @@ const FAILED = 'accountLinkFailed';
 const enabled =
   window.location.origin === 'https://biz.candyhouse.co' && window.top === window && (!isAppHome || isAppShell);
 
-async function post(path, body) {
-  const response = await fetch(ENDPOINT + path, {
+// wait：等多久算失敗。背景同步不讓使用者等；使用者正在等的那一步給到伺服器自己的時限
+async function post(path, body, wait = 3000) {
+  const response = await fetch(AUTH + path, {
     method: 'POST',
     credentials: 'include',
     cache: 'no-store',
@@ -26,7 +28,7 @@ async function post(path, body) {
     referrerPolicy: 'no-referrer',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(3000),
+    signal: AbortSignal.timeout(wait),
   });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return response.json();
@@ -46,7 +48,7 @@ async function exclusive(action, task) {
 async function sendLogout() {
   const id = localStorage.getItem(LOGOUT);
   if (id === null) return;
-  await post('/logout', id ? { id } : {});
+  await post('/link/logout', id ? { id } : {});
   localStorage.removeItem(LOGOUT);
 }
 
@@ -54,7 +56,7 @@ export const linkSignIn = () =>
   exclusive('sign-in', async () => {
     if (window.sessionStorage.getItem(FAILED) || (await currentUserSession())) return false;
     await sendLogout();
-    const { id, username, ticket } = await post('', {});
+    const { id, username, ticket } = await post('/link', {});
     if (!ticket) return false;
     // 票据没被认出时服务端会改发验证码邮件，同一标签页不再重试
     window.sessionStorage.setItem(FAILED, '1');
@@ -75,11 +77,23 @@ export const syncLink = (fresh = false) =>
     if (!fresh) await sendLogout();
     const id = localStorage.getItem(LINK);
     const token = session.getIdToken().getJwtToken();
-    const link = await post('', { token, fresh, ...(id && { id }) });
+    const link = await post('/link', { token, fresh, ...(id && { id }) });
     // 伺服端回了編號才是已改以這次登入為準，之前待補送的登出才作廢；否則留著，下次照樣補送
     if (fresh && link.id) localStorage.removeItem(LOGOUT);
     if (link.id) localStorage.setItem(LINK, link.id);
     return link.signedOut === true;
+  });
+
+// 商城在等的那次登入（編號 shop）：交出 Biz 的登入憑證，再回登入伺服器讓它把人帶回商城。
+// 沒送出去時回 false；送了卻失敗會丟出原因，由登入頁告訴使用者
+export const answerShopLogin = (shop) =>
+  navigator.locks.request('accountLink', async () => {
+    const session = await currentUserSession();
+    if (!enabled || !session || !/^[\w-]+$/.test(shop)) return false;
+    const { next } = await post(`/interaction/${shop}`, { token: session.getIdToken().getJwtToken() }, 15000);
+    if (new URL(next).origin !== AUTH) throw new Error(`Unexpected destination ${next}`);
+    window.location.replace(next);
+    return true;
   });
 
 export const endLink = () =>
@@ -94,7 +108,8 @@ export function preserveLinkLogout(clear) {
   if (id !== null) localStorage.setItem(LOGOUT, id);
 }
 
-export function watchLink(onSignedOut, onSignedIn) {
+// isSignedOut：這個頁面自己還以為沒登入
+export function watchLink(onSignedOut, onSignedIn, isSignedOut) {
   if (!enabled) return () => {};
   let checking = false;
   const sync = async () => {
@@ -104,8 +119,13 @@ export function watchLink(onSignedOut, onSignedIn) {
     if (checking || document.hidden || !navigator.onLine) return;
     checking = true;
     try {
-      if (await currentUserSession()) await sync();
-      else if (await linkSignIn()) onSignedIn();
+      if (!(await currentUserSession())) {
+        if (await linkSignIn()) onSignedIn();
+      } else if (isSignedOut()) {
+        // 登入是在別處完成的（另一個分頁，或 App 裡蓋在上面的商城頁帶去的登入頁）：接手
+        if (isAppHome) await adoptUserSession();
+        onSignedIn();
+      } else await sync();
     } catch (error) {
       console.warn('[accountLink] check skipped', error);
     } finally {

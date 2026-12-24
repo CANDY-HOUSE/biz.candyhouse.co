@@ -1,4 +1,5 @@
 import { openLinkInApp } from '@/services/appNavigation';
+import { answerShopLogin } from '@/services/accountLink';
 import { isGuestAppSession } from '@/services/appSession';
 import { isAppHome } from '@/services/deviceService';
 import React, { useState, useEffect, useContext, useRef } from 'react';
@@ -64,8 +65,18 @@ const LoginIndex = () => {
     });
   };
 
-  // 登入後要去的頁面
-  const enter = () => {
+  // 登入後要去的頁面。從商城被帶來登入的（?shop=）回商城；回不去就說明原因，留在 Biz
+  const enter = async () => {
+    const shop = searchParams.get('shop');
+    if (shop) {
+      setSending(true);
+      try {
+        if (await answerShopLogin(shop)) return;
+      } catch (error) {
+        operationFailed('pages/login.enter', error, t('pages.login.LoginFailed'));
+      }
+      setSending(false);
+    }
     const redirect = parsePath(searchParams.get('redirect') || '');
     navigate(routeOf(redirect.pathname) ? redirect : PATHS.root);
   };
