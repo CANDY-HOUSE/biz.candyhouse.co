@@ -121,8 +121,9 @@ export function preserveLinkLogout(clear) {
   if (id !== null) localStorage.setItem(LOGOUT, id);
 }
 
-// isSignedOut：這個頁面自己還以為沒登入
-export function watchLink(onSignedOut, onSignedIn, isSignedOut) {
+// account：這個頁面現在以哪個帳號在跑（沒登入、訪客為空字串）。
+// 回到前台時本機存的登入和它不一樣，就是登入在別處變了（另一個分頁，或 App 裡蓋在上面的商城頁）：照本機存的走
+export function watchLink(onSignedOut, onSignedIn, account) {
   if (!enabled) return () => {};
   signOutHere = onSignedOut;
   let checking = false;
@@ -133,13 +134,14 @@ export function watchLink(onSignedOut, onSignedIn, isSignedOut) {
     if (checking || document.hidden || !navigator.onLine) return;
     checking = true;
     try {
-      if (!(await currentUserSession())) {
-        if (await linkSignIn()) onSignedIn();
-      } else if (isSignedOut()) {
-        // 登入是在別處完成的（另一個分頁，或 App 裡蓋在上面的商城頁帶去的登入頁）：接手
+      const stored = (await currentUserSession())?.getIdToken().payload.sub ?? '';
+      if (stored === account()) {
+        if (stored) await sync();
+        else if (await linkSignIn()) onSignedIn();
+      } else if (stored) {
         if (isAppHome) await adoptUserSession();
         onSignedIn();
-      } else await sync();
+      } else onSignedOut();
     } catch (error) {
       console.warn('[accountLink] check skipped', error);
     } finally {

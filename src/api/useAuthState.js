@@ -7,6 +7,7 @@ import {
   currentAppToken,
   retireAppSession,
   initialAppToken,
+  tokenSubject,
   isTokenFresh,
   isSessionGone,
   isSessionRejected,
@@ -42,6 +43,9 @@ export const useAuthState = () => {
   const [loginState, setLoginState] = useState(
     initialAppToken() ? gConfig.loginState.login : gConfig.loginState.loginOut
   );
+  // 這個頁面現在以哪個帳號在跑；App 的訪客不算登入
+  const started = initialAppToken();
+  const account = useRef(started && !isGuestAppSession() ? tokenSubject(started) : '');
   const signedOut = useRef(false);
   signedOut.current = loginState === gConfig.loginState.loginOut;
   const [isClearData, setIsClearData] = useState(false);
@@ -137,8 +141,7 @@ export const useAuthState = () => {
       () => handleSignout(),
       // 瀏覽器留在原網址重新載入：登入頁會照網址帶的去處走（原本要去的頁面、或回商城）
       () => (isAppHome ? window.location.replace(`${PATHS.root}?appHome=1`) : window.location.reload()),
-      // App 裡沒登入時拿的是訪客憑證，登入狀態照樣是「已登入」
-      () => signedOut.current || isGuestAppSession()
+      () => account.current
     );
     checkAuthStatus();
     WebSocketManager.setConnectionFailureCallback(handleConnectionFailure);
@@ -213,6 +216,7 @@ export const useAuthState = () => {
   };
 
   const clearCache = () => {
+    account.current = '';
     setLoginState(gConfig.loginState.loginOut);
     WebSocketManager.closeConnection(true);
     // 這台 App 的裝置紀錄不跟著帳號走。瀏覽器裡沒有這些資料，但 App 裡蓋在上面的頁面和 App 共用同一份
@@ -243,6 +247,7 @@ export const useAuthState = () => {
       await adoptUserSession();
       keepRestoreKey();
     }
+    account.current = session.getIdToken().payload.sub;
     autoLogin(session.getIdToken().getJwtToken());
     syncLink(true);
     setIsClearData(false);
