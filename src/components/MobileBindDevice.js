@@ -93,7 +93,8 @@ const MobileBindDevice = ({ device: currentDevice, editable = true }) => {
         secretKey: currentDevice.secretKey,
         iotPayload: {
           sesameId: deviceData.deviceUUID,
-          ssmSecKa: deviceData.secretKey,
+          // 固件删除时只比对 UUID，不需要密钥
+          ssmSecKa: cmdCode === gConfig.cmdCode.SSM3_ITEM_ADD_SESAME ? deviceData.secretKey : undefined,
           nickName: deviceData.deviceName,
           deviceModel: deviceData.deviceModel,
         },
