@@ -67,13 +67,16 @@ const LoginIndex = () => {
     });
   };
 
-  // 登入後要去的頁面。從商城被帶來登入的（?shop=）回商城；回不去就說明原因，留在 Biz
+  // 登入後要去的頁面。從商城被帶來登入的（?shop=）回商城：
+  // 還交不出去（這個登入已在別處登出，正要跟著登出）就留在登入頁；交了卻失敗才說明原因，進 Biz
   const enter = async () => {
     const shop = searchParams.get('shop');
     if (shop) {
       setLeaving(true);
       try {
         if (await answerShopLogin(shop)) return;
+        setLeaving(false);
+        return;
       } catch (error) {
         operationFailed('pages/login.enter', error, t('pages.login.LoginFailed'));
       }

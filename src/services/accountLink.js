@@ -70,6 +70,8 @@ export const linkSignIn = () =>
   });
 
 // fresh：刚输完验证码，以这次登录为准。返回 true 表示这次登录已在别处退出
+// 這個瀏覽器存著的登入已在別處登出：等 Biz 跟著登出，不能再拿它去回商城
+let endedElsewhere = false;
 export const syncLink = (fresh = false) =>
   exclusive('sync', async () => {
     const session = await currentUserSession();
@@ -81,21 +83,29 @@ export const syncLink = (fresh = false) =>
     // 伺服端回了編號才是已改以這次登入為準，之前待補送的登出才作廢；否則留著，下次照樣補送
     if (fresh && link.id) localStorage.removeItem(LOGOUT);
     if (link.id) localStorage.setItem(LINK, link.id);
-    return link.signedOut === true;
+    endedElsewhere = link.signedOut === true;
+    return endedElsewhere;
   });
 
 // 商城在等的那次登入（編號 shop）：交出 Biz 的登入憑證，再回登入伺服器讓它把人帶回商城。
-// 沒送出去時回 false；送了卻失敗會丟出原因，由登入頁告訴使用者。
-// 同一次登入只交一次：登入頁在載入公司資料時會重新掛上再問一次，那時拿到的是同一個結果
+// 沒送出去時回 false（還沒登入、或這個登入已在別處登出），登入頁留著讓使用者登入；
+// 送了卻失敗會丟出原因，由登入頁告訴使用者。
+// 交出去的那一次只交一次：登入頁在載入公司資料時會重新掛上再問一次，那時拿到的是同一個結果。
+// 沒交出去的不算：還沒登入時問過，登入後要能再交
 const shopAnswers = new Map();
 export const answerShopLogin = (shop) => {
-  if (!shopAnswers.has(shop)) shopAnswers.set(shop, sendShopLogin(shop));
+  if (!shopAnswers.has(shop)) {
+    const forget = () => shopAnswers.delete(shop);
+    const answer = sendShopLogin(shop);
+    shopAnswers.set(shop, answer);
+    answer.then((sent) => sent || forget(), forget);
+  }
   return shopAnswers.get(shop);
 };
 const sendShopLogin = (shop) =>
   navigator.locks.request('accountLink', async () => {
     const session = await currentUserSession();
-    if (!enabled || !session || !/^[\w-]+$/.test(shop)) return false;
+    if (!enabled || endedElsewhere || !session || !/^[\w-]+$/.test(shop)) return false;
     const { next } = await post(`/interaction/${shop}`, { token: session.getIdToken().getJwtToken() }, 15000);
     if (new URL(next).origin !== AUTH) throw new Error(`Unexpected destination ${next}`);
     window.location.replace(next);
