@@ -1,6 +1,5 @@
-import { Auth } from '@aws-amplify/auth';
 import { isAppShell, onNativeEvent } from './appBridge';
-import { adoptUserSession, currentUserSession } from './appSession';
+import { adoptUserSession, currentUserSession, ticketSignIn } from './appSession';
 import { isAppHome } from './deviceService';
 import { AUTH, post } from './identityApi';
 
@@ -14,7 +13,6 @@ import { AUTH, post } from './identityApi';
 const LINK = 'accountLink';
 // 已在本机退出、尚未通知到服务端的编号，不知道编号时为空字符串
 const LOGOUT = 'accountLinkLogout';
-const FAILED = 'accountLinkFailed';
 const enabled =
   window.location.origin === 'https://biz.candyhouse.co' && window.top === window && (!isAppHome || isAppShell);
 
@@ -41,18 +39,11 @@ async function sendLogout() {
 
 export const linkSignIn = () =>
   exclusive('sign-in', async () => {
-    if (window.sessionStorage.getItem(FAILED) || (await currentUserSession())) return false;
+    if (await currentUserSession()) return false;
     await sendLogout();
     const { id, username, ticket } = await post('/link', {});
     if (!ticket) return false;
-    const user = await Auth.signIn(username);
-    const { signInUserSession } = await Auth.sendCustomChallengeAnswer(user, ticket);
-    if (!signInUserSession) {
-      // 服务端收到票据却没给登录：票据没被认出，已改发验证码邮件，同一标签页不再重试。
-      // 请求没送到（断网、页面被重新载入）不在此列，下次载入照常重试
-      window.sessionStorage.setItem(FAILED, '1');
-      return false;
-    }
+    await ticketSignIn(username, ticket);
     localStorage.setItem(LINK, id);
     if (isAppHome) await adoptUserSession();
     return true;

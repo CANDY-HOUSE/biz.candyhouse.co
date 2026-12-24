@@ -170,6 +170,14 @@ export async function retireAppSession() {
   anonymous = false;
 }
 
+// 用雲端發的一次性票據登入（與商城共用登入、換手機後恢復）。
+// 聲明這次是票據登入：票據不被接受時雲端以原因失敗（拋出），不算答錯、不出下一題。沒登入就拋出，呼叫端不必再判斷
+export async function ticketSignIn(username, ticket) {
+  const user = await Auth.signIn(username);
+  const { signInUserSession } = await Auth.sendCustomChallengeAnswer(user, ticket, { signIn: 'ticket' });
+  if (!signInUserSession) throw new Error('ticket sign-in returned no session');
+}
+
 // 登入只結束原會話，訪客裝置由使用者另行確認。
 // 登入已經成立，這裡出錯只回報原因，不算登入失敗
 export async function adoptUserSession() {
