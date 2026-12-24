@@ -1,5 +1,5 @@
 const getConfigAwsUrl = () => {
-  return 'wss://82q6nuplv0.execute-api.ap-northeast-1.amazonaws.com/public';
+  return 'wss://websocket.candyhouse.co/public';
 };
 
 const getConfigStripKey = () => {
