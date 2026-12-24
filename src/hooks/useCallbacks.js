@@ -29,9 +29,15 @@ export const useCallbacks = () => {
   }, []);
 
   // 连接断了，已经发出去的请求不会再有回包：当场按 offline 结算，不留到下一条同名请求的回包来时被错配。
+  // 登出時是自己關的連線，不是連不上：沒人再等這些結果，整批撤銷，不報失敗。
   useEffect(
     () =>
-      WebSocketManager.onSocketLost(() => {
+      WebSocketManager.onSocketLost((signedOut) => {
+        if (signedOut) {
+          pending.current.forEach((entry) => clearTimeout(entry.timer));
+          pending.current = [];
+          return;
+        }
         pending.current
           .filter((entry) => entry.timer && !WebSocketManager.isQueued(entry.message))
           .forEach((entry) => {

@@ -52,7 +52,7 @@ class WebSocketManager {
   private currentStatus: WS_STATUS = WS_STATUS.DISCONNECTED;
   private statusListeners: Set<(_status: WS_STATUS) => void> = new Set();
   private connectionIdListeners: Set<(_connectionId: string) => void> = new Set();
-  private socketLostListeners: Set<() => void> = new Set();
+  private socketLostListeners: Set<(_signedOut: boolean) => void> = new Set();
 
   private constructor() {
     window.addEventListener('beforeunload', () => {
@@ -114,13 +114,13 @@ class WebSocketManager {
   }
 
   /** 连接真的没了（关闭或被换掉）：已经发出去的请求不会再有回包。状态变成「连接中」不算，探测链路时连接还在。 */
-  public onSocketLost(callback: () => void) {
+  public onSocketLost(callback: (_signedOut: boolean) => void) {
     this.socketLostListeners.add(callback);
     return () => this.socketLostListeners.delete(callback);
   }
 
-  private socketLost() {
-    this.socketLostListeners.forEach((listener) => listener());
+  private socketLost(signedOut = false) {
+    this.socketLostListeners.forEach((listener) => listener(signedOut));
   }
 
   private updateConnectionId(newConnectionId: string) {
@@ -209,7 +209,7 @@ class WebSocketManager {
       if (this.ws.readyState === WebSocket.OPEN || this.ws.readyState === WebSocket.CONNECTING) {
         this.ws.close();
       }
-      this.socketLost();
+      this.socketLost(discardQueue);
     }
     this.ws = null;
     this.setAuthenticatedToken('');
