@@ -782,3 +782,50 @@ test('登出換成新對話時直接請店面登出，不把動作交給氣泡',
     [[{ type: 'biz-chat:navigate', target: 'shopLogout' }, origins.jp]]
   );
 });
+
+test('聊天登入後先用票據登入網站，再請店面重新整理並接回對話，失敗時只留聊天登入', async (t) => {
+  t.mock.method(console, 'warn', () => {});
+  const ticket = 'c'.repeat(64);
+  const signedIn = { ...context, contextTag: 'b'.repeat(64) };
+  for (const [answer, done] of [
+    [() => Response.json({ id: 'link1' }), true],
+    [() => Response.json({}), false],
+    [() => new Response(null, { status: 401 }), false],
+  ]) {
+    window.location.hash = '#pages=shopHome,shopLogin';
+    window.localStorage.setItem('storefront.context', JSON.stringify(context));
+    window.parent.postMessage.mock.resetCalls();
+    const shop = storefront('jp', origins.jp);
+    await shop.connect();
+    const events = [];
+    const stop = shop.subscribe(({ data }) => events.push(data));
+    fetch.mock.mockImplementation(async (url, { body }) => {
+      if (url !== '/storefront-chat') {
+        events.push([url, JSON.parse(body), window.parent.postMessage.mock.callCount()]);
+        return answer();
+      }
+      return Response.json({ ...signedIn, text: '已登入。', reset: true, uiAction: { target: 'shopLogin', ticket } });
+    });
+    try {
+      shop.conversation.save(sessionId);
+      const { ui } = shop.prepareUi();
+      await shop.send({ sessionId, requestId: 'login-request', text: '7351', ui });
+    } finally {
+      stop();
+    }
+    assert.deepEqual(events, [
+      { text: '已登入。', reset: true },
+      ['https://auth.candyhouse.co/link', { chat: ticket }, 0],
+    ]);
+    assert.deepEqual(
+      window.parent.postMessage.mock.calls.map((call) => call.arguments),
+      done ? [[{ type: 'biz-chat:navigate', target: 'shopLogin' }, origins.jp]] : []
+    );
+    assert.ok(!(sessionStorage.body() + window.localStorage.body()).includes(ticket));
+    fetch.mock.mockImplementation(async () => Response.json({ ...signedIn, messages }));
+    const next = storefront('jp', origins.jp);
+    await next.connect();
+    assert.deepEqual(next.conversation.resume(sessionId), done ? { messages } : undefined);
+    shop.conversation.save('another-tab-123');
+  }
+});

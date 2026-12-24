@@ -1,4 +1,5 @@
 import { checkProduct } from './assistantHandoff';
+import { post as identity } from './identityApi';
 
 // 分頁只記錄氣泡的對話與最後回覆編號，不保留正文或登入憑證。
 const sessionOf = (position) => position?.split('.', 1)[0] ?? null;
@@ -510,7 +511,19 @@ export default function storefrontTransport(store = 'jp', origin, remote) {
           window.parent.postMessage({ type: 'biz-chat:navigate', target: 'shopLogout' }, origin);
           delete data.uiAction;
         }
+        // 聊天登入後用一次性票據讓網站登入同一個帳號，再請店面重新整理。失敗時只有聊天登入。
+        const ticket = data.reset && data.uiAction?.target === 'shopLogin' && data.uiAction.ticket;
+        if (ticket) delete data.uiAction;
         reply(data);
+        if (!ticket) return;
+        try {
+          const { id } = await identity('/link', { chat: ticket });
+          if (!id) return;
+          remember();
+          window.parent.postMessage({ type: 'biz-chat:navigate', target: 'shopLogin' }, origin);
+        } catch (error) {
+          console.warn('[storefront] sign-in skipped', error);
+        }
       };
       // 同源标签页共用登录 cookie，首次发送也要互斥。忙时不排队，避免稍后才执行设备指令。
       try {

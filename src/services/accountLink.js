@@ -2,6 +2,7 @@ import { Auth } from '@aws-amplify/auth';
 import { isAppShell, onNativeEvent } from './appBridge';
 import { adoptUserSession, currentUserSession } from './appSession';
 import { isAppHome } from './deviceService';
+import { AUTH, post } from './identityApi';
 
 /**
  * 与商城共用一次登录。Biz 的登录方式不变，只在后台让 auth.candyhouse.co 记住或结束这次登录：
@@ -9,7 +10,6 @@ import { isAppHome } from './deviceService';
  * 任何一步失败都不影响 Biz 自己的登录和退出。
  * 商城自己沒有登入頁：要登入時被帶來 Biz 的登入頁，登入後由 answerShopLogin 把結果交回去。
  */
-const AUTH = 'https://auth.candyhouse.co';
 // 本机登录对应的共用登录编号
 const LINK = 'accountLink';
 // 已在本机退出、尚未通知到服务端的编号，不知道编号时为空字符串
@@ -17,23 +17,6 @@ const LOGOUT = 'accountLinkLogout';
 const FAILED = 'accountLinkFailed';
 const enabled =
   window.location.origin === 'https://biz.candyhouse.co' && window.top === window && (!isAppHome || isAppShell);
-
-// wait：等多久算失敗。背景同步不讓使用者等；使用者正在等的那一步給到伺服器自己的時限
-async function post(path, body, wait = 3000) {
-  const response = await fetch(AUTH + path, {
-    method: 'POST',
-    credentials: 'include',
-    cache: 'no-store',
-    redirect: 'error',
-    referrerPolicy: 'no-referrer',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-    // 舊瀏覽器沒有這個方法：不設時限，照瀏覽器自己的
-    signal: AbortSignal.timeout?.(wait),
-  });
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  return response.json();
-}
 
 // 各标签页共用登录状态，登录、核对和退出依次进行，退出后不会被在途的请求重新登录。舊瀏覽器沒有鎖就直接做
 const locked = (task) => (navigator.locks ? navigator.locks.request('accountLink', task) : task());
