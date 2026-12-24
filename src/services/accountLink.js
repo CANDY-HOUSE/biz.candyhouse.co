@@ -46,15 +46,13 @@ export const linkSignIn = () =>
     const { id, username, ticket } = await post('/link', {});
     if (!ticket) return false;
     const user = await Auth.signIn(username);
-    let signedIn;
-    try {
-      signedIn = (await Auth.sendCustomChallengeAnswer(user, ticket)).signInUserSession;
-    } finally {
-      // 答了票据却没登录：服务端没认出票据、已改发验证码邮件，同一标签页不再重试。
-      // 答完才记：登录途中页面被重新载入不算失败，下次载入照常重试
-      if (!signedIn) window.sessionStorage.setItem(FAILED, '1');
+    const { signInUserSession } = await Auth.sendCustomChallengeAnswer(user, ticket);
+    if (!signInUserSession) {
+      // 服务端收到票据却没给登录：票据没被认出，已改发验证码邮件，同一标签页不再重试。
+      // 请求没送到（断网、页面被重新载入）不在此列，下次载入照常重试
+      window.sessionStorage.setItem(FAILED, '1');
+      return false;
     }
-    if (!signedIn) return false;
     localStorage.setItem(LINK, id);
     if (isAppHome) await adoptUserSession();
     return true;
