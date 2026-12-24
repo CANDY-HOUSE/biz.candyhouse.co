@@ -87,7 +87,7 @@ export default function useBizAiAssistant(account, code) {
   const scope = useAccountScope(account);
   const [imported, setImported] = useState();
   const initialConversation = scope && imported?.scope === scope ? imported : undefined;
-  const store = initialConversation?.store || (content.labels.lang?.startsWith('ja') ? 'jp' : 'global');
+  const store = initialConversation?.store || 'jp';
   const prepareUi = useAssistantActions(scope, store);
   useEffect(() => {
     if (!code || !scope) return;
