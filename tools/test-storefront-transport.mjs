@@ -3,7 +3,11 @@ import assert from 'node:assert/strict';
 import { loadAssistant } from './load-assistant.mjs';
 import { once } from 'node:events';
 
-const { default: transport } = loadAssistant('@/services/storefrontTransport');
+// 網站沒登入時，登入服務回空物件。
+let siteLink;
+const { default: transport } = loadAssistant('@/services/storefrontTransport', {
+  '@/services/identityApi': { post: (path, body) => siteLink(path, body) },
+});
 
 const a = 'a'.repeat(64);
 const b = 'b'.repeat(64);
@@ -23,6 +27,7 @@ const storage = () => {
 };
 
 beforeEach(() => {
+  siteLink = async () => ({});
   globalThis.window = Object.assign(new EventTarget(), { localStorage: storage() });
   knownVisitor();
   globalThis.document = new EventTarget();
@@ -166,6 +171,68 @@ test('登录成功只回传确认文字与重置标记，换页沿用对话和�
     [undefined, a, a, b, b]
   );
   assert.ok(posts.every((p) => p.sessionId === message.sessionId));
+});
+
+test('网站已登录时，发消息前先沿用同一个登录，之后不再查询，消息不带票据', async (t) => {
+  const ticket = 't'.repeat(43);
+  for (const visited of [false, true]) {
+    window.localStorage.removeItem('storefront.context');
+    if (visited) knownVisitor();
+    const links = [];
+    siteLink = async (...request) => {
+      links.push(request);
+      return { ticket };
+    };
+    const posts = [];
+    t.mock.method(globalThis, 'fetch', (_, { body }) => {
+      const request = JSON.parse(body);
+      posts.push(request);
+      return Response.json({ contextTag: b, expiresAt, signedIn: true, ...(request.op !== 'open' && { text: 'ok' }) });
+    });
+    assert.deepEqual((await send(message.sessionId)).data, { text: 'ok' });
+    assert.deepEqual((await send(message.sessionId)).data, { text: 'ok' });
+    assert.deepEqual(links, [['/link', { storefront: true }]]);
+    assert.deepEqual(
+      posts.map((p) => [p.op, p.login, p.contextTag, p.text]),
+      [
+        ['open', ticket, undefined, undefined],
+        [undefined, undefined, b, 'hello'],
+        [undefined, undefined, b, 'hello'],
+      ]
+    );
+    const saved = window.localStorage.getItem('storefront.context');
+    assert.deepEqual(JSON.parse(saved), { contextTag: b, expiresAt, signedIn: true });
+  }
+});
+
+test('查不到网站登录时照常以访客身份发送，访客每次发消息都重新查询', async (t) => {
+  const warn = t.mock.method(console, 'warn', () => {});
+  let asked = 0;
+  siteLink = async () => {
+    if (++asked === 1) throw new Error('HTTP 503');
+    return {};
+  };
+  const post = t.mock.method(globalThis, 'fetch', () => answer(a));
+  assert.deepEqual((await send(message.sessionId)).data, { text: 'ok' });
+  assert.deepEqual((await send(message.sessionId)).data, { text: 'ok' });
+  assert.equal(asked, 2);
+  assert.equal(warn.mock.callCount(), 1);
+  assert.equal(post.mock.callCount(), 2);
+});
+
+test('查询网站登录期间登录已变更，消息不发出', async (t) => {
+  const pending = deferredReply();
+  siteLink = () => pending.promise;
+  const post = t.mock.method(globalThis, 'fetch', () => answer(b));
+  const tab = transport();
+  const synced = t.mock.fn();
+  t.after(tab.subscribe(() => {}, synced));
+  const sending = tab.send(message);
+  window.localStorage.setItem('storefront.context', JSON.stringify({ contextTag: b, expiresAt }));
+  pending.resolve({ ticket: 't'.repeat(43) });
+  await sending;
+  assert.equal(post.mock.callCount(), 0);
+  assert.equal(synced.mock.callCount(), 1);
 });
 
 test('新对话写入失败时不在下页恢复旧编号', () => {

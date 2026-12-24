@@ -35,13 +35,22 @@ function saveConversation(conversationKey, position) {
 // 同源标签页共用登录 cookie。这里只同步不可用于登录的标记与截止时间。
 const contextKey = 'storefront.context';
 function activeContext(value) {
-  const { contextTag, expiresAt } = value || {};
+  const { contextTag, expiresAt, signedIn } = value || {};
   return typeof contextTag === 'string' &&
     /^[a-f0-9]{64}$/.test(contextTag) &&
     Number.isSafeInteger(expiresAt) &&
     expiresAt * 1000 > Date.now()
-    ? { contextTag, expiresAt }
+    ? { contextTag, expiresAt, ...(signedIn === true && { signedIn }) }
     : null;
+}
+
+// 網站已登入時取得一次性票據，讓聊天沿用同一個登入。沒登入或查不到就照常以訪客身分對話。
+async function siteLogin() {
+  try {
+    return (await identity('/link', { storefront: true })).ticket;
+  } catch (error) {
+    console.warn('[storefront] site sign-in skipped', error);
+  }
 }
 
 async function post(message, signal) {
@@ -475,13 +484,16 @@ export default function storefrontTransport(store = 'jp', origin, remote) {
       const submit = async () => {
         if (refresh() || pendingRevision !== revision) return;
         if (resumed?.draft && sessionId !== resumed.draft) return reply({ code: 'CHAT_SESSION_CHANGED' });
+        const login = context?.signedIn ? undefined : await siteLogin();
+        if (refresh() || pendingRevision !== revision) return;
         // 首輪先取得訪客身分。即使聊天回包遺失，客服仍能在同一對話回覆。
-        if (!context) {
-          const opened = await post({ op: 'open', sessionId, requestId: `open-${requestId}`, store });
+        if (!context || login) {
+          const opened = await post({ op: 'open', sessionId, requestId: `open-${requestId}`, store, login });
           if (refresh() || pendingRevision !== revision) return;
           if (!opened.context) return reply(opened);
           track(opened.context);
           publish(context);
+          if (savedPosition()) remember();
           pendingRevision = revision;
         }
         // 失敗頁只有在客人主動發言時才啟用新對話，掛載與重試讀取都不影響舊頁收件。

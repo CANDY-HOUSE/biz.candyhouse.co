@@ -99,13 +99,13 @@ Biz3 的适配层是 `src/hooks/useBizAiAssistant.js`：经 WebSocket 路由 `bi
 
 主題透過 Liquid 宣告可用的站內目的地。指定商品時，嵌入頁以 `shopProduct` 轉送本店的商品代號（`handle`）和可選的規格編號（`variantId`）。要求搜尋時才用 `shopSearch` 傳關鍵字。父頁核對來源、視窗與目的地後自行組合站內網址。客人手動換頁或由助理導覽時，下一頁都會核對店別、登入標記和對話位置，再向後端讀回對話。客人已收起氣泡時，等到重新展開才讀取。唯讀恢復途中若斷線或伺服器暫時無法回應，下次載入保留原位置補讀，不重送提問。官網沒有裝置代設能力。發布時依序更新 webhook、Biz3 和兩店主題。
 
-跨站連結只攜帶五分鐘內有效的單次代碼。兩端的氣泡已驗證為同一個帳號時，才接續近期文字與已讀的客服回覆。訪客只導覽，不傳遞私人對話或授權。Biz3 沒有收到可見的提問時不建立待確認提議。主題不傳 Shopify 顧客編號或登入狀態。Shopify、官網氣泡與 Biz3 各自驗證，切換 Shopify 帳號或登出 Shopify 不會連動氣泡。Biz3 收到失效連結時保留正在進行的對話和草稿，並回報 `expired` 讓模型說明。商店兌換失敗時顯示原始錯誤（連結失效且已有訪客身分時，前面加上模型寫的一句），保留原頁對話位置與客服游標，失敗頁不讀原對話，客人再次發問時才另開對話。
+跨站連結只攜帶五分鐘內有效的單次代碼。兩端的氣泡已驗證為同一個帳號時，才接續近期文字與已讀的客服回覆。訪客只導覽，不傳遞私人對話或授權。Biz3 沒有收到可見的提問時不建立待確認提議。主題不傳 Shopify 顧客編號或登入狀態。氣泡未登入時，每次送出訊息前先向登入服務查詢這個瀏覽器的登入（`POST /link`，`{ storefront: true }`），查到就沿用，查不到或逾時照常以訪客身分對話。氣泡已登入其他帳號時不替換。Biz3 收到失效連結時保留正在進行的對話和草稿，並回報 `expired` 讓模型說明。商店兌換失敗時顯示原始錯誤（連結失效且已有訪客身分時，前面加上模型寫的一句），保留原頁對話位置與客服游標，失敗頁不讀原對話，客人再次發問時才另開對話。
 
 日本站與 Global 共用 `?embed=assistant&lang=…` 和 `src/StorefrontAssistant.js`。依父視窗的實際來源決定店別，語言僅影響顯示。兩站共用氣泡登入，各自保存對話編號。查單依已驗證的信箱查詢所在商店，日本店使用 JP#，Global 使用 US#。父页和 iframe 通过 `postMessage` 相互校验来源和窗口。停靠或窗口尺寸改变时，助手通过 `biz-chat:layout` 报告按钮中心，父页只在该处显示 iframe。拖动和展开时中心为 `null`，父页解除裁切。开发环境可用 `REACT_APP_STOREFRONT_ORIGIN` 指定本地店铺来源。
 
 在同一分頁內切換商品時，`sessionStorage` 保存對話編號與最後一次成功回覆的請求編號。已有登入標記時，送出首輪就記下尚未讀取，讓客人在收到回覆前切換商品也能補讀。`conversation.saveSupport` 另存已讀游標，`loadSupport` 僅在店別、對話編號、請求編號和登入標記一致時沿用，不存正文。新對話更換編號。從快取恢復舊頁時，若登入或任一編號已變更，清空過時的訊息和草稿，沿用分頁目前的對話編號。這樣在另一頁查看更早的訂單後，舊頁不會再顯示上一批選項，服務端仍能理解「第二筆」等追問。瀏覽器禁止儲存時，對話只在當前頁面延續。
 
-两个入口共用 `src/hooks/useAiAssistantContent.js` 提供的文案和 LINE、X 链接。官網向同源的 `/storefront-chat` 送出訊息。沒有訪客標記時，在同一把鎖內先送 `{ op: 'open', sessionId, requestId, store }`，取得 `{ contextTag, expiresAt }` 和訪客 Cookie 後才啟動收件，再以獨立的請求編號送出 `{ text, sessionId, requestId, store, timezone?, lang?, contextTag }`。回覆為 `{ text, contextTag, expiresAt, reset?, support?, uiAction?, replyLanguage?, notices? }`。錯誤包含 `code` 和可選的 `detail`。模型失敗時如仍有客服收件位置，HTTP 200 也可能包含 `code` 和 `uncertain: true`。`storefrontTransport.js` 原样透传 candyhouse-aws `storefrontHttp.mjs` 的 `code`，`detail` 附 HTTP 状态或网络错误原因。登录由服务端的私信流程处理，网页不加载 Biz3 的登录页或历史记录。
+两个入口共用 `src/hooks/useAiAssistantContent.js` 提供的文案和 LINE、X 链接。官網向同源的 `/storefront-chat` 送出訊息。沒有訪客標記時，在同一把鎖內先送 `{ op: 'open', sessionId, requestId, store }`，取得 `{ contextTag, expiresAt, signedIn? }` 和訪客 Cookie 後才啟動收件。沿用網站登入時，這一步另帶一次性票據 `login`。之後以獨立的請求編號送出 `{ text, sessionId, requestId, store, timezone?, lang?, contextTag }`。回覆為 `{ text, contextTag, expiresAt, signedIn?, reset?, support?, uiAction?, replyLanguage?, notices? }`。錯誤包含 `code` 和可選的 `detail`。模型失敗時如仍有客服收件位置，HTTP 200 也可能包含 `code` 和 `uncertain: true`。`storefrontTransport.js` 原样透传 candyhouse-aws `storefrontHttp.mjs` 的 `code`，`detail` 附 HTTP 状态或网络错误原因。登录由服务端的私信流程处理，网页不加载 Biz3 的登录页或历史记录。
 
 同源标签页通过 `localStorage` 同步服务端签发的登录标记和过期时间（Unix 秒）。标记只用于检查登录状态是否改变，不能用于登录。登录和登出后只保留本轮确认，其他标签页清空旧画面。恢复页面、收发消息和到期时也会核对标记。伺服器拒絕舊標記（`CHAT_SESSION_CHANGED`）時清除舊畫面與草稿，丟棄遲到的回覆。斷網、伺服器異常或無法解析聊天回覆時，只繼續以原身分收件，不重送訊息。
 

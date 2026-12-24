@@ -3,7 +3,11 @@ import { createRequire } from 'node:module';
 import { loadAssistant } from './load-assistant.mjs';
 import { beforeEach, test } from 'node:test';
 
-const { default: storefront } = loadAssistant('@/services/storefrontTransport');
+// 這裡的客人都沒有登入網站，沿用網站登入的情況見 test-storefront-transport.mjs。
+const { post } = loadAssistant('@/services/identityApi');
+const { default: storefront } = loadAssistant('@/services/storefrontTransport', {
+  '@/services/identityApi': { post: async (path, body) => (body.storefront ? {} : post(path, body)) },
+});
 const origins = { jp: 'https://jp.candyhouse.co', global: 'https://candyhouse.co' };
 const sessionId = 'same-tab-123';
 const context = { contextTag: 'a'.repeat(64), expiresAt: Math.floor(Date.now() / 1000) + 600 };
