@@ -45,12 +45,16 @@ export const linkSignIn = () =>
     await sendLogout();
     const { id, username, ticket } = await post('/link', {});
     if (!ticket) return false;
-    // 票据没被认出时服务端会改发验证码邮件，同一标签页不再重试
-    window.sessionStorage.setItem(FAILED, '1');
     const user = await Auth.signIn(username);
-    const { signInUserSession } = await Auth.sendCustomChallengeAnswer(user, ticket);
-    if (!signInUserSession) return false;
-    window.sessionStorage.removeItem(FAILED);
+    let signedIn;
+    try {
+      signedIn = (await Auth.sendCustomChallengeAnswer(user, ticket)).signInUserSession;
+    } finally {
+      // 答了票据却没登录：服务端没认出票据、已改发验证码邮件，同一标签页不再重试。
+      // 答完才记：登录途中页面被重新载入不算失败，下次载入照常重试
+      if (!signedIn) window.sessionStorage.setItem(FAILED, '1');
+    }
+    if (!signedIn) return false;
     localStorage.setItem(LINK, id);
     if (isAppHome) await adoptUserSession();
     return true;
