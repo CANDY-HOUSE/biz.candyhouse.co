@@ -7,6 +7,7 @@ const localError = (message, code) => Object.assign(new Error(message), { code, 
 
 function send(message, isCurrent, queue = false) {
   const requestId = `app_${Date.now()}_${++sequence}`;
+  const outgoing = { action, requestId, ...message };
   return new Promise((resolve, reject) => {
     let offLost;
     let timer;
@@ -14,6 +15,8 @@ function send(message, isCurrent, queue = false) {
       clearTimeout(timer);
       WebSocketManager.unsubscribe(action, receive);
       offLost?.();
+      // A request that already reported its result must not be sent after a reconnect.
+      WebSocketManager.dropQueued(outgoing);
       error ? reject(error) : resolve(data);
     };
     const receive = (message) => {
@@ -27,9 +30,7 @@ function send(message, isCurrent, queue = false) {
     WebSocketManager.subscribe(action, receive);
     if (!queue) offLost = WebSocketManager.onSocketLost(() => finish(localError('Connection changed', 'offline')));
     timer = setTimeout(() => finish(localError('App operation timed out', 'timeout')), 28000);
-    WebSocketManager.sendMessage({ action, requestId, ...message }, queue).catch((error) =>
-      finish(localError(error.message, 'offline'))
-    );
+    WebSocketManager.sendMessage(outgoing, queue).catch((error) => finish(localError(error.message, 'offline')));
   });
 }
 
@@ -55,7 +56,7 @@ export async function appOperation(op, body, { account, guestIdentityId, languag
   );
 }
 
-// Read-only requests from the signed-in web page run under the socket's own user and may wait for it to connect.
+// Requests from the signed-in web page run under the socket's own user and may wait for it to connect.
 export function webOperation(op, body, deviceUUID) {
   return send({ op, body, deviceUUID }, () => true, true);
 }

@@ -4,16 +4,19 @@ import { alpha } from '@mui/system';
 import { useTranslation } from 'react-i18next';
 import L from 'leaflet';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
+import ActionMenu, { ActionMenuItem } from '@/components/ActionMenu';
 import DeviceDetailPanel from '@/components/DeviceDetailPanel';
 import { DetailPanelContext } from '@/components/detailPanelContext';
-import MapPage, { MapCard, panBesideCard, pulseAt, useMapDetail } from '@/components/MapPage';
+import MapPage, { MapCard, longPressDrag, panBesideCard, pulseAt, useMapDetail } from '@/components/MapPage';
 import { FailureRetry, PageLoading } from '@/components/deferredComponent';
 import { PcPage, PcSection } from '@/components/PcGrouped';
 import { SesameDeviceCards, getDeviceLockState } from '@/components/personal/SesameDeviceList';
 import { emptyNoteSx } from '@/components/SettingsGroup';
+import { useOperationFailed } from '@/hooks/useFailureToast';
 import { devicePage } from '@/hooks/useNavigateUtils';
-import useSearch from '@/hooks/useSearch';
+import useSearch, { textMatches } from '@/hooks/useSearch';
 import { PATHS } from '@/routes/manifest';
+import { setDeviceMapLocation } from '@/services/deviceLocation';
 
 const PIN = 28;
 // 兩個標記在畫面上的中心距離小於這個值就合成一個：圓點不重疊，中間留一點空隙。
@@ -44,15 +47,25 @@ const pinSx = {
     bgcolor: 'common.white',
     color: 'primary.main',
   },
+  // 長按抬起來、正在拖的標記：白邊變粗（看起來變大）、影子變深。不縮放：縮放會連 Leaflet 定位用的 transform 一起放大，標記就離開手指了。
+  '& .device-map-pin.lifted': {
+    boxShadow: (theme) => `0 0 0 5px ${theme.palette.common.white}, ${theme.shadows[12]}`,
+  },
 };
 
-function DeviceMapContent({ devices, locations }) {
+function DeviceMapContent({ devices, locations, setDeviceLocation }) {
   const { t } = useTranslation();
   const { gIot } = useContext(GlobalStateContext);
+  const operationFailed = useOperationFailed();
   const map = useRef(null);
   const card = useRef(null);
+  const cardRows = useRef(null);
   // 選中的地點：{ ids: 這個標記的裝置, at: 標記的座標 }。
+  // 搜尋到、還沒有位置的裝置也用同一張卡片列出來，沒有 at。
   const [place, setPlace] = useState(null);
+  // 使用者拖到新位置、等確認的那一台：{ deviceUUID, at: 新位置, back: 重畫標記（放回去） }；saving 是正在存。
+  const [moving, setMoving] = useState(null);
+  const [saving, setSaving] = useState(false);
 
   const pointOf = useMemo(
     () => new Map(locations.map(({ deviceUUID, latitude, longitude }) => [deviceUUID, [latitude, longitude]])),
@@ -62,10 +75,18 @@ function DeviceMapContent({ devices, locations }) {
   // 名稱一台都不符合時，MapPage 把這段文字當成地址去查。
   const { rows, setQuery } = useSearch(devices, nameOf);
   // 打的是座標時，篩選清掉、標記全部回來，但地圖由 MapPage 移到座標，這裡不把地圖移到標記。
-  const toCoordinates = useRef(false);
+  // 使用者自己把標記拖到新位置存好之後也一樣：地圖留在原地。
+  const keepView = useRef(false);
   const search = (text, coordinates) => {
-    toCoordinates.current = coordinates;
+    keepView.current = coordinates;
     setQuery(text);
+    // 名稱符合、還沒有位置的裝置在地圖上沒有標記：用卡片列出來，從卡片拖到地圖上就有位置。
+    const unplaced = text
+      ? devices.filter((device) => !pointOf.has(device.deviceUUID) && textMatches(nameOf(device), text))
+      : [];
+    setPlace((current) =>
+      unplaced.length > 0 ? { ids: unplaced.map((device) => device.deviceUUID) } : current?.at ? current : null
+    );
   };
   const located = rows.filter((device) => pointOf.has(device.deviceUUID));
 
@@ -77,7 +98,7 @@ function DeviceMapContent({ devices, locations }) {
   );
 
   // 卡片只列出選中地點裡、搜尋後還在地圖上的裝置；一台都不剩就關掉卡片。
-  const shown = place ? located.filter((device) => place.ids.includes(device.deviceUUID)) : [];
+  const shown = place ? rows.filter((device) => place.ids.includes(device.deviceUUID)) : [];
   const shownIds = useRef([]);
   shownIds.current = shown.map((device) => device.deviceUUID);
   const shownKey = shownIds.current.join();
@@ -100,6 +121,8 @@ function DeviceMapContent({ devices, locations }) {
 
   const highlight = useRef();
   const pulse = useRef();
+  // 從卡片的一列拖到地圖上：抬起、移動、放下都交給畫標記的那一段。
+  const carry = useRef();
   // 鎖的狀態和上一次不一樣，就是這一台動了。
   const lockStates = useRef(new Map());
   useEffect(() => {
@@ -114,6 +137,16 @@ function DeviceMapContent({ devices, locations }) {
     const view = map.current;
     const markers = L.layerGroup().addTo(view);
     let pins = [];
+    // 標記只有這一種畫法：count 是這個標記有幾台。
+    const pin = (at, count) =>
+      L.marker(at, {
+        icon: L.divIcon({
+          className: 'device-map-pin',
+          html: count > 1 ? String(count) : '',
+          iconSize: [PIN, PIN],
+        }),
+        keyboard: false,
+      }).addTo(markers);
     highlight.current = () =>
       pins.forEach(({ ids, marker }) => {
         const selected = ids.some((id) => shownIds.current.includes(id));
@@ -132,9 +165,13 @@ function DeviceMapContent({ devices, locations }) {
       setPlace(null);
       view.fitBounds(bounds, { padding: [PIN, PIN] });
     };
+    // 長按抬起來、正在拖的那一台：marker 跟著手指（滑鼠）走，grab 是按下的地方離標記中心多遠。
+    // 拖的期間地圖不跟著動，卡片變淡，看得到底下的地圖。
+    let held;
     // 依目前縮放下的畫面距離合併，縮放變了就重算。放到最大就不合併，每一台畫在自己的座標上；
-    // 只有座標完全相同的才是同一個標記。
+    // 只有座標完全相同的才是同一個標記。拖到一半縮放時標記留著，放下後才重畫。
     const draw = () => {
+      if (held) return;
       markers.clearLayers();
       const reach = view.getZoom() === view.getMaxZoom() ? 1 : MERGE;
       const groups = [];
@@ -147,19 +184,45 @@ function DeviceMapContent({ devices, locations }) {
       pins = groups.map(({ members }) => {
         const ids = members.map((member) => member.deviceUUID);
         const bounds = L.latLngBounds(members.map((member) => member.point));
-        const marker = L.marker(bounds.getCenter(), {
-          icon: L.divIcon({
-            className: 'device-map-pin',
-            html: ids.length > 1 ? String(ids.length) : '',
-            iconSize: [PIN, PIN],
-          }),
-          keyboard: false,
-        })
-          .on('click', () => select(ids, bounds))
-          .addTo(markers);
-        return { ids, marker };
+        const marker = pin(bounds.getCenter(), ids.length).on('click', () => select(ids, bounds));
+        return { ids, bounds, marker };
       });
       highlight.current();
+    };
+    const pointer = (event) => view.mouseEventToContainerPoint(event);
+    const lift = (deviceUUID, marker, event) => {
+      view.dragging.disable();
+      if (card.current) card.current.style.opacity = 0.3;
+      marker.getElement().classList.add('lifted');
+      marker.setZIndexOffset(2000);
+      held = { deviceUUID, marker, grab: view.latLngToContainerPoint(marker.getLatLng()).subtract(pointer(event)) };
+    };
+    const move = (event) => held.marker.setLatLng(view.containerPointToLatLng(pointer(event).add(held.grab)));
+    // 放下：放在地圖裡就問要不要存；沒拖、拖到地圖外面就重畫，標記回原位（從卡片拖出來的就沒有了）。
+    const drop = (event) => {
+      const { deviceUUID, marker } = held;
+      held = undefined;
+      view.dragging.enable();
+      if (card.current) card.current.style.opacity = '';
+      if (!event || !L.bounds([0, 0], view.getSize()).contains(pointer(event))) return draw();
+      marker.getElement().classList.remove('lifted');
+      setMoving({ deviceUUID, at: marker.getLatLng().wrap(), back: draw });
+    };
+    // 只有一台的標記長按後可以拖；多台的標記長按和點一下一樣。
+    const offPress = longPressDrag(view.getContainer(), {
+      pick: (event) => pins.find(({ marker }) => marker.getElement().contains(event.target)),
+      lift: ({ ids, bounds, marker }, event) => {
+        if (ids.length === 1) return lift(ids[0], marker, event);
+        select(ids, bounds);
+        return false;
+      },
+      move,
+      drop,
+    });
+    carry.current = {
+      lift: (deviceUUID, event) => lift(deviceUUID, pin(view.mouseEventToLatLng(event), 1), event),
+      move,
+      drop,
     };
     // 點地圖上沒有標記的地方，關掉地點卡片（詳情面板開著就一起收掉）。
     const close = () => {
@@ -168,12 +231,13 @@ function DeviceMapContent({ devices, locations }) {
     };
     view.on('zoomend', draw);
     view.on('click', close);
-    if (points.length > 0 && !toCoordinates.current)
+    if (points.length > 0 && !keepView.current)
       view.fitBounds(L.latLngBounds(points.map(({ point }) => point)), { maxZoom: 16, padding: [PIN, PIN] });
     draw();
     return () => {
       view.off('zoomend', draw);
       view.off('click', close);
+      offPress();
       markers.remove();
     };
   }, [points]);
@@ -182,8 +246,44 @@ function DeviceMapContent({ devices, locations }) {
 
   // 選了地點，地圖就把那個標記移到卡片以外的地方。
   useEffect(() => {
-    if (place && card.current) panBesideCard(map.current, card.current, place.at);
+    if (place?.at && card.current) panBesideCard(map.current, card.current, place.at);
   }, [place, detailOpen]);
+
+  // 卡片裡的一列長按後拖到地圖上：同一個地點有多台時挑其中一台，還沒有位置的裝置也從這裡放上去。
+  // 列裡的按鈕（開關）照舊。
+  const listed = shown.length > 0 && !detailOpen;
+  useEffect(() => {
+    if (!listed) return;
+    return longPressDrag(cardRows.current, {
+      pick: (event) =>
+        event.target.closest('button') ? undefined : event.target.closest('[data-device-uuid]')?.dataset.deviceUuid,
+      lift: (deviceUUID, event) => carry.current.lift(deviceUUID, event),
+      move: (event) => carry.current.move(event),
+      drop: (event) => carry.current.drop(event),
+    });
+  }, [listed]);
+
+  const movingDevice = moving && devices.find((device) => device.deviceUUID === moving.deviceUUID);
+  const cancelMove = () => {
+    moving.back();
+    setMoving(null);
+  };
+  // 存好了：標記留在新位置（座標換掉後重畫），地圖不動，卡片換成這一台。存不了：標記回去，原因提示出來。
+  const saveMove = async () => {
+    const { at, back } = moving;
+    setSaving(true);
+    try {
+      await setDeviceMapLocation(movingDevice, { latitude: at.lat, longitude: at.lng });
+      keepView.current = true;
+      setDeviceLocation(moving.deviceUUID, at.lat, at.lng);
+      setPlace({ ids: [moving.deviceUUID], at });
+    } catch (error) {
+      back();
+      operationFailed('pages/biz/device-map', error);
+    }
+    setSaving(false);
+    setMoving(null);
+  };
 
   // 點了標記出現的地點卡片：裡面就是裝置清單的那張裝置卡片，同一個地點有多台時一台一張。點地圖空白處關閉。
   // 點裝置卡片後換成裝置清單旁邊的那個詳情面板。
@@ -207,30 +307,50 @@ function DeviceMapContent({ devices, locations }) {
             )
           }
         >
-          <SesameDeviceCards
-            devices={shown}
-            gIot={gIot}
-            callRowClick={(device) => open(devicePage(PATHS.deviceMap, device))}
-            sx={{ p: 0, '& > :last-child': { mb: 0 } }}
-          />
+          <Box ref={cardRows}>
+            <SesameDeviceCards
+              devices={shown}
+              gIot={gIot}
+              callRowClick={(device) => open(devicePage(PATHS.deviceMap, device))}
+              sx={{ p: 0, '& > :last-child': { mb: 0 } }}
+            />
+          </Box>
         </MapCard>
       )}
+      <ActionMenu
+        open={Boolean(movingDevice)}
+        title={movingDevice && t('bizui.map.moveConfirm', { name: nameOf(movingDevice) })}
+        onClose={saving ? undefined : cancelMove}
+      >
+        <ActionMenuItem busy={saving} onClick={saveMove}>
+          {t('bizui.common.save')}
+        </ActionMenuItem>
+      </ActionMenu>
     </MapPage>
   );
 }
 
-// 個人空間和公司空間共用的裝置地圖（位置只能看；點標記出現的卡片就是裝置清單的卡片，可以直接操作裝置，再點卡片就在地圖上開那一台的詳情和設定）：裝置就是清單已經讀到的那一份，座標進頁時讀一次，用 deviceUUID 對上。
+// 個人空間和公司空間共用的裝置地圖（位置可以改：長按標記或卡片裡的一列，拖到新的地方；點標記出現的卡片就是裝置清單的卡片，可以直接操作裝置，再點卡片就在地圖上開那一台的詳情和設定）：裝置就是清單已經讀到的那一份，座標進頁時讀一次，用 deviceUUID 對上。
 export default function DeviceMap() {
   const { t } = useTranslation();
   const { gManageDevice } = useContext(GlobalStateContext);
-  const { companyDevices, devicesLoaded, deviceLocations, locationsLoaded, locationsFailed, getDeviceLocations } =
-    gManageDevice;
+  const {
+    companyDevices,
+    devicesLoaded,
+    deviceLocations,
+    locationsLoaded,
+    locationsFailed,
+    getDeviceLocations,
+    setDeviceLocation,
+  } = gManageDevice;
   useEffect(() => {
     getDeviceLocations();
   }, [getDeviceLocations]);
 
   if (locationsLoaded && companyDevices.length > 0)
-    return <DeviceMapContent devices={companyDevices} locations={deviceLocations} />;
+    return (
+      <DeviceMapContent devices={companyDevices} locations={deviceLocations} setDeviceLocation={setDeviceLocation} />
+    );
   return (
     <PcPage>
       {locationsFailed ? (

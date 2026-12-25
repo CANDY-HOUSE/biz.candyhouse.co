@@ -23,7 +23,8 @@
     },
     "map": {
       "search": "Device, address or coordinates",
-      "notFound": "Nothing found"
+      "notFound": "Nothing found",
+      "moveConfirm": "Change the location of {{name}}?"
     },
     "table": {
       "sort": "Sort",

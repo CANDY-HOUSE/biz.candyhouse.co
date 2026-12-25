@@ -214,6 +214,7 @@ const SortableItemComponent = ({
     >
       <DeviceCardRow
         rowRef={setActivatorNodeRef}
+        data-device-uuid={device.deviceUUID}
         {...attributes}
         {...listeners}
         onClick={handleItemClick}

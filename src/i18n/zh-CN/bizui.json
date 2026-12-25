@@ -23,7 +23,8 @@
     },
     "map": {
       "search": "搜索设备、地址、坐标",
-      "notFound": "未找到匹配的结果"
+      "notFound": "未找到匹配的结果",
+      "moveConfirm": "要更改 {{name}} 的位置吗？"
     },
     "table": {
       "sort": "排序",

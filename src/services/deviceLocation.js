@@ -1,10 +1,14 @@
 import { requestNative } from './appBridge';
 import { isAppHome } from './deviceService';
-import { appOperation } from './appOperations';
+import { appOperation, webOperation } from './appOperations';
 import { isAppLockModel } from './appLockSettings';
 import { isBotModel } from './botScripts';
 import { isBike } from './peripheralSettings';
 import { modelNameByProductType } from '@/constants/sesameDeviceModel';
+
+// 後端收的 deviceModel 是產品類型的編號；對不到的機種是 undefined。
+const productTypeOf = (deviceModel) =>
+  Object.keys(modelNameByProductType).find((type) => modelNameByProductType[type] === deviceModel);
 
 // Legacy list icon taps upload location independently of command success. No permission prompts or retries.
 // 上傳的畫面有兩個：
@@ -20,9 +24,7 @@ export async function reportDeviceLocation(device, account, { channel, region })
   try {
     const data = region || (await requestNative('currentLocation')).data;
     if (!data || !Number.isFinite(data.latitude) || !Number.isFinite(data.longitude)) return;
-    const productType = Object.keys(modelNameByProductType).find(
-      (type) => modelNameByProductType[type] === device.deviceModel
-    );
+    const productType = productTypeOf(device.deviceModel);
     if (productType === undefined) return;
     await appOperation(
       'deviceInfo',
@@ -46,3 +48,17 @@ export async function reportDeviceLocation(device, account, { channel, region })
 // 這台裝置最後一次在手ぶら解錠設定頁設的地點，持有鑰匙的人共用；半徑各手機自己定。沒設過是 null。
 export const readAutoUnlockRegion = (deviceUUID, account) =>
   appOperation('autoUnlockRegion', {}, { deviceUUID, account }).then(({ region }) => region);
+
+// 使用者在裝置地圖上把這一台放到的位置（和手ぶら解錠設定頁設的地點同一個優先順序，持有鑰匙的人共用）。
+// 瀏覽器和 APP 都從這裡送：後端只認 WebSocket 連線自己的使用者，不需要 APP 的原生會話。失敗就丟出原因。
+export const setDeviceMapLocation = (device, { latitude, longitude }) =>
+  webOperation(
+    'deviceInfo',
+    {
+      deviceModel: productTypeOf(device.deviceModel),
+      longitude: String(longitude),
+      latitude: String(latitude),
+      source: 'deviceMap',
+    },
+    device.deviceUUID
+  );

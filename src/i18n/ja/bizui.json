@@ -23,7 +23,8 @@
     },
     "map": {
       "search": "デバイス・住所・座標を検索",
-      "notFound": "見つかりませんでした"
+      "notFound": "見つかりませんでした",
+      "moveConfirm": "{{name}} の位置を変更しますか？"
     },
     "table": {
       "sort": "並べ替え",

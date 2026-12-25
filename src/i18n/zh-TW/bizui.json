@@ -23,7 +23,8 @@
     },
     "map": {
       "search": "搜尋裝置、地址、座標",
-      "notFound": "找不到符合的結果"
+      "notFound": "找不到符合的結果",
+      "moveConfirm": "要變更 {{name}} 的位置嗎？"
     },
     "table": {
       "sort": "排序",

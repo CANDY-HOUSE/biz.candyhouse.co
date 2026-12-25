@@ -298,6 +298,16 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
     request(message, setLocationsReply);
   }, [gStripe.customerInfo.companyID, request, refuse, setLocationsReply]);
 
+  // 使用者在裝置地圖上把一台裝置放到新位置、後端存好之後：手上的座標跟著換（原本沒有座標的就多一筆），不重讀。
+  const setDeviceLocation = useCallback(
+    (deviceUUID, latitude, longitude) =>
+      setLocations((current) => ({
+        ...current,
+        list: [...current.list.filter((item) => item.deviceUUID !== deviceUUID), { deviceUUID, latitude, longitude }],
+      })),
+    []
+  );
+
   // 地圖搜尋框的地址查詢（api/usePlaceSearch）。回覆用 requestId 對上這一次請求。
   const geocode = useCallback(
     (text, cb) =>
@@ -487,6 +497,7 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
     locationsLoaded: locations.loaded,
     locationsFailed: locations.failed,
     getDeviceLocations,
+    setDeviceLocation,
     geocode,
     updateRelayEnable,
     updateDeviceState,
