@@ -36,7 +36,13 @@ export async function reportDeviceLocation(device, account, { channel, region })
       },
       { deviceUUID: device.deviceUUID, account }
     );
-  } catch (_) {
+  } catch (e) {
     // This optional telemetry must not affect the lock operation or disclose coordinates in logs.
+    // 手ぶら解錠的地點以伺服器為準，傳不上去要讓設定頁知道。
+    if (region) throw e;
   }
 }
+
+// 這台裝置最後一次在手ぶら解錠設定頁設的地點，持有鑰匙的人共用；半徑各手機自己定。沒設過是 null。
+export const readAutoUnlockRegion = (deviceUUID, account) =>
+  appOperation('autoUnlockRegion', {}, { deviceUUID, account }).then(({ region }) => region);

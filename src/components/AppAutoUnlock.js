@@ -15,7 +15,7 @@ import { Sheet, SheetText } from './Sheet';
 import { groupCardSx, groupedRowsSx, groupLabelSx, screenPageSx } from './SettingsGroup';
 import { useOperationFailed } from '@/hooks/useFailureToast';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
-import { reportDeviceLocation } from '@/services/deviceLocation';
+import { readAutoUnlockRegion, reportDeviceLocation } from '@/services/deviceLocation';
 
 const ZOOM = 17;
 const hasPoint = (data) => !!data && !(data.latitude === 0 && data.longitude === 0);
@@ -45,6 +45,8 @@ export default function AppAutoUnlock() {
   const layers = useRef({});
   const active = useRef(false);
   const latest = useRef(null);
+  // 伺服器是否已回答這台裝置設過的地點；回答前不把手機位置存成預設地點，否則會蓋掉伺服器上的設定。
+  const synced = useRef(false);
   // Which permission step is waiting: 'locate' / 'enable' for the system dialog, 'settings' for app settings.
   const waiting = useRef(null);
   const [preferences, setPreferences] = useState({ radius: 150, autoUnlock: false });
@@ -65,7 +67,7 @@ export default function AppAutoUnlock() {
   const request = (operation, data) =>
     save(operation, data).then((data) => {
       if ((operation === 'region' || (operation === 'enable' && data.autoUnlock)) && hasPoint(data))
-        reportDeviceLocation(...uploader.current, { region: data });
+        reportDeviceLocation(...uploader.current, { region: data }).catch(error);
       return data;
     });
   // Store review requires the background-location disclosure before any location permission prompt.
@@ -93,7 +95,7 @@ export default function AppAutoUnlock() {
         fillOpacity: 1,
         interactive: false,
       }).addTo(map.current);
-    if (!hasPoint(latest.current)) {
+    if (synced.current && !hasPoint(latest.current)) {
       // 自動帶入的預設地點不是使用者設定的，只存在手機，不上傳。
       await save('region', { latitude: data.latitude, longitude: data.longitude });
       recenter = true;
@@ -130,9 +132,22 @@ export default function AppAutoUnlock() {
     // This effect's map may already be removed when the reply arrives (deviceUUID changed, page left).
     let mounted = true;
     request('get')
-      .then((data) => {
+      .then(async (data) => {
         if (!mounted) return undefined;
         if (hasPoint(data)) view.setView([data.latitude, data.longitude], ZOOM);
+        // 藍點先出現；伺服器回答前 locate 不會存預設地點。
+        locate().catch(error);
+        // 以伺服器上這台裝置最後設定的地點為準，每支手機、每位持有鑰匙的人因此一致；存進手機，不再上傳。半徑各手機自己定。
+        const region = await readAutoUnlockRegion(deviceUUID, uploader.current[1]);
+        if (!mounted) return undefined;
+        synced.current = true;
+        // 手ぶら解錠開啟中的手機不套用：搬動生效中的範圍會讓手機當場判定「已離開」而自動解錠。
+        // 使用者在等待期間自己改過（latest 已不是 data）也不套用。
+        if (region && !data.autoUnlock && latest.current === data) {
+          await save('region', region);
+          if (!mounted) return undefined;
+          view.setView([region.latitude, region.longitude], ZOOM);
+        }
         return locate();
       })
       .catch(error);
@@ -156,6 +171,7 @@ export default function AppAutoUnlock() {
     return () => {
       mounted = false;
       active.current = false;
+      synced.current = false;
       waiting.current = null;
       off();
       layers.current = {};
