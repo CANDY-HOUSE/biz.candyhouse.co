@@ -56,10 +56,14 @@ export default function AppAutoUnlock() {
     latest.current = data;
     setPreferences(data);
   };
-  const request = (operation, data = {}) =>
+  const save = (operation, data = {}) =>
     requestNative('autoUnlock', { deviceUUID, operation, ...data }).then(({ data }) => {
       if (active.current) apply(data);
-      // 使用者設定或變更地點、半徑，或以既有地點開啟手ぶら解錠時，把該地點上傳到伺服器。
+      return data;
+    });
+  // 使用者設定或變更地點、半徑，或以既有地點開啟手ぶら解錠時，把該地點上傳到伺服器。
+  const request = (operation, data) =>
+    save(operation, data).then((data) => {
       if ((operation === 'region' || (operation === 'enable' && data.autoUnlock)) && hasPoint(data))
         reportDeviceLocation(...uploader.current, { region: data });
       return data;
@@ -90,7 +94,8 @@ export default function AppAutoUnlock() {
         interactive: false,
       }).addTo(map.current);
     if (!hasPoint(latest.current)) {
-      await request('region', { latitude: data.latitude, longitude: data.longitude });
+      // 自動帶入的預設地點不是使用者設定的，只存在手機，不上傳。
+      await save('region', { latitude: data.latitude, longitude: data.longitude });
       recenter = true;
     }
     if (recenter) map.current?.setView(point, ZOOM);
