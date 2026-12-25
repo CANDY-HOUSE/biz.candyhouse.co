@@ -8,6 +8,7 @@ import {
   cardStatusRowHeight,
   cardNameGap,
   cardNameLineHeight,
+  cardTextHeight,
 } from './deviceCardLayout';
 
 // 裝置卡片的外觀：裝置清單、裝置地圖（SesameDeviceList）和客服的世界地圖畫的是同一張。這裡只管長相，不操作裝置。
@@ -116,6 +117,25 @@ export const DeviceCardRow = ({ rowRef, status, name, nameTrailing, notes, trail
     </Box>
     {trailing}
   </ListItem>
+);
+
+/**
+ * 右欄的圓鈕（VIotSwitch）：不參與高度，只對文字置中；按鈕比文字高的部分上下等量伸出去，伸到展開列上面時點到的是按鈕。
+ * @param {number} endInset 排尾補多少（deviceCardLayout 的 cardSwitchRow）
+ */
+export const DeviceCardSwitch = ({ endInset, ...box }) => (
+  <Box
+    {...box}
+    sx={{
+      position: 'relative',
+      zIndex: 1,
+      display: 'flex',
+      alignItems: 'center',
+      flexShrink: 0,
+      height: cardTextHeight,
+      mr: `${endInset}px`,
+    }}
+  />
 );
 
 /** 卡片最下面可以點的一列（腳本、遙控器） */

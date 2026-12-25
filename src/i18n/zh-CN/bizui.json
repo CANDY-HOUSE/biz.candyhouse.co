@@ -21,6 +21,10 @@
       "authDevices": "认证设备",
       "authDeviceCount": "{{count}}台认证设备"
     },
+    "map": {
+      "search": "搜索设备、地址、坐标",
+      "notFound": "未找到匹配的结果"
+    },
     "table": {
       "sort": "排序",
       "nextPage": "下一页",
@@ -81,6 +85,13 @@
     },
     "schedule": {
       "cancel": "取消预约",
+      "history": "记录",
+      "booked": "预约：{{detail}}",
+      "cancelled": "取消：{{detail}}",
+      "executed": "执行：{{detail}}",
+      "succeeded": "成功",
+      "failed": "失败",
+      "formerMember": "已退出的成员",
       "action": {
         "lock": "上锁",
         "unlock": "开锁",

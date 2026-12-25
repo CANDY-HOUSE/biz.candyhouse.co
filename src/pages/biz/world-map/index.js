@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Box, CircularProgress, IconButton, List, ListItem, ListItemText, Typography } from '@mui/material';
+import { Box, CircularProgress, IconButton, List, Typography } from '@mui/material';
 import FullscreenExitRoundedIcon from '@mui/icons-material/FullscreenExitRounded';
 import FullscreenRoundedIcon from '@mui/icons-material/FullscreenRounded';
 import { useTranslation } from 'react-i18next';
@@ -7,19 +7,28 @@ import L from 'leaflet';
 import useWorldMap, { DEVICE_LIMIT, useDeviceOperated, useWorldMapDevices } from '@/api/useWorldMap';
 import { FailureRetry, PageLoading } from '@/components/deferredComponent';
 import { useFailureToast, useOperationFailed } from '@/hooks/useFailureToast';
+import { BatteryBadge } from '@/components/biz/device/BatteryLevel';
+import VIotSwitch from '@/components/biz/device/VIotSwitch';
+import DeviceLinkIcons from '@/components/DeviceLinkIcons';
 import DotsLayer from '@/components/DotsLayer';
 import MapPage, { MapCard, fitBesideCard, panBesideCard, pulseAt } from '@/components/MapPage';
+import { ContactRow } from '@/components/MobileContactList';
 import { PcPage } from '@/components/PcGrouped';
-import { DeviceCardNote, DeviceCardRow, deviceCardSx } from '@/components/personal/DeviceCard';
-import { emptyNoteSx, groupLabelSx, groupedRowsSx, rowSeparatorSx } from '@/components/SettingsGroup';
+import { DeviceCardNote, DeviceCardRow, DeviceCardSwitch, deviceCardSx } from '@/components/personal/DeviceCard';
+import { cardSwitchRow } from '@/components/personal/deviceCardLayout';
+import { getDeviceLockState } from '@/components/personal/SesameDeviceList';
+import { emptyNoteSx, groupLabelSx } from '@/components/SettingsGroup';
 import { deviceModelDisplayName, modelNameByProductType } from '@/constants/sesameDeviceModel';
 import { ios } from '@/theme/appHomeStyle';
+import { gUtils } from '@/utils/gUtils';
 
 // 兩代裝置的名稱和點的顏色（固定色：和原本的 worldmap 同一組）。
 const OS1 = { name: 'SESAME OS1', color: '#28aeb1' };
 const OS2 = { name: 'SESAME OS2 / OS3', color: '#cc4a44' };
 // 鑰匙等級的名稱（i18n deviceMember.role.*）；其餘的等級照原樣顯示數字。
 const ROLES = ['owner', 'manager', 'guest'];
+// 找裝置至少要這麼多個字。
+const KEYWORD_MIN_LENGTH = 3;
 
 // 一打開看到的範圍：北海道到沖繩（與那國島到宗谷岬、納沙布岬）。
 const OPENING_BOUNDS = [
@@ -84,24 +93,39 @@ function Counters({ os1, os2 }) {
   );
 }
 
-// 和裝置清單同一張卡片（DeviceCardRow）。客服沒有這些裝置的鑰匙，所以沒有操作按鈕；
-// 連線狀態和電量讀不到，狀態列寫的是機型。名稱下面是使用者：姓名、e-mail、鑰匙等級。
+// 和裝置清單同一張卡片（DeviceCardRow）：狀態列是連線、電量（和裝置清單同一組圖示）和機型，右欄是鎖的狀態。
+// 客服沒有這些裝置的鑰匙，所以右欄的圓鈕只顯示狀態、不能操作，狀態和電量由後端讀（stateInfo）；
+// SESAME OS1 和沒有人持有的裝置讀不到，就不顯示。名稱下面是使用者：和連絡先同一列（ContactRow），行尾是鑰匙等級。
 function DeviceCard({ device }) {
   const { t } = useTranslation();
-  const { deviceID, deviceName, users, userCount } = device;
+  const { deviceID, deviceName, deviceModel, stateInfo, users, userCount } = device;
+  const switchRow = cardSwitchRow();
   const generation = device.sesameOS === '1' ? OS1 : OS2;
   const model =
-    deviceModelDisplayName(device.deviceModel) ||
+    deviceModelDisplayName(deviceModel) ||
     deviceModelDisplayName(modelNameByProductType[device.productType]) ||
     generation.name;
   return (
     <Box sx={{ ...deviceCardSx, userSelect: 'text' }}>
       <DeviceCardRow
         status={
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: 13, color: ios.secondaryLabel }}>
-            <Dot color={generation.color} />
-            {model}
-          </Box>
+          <>
+            {stateInfo && <DeviceLinkIcons device={device} />}
+            {stateInfo && <BatteryBadge level={stateInfo.batteryPercentage} />}
+            <Box
+              sx={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                minWidth: 0,
+                fontSize: 13,
+                color: ios.secondaryLabel,
+              }}
+            >
+              <Dot color={generation.color} />
+              <Box sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{model}</Box>
+            </Box>
+          </>
         }
         name={deviceName || deviceID}
         notes={
@@ -109,33 +133,39 @@ function DeviceCard({ device }) {
             <DeviceCardNote sx={{ color: ios.secondaryLabel, overflowWrap: 'anywhere' }}>{deviceID}</DeviceCardNote>
           )
         }
+        trailing={
+          // Hub 3 Pro 的繼電器和門鎖有好幾路，各有各的設定，這裡不顯示。
+          stateInfo &&
+          !gUtils.isHub3Pro(deviceModel) && (
+            <DeviceCardSwitch endInset={switchRow.endInset}>
+              <VIotSwitch
+                disabled
+                model={deviceModel}
+                deviceUUID={deviceID}
+                defaultState={getDeviceLockState(device)}
+                size={switchRow.size}
+                pad={switchRow.pad}
+              />
+            </DeviceCardSwitch>
+          )
+        }
         hasFooter={users.length > 0}
-        sx={{ pr: '20px' }}
       />
       {users.length > 0 && (
-        <List
-          disablePadding
-          sx={{ ...groupedRowsSx, ...rowSeparatorSx, mt: '10px', '& > .MuiListItem-root': { px: '20px' } }}
-        >
-          {users.map(({ subUUID, name, email, keyLevel }, index) => {
-            // 沒登入的訪客沒有姓名和 e-mail，只有 subUUID。
-            const [primary, secondary] = name || email ? [name, email].filter(Boolean) : [subUUID];
-            return (
-              <ListItem key={subUUID ?? index}>
-                <ListItemText
-                  primary={primary}
-                  secondary={secondary}
-                  sx={{ mr: 1, overflowWrap: 'anywhere' }}
-                  secondaryTypographyProps={{ sx: { fontSize: 13, color: ios.secondaryLabel } }}
-                />
-                {keyLevel !== undefined && (
-                  <Typography sx={{ flexShrink: 0, fontSize: 15, color: ios.secondaryLabel }}>
-                    {ROLES[keyLevel] ? t(`deviceMember.role.${ROLES[keyLevel]}`) : keyLevel}
-                  </Typography>
-                )}
-              </ListItem>
-            );
-          })}
+        <List disablePadding sx={{ mt: '10px' }}>
+          {users.map(({ subUUID, name, email, keyLevel }, index) => (
+            <ContactRow
+              key={subUUID ?? index}
+              user={{ employeeName: name }}
+              // 沒登入的訪客沒有姓名和 e-mail，只有 subUUID。
+              detail={email || subUUID}
+              trailing={
+                <Typography sx={{ flexShrink: 0, ml: 1, fontSize: 15, color: ios.secondaryLabel }}>
+                  {ROLES[keyLevel] ? t(`deviceMember.role.${ROLES[keyLevel]}`) : keyLevel}
+                </Typography>
+              }
+            />
+          ))}
         </List>
       )}
       {/* 後端每台最多回 10 位使用者；userCount 是實際人數。 */}
@@ -156,6 +186,11 @@ function WorldMapContent({ os2, os1, userCounts }) {
   // 卡片現在顯示的查詢：點了一個點（at 是那個點在地圖上的位置、total 是那裡有幾台）或搜尋；null 就是沒有卡片。
   const [selection, setSelection] = useState(null);
   const { devices, truncated, failed, retry } = useWorldMapDevices(selection?.query ?? null);
+  // 搜尋框裡要找裝置的文字。沒有對到裝置（太短不查，或查了一台都沒有）時，MapPage 把它當成地址去查，結果的卡片也由 MapPage 畫。
+  const [keyword, setKeyword] = useState('');
+  const unmatched = selection
+    ? selection.query.keyword === keyword && devices?.length === 0
+    : keyword.length > 0 && keyword.length < KEYWORD_MIN_LENGTH;
   // 文件在不在全畫面：地圖的版面跟著它走，按 Esc 離開也一樣。
   const [full, setFull] = useState(false);
   useEffect(() => {
@@ -232,8 +267,9 @@ function WorldMapContent({ os2, os1, userCounts }) {
 
   // 搜尋要問後端：停止輸入一會兒才查，至少三個字（和ユーザー検索相同）。
   const search = (text) => {
-    const keyword = text.trim();
-    setSelection(keyword.length >= 3 ? { query: { keyword } } : null);
+    const next = text.trim();
+    setKeyword(next);
+    setSelection(next.length >= KEYWORD_MIN_LENGTH ? { query: { keyword: next } } : null);
   };
 
   return (
@@ -242,12 +278,14 @@ function WorldMapContent({ os2, os1, userCounts }) {
       dark
       onSearch={search}
       searchDelay={600}
-      placeholder={t('cs.userSearch.placeholder')}
+      unmatched={unmatched}
+      toPoint={pointOf}
+      placeholder={t('cs.worldMap.search')}
       sx={full && fullSx}
     >
       <Counters {...userCounts} />
       <FullscreenButton full={full} />
-      {selection && (
+      {selection && !unmatched && (
         <MapCard cardRef={card} onClose={() => setSelection(null)}>
           {failed ? (
             <FailureRetry error={failed} onRetry={retry} />

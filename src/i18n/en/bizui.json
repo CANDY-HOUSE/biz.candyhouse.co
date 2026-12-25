@@ -21,6 +21,10 @@
       "authDevices": "Access readers",
       "authDeviceCount": "Access readers: {{count}}"
     },
+    "map": {
+      "search": "Device, address or coordinates",
+      "notFound": "Nothing found"
+    },
     "table": {
       "sort": "Sort",
       "nextPage": "Next page",
@@ -81,6 +85,13 @@
     },
     "schedule": {
       "cancel": "Cancel schedule",
+      "history": "History",
+      "booked": "Booked: {{detail}}",
+      "cancelled": "Cancelled: {{detail}}",
+      "executed": "Run: {{detail}}",
+      "succeeded": "Succeeded",
+      "failed": "Failed",
+      "formerMember": "Former member",
       "action": {
         "lock": "Lock",
         "unlock": "Unlock",

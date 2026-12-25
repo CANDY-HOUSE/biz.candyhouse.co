@@ -3,6 +3,7 @@ import { createDevicePageCollector } from '@/services/devicePages';
 import { createListRefresh } from '@/services/listRefresh';
 import { isAppHome } from '@/services/deviceService';
 import { useEffect, useMemo, useState, useCallback, useRef } from 'react';
+import { biz3utils } from '@/utils/biz3utils';
 import { gUtils } from '@/utils/gUtils';
 import { gConfig } from '@constants/gConfig';
 import { ACTION_TYPES } from '@constants/messageConstants';
@@ -297,6 +298,16 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
     request(message, setLocationsReply);
   }, [gStripe.customerInfo.companyID, request, refuse, setLocationsReply]);
 
+  // 地圖搜尋框的地址查詢（api/usePlaceSearch）。回覆用 requestId 對上這一次請求。
+  const geocode = useCallback(
+    (text, cb) =>
+      request(
+        { action: ACTION_TYPES.BIZ3_MANAGE_DEVICE, requestId: biz3utils.generateUUID(), op: 'geocode', text },
+        cb
+      ),
+    [request]
+  );
+
   const updateDeviceName = useCallback(
     ({ subUUID, deviceUUID, deviceName }, cb) => {
       const messageData = {
@@ -476,6 +487,7 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
     locationsLoaded: locations.loaded,
     locationsFailed: locations.failed,
     getDeviceLocations,
+    geocode,
     updateRelayEnable,
     updateDeviceState,
     updateDeviceOrderKey,

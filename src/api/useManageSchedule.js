@@ -17,7 +17,17 @@ const useManageSchedule = (gStripe) => {
   const { companyID, isSesameApp } = gStripe.customerInfo;
   const company = !isSesameApp && Boolean(companyID);
   const session = useMemo(
-    () => ({ scope, companyID, company, items: new Map(), pending: new Set(), changes: new Map() }),
+    () => ({
+      scope,
+      companyID,
+      company,
+      items: new Map(),
+      pending: new Set(),
+      changes: new Map(),
+      // 履歷：已結束的任務，新的在前。cursor 是下一頁的位置，沒有下一頁時為 null。
+      // recent 是取消回覆帶回、索引還沒查到的幾筆：排在最前面，查到後交回 items。
+      history: { items: [], recent: new Map(), cursor: null, loading: null },
+    }),
     [scope, companyID, company]
   );
 
@@ -92,8 +102,52 @@ const useManageSchedule = (gStripe) => {
     if (session.failed) publish();
   }, [scope, session, request, publish]);
 
+  // 履歷一頁一頁讀：more 接著目前的清單往更早讀，否則從最新一頁重讀。同一時間只有一筆在途，期間要求重讀就記下來。
+  // 失敗時保留已顯示的履歷，原因由 settleReply 提示。
+  const getScheduleHistory = useCallback(
+    (more) => {
+      if (!scope?.current()) return;
+      const { history } = session;
+      if (history.loading) {
+        if (!more) history.again = true;
+        return;
+      }
+      if (more && !history.cursor) return;
+      history.loading = {
+        action: ACTION_TYPES.BIZ3_SCHEDULE,
+        userId: scope.account,
+        requestId: biz3utils.generateUUID(),
+        companyID: session.companyID,
+        op: 'getScheduleHistory',
+        ...(more && { cursor: history.cursor }),
+      };
+      redraw({});
+      request(history.loading, (reply) => {
+        history.loading = null;
+        if (!scope.current()) return;
+        if (reply.success && Array.isArray(reply.data?.items)) {
+          history.items = more ? [...history.items, ...reply.data.items] : reply.data.items;
+          history.cursor = reply.data.cursor ?? null;
+          for (const item of reply.data.items) history.recent.delete(item.scheduleId);
+        }
+        redraw({});
+        if (history.again) {
+          history.again = false;
+          getScheduleHistory();
+        }
+      });
+    },
+    [scope, session, request]
+  );
+
   // 換帳號後由新的 session 重查，舊查詢整筆撤銷：不送、不計時、不留 callback。
-  useEffect(() => () => session.loading && cancel(session.loading), [session, cancel]);
+  useEffect(
+    () => () => {
+      if (session.loading) cancel(session.loading);
+      if (session.history.loading) cancel(session.history.loading);
+    },
+    [session, cancel]
+  );
 
   const cancelSchedule = useCallback(
     (scheduleId, cb) => {
@@ -112,7 +166,11 @@ const useManageSchedule = (gStripe) => {
       request(message, (reply) => {
         session.pending.delete(scheduleId);
         if (!scope.current()) return;
-        publish(reply.success && reply.data?.ok ? { removed: scheduleId } : undefined);
+        const cancelled = reply.success && reply.data?.ok;
+        const { history } = session;
+        if (cancelled && reply.data.closed && !history.items.some((item) => item.scheduleId === scheduleId))
+          history.recent.set(scheduleId, reply.data.closed);
+        publish(cancelled ? { removed: scheduleId } : undefined);
         // 伺服器說沒有這一筆：畫面上的清單是舊的，重查。
         if (reply.data?.reason === 'SCHEDULE_NOT_FOUND') getScheduleList();
         cb?.(reply);
@@ -131,8 +189,10 @@ const useManageSchedule = (gStripe) => {
       // 新增通知發給建立者本人，不帶設備：是否屬於這間公司只有伺服器能判斷，公司空間收到就重查。
       if (session.company && message.data?.added) getScheduleList();
       else publish(message.data);
+      // 在別處取消的任務進了履歷。
+      if (message.data?.removed) getScheduleHistory();
     },
-    [scope, session, publish, getScheduleList, settleReply]
+    [scope, session, publish, getScheduleList, getScheduleHistory, settleReply]
   );
 
   useWebSocket(ACTION_TYPES.BIZ3_SCHEDULE, handleScheduleResponse);
@@ -142,7 +202,14 @@ const useManageSchedule = (gStripe) => {
     // 讀到過一次才知道「沒有任務」。還沒讀到、也不在重試中的失敗交給頁面原處顯示；讀到之後的刷新失敗只跳提示。
     schedulesLoaded: Boolean(session.loaded),
     schedulesFailed: session.loaded || session.loading ? null : (session.failed ?? null),
+    company,
+    scheduleHistory: {
+      Items: [...Array.from(session.history.recent.values()).reverse(), ...session.history.items],
+      more: Boolean(session.history.cursor),
+      loading: Boolean(session.history.loading),
+    },
     getScheduleList,
+    getScheduleHistory,
     cancelSchedule,
   };
 };

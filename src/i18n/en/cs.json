@@ -40,7 +40,8 @@
       "activeUsers": "{{name}} active users: {{value}}",
       "totalUsers": "TOTAL: {{value}}",
       "firstShown": "Showing the first {{count}} devices",
-      "usersShown": "Showing {{shown}} of {{total}} users"
+      "usersShown": "Showing {{shown}} of {{total}} users",
+      "search": "email UUID name address coordinates"
     }
   }
 }

@@ -40,7 +40,8 @@
       "activeUsers": "{{name}} 活躍使用者 {{value}} 人",
       "totalUsers": "TOTAL {{value}} 人",
       "firstShown": "只顯示前 {{count}} 台",
-      "usersShown": "共 {{total}} 人，只顯示前 {{shown}} 人"
+      "usersShown": "共 {{total}} 人，只顯示前 {{shown}} 人",
+      "search": "電子郵件 UUID 裝置名稱 地址 座標"
     }
   }
 }

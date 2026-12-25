@@ -1,11 +1,17 @@
-import { Box, IconButton } from '@mui/material';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Box, CircularProgress, IconButton, Typography } from '@mui/material';
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
 import { keyframes } from '@mui/system';
 import { useTranslation } from 'react-i18next';
 import L from 'leaflet';
+import { GlobalStateContext } from '@context/GlobalContextProvider';
+import usePlaceSearch from '@/api/usePlaceSearch';
 import MapView from '@/components/MapView';
+import { FailureRetry } from '@/components/deferredComponent';
+import { emptyNoteSx } from '@/components/SettingsGroup';
 import { DataSearch } from '@/components/biz/device/DataSearch';
-import { listSearchSx } from '@/services/appNavigation';
+import { listSearchSx, openLinkInApp } from '@/services/appNavigation';
+import { parseCoordinates } from '@/services/mapSearch';
 import { ios } from '@/theme/appHomeStyle';
 
 // 裝置動了（開鎖、上鎖）時擴散的一圈綠光：直徑和播放一次的時間。
@@ -136,19 +142,116 @@ export function MapCard({ cardRef, onClose, detail, children }) {
   );
 }
 
+// 搜尋到的地點（座標或地址）的標記：紅點，和裝置的標記分得開。
+const PLACE_PIN = 16;
+const placeSx = {
+  '& .map-place': {
+    boxSizing: 'border-box',
+    borderRadius: '50%',
+    border: '2px solid',
+    borderColor: 'common.white',
+    boxShadow: 2,
+    bgcolor: 'error.main',
+  },
+};
+// 地址要問後端（Amazon Location Service，按次計費）：停止輸入這麼久才查，至少這麼多個字。
+const ADDRESS_IDLE_MS = 600;
+const ADDRESS_MIN_LENGTH = 2;
+// Amazon Location Service 要求標示資料出處。
+const ATTRIBUTION_URL = 'https://docs.aws.amazon.com/location/latest/developerguide/data-attribution.html';
+const rawPoint = ({ latitude, longitude }) => [latitude, longitude];
+
 /**
  * 整頁都是地圖的頁面共用的版面：第一行是搜尋框，沒有標題（和ビジョン頁同一個排法），下面是地圖。
- * searchDelay：搜尋要問後端時，停止輸入這麼多毫秒才呼叫 onSearch。
+ * 搜尋框打的是什麼由這裡決定：座標（緯度, 經度）就把地圖移過去；其餘交給頁面找裝置（onSearch）；
+ * 頁面說沒有對到裝置（unmatched）就當成地址去查，地圖移到查到的地點，卡片寫出查到的是哪裡。
+ * onSearch(text, toCoordinates)：頁面照這段文字找裝置。打的是座標時 text 是空字串（不篩選）、toCoordinates 是 true：
+ *   地圖由這裡移到座標，頁面不要自己移動地圖。
+ * searchDelay：找裝置要問後端時，停止輸入這麼多毫秒才呼叫 onSearch。
+ * unmatched：這段文字沒有對到任何裝置。
+ * toPoint({ latitude, longitude })：這個地點在這張地圖上的位置，預設就是原來的經緯度。
  * 其餘屬性交給 MapView。
  */
-export default function MapPage({ onSearch, searchDelay, placeholder, sx, ...view }) {
+export default function MapPage({
+  mapRef,
+  onSearch,
+  searchDelay = 0,
+  placeholder,
+  unmatched = false,
+  toPoint = rawPoint,
+  sx,
+  children,
+  ...view
+}) {
+  const { t } = useTranslation();
+  // 地址只替登入的使用者查（後端按使用者限制次數，訪客一律拒絕）。
+  const signedIn = !useContext(GlobalStateContext).gStripe.customerInfo.isAnonymous;
+  const card = useRef(null);
+  // 搜尋框裡的文字（去掉頭尾空白）、已經停止輸入夠久的文字、使用者關掉結果的那段文字。
+  const [text, setText] = useState('');
+  const [settled, setSettled] = useState('');
+  const [dismissed, setDismissed] = useState(null);
+  const coordinates = useMemo(() => parseCoordinates(text), [text]);
+
+  const search = (value) => {
+    const next = value.trim();
+    const toCoordinates = Boolean(parseCoordinates(next));
+    onSearch(toCoordinates ? '' : value, toCoordinates);
+    setText(next);
+    setDismissed(null);
+  };
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(text), Math.max(0, ADDRESS_IDLE_MS - searchDelay));
+    return () => clearTimeout(timer);
+  }, [text, searchDelay]);
+
+  const asked =
+    signedIn && unmatched && !coordinates && settled === text && text.length >= ADDRESS_MIN_LENGTH && dismissed !== text
+      ? text
+      : null;
+  const { place, failed, retry } = usePlaceSearch(asked);
+
+  // 地圖移到座標或查到的地點，放一個標記；文字換了或結果關掉就拿掉。
+  const target = coordinates ?? place;
+  useEffect(() => {
+    if (!target) return;
+    const map = mapRef.current;
+    const at = toPoint(target);
+    if (target.bounds) {
+      // 這張地圖把地點放在哪一份世界，範圍就跟著移到那一份。
+      const shift = at[1] - target.longitude;
+      const corners = target.bounds.map(([latitude, longitude]) => [latitude, longitude + shift]);
+      fitBesideCard(map, card.current, corners, { padding: [28, 28], maxZoom: 16, animate: false });
+    } else {
+      map.setView(at, 16, { animate: false });
+      if (card.current) panBesideCard(map, card.current, at);
+    }
+    const marker = L.marker(at, {
+      icon: L.divIcon({ className: 'map-place', iconSize: [PLACE_PIN, PLACE_PIN] }),
+      interactive: false,
+      keyboard: false,
+      zIndexOffset: 1000,
+    }).addTo(map);
+    return () => marker.remove();
+  }, [target]);
+
+  // 和其他卡片一樣，點地圖就關掉。
+  useEffect(() => {
+    if (!asked) return;
+    const map = mapRef.current;
+    const close = () => setDismissed(asked);
+    map.on('click', close);
+    return () => map.off('click', close);
+  }, [asked]);
+
   return (
     <>
       <Box sx={listSearchSx}>
-        <DataSearch callSearch={onSearch} delay={searchDelay} placeholder={placeholder} />
+        <DataSearch callSearch={search} delay={searchDelay} placeholder={placeholder} />
       </Box>
       <Box sx={{ p: '0 16px 16px' }}>
         <MapView
+          mapRef={mapRef}
           zoomControl
           sx={{
             height: 'calc(var(--page-viewport-height) - 66px)',
@@ -157,10 +260,42 @@ export default function MapPage({ onSearch, searchDelay, placeholder, sx, ...vie
             // 手機寬度用手指縮放；「＋ / －」會和卡片疊在一起，不顯示。
             '& .leaflet-control-zoom': { display: { xs: 'none', sm: 'block' } },
             ...pulseSx,
+            ...placeSx,
             ...sx,
           }}
           {...view}
-        />
+        >
+          {children}
+          {asked && (
+            <MapCard cardRef={card} onClose={() => setDismissed(asked)}>
+              {failed ? (
+                <FailureRetry error={failed} onRetry={retry} />
+              ) : place === undefined ? (
+                <Box sx={{ display: 'flex', justifyContent: 'center', p: 3 }}>
+                  <CircularProgress size={22} />
+                </Box>
+              ) : place === null ? (
+                <Box sx={emptyNoteSx}>{t('bizui.map.notFound')}</Box>
+              ) : (
+                <Box sx={{ p: '0 6px 4px', userSelect: 'text' }}>
+                  <Typography sx={{ fontSize: 17, fontWeight: 600, color: ios.label, overflowWrap: 'anywhere' }}>
+                    {place.label}
+                  </Typography>
+                  <Box
+                    component="a"
+                    href={ATTRIBUTION_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(event) => openLinkInApp(event, ATTRIBUTION_URL)}
+                    sx={{ display: 'inline-block', mt: '4px', fontSize: 13, color: ios.secondaryLabel }}
+                  >
+                    Amazon Location Service
+                  </Box>
+                </Box>
+              )}
+            </MapCard>
+          )}
+        </MapView>
       </Box>
     </>
   );

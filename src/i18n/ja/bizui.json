@@ -21,6 +21,10 @@
       "authDevices": "認証機器",
       "authDeviceCount": "{{count}}台の認証機器"
     },
+    "map": {
+      "search": "デバイス・住所・座標を検索",
+      "notFound": "見つかりませんでした"
+    },
     "table": {
       "sort": "並べ替え",
       "nextPage": "次のページ",
@@ -81,6 +85,13 @@
     },
     "schedule": {
       "cancel": "予約をキャンセル",
+      "history": "履歴",
+      "booked": "予約：{{detail}}",
+      "cancelled": "キャンセル：{{detail}}",
+      "executed": "実行：{{detail}}",
+      "succeeded": "成功",
+      "failed": "失敗",
+      "formerMember": "退出済みのメンバー",
       "action": {
         "lock": "施錠",
         "unlock": "解錠",

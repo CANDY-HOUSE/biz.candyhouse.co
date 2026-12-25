@@ -40,7 +40,8 @@
       "activeUsers": "{{name}} 活跃用户 {{value}} 人",
       "totalUsers": "TOTAL {{value}} 人",
       "firstShown": "只显示前 {{count}} 台",
-      "usersShown": "共 {{total}} 人，只显示前 {{shown}} 人"
+      "usersShown": "共 {{total}} 人，只显示前 {{shown}} 人",
+      "search": "邮箱 UUID 设备名称 地址 坐标"
     }
   }
 }

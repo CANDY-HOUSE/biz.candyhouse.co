@@ -10,8 +10,8 @@ import { deviceService, isAppHome } from '@/services/deviceService';
 import { isGuestKey } from '@/services/commandSign';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
 import BotScriptList from './BotScriptList';
-import { cardSwitchRow, cardTrailingPad, cardTextHeight } from './deviceCardLayout';
-import { DeviceCardFooter, DeviceCardNote, DeviceCardRow, deviceCardSx } from './DeviceCard';
+import { cardSwitchRow, cardTrailingPad } from './deviceCardLayout';
+import { DeviceCardFooter, DeviceCardNote, DeviceCardRow, DeviceCardSwitch, deviceCardSx } from './DeviceCard';
 import React, { useState, useEffect, useRef, useCallback, useSyncExternalStore, useContext } from 'react';
 import { Box, List, Collapse, Typography } from '@mui/material';
 import DeviceLinkIcons from '@/components/DeviceLinkIcons';
@@ -247,19 +247,7 @@ const SortableItemComponent = ({
           )
         }
         trailing={
-          <Box
-            // 右欄不參與高度，只對文字置中：按鈕比文字高的部分上下等量伸出去，伸到展開列上面時點到的是按鈕
-            sx={{
-              position: 'relative',
-              zIndex: 1,
-              display: 'flex',
-              alignItems: 'center',
-              flexShrink: 0,
-              height: cardTextHeight,
-              mr: `${switchRow.endInset}px`,
-            }}
-            onClick={handleSwitchClick}
-          >
+          <DeviceCardSwitch endInset={switchRow.endInset} onClick={handleSwitchClick}>
             {outputs ? (
               <Hub3ProOutputs
                 device={device}
@@ -301,7 +289,7 @@ const SortableItemComponent = ({
                 pad={switchRow.pad}
               />
             )}
-          </Box>
+          </DeviceCardSwitch>
         }
       />
       {footer && (

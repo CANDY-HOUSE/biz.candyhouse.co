@@ -21,6 +21,10 @@
       "authDevices": "認證裝置",
       "authDeviceCount": "{{count}}台認證裝置"
     },
+    "map": {
+      "search": "搜尋裝置、地址、座標",
+      "notFound": "找不到符合的結果"
+    },
     "table": {
       "sort": "排序",
       "nextPage": "下一頁",
@@ -81,6 +85,13 @@
     },
     "schedule": {
       "cancel": "取消預約",
+      "history": "紀錄",
+      "booked": "預約：{{detail}}",
+      "cancelled": "取消：{{detail}}",
+      "executed": "執行：{{detail}}",
+      "succeeded": "成功",
+      "failed": "失敗",
+      "formerMember": "已退出的成員",
       "action": {
         "lock": "上鎖",
         "unlock": "開鎖",
