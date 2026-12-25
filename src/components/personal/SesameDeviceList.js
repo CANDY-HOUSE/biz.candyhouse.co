@@ -125,8 +125,8 @@ const SortableItemComponent = ({
       deviceUUID: device.deviceUUID,
       ...(scriptIndex === undefined ? {} : { scriptIndex }),
     }).catch(reportError);
-  // 访客钥匙只能用蓝牙开关锁：锁按网关不在线显示。
-  const bleOnly = isGuestKey(device.secretKey);
+  // 云端标记只能用蓝牙的钥匙：锁按网关不在线显示。
+  const bleOnly = device.bleOnly === true;
   const cloudDevice =
     bleOnly && isLockButtonModel(device.deviceModel)
       ? { ...device, stateInfo: { ...device.stateInfo, wm2State: false } }
@@ -253,7 +253,7 @@ const SortableItemComponent = ({
               <Hub3ProOutputs
                 device={device}
                 gIot={gIot}
-                localOnly={localOnly || bleOnly}
+                localOnly={localOnly || isGuestKey(device.secretKey)}
                 outputs={outputs}
                 size={switchRow.size}
                 pad={switchRow.pad}

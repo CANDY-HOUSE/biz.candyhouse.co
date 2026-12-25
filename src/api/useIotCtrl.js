@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { signCommand } from '@/services/commandSign';
+import { lockCommandAuth, signCommand } from '@/services/commandSign';
 import { useWebSocket } from '@hooks/useWebSocket.ts';
 import { ACTION_TYPES } from '@constants/messageConstants.js';
 import { biz3utils } from '@/utils/biz3utils.js';
@@ -34,7 +34,9 @@ export const useIotCtrl = (gAuth, gStripe, gManageDevice) => {
           } else if (message.op === PubedUserDeviceChange) {
             gManageDevice.getCompanyDevices();
           } else if (message.success === false) {
-            reportFailure('api/useIotCtrl.triggerLocker', message);
+            // 403：云端不允许这把访客钥匙经网关开关锁
+            const error = message.code === 403 ? { code: 'guest_key', local: true } : message;
+            reportFailure('api/useIotCtrl.triggerLocker', error);
           }
           break;
         default:
@@ -48,12 +50,12 @@ export const useIotCtrl = (gAuth, gStripe, gManageDevice) => {
 
   const sendCommandToWM2 = useCallback(
     async ({ device_id, cmd = 88, sescretKey }) => {
-      const sign = await signCommand(sescretKey);
+      const auth = await lockCommandAuth(sescretKey);
       const history = iotHistoryTag(gStripe.customerInfo.subUUID);
       const msgData = {
         action: ACTION_TYPES.BIZ3_TRIGGER_LOCKER,
         cmd,
-        sign,
+        ...auth,
         history,
         device_id,
       };
