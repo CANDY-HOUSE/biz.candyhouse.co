@@ -45,7 +45,7 @@ export async function reportDeviceLocation(device, account, { channel, region })
   }
 }
 
-// 這台裝置最後一次在手ぶら解錠設定頁設的地點，持有鑰匙的人共用；半徑各手機自己定。沒設過是 null。
+// 這台裝置最後一次由使用者親手設的地點（手ぶら解錠設定頁或裝置地圖），持有鑰匙的人共用；半徑各手機自己定。沒設過是 null。
 export const readAutoUnlockRegion = (deviceUUID, account) =>
   appOperation('autoUnlockRegion', {}, { deviceUUID, account }).then(({ region }) => region);
 

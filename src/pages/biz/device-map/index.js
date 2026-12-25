@@ -7,7 +7,7 @@ import { GlobalStateContext } from '@context/GlobalContextProvider';
 import ActionMenu, { ActionMenuItem } from '@/components/ActionMenu';
 import DeviceDetailPanel from '@/components/DeviceDetailPanel';
 import { DetailPanelContext } from '@/components/detailPanelContext';
-import MapPage, { MapCard, longPressDrag, panBesideCard, pulseAt, useMapDetail } from '@/components/MapPage';
+import MapPage, { MapCard, panBesideCard, pulseAt, useMapDetail } from '@/components/MapPage';
 import { FailureRetry, PageLoading } from '@/components/deferredComponent';
 import { PcPage, PcSection } from '@/components/PcGrouped';
 import { SesameDeviceCards, getDeviceLockState } from '@/components/personal/SesameDeviceList';
@@ -17,6 +17,7 @@ import { devicePage } from '@/hooks/useNavigateUtils';
 import useSearch, { textMatches } from '@/hooks/useSearch';
 import { PATHS } from '@/routes/manifest';
 import { setDeviceMapLocation } from '@/services/deviceLocation';
+import longPressDrag from '@/utils/longPressDrag';
 
 const PIN = 28;
 // 兩個標記在畫面上的中心距離小於這個值就合成一個：圓點不重疊，中間留一點空隙。
@@ -59,7 +60,6 @@ function DeviceMapContent({ devices, locations, setDeviceLocation }) {
   const operationFailed = useOperationFailed();
   const map = useRef(null);
   const card = useRef(null);
-  const cardRows = useRef(null);
   // 選中的地點：{ ids: 這個標記的裝置, at: 標記的座標 }。
   // 搜尋到、還沒有位置的裝置也用同一張卡片列出來，沒有 at。
   const [place, setPlace] = useState(null);
@@ -97,7 +97,7 @@ function DeviceMapContent({ devices, locations, setDeviceLocation }) {
     [pointsKey]
   );
 
-  // 卡片只列出選中地點裡、搜尋後還在地圖上的裝置；一台都不剩就關掉卡片。
+  // 卡片只列出選中地點裡、搜尋後還符合的裝置（還沒有位置的也算）；一台都不剩就關掉卡片。
   const shown = place ? rows.filter((device) => place.ids.includes(device.deviceUUID)) : [];
   const shownIds = useRef([]);
   shownIds.current = shown.map((device) => device.deviceUUID);
@@ -121,8 +121,6 @@ function DeviceMapContent({ devices, locations, setDeviceLocation }) {
 
   const highlight = useRef();
   const pulse = useRef();
-  // 從卡片的一列拖到地圖上：抬起、移動、放下都交給畫標記的那一段。
-  const carry = useRef();
   // 鎖的狀態和上一次不一樣，就是這一台動了。
   const lockStates = useRef(new Map());
   useEffect(() => {
@@ -208,10 +206,17 @@ function DeviceMapContent({ devices, locations, setDeviceLocation }) {
       marker.getElement().classList.remove('lifted');
       setMoving({ deviceUUID, at: marker.getLatLng().wrap(), back: draw });
     };
-    // 只有一台的標記長按後可以拖；多台的標記長按和點一下一樣。
-    const offPress = longPressDrag(view.getContainer(), {
-      pick: (event) => pins.find(({ marker }) => marker.getElement().contains(event.target)),
-      lift: ({ ids, bounds, marker }, event) => {
+    // 地圖和卡片共用一套長按（掛在兩者共同的外層）。按下時只記是哪幾台，長按成立時才照當下的標記決定：
+    // 標記（記的是裝置陣列）只有一台就抬起來拖，多台和點一下一樣；
+    // 卡片裡的一列（記的是 deviceUUID 字串；列裡的按鈕照舊）在指標下面畫一個標記拖到地圖上，
+    // 同一個地點有多台時挑其中一台，還沒有位置的裝置也從這裡放上去。
+    const offPress = longPressDrag(view.getContainer().parentElement, {
+      pick: ({ target }) =>
+        pins.find(({ marker }) => marker.getElement().contains(target))?.ids ??
+        (target.closest('button') ? undefined : target.closest('[data-device-uuid]')?.dataset.deviceUuid),
+      lift: (picked, event) => {
+        if (typeof picked === 'string') return lift(picked, pin(view.mouseEventToLatLng(event), 1), event);
+        const { ids, bounds, marker } = pins.find((item) => item.ids.includes(picked[0]));
         if (ids.length === 1) return lift(ids[0], marker, event);
         select(ids, bounds);
         return false;
@@ -219,11 +224,6 @@ function DeviceMapContent({ devices, locations, setDeviceLocation }) {
       move,
       drop,
     });
-    carry.current = {
-      lift: (deviceUUID, event) => lift(deviceUUID, pin(view.mouseEventToLatLng(event), 1), event),
-      move,
-      drop,
-    };
     // 點地圖上沒有標記的地方，關掉地點卡片（詳情面板開著就一起收掉）。
     const close = () => {
       closeDetail.current();
@@ -248,20 +248,6 @@ function DeviceMapContent({ devices, locations, setDeviceLocation }) {
   useEffect(() => {
     if (place?.at && card.current) panBesideCard(map.current, card.current, place.at);
   }, [place, detailOpen]);
-
-  // 卡片裡的一列長按後拖到地圖上：同一個地點有多台時挑其中一台，還沒有位置的裝置也從這裡放上去。
-  // 列裡的按鈕（開關）照舊。
-  const listed = shown.length > 0 && !detailOpen;
-  useEffect(() => {
-    if (!listed) return;
-    return longPressDrag(cardRows.current, {
-      pick: (event) =>
-        event.target.closest('button') ? undefined : event.target.closest('[data-device-uuid]')?.dataset.deviceUuid,
-      lift: (deviceUUID, event) => carry.current.lift(deviceUUID, event),
-      move: (event) => carry.current.move(event),
-      drop: (event) => carry.current.drop(event),
-    });
-  }, [listed]);
 
   const movingDevice = moving && devices.find((device) => device.deviceUUID === moving.deviceUUID);
   const cancelMove = () => {
@@ -307,14 +293,12 @@ function DeviceMapContent({ devices, locations, setDeviceLocation }) {
             )
           }
         >
-          <Box ref={cardRows}>
-            <SesameDeviceCards
-              devices={shown}
-              gIot={gIot}
-              callRowClick={(device) => open(devicePage(PATHS.deviceMap, device))}
-              sx={{ p: 0, '& > :last-child': { mb: 0 } }}
-            />
-          </Box>
+          <SesameDeviceCards
+            devices={shown}
+            gIot={gIot}
+            callRowClick={(device) => open(devicePage(PATHS.deviceMap, device))}
+            sx={{ p: 0, '& > :last-child': { mb: 0 } }}
+          />
         </MapCard>
       )}
       <ActionMenu
