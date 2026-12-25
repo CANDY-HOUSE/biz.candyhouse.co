@@ -54,7 +54,6 @@ export default function MapView({ mapRef, dark = false, zoomControl = false, sx,
     <Box
       sx={{
         position: 'relative',
-        '& .leaflet-bottom': { bottom: 8 },
         '& .leaflet-control-attribution': { whiteSpace: 'nowrap' },
         '& .leaflet-control-attribution a': { display: 'inline' },
         ...(dark && darkSx),
