@@ -7,6 +7,7 @@ import { useBotScripts } from '@/hooks/useBotScripts';
 import { useAppOnlyNotice } from '@/hooks/useBleSnapshot';
 import { isScriptBotModel } from '@/services/botScripts';
 import { deviceService, isAppHome } from '@/services/deviceService';
+import { isGuestKey } from '@/services/commandSign';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
 import BotScriptList from './BotScriptList';
 import { cardSwitchRow, cardTrailingPad, cardTextHeight } from './deviceCardLayout';
@@ -15,7 +16,7 @@ import React, { useState, useEffect, useRef, useCallback, useSyncExternalStore, 
 import { Box, List, Collapse, Typography } from '@mui/material';
 import DeviceLinkIcons from '@/components/DeviceLinkIcons';
 import { BatteryBadge } from '../biz/device/BatteryLevel';
-import VIotSwitch from '../biz/device/VIotSwitch';
+import VIotSwitch, { isLockButtonModel } from '../biz/device/VIotSwitch';
 import { VerticalSortable, useSortableRow, arrayMove } from '@/components/VerticalSortable';
 import { DataSearch } from '../biz/device/DataSearch';
 import MobileHub3RemoteList from '@/components/MobileHub3RemoteList';
@@ -124,12 +125,18 @@ const SortableItemComponent = ({
       deviceUUID: device.deviceUUID,
       ...(scriptIndex === undefined ? {} : { scriptIndex }),
     }).catch(reportError);
+  // 访客钥匙只能用蓝牙开关锁：锁按网关不在线显示。
+  const bleOnly = isGuestKey(device.secretKey);
+  const cloudDevice =
+    bleOnly && isLockButtonModel(device.deviceModel)
+      ? { ...device, stateInfo: { ...device.stateInfo, wm2State: false } }
+      : device;
   const shownDevice = native?.bleConnected
     ? {
         ...device,
         stateInfo: { ...device.stateInfo, wm2State: true, CHSesame2Status: native.bleState.toLowerCase() },
       }
-    : device;
+    : cloudDevice;
   const { t } = useTranslation();
   // 卡片下方的展開區：種類只由機種決定，沒有內容就沒有展開區。Hub3 与 Hub3 Pro 都有遥控器列表。
   const remoteList = device.stateInfo?.remoteList;
@@ -219,7 +226,7 @@ const SortableItemComponent = ({
         }}
         status={
           <>
-            <DeviceLinkIcons native={native} device={device} />
+            <DeviceLinkIcons native={native} device={cloudDevice} />
             <BatteryBadge level={batteryLevel} />
             {hasFwUpdate && <Error sx={{ color: 'error.main', fontSize: 19 }} />}
           </>
@@ -257,7 +264,7 @@ const SortableItemComponent = ({
               <Hub3ProOutputs
                 device={device}
                 gIot={gIot}
-                localOnly={localOnly}
+                localOnly={localOnly || bleOnly}
                 outputs={outputs}
                 size={switchRow.size}
                 pad={switchRow.pad}
@@ -275,7 +282,7 @@ const SortableItemComponent = ({
                       }
                     : undefined
                 }
-                disabled={localOnly && !native?.bleConnected}
+                disabled={(localOnly || bleOnly) && !native?.bleConnected}
                 onCommand={
                   native?.bleConnected
                     ? () => runNative(isScriptBot ? (localOnly ? native.scriptIndex : bot.selected) : undefined)
@@ -284,8 +291,8 @@ const SortableItemComponent = ({
                 position={
                   native?.bleConnected
                     ? native.position
-                    : device.stateInfo?.wm2State === true && Number.isFinite(device.stateInfo?.position)
-                      ? Math.trunc((device.stateInfo.position * 360) / 1024)
+                    : cloudDevice.stateInfo?.wm2State === true && Number.isFinite(cloudDevice.stateInfo?.position)
+                      ? Math.trunc((cloudDevice.stateInfo.position * 360) / 1024)
                       : undefined
                 }
                 botIndex={isScriptBot && !localOnly ? bot.selected : native?.scriptIndex}
@@ -320,7 +327,7 @@ const SortableItemComponent = ({
                 onReorder={webScripts ? appOnly : bot.reorder}
                 onError={reportError}
                 onRun={(scriptIndex) =>
-                  webScripts && device.stateInfo?.wm2State !== true
+                  webScripts && cloudDevice.stateInfo?.wm2State !== true
                     ? appOnly()
                     : native?.bleConnected
                       ? runNative(scriptIndex)

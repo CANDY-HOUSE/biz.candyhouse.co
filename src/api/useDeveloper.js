@@ -72,7 +72,7 @@ export const useDeveloper = (gStripe, gAuth) => {
     async ({ device_id, cmd, sescretKey }, cb) => {
       let uuid = gStripe.customerInfo.subUUID;
       const history = biz3utils.uuidBuffer(uuid);
-      const sign = await signCommand(device_id, sescretKey);
+      const sign = await signCommand(sescretKey);
       return invokeAPI({
         func: API.WEBAPI_DEVICE_TRIGGER,
         body: { cmd, history, sign, device_id },

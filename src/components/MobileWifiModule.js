@@ -48,6 +48,7 @@ import { useSettingsNavigate } from '@/components/settingsSubPage';
 import { useAppOnlyNotice } from '@/hooks/useBleSnapshot';
 import { formatDateTime } from '@/utils/dateTime';
 import { hubLedRange } from '@/services/peripheralSettings';
+import { isGuestKey } from '@/services/commandSign';
 import useAssistantControl from '@/hooks/useAssistantControl';
 import useSliderWrite from '@/hooks/useSliderWrite';
 import { useOperationFailed } from '@/hooks/useFailureToast';
@@ -359,7 +360,7 @@ const ExistingWifiModule = ({ active = true }) => {
 
   // 刚配网时 Hub3 尚未连上 IoT，此时发出的查询会丢失，需等 IoT 上线后再查
   useEffect(() => {
-    if (!currentDevice.secretKey || !internetStatus.isIoTWork) return;
+    if (!currentDevice.secretKey || isGuestKey(currentDevice.secretKey) || !internetStatus.isIoTWork) return;
     return getLEDBrightness();
   }, [currentDevice.secretKey, internetStatus.isIoTWork]);
 

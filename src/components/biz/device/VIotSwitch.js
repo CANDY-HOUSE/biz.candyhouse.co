@@ -78,7 +78,7 @@ const isShakeModel = (model) =>
   model === gConfig.sesameDeviceModel.ssm_bike2 ||
   model === gConfig.sesameDeviceModel.ssm_bike3;
 // Bike 1 不属于 isLockModel（列表点击直接进入设置页），但列表中同样显示开锁按钮
-const isLockButtonModel = (model) => gUtils.isLockModel(model) || model === gConfig.sesameDeviceModel.bike_1;
+export const isLockButtonModel = (model) => gUtils.isLockModel(model) || model === gConfig.sesameDeviceModel.bike_1;
 
 const VIotSwitch = ({
   gIot,

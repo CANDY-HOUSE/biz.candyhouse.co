@@ -48,7 +48,7 @@ export const useIotCtrl = (gAuth, gStripe, gManageDevice) => {
 
   const sendCommandToWM2 = useCallback(
     async ({ device_id, cmd = 88, sescretKey }) => {
-      const sign = await signCommand(device_id, sescretKey);
+      const sign = await signCommand(sescretKey);
       const history = iotHistoryTag(gStripe.customerInfo.subUUID);
       const msgData = {
         action: ACTION_TYPES.BIZ3_TRIGGER_LOCKER,
@@ -130,7 +130,7 @@ export const useIotCtrl = (gAuth, gStripe, gManageDevice) => {
       const topic = `wm2${biz3utils.hub3TopicId(hub3_id)}cmd`;
       console.log('==> topic', topic);
 
-      const sign = await signCommand(device_id, secretKey);
+      const sign = await signCommand(secretKey);
       const signArray = biz3utils.hexStringToUint8Array(sign);
 
       const cmdArray = new Uint8Array(1);

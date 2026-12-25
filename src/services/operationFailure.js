@@ -69,6 +69,7 @@ const LOCAL_SENTENCES = {
   offline: 'appHome.networkError',
   timeout: 'lockSettings.noReply',
   not_changed: 'peripheral.notChanged',
+  guest_key: 'lockSettings.connectBluetooth',
 };
 
 // The toast text for a caught error. Biz writes the sentence, the failing layer's own words follow untouched;
