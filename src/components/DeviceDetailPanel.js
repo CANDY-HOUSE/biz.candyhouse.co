@@ -10,6 +10,7 @@ import { gConfig } from '@constants/gConfig';
 import { gUtils } from '@/utils/gUtils';
 import { deviceDetailFor } from '@/services/deviceDetail';
 import { deviceDetailPath } from '@/hooks/useNavigateUtils';
+import { useDevice } from '@/hooks/useDevice';
 import Hub3Connected from './Hub3Connected';
 import { groupedSurfaceSx, pageHostSx, settingsPageSx, surfaceSx } from './SettingsGroup';
 import SettingsSubPageHost from './SettingsSubPageHost';
@@ -52,11 +53,9 @@ const sectionsFor = (model, keyLevel) => {
 // onBack: shown as a full page rather than beside the list.
 export default function DeviceDetailPanel({ onBack }) {
   const { t } = useTranslation();
-  const { gManageDevice } = useContext(GlobalStateContext);
   const [searchParams] = useSearchParams();
   const did = searchParams.get('deviceUUID') || '';
-  const device =
-    gManageDevice.companyDevices.find((item) => item.deviceUUID?.toUpperCase() === did.toUpperCase()) || {};
+  const device = useDevice(did) || {};
   const model = device.deviceModel || searchParams.get('deviceModel') || '';
   const keyLevel = device.keyLevel ?? searchParams.get('keyLevel');
   const sections = sectionsFor(model, keyLevel);
@@ -149,10 +148,7 @@ const PanelBody = ({ did, device, model, keyLevel, tab }) => {
         'connected',
         <SettingsSubPageHost>
           <Box sx={settingsPageSx}>
-            <Hub3Connected
-              device={deviceDetailFor(did, gManageDevice.deviceStatus, gManageDevice.companyDevices)}
-              did={did}
-            />
+            <Hub3Connected device={deviceDetailFor(did, gManageDevice.deviceStatus, [device])} did={did} />
           </Box>
         </SettingsSubPageHost>,
         groupedSurfaceSx

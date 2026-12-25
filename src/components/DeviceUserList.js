@@ -12,6 +12,7 @@ import { biz3utils } from '@/utils/biz3utils';
 import BlurOverlay from './BlurOverlay';
 import { useSettingsSearchParams } from '@/components/settingsSubPage';
 import { useOperationFailed } from '@/hooks/useFailureToast';
+import { useDevice } from '@/hooks/useDevice';
 
 // Modal content lives in global state; read employees here so async results remain reactive.
 function DeviceUserSelection({ users, ...props }) {
@@ -57,11 +58,7 @@ export default function DeviceUserList({ deviceUUID: propDeviceUUID, defaultMana
     });
   };
 
-  const currentDevice = useMemo(() => {
-    return (
-      gManageDevice.companyDevices.find((device) => device.deviceUUID === deviceUUID) || gManageDevice.deviceStatus
-    );
-  }, [deviceUUID, gManageDevice.companyDevices, gManageDevice.deviceStatus]);
+  const currentDevice = useDevice(deviceUUID) || gManageDevice.deviceStatus;
 
   const fetchCanSelectUsers = (isManageMode) => {
     if (isManageMode) {

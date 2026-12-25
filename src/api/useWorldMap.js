@@ -6,7 +6,7 @@ import { useWebSocket } from '@hooks/useWebSocket.ts';
 import WebSocketManager, { WS_STATUS } from '@/websocket/WebSocketManager.ts';
 
 // 客服世界地圖唯一的資料來源：三個操作（openWorldMap、getWorldMapDevices、closeWorldMap）和一個推播（pubDeviceOperated），
-// 都走 Biz 的 WebSocket；頁面不另外呼叫別的 API。
+// 都走 Biz 的 WebSocket；地圖和卡片不另外呼叫別的 API（詳情面板的請求和自己的裝置相同）。
 
 // 後端每小時整理一次全部座標；頁面一直開著時，也每小時重讀一次，新裝置才會出現。
 const REFRESH_INTERVAL = 60 * 60 * 1000;

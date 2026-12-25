@@ -71,6 +71,7 @@ import SettingsGroup, {
 import useAssistantControl from '@/hooks/useAssistantControl';
 import useSliderWrite from '@/hooks/useSliderWrite';
 import { useOperationFailed } from '@/hooks/useFailureToast';
+import { useDevice } from '@/hooks/useDevice';
 
 export default function PeripheralDeviceSetting({ showBack = true }) {
   const { gManageDevice, gStripe } = useContext(GlobalStateContext);
@@ -81,7 +82,7 @@ export default function PeripheralDeviceSetting({ showBack = true }) {
   const settingsNavigate = useSettingsNavigate();
   const location = useLocation();
   const id = params.get('deviceUUID') || '';
-  const detail = deviceDetailFor(id, gManageDevice.deviceStatus, gManageDevice.companyDevices);
+  const detail = deviceDetailFor(id, gManageDevice.deviceStatus, [useDevice(id)]);
   const device = {
     ...detail,
     deviceUUID: id,

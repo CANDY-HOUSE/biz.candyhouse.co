@@ -52,14 +52,12 @@ import { isGuestKey } from '@/services/commandSign';
 import useAssistantControl from '@/hooks/useAssistantControl';
 import useSliderWrite from '@/hooks/useSliderWrite';
 import { useOperationFailed } from '@/hooks/useFailureToast';
+import { useDevice } from '@/hooks/useDevice';
 
 const MobileWifiModule = (props) => {
-  const { gManageDevice } = useContext(GlobalStateContext);
   const [params] = useSearchParams();
   const id = params.get('deviceUUID');
-  const model =
-    gManageDevice.companyDevices.find((d) => d.deviceUUID?.toUpperCase() === id?.toUpperCase())?.deviceModel ||
-    params.get('deviceModel');
+  const model = useDevice(id)?.deviceModel || params.get('deviceModel');
   return model === 'wm_2' ? (
     <PeripheralDeviceSetting {...props} />
   ) : (
@@ -149,9 +147,10 @@ const ExistingWifiModule = ({ active = true }) => {
     });
   };
 
+  const listed = useDevice(did);
   const currentDevice = useMemo(() => {
-    return deviceDetailFor(did, gManageDevice.deviceStatus, gManageDevice.companyDevices);
-  }, [did, gManageDevice.deviceStatus, gManageDevice.companyDevices]);
+    return deviceDetailFor(did, gManageDevice.deviceStatus, [listed]);
+  }, [did, gManageDevice.deviceStatus, listed]);
 
   // The home network's name and password are for the people who manage the hub, not for a guest key holder.
   const wifiCredentialsVisible = Number(currentDevice.keyLevel) < 2;

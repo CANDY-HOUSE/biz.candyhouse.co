@@ -32,39 +32,25 @@ import { useOpenCredential } from '@/hooks/useOpenCredential';
 import { useSettingsNavigate } from '@/components/settingsSubPage';
 import SettingsGroup, { scrollPageSx, settingsPageSx } from './SettingsGroup';
 import { formatDateTime } from '@/utils/dateTime';
-import { deviceDetailFor } from '@/services/deviceDetail';
+import { useDevice } from '@/hooks/useDevice';
 
 export default function DeviceSetting(props) {
-  const { gManageDevice } = useContext(GlobalStateContext);
   const [params] = useSearchParams();
-  const id = params.get('deviceUUID');
-  const model =
-    gManageDevice.companyDevices.find((d) => d.deviceUUID?.toUpperCase() === id?.toUpperCase())?.deviceModel ||
-    params.get('deviceModel');
+  const model = useDevice(params.get('deviceUUID'))?.deviceModel || params.get('deviceModel');
   return isPeripheralModel(model) ? <PeripheralDeviceSetting {...props} /> : <ExistingDeviceSetting {...props} />;
 }
 
 function ExistingDeviceSetting({ showBack = true }) {
-  const { gStripe, gManageDevice, setSnackbarValue } = useContext(GlobalStateContext);
+  const { gStripe, setSnackbarValue } = useContext(GlobalStateContext);
   const { t } = useTranslation();
   const [searchParams] = useSearchParams();
   const back = usePageBack();
   const settingsNavigate = useSettingsNavigate();
   const did = searchParams.get('deviceUUID') || '';
-  const deviceModel =
-    gManageDevice.companyDevices.find((item) => item.deviceUUID?.toUpperCase() === did.toUpperCase())?.deviceModel ||
-    searchParams.get('deviceModel') ||
-    '';
-  const deviceName = searchParams.get('deviceName') || '';
+  const currentDevice = useDevice(did) || {};
+  const deviceModel = currentDevice.deviceModel || searchParams.get('deviceModel') || '';
+  const deviceName = currentDevice.deviceName || searchParams.get('deviceName') || '';
   const isGuest = Number(searchParams.get('keyLevel')) === 2;
-
-  // 不在自己清單上的裝置（客服的世界地圖）用 getDeviceStatus 讀到的那一台。
-  const currentDevice = useMemo(() => {
-    return (
-      gManageDevice.companyDevices.find((item) => item.deviceUUID?.toUpperCase() === did.toUpperCase()) ||
-      deviceDetailFor(did, gManageDevice.deviceStatus)
-    );
-  }, [gManageDevice.companyDevices, gManageDevice.deviceStatus, did]);
   const nativeDevices = useSyncExternalStore(deviceService.subscribe, deviceService.getSnapshot);
   const nativeBattery = isAppHome ? nativeDevices[did.toUpperCase()]?.batteryPercentage : null;
 
@@ -80,7 +66,7 @@ function ExistingDeviceSetting({ showBack = true }) {
     const url = new URL(window.location.href);
     const newSearchParams = new URLSearchParams(url.searchParams);
     newSearchParams.set('deviceUUID', did);
-    newSearchParams.set('deviceName', currentDevice.deviceName || deviceName);
+    newSearchParams.set('deviceName', deviceName);
     settingsNavigate({
       pathname: PATHS.deviceSetting.factoryInfo,
       search: newSearchParams.toString(),
@@ -165,7 +151,7 @@ function ExistingDeviceSetting({ showBack = true }) {
         scrollbarWidth: 'none',
       }}
     >
-      {showBack && <PageHeader onBack={back} title={currentDevice.deviceName || deviceName} />}
+      {showBack && <PageHeader onBack={back} title={deviceName} />}
       {isAppHome && <BleStatusBar deviceUUID={did} top={showBack ? undefined : 0} />}
       <List disablePadding sx={settingsPageSx}>
         <MobileDeviceSetting />
@@ -255,7 +241,7 @@ function ExistingDeviceSetting({ showBack = true }) {
         <MobileRemoveDevice
           deviceUUID={did}
           subUUID={gStripe.customerInfo.subUUID}
-          deviceName={currentDevice.deviceName || deviceName}
+          deviceName={deviceName}
           named={isAppLockModel(deviceModel) || isBotModel(deviceModel)}
         />
         {(isAppLockModel(deviceModel) || isBotModel(deviceModel)) && (

@@ -1,10 +1,11 @@
 import ActionMenu, { ActionMenuItem } from './ActionMenu';
 import PageHeader from '@/components/PageHeader';
-import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Box, Typography, Switch, List, ListItem, ListItemText } from '@mui/material';
 import { ACTION_TYPES } from '@constants/messageConstants';
 import { useWebSocket } from '@hooks/useWebSocket.ts';
 import { useCallbacks } from '@/hooks/useCallbacks';
+import { useDevice } from '@/hooks/useDevice';
 import deferredComponent from './deferredComponent';
 import { useTranslation } from 'react-i18next';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
@@ -29,9 +30,7 @@ const MobileBatteryChart = ({ deviceUUID: userDeviceUUID }) => {
   const isSettingPush = Boolean(searchParams.get('setting')) === true;
   const { request, settleReply } = useCallbacks();
 
-  const device = useMemo(() => {
-    return gManageDevice.companyDevices.find((d) => d.deviceUUID === deviceUUID) || gManageDevice.deviceStatus;
-  }, [gManageDevice.companyDevices, gManageDevice.deviceStatus, deviceUUID]);
+  const device = useDevice(deviceUUID) || gManageDevice.deviceStatus;
 
   // 通过机型来判断是否是 WiFi 模块，不再仅通过 UUID 前缀判断。
   const deviceModel = device?.deviceModel || searchParams.get('deviceModel') || '';

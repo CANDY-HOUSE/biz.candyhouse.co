@@ -8,6 +8,7 @@ import { biz3utils } from '@/utils/biz3utils';
 import { useTranslation } from 'react-i18next';
 import { useSettingsBack, useSettingsSearchParams } from '@/components/settingsSubPage';
 import { isAppHome } from '@/services/deviceService';
+import { useDevice } from '@/hooks/useDevice';
 
 const MobileDeviceShareQRCode = () => {
   const { gManageGroup, gManageDevice } = useContext(GlobalStateContext);
@@ -22,16 +23,17 @@ const MobileDeviceShareQRCode = () => {
   const [roleOptions, setRoleOptions] = useState([]);
   const [currentDeviceKey, setCurrentDeviceKey] = useState({});
   const back = useSettingsBack();
+  const listed = useDevice(deviceUUID);
 
   useEffect(() => {
     if (!deviceUUID) return;
-    const device = gManageDevice.companyDevices.find((d) => d.deviceUUID === deviceUUID) || gManageDevice.deviceStatus;
+    const device = listed || gManageDevice.deviceStatus;
     if (device) {
       setCurrentDeviceKey(device);
       return;
     }
     gManageDevice.getDeviceStatus(deviceUUID);
-  }, [deviceUUID, gManageDevice.companyDevices, gManageDevice.deviceStatus]);
+  }, [deviceUUID, listed, gManageDevice.deviceStatus]);
 
   useEffect(() => {
     if (!currentDeviceKey) {

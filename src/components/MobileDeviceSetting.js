@@ -10,12 +10,14 @@ import { GlobalStateContext } from '@/context/GlobalContextProvider';
 import { useSettingsNavigate } from '@/components/settingsSubPage';
 import { PATHS } from '@/routes/manifest';
 import SettingsGroup from './SettingsGroup';
+import { useDevice } from '@/hooks/useDevice';
 
 const MobileDeviceSetting = () => {
   const { gStripe, gManageDevice } = useContext(GlobalStateContext);
   const [searchParams] = useSearchParams();
   const deviceUUID = searchParams.get('deviceUUID');
   const keyLevel = searchParams.get('keyLevel');
+  const listed = useDevice(deviceUUID);
   const [deviceName, setDeviceName] = useState('');
   const { t } = useTranslation();
   const navigate = useSettingsNavigate();
@@ -33,14 +35,14 @@ const MobileDeviceSetting = () => {
   useEffect(() => {
     if (!deviceUUID) return;
     const device =
-      gManageDevice.companyDevices.find((item) => item.deviceUUID?.toUpperCase() === deviceUUID.toUpperCase()) ||
+      listed ||
       (gManageDevice.deviceStatus?.deviceUUID?.toUpperCase() === deviceUUID.toUpperCase()
         ? gManageDevice.deviceStatus
         : null);
     setDeviceName(device?.deviceName || searchParams.get('deviceName') || '');
     // 還沒讀到這一台才問。讀到了但沒有名稱的不再問：每次回覆都是新的物件，再問就停不下來。
     if (!device) gManageDevice.getDeviceStatus(deviceUUID);
-  }, [deviceUUID, gManageDevice.deviceStatus, gManageDevice.companyDevices]);
+  }, [deviceUUID, gManageDevice.deviceStatus, listed]);
 
   return (
     <Box sx={{ width: '100%' }}>

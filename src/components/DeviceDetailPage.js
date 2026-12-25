@@ -1,5 +1,5 @@
 import { usePageBack } from '@/hooks/usePageBack';
-import { useContext, useMemo } from 'react';
+import { useContext } from 'react';
 import { Box, IconButton } from '@mui/material';
 import { MoreHoriz } from '@mui/icons-material';
 import { createSearchParams, useNavigate, useSearchParams } from 'react-router-dom';
@@ -9,6 +9,7 @@ import { gUtils } from '@/utils/gUtils';
 import { isAppHome } from '@/services/deviceService';
 import { deviceDetailFor } from '@/services/deviceDetail';
 import { useNavigateUtils } from '@/hooks/useNavigateUtils';
+import { useDevice } from '@/hooks/useDevice';
 import { PATHS } from '@/routes/manifest';
 import PageHeader from './PageHeader';
 import DeviceDetailPanel from './DeviceDetailPanel';
@@ -23,13 +24,9 @@ import { ios } from '@/theme/appHomeStyle';
 const sectionSx = { flex: 1, minHeight: 0, overflow: 'hidden', ...pageHostSx };
 
 const useDeviceQuery = () => {
-  const { gManageDevice } = useContext(GlobalStateContext);
   const [searchParams] = useSearchParams();
   const did = searchParams.get('deviceUUID') || '';
-  const device = useMemo(
-    () => gManageDevice.companyDevices.find((item) => item.deviceUUID?.toUpperCase() === did.toUpperCase()) || {},
-    [gManageDevice.companyDevices, did]
-  );
+  const device = useDevice(did) || {};
   return { did, device, searchParams, deviceName: searchParams.get('deviceName') || '' };
 };
 
@@ -145,8 +142,8 @@ export function RegionDetailPage() {
 export function HubDetailPage() {
   const wide = useWide();
   const { gManageDevice } = useContext(GlobalStateContext);
-  const { did, searchParams } = useDeviceQuery();
-  const model = deviceDetailFor(did, gManageDevice.deviceStatus, gManageDevice.companyDevices).deviceModel;
+  const { did, device, searchParams } = useDeviceQuery();
+  const model = deviceDetailFor(did, gManageDevice.deviceStatus, [device]).deviceModel;
   // The APP Hub page and WM2 draw their own header so the Wi-Fi drawer can cover it.
   if (isAppHome || model === 'wm_2' || searchParams.get('deviceModel') === 'wm_2') return <MobileWifiModule />;
   return wide ? <WidePage /> : <PhoneHubPage />;

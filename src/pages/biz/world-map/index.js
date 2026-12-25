@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import L from 'leaflet';
 import useWorldMap, { DEVICE_LIMIT, useDeviceOperated, useWorldMapDevices } from '@/api/useWorldMap';
 import { FailureRetry, PageLoading } from '@/components/deferredComponent';
+import { ViewedDevice } from '@/hooks/useDevice';
 import { useFailureToast, useOperationFailed } from '@/hooks/useFailureToast';
 import DeviceDetailPanel from '@/components/DeviceDetailPanel';
 import DotsLayer from '@/components/DotsLayer';
@@ -95,8 +96,8 @@ function WorldMapContent({ os2, os1, userCounts }) {
   // 卡片現在顯示的查詢：點了一個點（at 是那個點在地圖上的位置、total 是那裡有幾台）或搜尋；null 就是沒有卡片。
   const [selection, setSelection] = useState(null);
   const { devices, truncated, failed, retry } = useWorldMapDevices(selection?.query ?? null);
-  // 點裝置卡片：不離開地圖，網址帶上這一台（名稱和型號也在網址上，面板從網址讀；客服沒有鑰匙，所以沒有鑰匙等級），
-  // 卡片換成詳情面板（和裝置地圖同一套）。
+  // 點裝置卡片：不離開地圖，網址只帶上是哪一台，卡片換成詳情面板（和裝置地圖同一套）。
+  // 面板顯示的名稱、型號是卡片查到的這一筆（ViewOnly 交給面板）；客服沒有鑰匙，所以沒有鑰匙等級。
   const { detailUUID, open, close: closeDetail } = useMapDetail();
   const detail = detailUUID && devices?.find((device) => device.deviceUUID.toUpperCase() === detailUUID.toUpperCase());
   // 網址帶著裝置進來時（重新整理、瀏覽器的下一頁），卡片上沒有這一台就查這一台。
@@ -221,7 +222,7 @@ function WorldMapContent({ os2, os1, userCounts }) {
           onClose={close}
           detail={
             detail && (
-              <ViewOnly key={detail.deviceUUID} deviceUUID={detail.deviceUUID}>
+              <ViewOnly key={detail.deviceUUID} device={detail}>
                 <DeviceDetailPanel onBack={() => closeDetail.current()} />
               </ViewOnly>
             )
@@ -241,11 +242,8 @@ function WorldMapContent({ os2, os1, userCounts }) {
               <SesameDeviceCards
                 devices={devices}
                 localOnly
-                callRowClick={({ deviceUUID, deviceName, deviceModel = '' }) =>
-                  open({
-                    pathname: PATHS.worldMap,
-                    search: createSearchParams({ deviceUUID, deviceName, deviceModel }).toString(),
-                  })
+                callRowClick={({ deviceUUID }) =>
+                  open({ pathname: PATHS.worldMap, search: createSearchParams({ deviceUUID }).toString() })
                 }
                 sx={{ p: 0, '& > :last-child': { mb: 0 } }}
               />
@@ -302,14 +300,16 @@ function FullscreenButton({ full }) {
 
 // 這一頁的詳情面板只能看：面板開著的期間，關於這台裝置的請求只送得出讀取，裝置指令一律不送（WebSocketManager）。
 // 先擋好才畫面板。
-function ViewOnly({ deviceUUID, children }) {
+// 這台裝置不在客服自己的清單上：面板的每個元件用 useDevice 找到的，就是這裡交出去的那一筆
+// （getWorldMapDevices 回的，名稱、型號、狀態都在裡面，和裝置清單的一筆同形）。
+function ViewOnly({ device, children }) {
   const [on, setOn] = useState(false);
   useEffect(() => {
-    WebSocketManager.setViewOnlyDevice(deviceUUID);
+    WebSocketManager.setViewOnlyDevice(device.deviceUUID);
     setOn(true);
     return () => WebSocketManager.setViewOnlyDevice();
-  }, [deviceUUID]);
-  return on && children;
+  }, [device.deviceUUID]);
+  return on && <ViewedDevice.Provider value={device}>{children}</ViewedDevice.Provider>;
 }
 
 // 客服的世界地圖：全部 SESAME 裝置的位置，只能看。點到的裝置用裝置地圖的同一張卡片和同一個詳情面板顯示，
