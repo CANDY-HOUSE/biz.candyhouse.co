@@ -75,6 +75,9 @@ export const PATHS = {
   },
   scheduleList: '/biz/schedule-list',
   developer: '/biz/developer',
+  // 不放在 /biz/devices 底下：那是公司選單「ドア」那一組的網址開頭，放進去ドア會跟著亮。
+  deviceMap: '/biz/device-map',
+  worldMap: '/biz/world-map',
   deviceNotify: '/device-notify',
   deviceSetting: {
     index: '/device-setting',
@@ -110,6 +113,8 @@ export const PATHS = {
  * grouped（任何平台都在灰底上：整頁和它的標題列都是這個顏色）,
  * settingsSubPage (opened from a device's settings: inside the PC detail panel's column, as its own route elsewhere;
  * the device decides who may open it, so its access is always 'always'),
+ * browserOnly（只在瀏覽器註冊，APP 裡沒有這一頁）,
+ * staffOnly（只有客服帳號 customerInfo.isCS 註冊）,
  * companyOnly (a company menu's page: the personal space is granted members / ssmDevices / touchDevices for the
  * pages it shares with a company, so without this flag these would open there by typing their address).
  */
@@ -132,7 +137,15 @@ export const ROUTES = [
   { path: P.marketOrders, access: 'always', nativeTheme: true, appHeader: true, guestGate: true, grouped: true },
   { path: P.marketWorks, access: 'always', nativeTheme: true, appHeader: true, guestGate: true, grouped: true },
   { path: P.marketEarnings, access: 'always', nativeTheme: true, appHeader: true, guestGate: true, grouped: true },
-  { path: P.marketRevenue, access: 'always', nativeTheme: true, appHeader: true, guestGate: true, grouped: true },
+  {
+    path: P.marketRevenue,
+    access: 'always',
+    staffOnly: true,
+    nativeTheme: true,
+    appHeader: true,
+    guestGate: true,
+    grouped: true,
+  },
   { path: P.vision, access: 'always', nativeTheme: true, pcCard: true },
 
   { path: P.members.list, access: 'members', pcCard: true, companyOnly: true },
@@ -155,6 +168,8 @@ export const ROUTES = [
   { path: P.doors.groupShare, entry: ['gids'], access: 'ssmDevices', pcCard: true, companyOnly: true },
   { path: P.doors.group, access: 'ssmDevices', pcCard: true, companyOnly: true },
   { path: P.doors.groupItem, entry: ['gid'], access: 'ssmDevices', pcCard: true, companyOnly: true },
+  // 個人空間和公司空間同一頁：看得到裝置清單的人就看得到；只開放給瀏覽器，APP 裡不註冊。
+  { path: P.deviceMap, access: 'ssmDevices', browserOnly: true, pcCard: true, grouped: true },
 
   { path: P.accessControl.index, access: 'touchDevices', pcCard: true, companyOnly: true },
   {
@@ -177,6 +192,7 @@ export const ROUTES = [
   // In the APP it is opened from the Me tab, so it is always registered there; guests see the sign-in prompt.
   { path: P.scheduleList, access: 'scheduleList', appForced: true, pcCard: true, guestGate: true, grouped: true },
   { path: P.developer, access: 'developer', pcCard: true },
+  { path: P.worldMap, access: 'always', staffOnly: true, browserOnly: true, pcCard: true, grouped: true },
 
   { path: P.deviceNotify, ...deviceEntry('deviceUUID'), access: 'app', nativeTheme: true, grouped: true },
   { path: P.deviceSetting.index, ...devicePage, appHeader: true, grouped: true },
@@ -223,11 +239,16 @@ export const ROUTES = [
 ];
 
 // Sidebar entries, keyed by permission; Navigator orders them by customerInfo.access.
+// 同一個權限可以帶出不只一項：label 是該項自己的名稱（i18n access.<label>），不寫就顯示權限的名稱；
+// after 是該項要排在哪個權限的項目後面。
+// 裝置地圖：個人空間（appDevices）排在ビジョン後面，公司空間（ssmDevices）排在全体履歴後面。
+const deviceMap = { label: 'deviceMap', router: P.deviceMap, isRoot: true, icon: 'deviceMap' };
 export const MENU = [
   { access: 'appDevices', router: P.root, isRoot: true, icon: 'sesame' },
   { access: 'appContacts', router: P.contacts, isRoot: true, icon: 'contacts' },
   { access: 'appMe', router: P.me, isRoot: true, icon: 'me' },
   { access: 'vision', router: P.vision, isRoot: true, icon: 'vision' },
+  { access: 'appDevices', after: 'vision', ...deviceMap },
   {
     access: 'members',
     router: '/biz/employees',
@@ -250,6 +271,7 @@ export const MENU = [
   { access: 'touchDevices', router: P.accessControl.index, isRoot: true, icon: 'touchDevices' },
   { access: 'cards', router: P.cards.index, isRoot: true, icon: 'cards' },
   { access: 'historys', router: P.history.index, isRoot: true, icon: 'history' },
+  { access: 'ssmDevices', after: 'historys', ...deviceMap },
   { access: 'scheduleList', router: P.scheduleList, isRoot: true, icon: 'schedule' },
   { access: 'developer', router: P.developer, isRoot: true, icon: 'developer' },
 ];

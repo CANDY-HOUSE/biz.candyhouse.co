@@ -93,7 +93,7 @@ const getStyleAttributes = (matchPath, router) => {
 };
 
 const openStates = {};
-export const NavigatorItemTop = ({ id, router, items, icon, onClick }) => {
+export const NavigatorItemTop = ({ id, name, router, items, icon, onClick }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const { t } = useTranslation();
@@ -145,7 +145,7 @@ export const NavigatorItemTop = ({ id, router, items, icon, onClick }) => {
             />
           )}
 
-          <ListItemText sx={labelSx(isActive)}>{accessLabel(t, id)}</ListItemText>
+          <ListItemText sx={labelSx(isActive)}>{name ?? accessLabel(t, id)}</ListItemText>
         </Box>
         {items && items.length > 0 && (
           <IconButton size="small" sx={{ mr: '-6px', color: ios.tertiaryLabel }}>

@@ -76,7 +76,7 @@ export default function DeviceDetailPanel({ onBack }) {
         overflow: 'hidden',
       }}
     >
-      <Box sx={{ flexShrink: 0, px: '28px', pt: '22px', pb: '16px' }}>
+      <Box sx={{ flexShrink: 0, px: { xs: '16px', sm: '28px' }, pt: '22px', pb: '16px' }}>
         {onBack && <BackButton onClick={onBack} sx={{ ml: '-12px', mb: '4px', justifyContent: 'flex-start' }} />}
         <Typography
           sx={{

@@ -1,4 +1,4 @@
-import { MENU, PATHS as P } from './manifest';
+import { MENU, PATHS as P, routeOf } from './manifest';
 import { isAppHome } from '@/services/deviceService';
 
 // 選單直接取自路由清單。模型只挑目的地，實際網址、查詢參數和識別碼都由目前空間提供。
@@ -13,7 +13,10 @@ const labels = {
   membersGroup: 'memberGroups',
 };
 const menu = Object.fromEntries(
-  MENU.flatMap((entry) => entry.items || [entry]).map(({ access, router }) => [labels[access] || access, router])
+  MENU.flatMap((entry) => entry.items || [entry]).map(({ access, label = labels[access] || access, router }) => [
+    label,
+    router,
+  ])
 );
 export const general = {
   ...menu,
@@ -36,6 +39,7 @@ export const general = {
   marketEarnings: P.marketEarnings,
   marketRevenue: P.marketRevenue,
   environmentSnapshot: P.history.index,
+  worldMap: P.worldMap,
 };
 export const records = {
   memberDetail: {
@@ -120,5 +124,9 @@ export const deviceTargets = {
   devicePalms: credential('palm'),
 };
 
-// 官網僅傳遞可詢問的目的地，設備能力、權限與實際路由由接收端判定。
-export const assistantDestinations = [...Object.keys(general), ...Object.keys(records), ...Object.keys(deviceTargets)];
+// 官網僅傳遞可詢問的目的地，設備能力、權限與實際路由由接收端判定。客服專用的頁面不對官網的訪客公開。
+export const assistantDestinations = [
+  ...Object.keys(general).filter((key) => !routeOf(general[key]).staffOnly),
+  ...Object.keys(records),
+  ...Object.keys(deviceTargets),
+];

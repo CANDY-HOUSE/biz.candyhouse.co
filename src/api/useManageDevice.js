@@ -14,11 +14,22 @@ import i18n from '@/i18n';
 
 const PubedCompanyDevice = 'PubedCompanyDevice';
 const PubedUserDevice = 'PubedUserDevice';
+const NO_LOCATIONS = { loaded: false, failed: null, list: [] };
 export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
   const [userDevices, setUserDevices] = useState([]); //个人用户所有设备
   const [devicesLoaded, setDevicesLoaded] = useState(false);
   const [companyDevices, setCompanyDevices] = useState([]); //公司用户所有设备
   const [deviceStatus, setDeviceStatus] = useState(null); //单个设备详情
+  const [locations, setLocations] = useState(NO_LOCATIONS);
+  const setLocationsReply = useCallback(
+    (reply) =>
+      setLocations(
+        reply.success && Array.isArray(reply.data?.locations)
+          ? { loaded: true, failed: null, list: reply.data.locations }
+          : { loaded: false, failed: reply, list: [] }
+      ),
+    []
+  );
   const { request, refuse, settleReply } = useCallbacks();
   // A completed save may arrive after sign-out, an account switch, or unmount.
   const orderScope = useRef({ key: null, revision: 0 });
@@ -130,6 +141,7 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
       setCompanyDevices([]);
       setDevicesLoaded(false);
       setDeviceStatus(null);
+      setLocations(NO_LOCATIONS);
     }
   }, [gAuth.loginState]);
 
@@ -274,6 +286,16 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
     },
     [gStripe.customerInfo.companyID, request, refuse]
   );
+
+  // 裝置地圖的座標：後端只回目前空間的裝置裡已有座標的那些。進地圖頁時讀一次；
+  // 讀取失敗留在 locationsFailed，不當成「沒有座標」。已經讀到過的，重讀期間照舊顯示。
+  const getDeviceLocations = useCallback(() => {
+    const companyID = gStripe.customerInfo.companyID;
+    const message = { action: ACTION_TYPES.BIZ3_MANAGE_DEVICE, op: 'getLocations', companyID };
+    setLocations((current) => (current.loaded ? current : NO_LOCATIONS));
+    if (!companyID) return refuse(message, setLocationsReply, 'no_company');
+    request(message, setLocationsReply);
+  }, [gStripe.customerInfo.companyID, request, refuse, setLocationsReply]);
 
   const updateDeviceName = useCallback(
     ({ subUUID, deviceUUID, deviceName }, cb) => {
@@ -450,6 +472,10 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
     getWifiState,
     findTouchName,
     updateDeviceName,
+    deviceLocations: locations.list,
+    locationsLoaded: locations.loaded,
+    locationsFailed: locations.failed,
+    getDeviceLocations,
     updateRelayEnable,
     updateDeviceState,
     updateDeviceOrderKey,

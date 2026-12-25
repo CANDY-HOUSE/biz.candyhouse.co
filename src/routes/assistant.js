@@ -36,9 +36,6 @@ function generalAllowed(target, { gStripe, gManageEmployee }) {
     case 'subscriptionPlan':
     case 'paymentMethods':
       return !!gStripe.isOwner && !gStripe.priorityCompany?.isRootUser;
-    case 'marketRevenue':
-      if (!info.isCS) return false;
-      break;
     default:
       break;
   }

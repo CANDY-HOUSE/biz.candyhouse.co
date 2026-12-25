@@ -34,6 +34,13 @@
       "startOrder": "开始单号",
       "exceptions": "例外情况",
       "changedOrders": "变更订单情况"
+    },
+    "worldMap": {
+      "title": "世界地图",
+      "activeUsers": "{{name}} 活跃用户 {{value}} 人",
+      "totalUsers": "TOTAL {{value}} 人",
+      "firstShown": "只显示前 {{count}} 台",
+      "usersShown": "共 {{total}} 人，只显示前 {{shown}} 人"
     }
   }
 }

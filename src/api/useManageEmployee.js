@@ -547,6 +547,12 @@ export const useManageEmployee = (gAuth, gStripe) => {
     [request]
   );
 
+  // 客服的世界地圖（api/useWorldMap）：openWorldMap、getWorldMapDevices、closeWorldMap。
+  const requestWorldMap = useCallback(
+    (op, cb, fields) => request({ action: ACTION_TYPES.BIZ3_MANAGE_EMPLOYEE, op, ...fields }, cb),
+    [request]
+  );
+
   const getRepairAuthKey = useCallback(
     (cb) => {
       const messageData = {
@@ -613,6 +619,7 @@ export const useManageEmployee = (gAuth, gStripe) => {
     queryByCS,
     confirmQueryByCS,
     getRepairAuthKey,
+    requestWorldMap,
   };
 };
 //

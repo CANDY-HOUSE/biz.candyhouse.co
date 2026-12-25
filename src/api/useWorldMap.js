@@ -1,0 +1,118 @@
+import { useCallback, useContext, useEffect, useState } from 'react';
+import { ACTION_TYPES } from '@constants/messageConstants';
+import { GlobalStateContext } from '@context/GlobalContextProvider';
+import { useWebSocket } from '@hooks/useWebSocket.ts';
+import WebSocketManager, { WS_STATUS } from '@/websocket/WebSocketManager.ts';
+
+// 客服世界地圖唯一的資料來源：三個操作（openWorldMap、getWorldMapDevices、closeWorldMap）和一個推播（pubDeviceOperated），
+// 都走 Biz 的 WebSocket；頁面不另外呼叫別的 API。
+
+// 後端每小時整理一次全部座標；頁面一直開著時，也每小時重讀一次，新裝置才會出現。
+const REFRESH_INTERVAL = 60 * 60 * 1000;
+
+// 上一次離開頁面送出的 closeWorldMap 有回覆了沒。後端同時處理一條連線上的多個訊息，
+// 馬上再進頁面時要等退訂完成才訂閱，不然退訂可能後到，把新的訂閱刪掉。
+let closed = Promise.resolve();
+
+const LOADING = { os2: [], os1: [], userCounts: null, loaded: false, failed: null };
+
+const readSnapshot = async (url) => {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`HTTP ${response.status} ${await response.text()}`);
+  return response.json();
+};
+
+/**
+ * 全部裝置的座標和使用者數，打開頁面才讀，離開頁面就放掉。
+ * os2：[[緯度, 經度, 裝置 ID（大寫）, 裝置型號的編號（可能是 null）], …]；os1：[[緯度, 經度, 裝置 ID（大寫）], …]；
+ * userCounts：{ os1, os2 }。
+ */
+export default function useWorldMap() {
+  const { requestWorldMap } = useContext(GlobalStateContext).gManageEmployee;
+  const [data, setData] = useState(LOADING);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let current = true;
+    let snapshot;
+    // openWorldMap 同時訂閱這條連線的即時通知。換了連線要再送一次，座標已經在讀就不重讀。
+    // 每小時重讀時畫面留著原來的點，讀到新的才換上；重讀失敗只記下原因，點留著。
+    const fail = (failed) => setData((shown) => (shown.loaded ? { ...shown, failed } : { ...LOADING, failed }));
+    const open = async () => {
+      await closed;
+      if (!current) return;
+      requestWorldMap('openWorldMap', (reply) => {
+        if (!current || snapshot) return;
+        if (!reply.success) return fail(reply);
+        const { url, userCounts } = reply.data;
+        snapshot = readSnapshot(url).then(
+          ({ os2, os1 }) => current && setData({ os2, os1, userCounts, loaded: true, failed: null }),
+          (failed) => current && fail(failed)
+        );
+      });
+    };
+    setData(LOADING);
+    open();
+    const offConnection = WebSocketManager.onConnectionIdChange(open);
+    const refresh = setInterval(() => {
+      snapshot = null;
+      open();
+    }, REFRESH_INTERVAL);
+    return () => {
+      current = false;
+      clearInterval(refresh);
+      offConnection();
+    };
+  }, [attempt, requestWorldMap]);
+  // 離開頁面就退訂；連線已經斷了，訂閱也跟著沒了。
+  useEffect(
+    () => () => {
+      if (WebSocketManager.getStatus() === WS_STATUS.CONNECTED)
+        closed = new Promise((resolve) => requestWorldMap('closeWorldMap', resolve));
+    },
+    [requestWorldMap]
+  );
+  const retry = useCallback(() => setAttempt((count) => count + 1), []);
+  return { ...data, retry };
+}
+
+// 一次最多問這麼多台（後端的上限）。
+export const DEVICE_LIMIT = 20;
+
+/**
+ * 卡片和搜尋共用的一次查詢：裝置名稱、使用者、e-mail、鑰匙等級，SESAME OS1 和 OS2 / OS3 都是這一支。
+ * @param {{ deviceIDs: string[] } | { keyword: string } | null} query null 就是不查
+ * @returns {{ devices?: object[], truncated?: boolean, failed?: object, retry: () => void }} 還沒有回覆時 devices 和 failed 都沒有
+ */
+export function useWorldMapDevices(query) {
+  const { requestWorldMap } = useContext(GlobalStateContext).gManageEmployee;
+  const key = query && JSON.stringify(query);
+  const [answer, setAnswer] = useState(null);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (!key) return;
+    const asked = JSON.parse(key);
+    // 回覆沒有編號，只照送出的順序配對；連續查兩次時，用回覆原樣帶回的查詢條件認出是哪一次的。
+    const keyOf = ({ deviceIDs, keyword }) => JSON.stringify(deviceIDs ? { deviceIDs } : { keyword });
+    requestWorldMap(
+      'getWorldMapDevices',
+      (reply) => setAnswer(reply.success ? { key: keyOf(reply.data), ...reply.data } : { key, failed: reply }),
+      asked
+    );
+  }, [key, attempt, requestWorldMap]);
+  const retry = useCallback(() => {
+    setAnswer(null);
+    setAttempt((count) => count + 1);
+  }, []);
+  return { ...(answer?.key === key && answer), retry };
+}
+
+/** 裝置被操作時，逐台呼叫 callback(裝置 ID)。 */
+export function useDeviceOperated(callback) {
+  const receive = useCallback(
+    ({ op, data }) => {
+      if (op === 'pubDeviceOperated') data.deviceIDs.forEach(callback);
+    },
+    [callback]
+  );
+  useWebSocket(ACTION_TYPES.BIZ3_MANAGE_EMPLOYEE, receive);
+}

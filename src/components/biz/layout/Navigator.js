@@ -18,11 +18,14 @@ export default function Navigator({ location, onClick }) {
     const processedAccess = access.flatMap((item) =>
       item === pageNames.devices ? [pageNames.ssmDevices, pageNames.touchDevices] : item
     );
+    const has = (name) => processedAccess.includes(pageNames[name]);
+    // 項目排在自己權限的位置；寫了 after 而且那個權限也在選單裡時，排在那一項後面。
+    const slot = (entry) => pageNames[entry.after && has(entry.after) ? entry.after : entry.access];
     const routerParams = processedAccess
-      .map((id) => MENU.find((entry) => pageNames[entry.access] === id))
-      .filter(Boolean)
-      .map(({ access, items, router, icon }) => ({
-        id: pageNames[access],
+      .flatMap((id) => MENU.filter((entry) => has(entry.access) && slot(entry) === id))
+      .map(({ access, label, items, router, icon }) => ({
+        id: label || pageNames[access],
+        name: label && t(`access.${label}`),
         items: items?.map((item) => ({ id: pageNames[item.access], router: item.router })),
         router,
         icon,
@@ -30,12 +33,12 @@ export default function Navigator({ location, onClick }) {
       }));
     const devIndex = routerParams.findIndex((item) => item.id === pageNames.developer);
     return devIndex === -1 ? [routerParams, []] : [routerParams.slice(0, devIndex), routerParams.slice(devIndex)];
-  }, [customerInfo, onClick]);
+  }, [customerInfo, onClick, t]);
 
   const renderCategoryItems = (categories) =>
-    categories.map(({ id, items, router, icon }) => (
+    categories.map(({ id, name, items, router, icon }) => (
       <Box key={id}>
-        <NavigatorItemTop items={items} id={id} icon={icon} router={router} onClick={onClick} />
+        <NavigatorItemTop items={items} id={id} name={name} icon={icon} router={router} onClick={onClick} />
       </Box>
     ));
 

@@ -9,6 +9,7 @@ import EventNoteOutlinedIcon from '@mui/icons-material/EventNoteOutlined';
 import CodeRoundedIcon from '@mui/icons-material/CodeRounded';
 import HelpOutlineRoundedIcon from '@mui/icons-material/HelpOutlineRounded';
 import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined';
+import MapOutlinedIcon from '@mui/icons-material/MapOutlined';
 
 const SvgIcon = ({ children, size = 24, viewBox = '0 0 24 24', sx = {} }) => {
   return (
@@ -96,6 +97,7 @@ export const MeNavIcon = ({ size = 24, sx = {}, selected = false }) => {
 export const navIconMap = {
   home: HomeOutlinedIcon,
   sesame: SesameNavIcon,
+  deviceMap: MapOutlinedIcon,
   vision: VisionNavIcon,
   contacts: ContactsNavIcon,
   me: MeNavIcon,

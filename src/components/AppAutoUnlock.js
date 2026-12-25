@@ -1,4 +1,3 @@
-import { openLinkInApp } from '@/services/appNavigation';
 import { usePageBack } from '@/hooks/usePageBack';
 import PageHeader from '@/components/PageHeader';
 import LockSettingsSlider from './LockSettingsSlider';
@@ -8,9 +7,8 @@ import MyLocationIcon from '@mui/icons-material/MyLocation';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import L from 'leaflet';
-import 'leaflet/dist/leaflet.css';
 import { appAlwaysLocationOption, onNativeEvent, requestNative } from '@/services/appBridge';
-import { mapTiles } from '@/constants/mapTiles';
+import MapView from './MapView';
 import markerIcon from '@assets/sesame-map-marker.png';
 import { lockSettingsInteraction } from './lockSettingsInteraction';
 import { Sheet, SheetText } from './Sheet';
@@ -18,8 +16,6 @@ import { groupCardSx, groupedRowsSx, groupLabelSx, screenPageSx } from './Settin
 import { useOperationFailed } from '@/hooks/useFailureToast';
 
 const ZOOM = 17;
-// Shown until the stored point or the phone location arrives; the main market is Japan.
-const FALLBACK_VIEW = [[36.2, 138.25], 5];
 const hasPoint = (data) => !!data && !(data.latitude === 0 && data.longitude === 0);
 const validLocation = (data) => !!data && Number.isFinite(data.latitude) && Number.isFinite(data.longitude);
 // Slider over the map: filled side matches the red circle, unfilled side is dark grey; white halo keeps both readable.
@@ -36,7 +32,6 @@ export default function AppAutoUnlock() {
   const [params] = useSearchParams();
   const deviceUUID = params.get('deviceUUID');
   const operationFailed = useOperationFailed();
-  const container = useRef();
   const map = useRef();
   const layers = useRef({});
   const active = useRef(false);
@@ -110,23 +105,11 @@ export default function AppAutoUnlock() {
 
   useEffect(() => {
     active.current = true;
-    const view = L.map(container.current, { zoomControl: false, attributionControl: false });
-    L.control.attribution({ prefix: false }).addTo(view);
-    L.tileLayer(mapTiles.url, { attribution: mapTiles.attribution, maxZoom: mapTiles.maxZoom }).addTo(view);
-    view.setView(...FALLBACK_VIEW);
+    const view = map.current;
     view.on('click', ({ latlng }) => {
       const { lat, lng } = latlng.wrap();
       request('region', { latitude: lat, longitude: lng }).catch(error);
     });
-    map.current = view;
-    const observer = new ResizeObserver(() => view.invalidateSize());
-    observer.observe(container.current);
-    const openAttribution = (event) => {
-      const link = event.target.closest?.('.leaflet-control-attribution a');
-      if (!link) return;
-      openLinkInApp(event, link.href);
-    };
-    container.current.addEventListener('click', openAttribution, true);
     // This effect's map may already be removed when the reply arrives (deviceUUID changed, page left).
     let mounted = true;
     request('get')
@@ -158,10 +141,6 @@ export default function AppAutoUnlock() {
       active.current = false;
       waiting.current = null;
       off();
-      observer.disconnect();
-      view.getContainer().removeEventListener('click', openAttribution, true);
-      view.remove();
-      map.current = null;
       layers.current = {};
     };
   }, [deviceUUID]);
@@ -219,16 +198,8 @@ export default function AppAutoUnlock() {
       >
         {t('lockExtras.autoHint')}
       </Typography>
-      <Box
-        sx={{
-          position: 'relative',
-          flex: 1,
-          minHeight: 0,
-          '& .leaflet-bottom': { bottom: 8 },
-          '& .leaflet-control-attribution': { whiteSpace: 'nowrap' },
-        }}
-      >
-        <Box ref={container} sx={{ position: 'absolute', inset: 0, zIndex: 0 }} />
+      {/* 換裝置時整張地圖重建，回到預設範圍。 */}
+      <MapView key={deviceUUID} mapRef={map} sx={{ flex: 1, minHeight: 0 }}>
         <IconButton
           aria-label={t('lockExtras.myLocation')}
           onClick={() => locate({ recenter: true, ask: true }).catch(error)}
@@ -290,7 +261,7 @@ export default function AppAutoUnlock() {
             <Typography sx={{ color: UNFILLED, fontWeight: 'inherit' }}>500 m</Typography>
           </Box>
         </Box>
-      </Box>
+      </MapView>
       <Sheet
         open={!!disclosure}
         title={t('lockExtras.locationTitle')}

@@ -9,26 +9,10 @@ import { isScriptBotModel } from '@/services/botScripts';
 import { deviceService, isAppHome } from '@/services/deviceService';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
 import BotScriptList from './BotScriptList';
-import {
-  cardSwitchRow,
-  cardTrailingPad,
-  cardTextTop,
-  cardTextHeight,
-  cardMinHeight,
-  cardStatusRowHeight,
-  cardNameGap,
-  cardNameLineHeight,
-} from './deviceCardLayout';
-import React, {
-  useState,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useCallback,
-  useSyncExternalStore,
-  useContext,
-} from 'react';
-import { Box, ButtonBase, List, ListItem, Stack, Collapse, Typography } from '@mui/material';
+import { cardSwitchRow, cardTrailingPad, cardTextHeight } from './deviceCardLayout';
+import { DeviceCardFooter, DeviceCardNote, DeviceCardRow, deviceCardSx } from './DeviceCard';
+import React, { useState, useEffect, useRef, useCallback, useSyncExternalStore, useContext } from 'react';
+import { Box, List, Collapse, Typography } from '@mui/material';
 import DeviceLinkIcons from '@/components/DeviceLinkIcons';
 import { BatteryBadge } from '../biz/device/BatteryLevel';
 import VIotSwitch from '../biz/device/VIotSwitch';
@@ -45,7 +29,7 @@ import { gUtils } from '@/utils/gUtils';
 import { Error } from '@mui/icons-material';
 import { HUB3_OUTPUTS, isHub3OutputEnabled, hub3JemaMode } from '@/utils/hub3Outputs';
 
-const getDeviceLockState = (device) => {
+export const getDeviceLockState = (device) => {
   if (device.stateInfo?.hasOwnProperty('wm2State') && device.stateInfo.wm2State !== true) {
     return undefined;
   }
@@ -101,49 +85,6 @@ const Hub3ProOutputs = ({ device, gIot, localOnly, outputs, size, pad }) => {
           })}
     />
   ));
-};
-
-const nameSize = 20;
-const nameMinSize = 12;
-
-// Shrinks a long name to stay on one line; it measures against the row, whose width the font never changes.
-const FitName = ({ children }) => {
-  const ref = useRef(null);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    const fit = () => {
-      el.style.fontSize = `${nameSize}px`;
-      if (el.scrollWidth <= el.clientWidth) return;
-      let size = Math.max(nameMinSize, Math.floor((nameSize * el.clientWidth * 2) / el.scrollWidth) / 2);
-      el.style.fontSize = `${size}px`;
-      while (el.scrollWidth > el.clientWidth && size > nameMinSize) {
-        size -= 0.5;
-        el.style.fontSize = `${size}px`;
-      }
-    };
-    fit();
-    const observer = new ResizeObserver(fit);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [children]);
-  return (
-    <Typography
-      ref={ref}
-      sx={{
-        flex: '1 1 0',
-        minWidth: 0,
-        fontSize: nameSize,
-        fontWeight: 600,
-        lineHeight: `${cardNameLineHeight}px`,
-        color: ios.label,
-        whiteSpace: 'nowrap',
-        overflow: 'hidden',
-        textOverflow: 'ellipsis',
-      }}
-    >
-      {children}
-    </Typography>
-  );
 };
 
 const SortableItemComponent = ({
@@ -254,13 +195,7 @@ const SortableItemComponent = ({
       ref={setCardRef}
       style={style}
       sx={{
-        mb: '12px',
-        bgcolor: ios.card,
-        borderRadius: ios.cardRadius,
-        overflow: 'hidden',
-        position: 'relative',
-        // 卡片裡的上下層只在卡片裡算，不會蓋到別張卡片
-        isolation: 'isolate',
+        ...deviceCardSx,
         zIndex: sortableIsDragging ? 1 : undefined,
         boxShadow: sortableIsDragging
           ? '0 8px 24px rgba(0,0,0,0.12)'
@@ -270,132 +205,108 @@ const SortableItemComponent = ({
         transition: 'box-shadow 0.2s ease',
       }}
     >
-      <ListItem
-        ref={setActivatorNodeRef}
+      <DeviceCardRow
+        rowRef={setActivatorNodeRef}
         {...attributes}
         {...listeners}
         onClick={handleItemClick}
+        hasFooter={!!footer}
         sx={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'flex-start',
-          // 沒有展開列時，名稱下方的留白仍屬於這一列：整張卡片才都能點、能拖
-          ...(!footer && { minHeight: cardMinHeight }),
-          pl: '20px',
-          pr: `${cardTrailingPad}px`,
-          pt: `${cardTextTop}px`,
-          pb: 0,
           cursor: callRowClick ? 'pointer' : undefined,
           transition: 'background-color 0.2s ease',
           '&:active:not(:has(button:active))': { bgcolor: ios.pressed },
           ...hoverSx({ bgcolor: ios.pressed }),
         }}
-      >
-        <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-          <Stack direction="row" spacing="10px" alignItems="center" sx={{ minHeight: cardStatusRowHeight }}>
+        status={
+          <>
             <DeviceLinkIcons native={native} device={device} />
             <BatteryBadge level={batteryLevel} />
             {hasFwUpdate && <Error sx={{ color: 'error.main', fontSize: 19 }} />}
-          </Stack>
+          </>
+        }
+        name={device.deviceName}
+        nameTrailing={
+          // Hub3 右侧没有开关：在名称这一行的右栏示意空调遥控器的状态
+          !localOnly && device.deviceModel === 'hub_3' && <AirStatusSummary remoteList={remoteList} />
+        }
+        notes={
+          native?.showBle &&
+          !native.bleConnected &&
+          native.bleState &&
+          native.bleState !== 'noBleSignal' && (
+            <DeviceCardNote sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {bleStateLabel(native.bleState)}
+            </DeviceCardNote>
+          )
+        }
+        trailing={
           <Box
+            // 右欄不參與高度，只對文字置中：按鈕比文字高的部分上下等量伸出去，伸到展開列上面時點到的是按鈕
             sx={{
+              position: 'relative',
+              zIndex: 1,
               display: 'flex',
               alignItems: 'center',
-              minWidth: 0,
-              height: cardNameLineHeight,
-              mt: `${cardNameGap}px`,
+              flexShrink: 0,
+              height: cardTextHeight,
+              mr: `${switchRow.endInset}px`,
             }}
+            onClick={handleSwitchClick}
           >
-            <FitName>{device.deviceName}</FitName>
-            {/* Hub3 右侧没有开关：在名称这一行的右栏示意空调遥控器的状态 */}
-            {!localOnly && device.deviceModel === 'hub_3' && <AirStatusSummary remoteList={remoteList} />}
-          </Box>
-          {native?.showBle && !native.bleConnected && native.bleState && native.bleState !== 'noBleSignal' && (
-            <Typography noWrap sx={{ display: 'block', fontSize: 13, lineHeight: '18px', color: ios.tertiaryLabel }}>
-              {bleStateLabel(native.bleState)}
-            </Typography>
-          )}
-        </Box>
-        <Box
-          // 右欄不參與高度，只對文字置中：按鈕比文字高的部分上下等量伸出去，伸到展開列上面時點到的是按鈕
-          sx={{
-            position: 'relative',
-            zIndex: 1,
-            display: 'flex',
-            alignItems: 'center',
-            flexShrink: 0,
-            height: cardTextHeight,
-            mr: `${switchRow.endInset}px`,
-          }}
-          onClick={handleSwitchClick}
-        >
-          {outputs ? (
-            <Hub3ProOutputs
-              device={device}
-              gIot={gIot}
-              localOnly={localOnly}
-              outputs={outputs}
-              size={switchRow.size}
-              pad={switchRow.pad}
-            />
-          ) : (
-            <VIotSwitch
-              model={device.deviceModel}
-              deviceUUID={device.deviceUUID}
-              gIot={gIot}
-              defaultState={getDeviceLockState(shownDevice)}
-              onCommandStart={
-                isAppHome && !localOnly
-                  ? () => {
-                      reportDeviceLocation(device, gStripe.customerInfo.subUUID);
-                    }
-                  : undefined
-              }
-              disabled={localOnly && !native?.bleConnected}
-              onCommand={
-                native?.bleConnected
-                  ? () => runNative(isScriptBot ? (localOnly ? native.scriptIndex : bot.selected) : undefined)
-                  : undefined
-              }
-              position={
-                native?.bleConnected
-                  ? native.position
-                  : device.stateInfo?.wm2State === true && Number.isFinite(device.stateInfo?.position)
-                    ? Math.trunc((device.stateInfo.position * 360) / 1024)
+            {outputs ? (
+              <Hub3ProOutputs
+                device={device}
+                gIot={gIot}
+                localOnly={localOnly}
+                outputs={outputs}
+                size={switchRow.size}
+                pad={switchRow.pad}
+              />
+            ) : (
+              <VIotSwitch
+                model={device.deviceModel}
+                deviceUUID={device.deviceUUID}
+                gIot={gIot}
+                defaultState={getDeviceLockState(shownDevice)}
+                onCommandStart={
+                  isAppHome && !localOnly
+                    ? () => {
+                        reportDeviceLocation(device, gStripe.customerInfo.subUUID);
+                      }
                     : undefined
-              }
-              botIndex={isScriptBot && !localOnly ? bot.selected : native?.scriptIndex}
-              shareKey={device.secretKey}
-              size={switchRow.size}
-              pad={switchRow.pad}
-            />
-          )}
-        </Box>
-      </ListItem>
+                }
+                disabled={localOnly && !native?.bleConnected}
+                onCommand={
+                  native?.bleConnected
+                    ? () => runNative(isScriptBot ? (localOnly ? native.scriptIndex : bot.selected) : undefined)
+                    : undefined
+                }
+                position={
+                  native?.bleConnected
+                    ? native.position
+                    : device.stateInfo?.wm2State === true && Number.isFinite(device.stateInfo?.position)
+                      ? Math.trunc((device.stateInfo.position * 360) / 1024)
+                      : undefined
+                }
+                botIndex={isScriptBot && !localOnly ? bot.selected : native?.scriptIndex}
+                shareKey={device.secretKey}
+                size={switchRow.size}
+                pad={switchRow.pad}
+              />
+            )}
+          </Box>
+        }
+      />
       {footer && (
-        <ButtonBase
+        <DeviceCardFooter
           {...listeners}
           onClick={handleArrowClick}
           aria-expanded={isExpanded}
-          sx={{
-            width: '100%',
-            justifyContent: 'flex-start',
-            pt: '6px',
-            pb: '16px',
-            gap: '2px',
-            pl: '20px',
-            pr: '16px',
-            fontSize: 16,
-            fontWeight: 500,
-            color: isExpanded ? ios.tint : ios.label,
-            transition: 'background-color 0.2s ease, color 0.25s ease',
-            '&:active': { bgcolor: ios.pressed },
-            ...hoverSx({ bgcolor: ios.pressed }),
-          }}
+          sx={isExpanded ? { color: ios.tint } : undefined}
         >
           {t(footer === 'remotes' ? 'pages.ir.remote.remoteControl' : 'botSettings.script')}
           <DisclosureChevron open={isExpanded} sx={isExpanded ? { color: ios.tint } : undefined} />
-        </ButtonBase>
+        </DeviceCardFooter>
       )}
 
       {footer && (
@@ -449,17 +360,11 @@ export const DevicesEmpty = ({ loading, onAdd }) => {
   );
 };
 
-const SesameDeviceList = ({
-  devices,
-  gIot,
-  callRowClick,
-  onDragEnd,
-  callSearch,
-  callAdd,
-  localOnly = false,
-  selectedUUID,
-}) => {
-  const { t } = useTranslation();
+/**
+ * 裝置卡片本身（名稱、電量、狀態、開關、展開區），不含搜尋框和台數；裝置清單和裝置地圖的地點卡片畫的是同一張。
+ * @param {object} [sx] 套在整疊卡片外層
+ */
+export const SesameDeviceCards = ({ devices, gIot, callRowClick, onDragEnd, localOnly = false, selectedUUID, sx }) => {
   const [expanded, setExpandedState] = useState(loadExpanded);
 
   const setExpanded = (deviceUUID, open) => {
@@ -473,38 +378,45 @@ const SesameDeviceList = ({
   };
 
   return (
+    <VerticalSortable
+      ids={devices.map((device) => device.deviceUUID)}
+      keyboard
+      onMove={(from, to) => onDragEnd?.(arrayMove(devices, from, to), to)}
+    >
+      <List
+        disablePadding
+        sx={sx}
+        onTouchMoveCapture={() => {
+          if (isAppHome && document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
+        }}
+      >
+        {devices.map((device) => (
+          <SortableItemComponent
+            key={device.deviceUUID}
+            localOnly={localOnly}
+            device={device}
+            callRowClick={callRowClick}
+            gIot={gIot}
+            enableDrag={!!onDragEnd}
+            expanded={expanded}
+            setExpanded={setExpanded}
+            selected={device.deviceUUID === selectedUUID}
+          />
+        ))}
+      </List>
+    </VerticalSortable>
+  );
+};
+
+const SesameDeviceList = ({ devices, callSearch, callAdd, ...cards }) => {
+  const { t } = useTranslation();
+  return (
     <Box sx={{ width: '100%' }}>
       <Box sx={listSearchSx}>
         <DataSearch callSearch={callSearch} placeholder={t('appHome.searchDevices')} onAdd={callAdd} />
       </Box>
       <Typography sx={appSectionLabelSx}>{t('appHome.deviceCount', { count: devices.length })}</Typography>
-      <VerticalSortable
-        ids={devices.map((device) => device.deviceUUID)}
-        keyboard
-        onMove={(from, to) => onDragEnd?.(arrayMove(devices, from, to), to)}
-      >
-        <List
-          disablePadding
-          sx={{ px: '16px', pb: '16px' }}
-          onTouchMoveCapture={() => {
-            if (isAppHome && document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
-          }}
-        >
-          {devices.map((device) => (
-            <SortableItemComponent
-              key={device.deviceUUID}
-              localOnly={localOnly}
-              device={device}
-              callRowClick={callRowClick}
-              gIot={gIot}
-              enableDrag={!!onDragEnd}
-              expanded={expanded}
-              setExpanded={setExpanded}
-              selected={device.deviceUUID === selectedUUID}
-            />
-          ))}
-        </List>
-      </VerticalSortable>
+      <SesameDeviceCards devices={devices} sx={{ px: '16px', pb: '16px' }} {...cards} />
     </Box>
   );
 };

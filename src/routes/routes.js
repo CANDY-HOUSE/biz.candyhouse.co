@@ -46,6 +46,7 @@ const EnvSnapshotDetail = deferredComponent(() => import('@biz/history/env-snaps
 const DeviceShare = deferredComponent(() => import('@biz/devices/device-share/DeviceShare'));
 const DeviceGroupItem = deferredComponent(() => import('@biz/devices/group-item/DeviceGroupItem'));
 const GroupShare = deferredComponent(() => import('@biz/devices/group-share/GroupShare'));
+const DeviceMap = deferredComponent(() => import('@biz/device-map'));
 const DeviceGroup = deferredComponent(() => import('@biz/devices/group/DeviceGroup'));
 const EmployeeGroupItem = deferredComponent(() => import('@biz/employees/group-item/EmployeeGroupItem'));
 const EmployeeGroups = deferredComponent(() => import('@biz/employees/group/EmployeeGroups'));
@@ -53,6 +54,7 @@ const EmployeeItem = deferredComponent(() => import('@biz/employees/list-item/Em
 const EmployeeRoles = deferredComponent(() => import('@biz/employees/role/EmployeeRoles'));
 const HistoryList = deferredComponent(() => import('@biz/history'));
 const BizHomePage = deferredComponent(() => import('@biz/home'));
+const WorldMap = deferredComponent(() => import('@biz/world-map'));
 const ScheduleList = deferredComponent(() => import('@biz/schedule-list'));
 const Settings = deferredComponent(() => import('@biz/settings'));
 const Market = deferredComponent(() => import('@/components/market/Market'));
@@ -104,6 +106,7 @@ const components = {
   [P.doors.groupShare]: GroupShare,
   [P.doors.group]: DeviceGroup,
   [P.doors.groupItem]: DeviceGroupItem,
+  [P.deviceMap]: DeviceMap,
   [P.accessControl.index]: AuthenticatorList,
   [P.accessControl.region]: RegionDetailPage,
   [P.accessControl.cards]: VCards,
@@ -121,6 +124,7 @@ const components = {
   [P.history.envSnapshot]: EnvSnapshotDetail,
   [P.scheduleList]: ScheduleList,
   [P.developer]: Developer,
+  [P.worldMap]: WorldMap,
   [P.deviceNotify]: SesameMobileNotifyCenter,
   [P.deviceSetting.index]: DeviceSetting,
   [P.deviceSetting.angle]: AppLockAngle,

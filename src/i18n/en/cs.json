@@ -34,6 +34,13 @@
       "startOrder": "Start order number",
       "exceptions": "Exceptions",
       "changedOrders": "Changed Orders"
+    },
+    "worldMap": {
+      "title": "World Map",
+      "activeUsers": "{{name}} active users: {{value}}",
+      "totalUsers": "TOTAL: {{value}}",
+      "firstShown": "Showing the first {{count}} devices",
+      "usersShown": "Showing {{shown}} of {{total}} users"
     }
   }
 }
