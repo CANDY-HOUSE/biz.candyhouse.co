@@ -54,7 +54,8 @@ export default function MapView({ mapRef, dark = false, zoomControl = false, sx,
     <Box
       sx={{
         position: 'relative',
-        '& .leaflet-control-attribution': { whiteSpace: 'nowrap' },
+        // 出處標示不要白底，字往左讓開地圖的圓角。
+        '& .leaflet-container .leaflet-control-attribution': { whiteSpace: 'nowrap', background: 'none', pr: 1.75 },
         '& .leaflet-control-attribution a': { display: 'inline' },
         ...(dark && darkSx),
         ...sx,
