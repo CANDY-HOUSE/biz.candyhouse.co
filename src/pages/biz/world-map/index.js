@@ -8,7 +8,7 @@ import useWorldMap, { DEVICE_LIMIT, useDeviceOperated, useWorldMapDevices } from
 import { FailureRetry, PageLoading } from '@/components/deferredComponent';
 import { useFailureToast, useOperationFailed } from '@/hooks/useFailureToast';
 import DotsLayer from '@/components/DotsLayer';
-import MapPage, { MapCard, panBesideCard, pulseAt } from '@/components/MapPage';
+import MapPage, { MapCard, fitBesideCard, panBesideCard, pulseAt } from '@/components/MapPage';
 import { PcPage } from '@/components/PcGrouped';
 import { DeviceCardNote, DeviceCardRow, deviceCardSx } from '@/components/personal/DeviceCard';
 import { emptyNoteSx, groupLabelSx, groupedRowsSx, rowSeparatorSx } from '@/components/SettingsGroup';
@@ -156,6 +156,13 @@ function WorldMapContent({ os2, os1, userCounts }) {
   // 卡片現在顯示的查詢：點了一個點（at 是那個點在地圖上的位置、total 是那裡有幾台）或搜尋；null 就是沒有卡片。
   const [selection, setSelection] = useState(null);
   const { devices, truncated, failed, retry } = useWorldMapDevices(selection?.query ?? null);
+  // 文件在不在全畫面：地圖的版面跟著它走，按 Esc 離開也一樣。
+  const [full, setFull] = useState(false);
+  useEffect(() => {
+    const onChange = () => setFull(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', onChange);
+    return () => document.removeEventListener('fullscreenchange', onChange);
+  }, []);
 
   useEffect(() => {
     map.current.fitBounds(OPENING_BOUNDS, { animate: false });
@@ -203,7 +210,7 @@ function WorldMapContent({ os2, os1, userCounts }) {
     if (points.length === 0) return;
     if (!selection.at) {
       if (points.length === 1) view.setView(points[0], 16, { animate: false });
-      else view.fitBounds(points, { padding: [28, 28], maxZoom: 16, animate: false });
+      else fitBesideCard(view, card.current, points, { padding: [28, 28], maxZoom: 16, animate: false });
     }
     if (points.length === 1) panBesideCard(view, card.current, points[0]);
     const rings = L.layerGroup(
@@ -230,9 +237,16 @@ function WorldMapContent({ os2, os1, userCounts }) {
   };
 
   return (
-    <MapPage mapRef={map} dark onSearch={search} searchDelay={600} placeholder={t('cs.userSearch.placeholder')}>
+    <MapPage
+      mapRef={map}
+      dark
+      onSearch={search}
+      searchDelay={600}
+      placeholder={t('cs.userSearch.placeholder')}
+      sx={full && fullSx}
+    >
       <Counters {...userCounts} />
-      <FullscreenButton mapRef={map} />
+      <FullscreenButton full={full} />
       {selection && (
         <MapCard cardRef={card} onClose={() => setSelection(null)}>
           {failed ? (
@@ -261,22 +275,19 @@ function WorldMapContent({ os2, os1, userCounts }) {
   );
 }
 
-// 全畫面按鈕：在「＋ / －」下面，同一個外觀。放大的是整張地圖（卡片和人數一起），再按一次或按 Esc 回來。
-function FullscreenButton({ mapRef }) {
+// 全畫面時地圖（卡片和人數一起）蓋滿整個視窗：在側欄和助理按鈕上面，失敗提示（z-index 9999）下面。
+const fullSx = { position: 'fixed', inset: 0, zIndex: 'modal', height: 'auto', borderRadius: 0 };
+
+// 全畫面按鈕：在「＋ / －」下面，同一個外觀。進全畫面的是整份文件，失敗提示照樣看得到；再按一次或按 Esc 回來。
+function FullscreenButton({ full }) {
   const { t } = useTranslation();
-  const [full, setFull] = useState(false);
-  useEffect(() => {
-    const onChange = () => setFull(Boolean(document.fullscreenElement));
-    document.addEventListener('fullscreenchange', onChange);
-    return () => document.removeEventListener('fullscreenchange', onChange);
-  }, []);
   const operationFailed = useOperationFailed();
   // 瀏覽器拒絕時把原因提示出來。
   const toggle = () =>
-    (full ? document.exitFullscreen() : mapRef.current.getContainer().parentElement.requestFullscreen()).catch(
-      (error) => operationFailed('pages/biz/world-map', error)
+    (full ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch((error) =>
+      operationFailed('pages/biz/world-map', error)
     );
-  // 瀏覽器不能把頁面的一部分放到全畫面（例如 iPhone）時不顯示。
+  // 瀏覽器不能進全畫面（例如 iPhone）時不顯示。
   if (!document.fullscreenEnabled) return null;
   return (
     <IconButton

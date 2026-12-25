@@ -56,20 +56,23 @@ export function pulseAt(view, at, dot) {
   setTimeout(() => ring.remove(), PULSE_MS);
 }
 
-/**
- * 把座標移到卡片以外最大那一塊的正中間（和 Apple Maps 點地點一樣）：
- * 卡片右邊還有地方就是右邊，沒有（手機寬度）就是卡片下方。
- */
-export function panBesideCard(view, card, at) {
+// 卡片以外最大的那一塊（地圖容器裡的範圍）：卡片右邊還有地方就是右邊，沒有（手機寬度）就是卡片下方。
+function areaBesideCard(view, card) {
   const size = view.getSize();
-  const pin = view.latLngToContainerPoint(at);
   const right = card.offsetLeft + card.offsetWidth;
   const bottom = card.offsetTop + card.offsetHeight;
-  view.panBy(
-    size.x - right > size.y - bottom
-      ? [pin.x - (right + size.x) / 2, pin.y - size.y / 2]
-      : [pin.x - size.x / 2, pin.y - (bottom + size.y) / 2]
-  );
+  return L.bounds(size.x - right > size.y - bottom ? [right, 0] : [0, bottom], size);
+}
+
+/** 把座標移到卡片以外最大那一塊的正中間（和 Apple Maps 點地點一樣），不改縮放。 */
+export function panBesideCard(view, card, at) {
+  view.panBy(view.latLngToContainerPoint(at).subtract(areaBesideCard(view, card).getCenter()));
+}
+
+/** 把這些座標全部放進卡片以外最大那一塊；options 是 fitBounds 的選項，padding 是那一塊四邊的留白。 */
+export function fitBesideCard(view, card, points, options) {
+  const { min } = areaBesideCard(view, card);
+  view.fitBounds(points, { ...options, paddingTopLeft: min.add(options.padding) });
 }
 
 // 卡片和地圖邊緣的距離。

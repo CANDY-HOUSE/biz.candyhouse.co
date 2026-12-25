@@ -8,6 +8,7 @@ import { useWebSocket } from '@hooks/useWebSocket.ts';
 import { useCallbacks } from '../hooks/useCallbacks.js';
 import WebSocketManager from '@/websocket/WebSocketManager.ts';
 import { isAppHome } from '@/services/deviceService';
+import { biz3utils } from '@/utils/biz3utils';
 import { setEnvId } from '@/utils/envIdentity.js';
 
 const PubedEmployees = 'pubEmployees';
@@ -549,7 +550,8 @@ export const useManageEmployee = (gAuth, gStripe) => {
 
   // 客服的世界地圖（api/useWorldMap）：openWorldMap、getWorldMapDevices、closeWorldMap。
   const requestWorldMap = useCallback(
-    (op, cb, fields) => request({ action: ACTION_TYPES.BIZ3_MANAGE_EMPLOYEE, op, ...fields }, cb),
+    (op, cb, fields) =>
+      request({ action: ACTION_TYPES.BIZ3_MANAGE_EMPLOYEE, requestId: biz3utils.generateUUID(), op, ...fields }, cb),
     [request]
   );
 

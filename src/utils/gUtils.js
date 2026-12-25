@@ -75,7 +75,7 @@ const isContainPage = (access, id, isSesameApp = false) => {
   return false;
 };
 
-// 順序即オーナー / マネージャー側欄的順序。
+// オーナー / マネージャー擁有的全部權限，也是角色設定裡可以選的權限。
 const allTags = [
   pageNames.members,
   pageNames.devices,

@@ -18,19 +18,17 @@ export default function Navigator({ location, onClick }) {
     const processedAccess = access.flatMap((item) =>
       item === pageNames.devices ? [pageNames.ssmDevices, pageNames.touchDevices] : item
     );
-    const has = (name) => processedAccess.includes(pageNames[name]);
-    // 項目排在自己權限的位置；寫了 after 而且那個權限也在選單裡時，排在那一項後面。
-    const slot = (entry) => pageNames[entry.after && has(entry.after) ? entry.after : entry.access];
-    const routerParams = processedAccess
-      .flatMap((id) => MENU.filter((entry) => has(entry.access) && slot(entry) === id))
-      .map(({ access, label, items, router, icon }) => ({
-        id: label || pageNames[access],
-        name: label && t(`access.${label}`),
-        items: items?.map((item) => ({ id: pageNames[item.access], router: item.router })),
-        router,
-        icon,
-        onClick,
-      }));
+    const space = isSesameApp ? 'personal' : 'company';
+    const routerParams = MENU.filter(
+      (entry) => processedAccess.includes(pageNames[entry.access]) && (!entry.space || entry.space === space)
+    ).map(({ access, label, items, router, icon }) => ({
+      id: label || pageNames[access],
+      name: label && t(`access.${label}`),
+      items: items?.map((item) => ({ id: pageNames[item.access], router: item.router })),
+      router,
+      icon,
+      onClick,
+    }));
     const devIndex = routerParams.findIndex((item) => item.id === pageNames.developer);
     return devIndex === -1 ? [routerParams, []] : [routerParams.slice(0, devIndex), routerParams.slice(devIndex)];
   }, [customerInfo, onClick, t]);

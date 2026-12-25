@@ -99,6 +99,8 @@ const DotsLayer = L.Renderer.extend({
     const size = this._bounds.getSize();
     const width = Math.round(size.x * ratio);
     const height = Math.round(size.y * ratio);
+    // 地圖沒有大小（被隱藏）時沒有東西可畫；大小回來後 Leaflet 會再呼叫一次。
+    if (!width || !height) return;
     canvas.width = width;
     canvas.height = height;
     canvas.style.width = `${size.x}px`;

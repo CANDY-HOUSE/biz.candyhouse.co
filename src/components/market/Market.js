@@ -9,7 +9,8 @@ import ReceiptLongRoundedIcon from '@mui/icons-material/ReceiptLongRounded';
 import VideoLibraryRoundedIcon from '@mui/icons-material/VideoLibraryRounded';
 import { useTranslation } from 'react-i18next';
 import PageHeader from '@/components/PageHeader';
-import { PATHS } from '@/routes/manifest';
+import { routeAllowed } from '@/routes/access';
+import { PATHS, routeOf } from '@/routes/manifest';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import useMarket from '@/api/useMarket';
 import { hairline, ios } from '@/theme/appHomeStyle';
@@ -23,12 +24,12 @@ const TYPES = [
   { key: 'faceAlgo', Shelf: null },
 ];
 
-/* 标题下面一排「我的」几页；csOnly 的只有运营账号看得到 */
+/* 标题下面一排「我的」几页；只列出这个账号开得了的（由路由决定） */
 const MINE_PAGES = [
   { key: 'works', path: PATHS.marketWorks, Icon: VideoLibraryRoundedIcon },
   { key: 'orders', path: PATHS.marketOrders, Icon: ReceiptLongRoundedIcon },
   { key: 'earnings', path: PATHS.marketEarnings, Icon: PaymentsRoundedIcon },
-  { key: 'revenue', path: PATHS.marketRevenue, Icon: InsightsRoundedIcon, csOnly: true },
+  { key: 'revenue', path: PATHS.marketRevenue, Icon: InsightsRoundedIcon },
 ];
 
 const mineCardSx = {
@@ -60,7 +61,7 @@ export default function Market() {
   const market = useMarket();
   const [type, setType] = useState(TYPES[0].key);
   const { Shelf } = TYPES.find((entry) => entry.key === type);
-  const minePages = MINE_PAGES.filter((page) => !page.csOnly || gStripe.customerInfo?.isCS);
+  const minePages = MINE_PAGES.filter((page) => routeAllowed(routeOf(page.path), gStripe.customerInfo));
 
   return (
     <Box sx={{ pb: 4 }}>

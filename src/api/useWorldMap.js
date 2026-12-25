@@ -90,13 +90,10 @@ export function useWorldMapDevices(query) {
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (!key) return;
-    const asked = JSON.parse(key);
-    // 回覆沒有編號，只照送出的順序配對；連續查兩次時，用回覆原樣帶回的查詢條件認出是哪一次的。
-    const keyOf = ({ deviceIDs, keyword }) => JSON.stringify(deviceIDs ? { deviceIDs } : { keyword });
     requestWorldMap(
       'getWorldMapDevices',
-      (reply) => setAnswer(reply.success ? { key: keyOf(reply.data), ...reply.data } : { key, failed: reply }),
-      asked
+      (reply) => setAnswer({ key, ...(reply.success ? reply.data : { failed: reply }) }),
+      JSON.parse(key)
     );
   }, [key, attempt, requestWorldMap]);
   const retry = useCallback(() => {

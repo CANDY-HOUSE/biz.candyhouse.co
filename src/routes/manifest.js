@@ -238,17 +238,18 @@ export const ROUTES = [
   { path: P.ir.learn, ...irPage },
 ];
 
-// Sidebar entries, keyed by permission; Navigator orders them by customerInfo.access.
-// 同一個權限可以帶出不只一項：label 是該項自己的名稱（i18n access.<label>），不寫就顯示權限的名稱；
-// after 是該項要排在哪個權限的項目後面。
-// 裝置地圖：個人空間（appDevices）排在ビジョン後面，公司空間（ssmDevices）排在全体履歴後面。
+// Sidebar entries in sidebar order, keyed by permission; Navigator shows the ones customerInfo.access grants.
+// 同一個權限可以帶出不只一項：label 是該項自己的名稱（i18n access.<label>），不寫就顯示權限的名稱。
+// 兩個空間位置不同的項目各寫一項：裝置地圖的權限本來就不同（個人空間 appDevices、公司空間 ssmDevices）；
+// 予約一覧兩邊是同一個權限，用 space（'personal' / 'company'）指明是哪個空間的那一項。
 const deviceMap = { label: 'deviceMap', router: P.deviceMap, isRoot: true, icon: 'deviceMap' };
+const scheduleList = { router: P.scheduleList, isRoot: true, icon: 'schedule' };
 export const MENU = [
   { access: 'appDevices', router: P.root, isRoot: true, icon: 'sesame' },
+  { access: 'vision', router: P.vision, isRoot: true, icon: 'vision' },
+  { access: 'appDevices', ...deviceMap },
   { access: 'appContacts', router: P.contacts, isRoot: true, icon: 'contacts' },
   { access: 'appMe', router: P.me, isRoot: true, icon: 'me' },
-  { access: 'vision', router: P.vision, isRoot: true, icon: 'vision' },
-  { access: 'appDevices', after: 'vision', ...deviceMap },
   {
     access: 'members',
     router: '/biz/employees',
@@ -270,9 +271,10 @@ export const MENU = [
   },
   { access: 'touchDevices', router: P.accessControl.index, isRoot: true, icon: 'touchDevices' },
   { access: 'cards', router: P.cards.index, isRoot: true, icon: 'cards' },
+  { access: 'scheduleList', space: 'company', ...scheduleList },
   { access: 'historys', router: P.history.index, isRoot: true, icon: 'history' },
-  { access: 'ssmDevices', after: 'historys', ...deviceMap },
-  { access: 'scheduleList', router: P.scheduleList, isRoot: true, icon: 'schedule' },
+  { access: 'ssmDevices', ...deviceMap },
+  { access: 'scheduleList', space: 'personal', ...scheduleList },
   { access: 'developer', router: P.developer, isRoot: true, icon: 'developer' },
 ];
 

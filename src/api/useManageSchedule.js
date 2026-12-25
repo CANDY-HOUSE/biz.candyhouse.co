@@ -11,7 +11,8 @@ const EMPTY = { count: 0, Items: [] };
 const useManageSchedule = (gStripe) => {
   const scope = useAccountScope(gStripe.customerInfo.subUUID);
   const { request, refuse, cancel, settleReply } = useCallbacks();
-  const [list, setList] = useState(null);
+  // 清單放在 session 上，這個 state 只用來重畫：遲到的舊 session 只寫得到自己那一份。
+  const [, redraw] = useState(null);
   // 個人空間列出本人的任務，公司空間列出成員在公司設備上的任務：換空間就是換一份清單。
   const { companyID, isSesameApp } = gStripe.customerInfo;
   const company = !isSesameApp && Boolean(companyID);
@@ -50,7 +51,8 @@ const useManageSchedule = (gStripe) => {
       const Items = Array.from(visible.values(), (item) =>
         pending.has(item.scheduleId) ? { ...item, isCancelling: true } : item
       );
-      setList({ session, schedules: { count: Items.length, Items } });
+      session.schedules = { count: Items.length, Items };
+      redraw({});
     },
     [session]
   );
@@ -111,10 +113,12 @@ const useManageSchedule = (gStripe) => {
         session.pending.delete(scheduleId);
         if (!scope.current()) return;
         publish(reply.success && reply.data?.ok ? { removed: scheduleId } : undefined);
+        // 伺服器說沒有這一筆：畫面上的清單是舊的，重查。
+        if (reply.data?.reason === 'SCHEDULE_NOT_FOUND') getScheduleList();
         cb?.(reply);
       });
     },
-    [scope, session, request, refuse, publish]
+    [scope, session, request, refuse, publish, getScheduleList]
   );
 
   const handleScheduleResponse = useCallback(
@@ -134,7 +138,7 @@ const useManageSchedule = (gStripe) => {
   useWebSocket(ACTION_TYPES.BIZ3_SCHEDULE, handleScheduleResponse);
 
   return {
-    schedules: list?.session === session ? list.schedules : EMPTY,
+    schedules: session.schedules ?? EMPTY,
     // 讀到過一次才知道「沒有任務」。還沒讀到、也不在重試中的失敗交給頁面原處顯示；讀到之後的刷新失敗只跳提示。
     schedulesLoaded: Boolean(session.loaded),
     schedulesFailed: session.loaded || session.loading ? null : (session.failed ?? null),
