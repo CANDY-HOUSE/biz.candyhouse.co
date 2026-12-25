@@ -141,9 +141,8 @@ export default function AppAutoUnlock() {
         const region = await readAutoUnlockRegion(deviceUUID, uploader.current[1]);
         if (!mounted) return undefined;
         synced.current = true;
-        // 手ぶら解錠開啟中的手機不套用：搬動生效中的範圍會讓手機當場判定「已離開」而自動解錠。
-        // 使用者在等待期間自己改過（latest 已不是 data）也不套用。
-        if (region && !data.autoUnlock && latest.current === data) {
+        // 使用者在等待期間自己改過（latest 已不是 data）就不套用。
+        if (region && latest.current === data) {
           await save('region', region);
           if (!mounted) return undefined;
           view.setView([region.latitude, region.longitude], ZOOM);
