@@ -7,7 +7,7 @@ const REPLY_TIMEOUT_MS = 30000;
 /* 接口层（src/api）发请求、收回包的统一出口。任何请求都有结果：成功、云端回的失败，或本地合成的失败回包
  * （success: false、local: true，code 为 offline / timeout / no_company 等），三者走同一条路回到 settleReply。
  *
- * request(message, callback)：发送；发不出去、带 callback 而 30 秒内没有回包，都合成失败回包。
+ * request(message, callback)：发送；发不出去（code 是 WebSocketManager 给的原因，没有就是 offline）、带 callback 而 30 秒内没有回包，都合成失败回包。
  * refuse(message, callback, code)：条件不够、根本不发的请求，同样合成失败回包，不让页面一直等。
  * cancel(message)：不再需要結果的請求整筆撤銷，之後不會有回包。
  * settleReply(reply, logScope, msg)：收到回包时调用。按 action + op + requestId 匹配 callback。
@@ -60,7 +60,9 @@ export const useCallbacks = () => {
         }, timeoutMs);
         pending.current.push({ message, callback, timer });
       }
-      WebSocketManager.sendMessage(message, allowQueue, tracked).catch(() => fail(message, 'offline'));
+      WebSocketManager.sendMessage(message, allowQueue, tracked).catch((error) =>
+        fail(message, error.code ?? 'offline')
+      );
     },
     [fail]
   );

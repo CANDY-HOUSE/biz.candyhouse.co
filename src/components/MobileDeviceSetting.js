@@ -37,12 +37,9 @@ const MobileDeviceSetting = () => {
       (gManageDevice.deviceStatus?.deviceUUID?.toUpperCase() === deviceUUID.toUpperCase()
         ? gManageDevice.deviceStatus
         : null);
-    if (device?.deviceName) {
-      setDeviceName(device.deviceName);
-    } else {
-      setDeviceName(searchParams.get('deviceName') || '');
-      gManageDevice.getDeviceStatus(deviceUUID);
-    }
+    setDeviceName(device?.deviceName || searchParams.get('deviceName') || '');
+    // 還沒讀到這一台才問。讀到了但沒有名稱的不再問：每次回覆都是新的物件，再問就停不下來。
+    if (!device) gManageDevice.getDeviceStatus(deviceUUID);
   }, [deviceUUID, gManageDevice.deviceStatus, gManageDevice.companyDevices]);
 
   return (
@@ -73,19 +70,22 @@ const MobileDeviceSetting = () => {
               </ListItem>
             </>
           )}
-          <>
-            <Divider variant="middle" sx={{ opacity: 0.4 }} />
-            <ListItem>
-              <ListItemText primary={t('deviceMember.permission')} />
-              <Typography sx={{ color: 'title.other' }}>
-                {parseInt(keyLevel) === 0
-                  ? t('deviceMember.role.owner')
-                  : parseInt(keyLevel) === 1
-                    ? t('deviceMember.role.manager')
-                    : t('deviceMember.role.guest')}
-              </Typography>
-            </ListItem>
-          </>
+          {/* 沒有這台裝置鑰匙的人（客服的世界地圖）沒有權限可以顯示。 */}
+          {keyLevel !== null && (
+            <>
+              <Divider variant="middle" sx={{ opacity: 0.4 }} />
+              <ListItem>
+                <ListItemText primary={t('deviceMember.permission')} />
+                <Typography sx={{ color: 'title.other' }}>
+                  {parseInt(keyLevel) === 0
+                    ? t('deviceMember.role.owner')
+                    : parseInt(keyLevel) === 1
+                      ? t('deviceMember.role.manager')
+                      : t('deviceMember.role.guest')}
+                </Typography>
+              </ListItem>
+            </>
+          )}
         </List>
       </SettingsGroup>
     </Box>

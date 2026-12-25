@@ -40,7 +40,7 @@
       "activeUsers": "{{name}} active users: {{value}}",
       "totalUsers": "TOTAL: {{value}}",
       "firstShown": "Showing the first {{count}} devices",
-      "usersShown": "Showing {{shown}} of {{total}} users",
+      "viewOnly": "View only: you have no key for this device",
       "search": "email UUID name address coordinates"
     }
   }

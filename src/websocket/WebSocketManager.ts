@@ -13,6 +13,22 @@ function logMessage(message: any) {
   return { action, op, requestId, code: data?.code };
 }
 
+// 只能看的裝置（客服的世界地圖開著詳情的那一台，使用者沒有它的鑰匙）開著時送得出去的請求：
+// 提到這一台的只有這幾種讀取；裝置指令一律不送。後端有些寫入不核對鑰匙，所以在唯一的出口擋。
+const VIEW_ONLY_READS = [
+  [ACTION_TYPES.BIZ3_MANAGE_EMPLOYEE, 'getWorldMapDevices'],
+  [ACTION_TYPES.BIZ3_GET_DEVICEEMOLOYEEKEYS, 'get'],
+  [ACTION_TYPES.BIZ3_GET_DEVICEEMOLOYEEKEYS, 'getLimited'],
+  [ACTION_TYPES.BIZ3_GET_DEVICEHISTORY, 'getHistory'],
+  [ACTION_TYPES.BIZ3_GET_DEVICEHISTORY, 'getEnv'],
+  [ACTION_TYPES.BIZ3_GET_BATTERY_RECORD, 'batch-get'],
+  [ACTION_TYPES.BIZ3_MANAGE_DEVICE, 'getDeviceStatus'],
+  [ACTION_TYPES.BIZ3_MANAGE_DEVICE, 'getFactoryInfo'],
+];
+const DEVICE_COMMANDS = [ACTION_TYPES.BIZ3_OPERATE_IOT, ACTION_TYPES.BIZ3_TRIGGER_LOCKER];
+// 裝置 ID 在訊息裡有時去掉連字號、有時小寫（指令的 topic）：比對前都去掉連字號、轉小寫。
+const compact = (text: string) => text.replace(/-/g, '').toLowerCase();
+
 export enum WS_STATUS {
   DISCONNECTED = 0, // 未连接
   CONNECTING = 1, // 连接中
@@ -49,6 +65,7 @@ class WebSocketManager {
   private connectionId: string = '';
   private connectionFailureCallback: ((_token: string) => Promise<void>) | null = null;
   private readonly MAX_RETRIES_BEFORE_TOKEN_CHECK = 3;
+  private viewOnlyDevice = '';
   private currentStatus: WS_STATUS = WS_STATUS.DISCONNECTED;
   private statusListeners: Set<(_status: WS_STATUS) => void> = new Set();
   private connectionIdListeners: Set<(_connectionId: string) => void> = new Set();
@@ -436,11 +453,28 @@ class WebSocketManager {
     this.notifySubscribers(reply);
   }
 
+  /** 只能看的裝置：開著時只送得出讀取（VIEW_ONLY_READS）；不給 deviceUUID 就是關掉了。 */
+  public setViewOnlyDevice(deviceUUID = '') {
+    this.viewOnlyDevice = compact(deviceUUID);
+  }
+
+  private viewOnlyRefuses(message: any) {
+    if (!this.viewOnlyDevice) return false;
+    if (DEVICE_COMMANDS.includes(message.action)) return true;
+    return (
+      compact(JSON.stringify(message)).includes(this.viewOnlyDevice) &&
+      !VIEW_ONLY_READS.some(([action, op]) => message.action === action && message.op === op)
+    );
+  }
+
   /**
    * 发不出去就 reject，不悄悄丢掉。断线重连期间默认先排队（allowQueue），连上后按顺序补发。
    * 排队时内容完全相同的消息只留一条；keepDuplicates 为 true（每条都有自己的回调在等）时一条都不合并。
    */
   async sendMessage(message: any, allowQueue = true, keepDuplicates = false) {
+    if (this.viewOnlyRefuses(message)) {
+      throw Object.assign(new Error(`${message.action} ${message.op ?? ''}`.trim()), { code: 'view_only' });
+    }
     if (!this.checkNetworkStatus() || (!allowQueue && this.ws?.readyState !== WebSocket.OPEN)) {
       throw new Error('Connection unavailable. Please try again after reconnecting.');
     }

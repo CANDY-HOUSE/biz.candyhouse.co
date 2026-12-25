@@ -2,6 +2,7 @@ import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Box, CircularProgress, IconButton, Typography } from '@mui/material';
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
 import { keyframes } from '@mui/system';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import L from 'leaflet';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
@@ -10,6 +11,7 @@ import MapView from '@/components/MapView';
 import { FailureRetry } from '@/components/deferredComponent';
 import { emptyNoteSx } from '@/components/SettingsGroup';
 import { DataSearch } from '@/components/biz/device/DataSearch';
+import { usePageBack } from '@/hooks/usePageBack';
 import { listSearchSx, openLinkInApp } from '@/services/appNavigation';
 import { parseCoordinates } from '@/services/mapSearch';
 import { ios } from '@/theme/appHomeStyle';
@@ -140,6 +142,34 @@ export function MapCard({ cardRef, onClose, detail, children }) {
       )}
     </Box>
   );
+}
+
+/**
+ * 地圖上開著哪一台的詳情面板：寫在網址上（deviceUUID，和裝置清單選中一台同一個參數，詳情面板從網址讀裝置）。
+ * open(to)：不離開地圖，網址換成帶著這一台的 to，多一筆瀏覽紀錄，所以返回（面板的返回鍵、瀏覽器或系統的返回）是收回短卡片；
+ *   從獨立路由的子頁返回，這一台仍然開著。
+ * close.current()：收起面板。這一筆紀錄是在地圖上點卡片推進來的就退掉它；不是（貼上網址、書籤）就原地拿掉網址上的裝置，
+ *   不會退到地圖以外的頁面。同一筆只收一次。
+ */
+export function useMapDetail() {
+  const navigate = useNavigate();
+  const back = usePageBack();
+  const { key, state, pathname } = useLocation();
+  const [searchParams] = useSearchParams();
+  const detailUUID = searchParams.get('deviceUUID');
+  const closing = useRef(false);
+  useEffect(() => {
+    closing.current = false;
+  }, [key]);
+  const close = useRef();
+  close.current = () => {
+    if (!detailUUID || closing.current) return;
+    closing.current = true;
+    if (state?.openedOnMap) back();
+    else navigate(pathname, { replace: true });
+  };
+  const open = (to) => navigate(to, { state: { openedOnMap: true } });
+  return { detailUUID, open, close };
 }
 
 // 搜尋到的地點（座標或地址）的標記：紅點，和裝置的標記分得開。

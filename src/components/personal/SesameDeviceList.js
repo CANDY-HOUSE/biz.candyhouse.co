@@ -37,7 +37,7 @@ export const getDeviceLockState = (device) => {
   if (gUtils.isHub3Pro(device.deviceModel)) {
     return device.stateInfo?.relayStatus === 1 ? 'unlocked' : 'locked';
   }
-  return device.stateInfo.CHSesame2Status;
+  return device.stateInfo?.CHSesame2Status;
 };
 
 // Hub3 Pro 分路继电器状态：relayIndex = 1 / 2
@@ -187,8 +187,8 @@ const SortableItemComponent = ({
   };
 
   const batteryLevel = native?.bleConnected
-    ? (native.batteryPercentage ?? device.stateInfo.batteryPercentage)
-    : device.stateInfo.batteryPercentage;
+    ? (native.batteryPercentage ?? device.stateInfo?.batteryPercentage)
+    : device.stateInfo?.batteryPercentage;
   // Hub3 Pro：继电器与 JEM-A 门锁按钮排一行，设置里关掉的那一路不显示
   const outputs = gUtils.isHub3Pro(device.deviceModel)
     ? HUB3_OUTPUTS.filter((o) => isHub3OutputEnabled(device.stateInfo?.relayInfo, o))
@@ -226,7 +226,8 @@ const SortableItemComponent = ({
         }}
         status={
           <>
-            <DeviceLinkIcons native={native} device={cloudDevice} />
+            {/* 讀不到狀態的裝置（stateInfo 沒有）不畫連線：沒連上和不知道是兩回事。 */}
+            {device.stateInfo && <DeviceLinkIcons native={native} device={cloudDevice} />}
             <BatteryBadge level={batteryLevel} />
             {hasFwUpdate && <Error sx={{ color: 'error.main', fontSize: 19 }} />}
           </>
@@ -356,7 +357,8 @@ export const DevicesEmpty = ({ loading, onAdd }) => {
 };
 
 /**
- * 裝置卡片本身（名稱、電量、狀態、開關、展開區），不含搜尋框和台數；裝置清單和裝置地圖的地點卡片畫的是同一張。
+ * 裝置卡片本身（名稱、電量、狀態、開關、展開區），不含搜尋框和台數；裝置清單、裝置地圖和客服世界地圖的地點卡片畫的是同一張。
+ * @param {boolean} [localOnly] 不能經雲端操作（離線清單；客服沒有這些裝置的鑰匙）：開關只顯示狀態，藍牙連著才按得下去，沒有展開區
  * @param {object} [sx] 套在整疊卡片外層
  */
 export const SesameDeviceCards = ({ devices, gIot, callRowClick, onDragEnd, localOnly = false, selectedUUID, sx }) => {

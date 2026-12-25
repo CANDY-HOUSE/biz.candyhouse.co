@@ -17,19 +17,21 @@ export const ContactsEmpty = ({ loading, onAdd }) => (
   </ListEmpty>
 );
 
-/**
- * 連絡先的一列：頭像、姓名。連絡先清單和客服世界地圖的裝置卡片畫的是同一列。其餘屬性交給 ListItem。
- * @param {{ employeeName?: string }} user
- * @param {React.ReactNode} [detail] 姓名下方的一行小字（e-mail）
- * @param {React.ReactNode} [trailing] 行尾的內容，取代箭頭
- * @param {Function} [onClick] 給了才是可以點的列
- */
-export const ContactRow = ({ rowRef, user, detail, trailing, selected, isDragging, onClick, ...row }) => {
+const SortableContactItem = ({ index, user, callRowClick, enableDrag, selected }) => {
+  const { attributes, listeners, setNodeRef, style, isDragging } = useSortableRow(user.subUUID, !enableDrag);
+
+  const handleItemClick = () => {
+    if (isDragging) return;
+    callRowClick(index);
+  };
+
   return (
     <ListItem
-      ref={rowRef}
-      {...row}
-      onClick={onClick}
+      ref={setNodeRef}
+      {...attributes}
+      {...listeners}
+      onClick={handleItemClick}
+      style={style}
       sx={{
         minHeight: 64,
         pl: '16px',
@@ -39,11 +41,9 @@ export const ContactRow = ({ rowRef, user, detail, trailing, selected, isDraggin
         zIndex: isDragging ? 1 : undefined,
         borderRadius: isDragging ? '14px' : 0,
         boxShadow: isDragging ? '0 8px 24px rgba(0,0,0,0.14)' : 'none',
-        ...(onClick && {
-          cursor: 'pointer',
-          '&:active': { bgcolor: isDragging ? ios.card : ios.pressedCard },
-          ...hoverSx({ bgcolor: isDragging ? ios.card : ios.background }),
-        }),
+        cursor: 'pointer',
+        '&:active': { bgcolor: isDragging ? ios.card : ios.pressedCard },
+        ...hoverSx({ bgcolor: isDragging ? ios.card : ios.background }),
         '&:not(:last-of-type)::after': {
           content: '""',
           position: 'absolute',
@@ -69,48 +69,21 @@ export const ContactRow = ({ rowRef, user, detail, trailing, selected, isDraggin
       >
         {user.employeeName?.charAt(0)?.toUpperCase() ?? ''}
       </Avatar>
-      <Box sx={{ flex: 1, minWidth: 0 }}>
-        <Typography
-          sx={{
-            fontSize: 17,
-            color: ios.label,
-            whiteSpace: 'nowrap',
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-          }}
-        >
-          {user.employeeName}
-        </Typography>
-        {detail && (
-          <Typography sx={{ fontSize: 13, lineHeight: '18px', color: ios.secondaryLabel, overflowWrap: 'anywhere' }}>
-            {detail}
-          </Typography>
-        )}
-      </Box>
-      {trailing ?? <KeyboardArrowRightIcon sx={{ fontSize: 22, color: ios.tertiaryLabel, flexShrink: 0 }} />}
+      <Typography
+        sx={{
+          flex: 1,
+          minWidth: 0,
+          fontSize: 17,
+          color: ios.label,
+          whiteSpace: 'nowrap',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+        }}
+      >
+        {user.employeeName}
+      </Typography>
+      <KeyboardArrowRightIcon sx={{ fontSize: 22, color: ios.tertiaryLabel, flexShrink: 0 }} />
     </ListItem>
-  );
-};
-
-const SortableContactItem = ({ index, user, callRowClick, enableDrag, selected }) => {
-  const { attributes, listeners, setNodeRef, style, isDragging } = useSortableRow(user.subUUID, !enableDrag);
-
-  const handleItemClick = () => {
-    if (isDragging) return;
-    callRowClick(index);
-  };
-
-  return (
-    <ContactRow
-      rowRef={setNodeRef}
-      {...attributes}
-      {...listeners}
-      onClick={handleItemClick}
-      style={style}
-      user={user}
-      selected={selected}
-      isDragging={isDragging}
-    />
   );
 };
 

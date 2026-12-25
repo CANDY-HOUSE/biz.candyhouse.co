@@ -32,6 +32,7 @@ import { useOpenCredential } from '@/hooks/useOpenCredential';
 import { useSettingsNavigate } from '@/components/settingsSubPage';
 import SettingsGroup, { scrollPageSx, settingsPageSx } from './SettingsGroup';
 import { formatDateTime } from '@/utils/dateTime';
+import { deviceDetailFor } from '@/services/deviceDetail';
 
 export default function DeviceSetting(props) {
   const { gManageDevice } = useContext(GlobalStateContext);
@@ -57,9 +58,13 @@ function ExistingDeviceSetting({ showBack = true }) {
   const deviceName = searchParams.get('deviceName') || '';
   const isGuest = Number(searchParams.get('keyLevel')) === 2;
 
+  // 不在自己清單上的裝置（客服的世界地圖）用 getDeviceStatus 讀到的那一台。
   const currentDevice = useMemo(() => {
-    return gManageDevice.companyDevices.find((item) => item.deviceUUID?.toUpperCase() === did.toUpperCase()) || {};
-  }, [gManageDevice.companyDevices, did]);
+    return (
+      gManageDevice.companyDevices.find((item) => item.deviceUUID?.toUpperCase() === did.toUpperCase()) ||
+      deviceDetailFor(did, gManageDevice.deviceStatus)
+    );
+  }, [gManageDevice.companyDevices, gManageDevice.deviceStatus, did]);
   const nativeDevices = useSyncExternalStore(deviceService.subscribe, deviceService.getSnapshot);
   const nativeBattery = isAppHome ? nativeDevices[did.toUpperCase()]?.batteryPercentage : null;
 

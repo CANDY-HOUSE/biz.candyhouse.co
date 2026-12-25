@@ -11,7 +11,7 @@ import {
   cardTextHeight,
 } from './deviceCardLayout';
 
-// 裝置卡片的外觀：裝置清單、裝置地圖（SesameDeviceList）和客服的世界地圖畫的是同一張。這裡只管長相，不操作裝置。
+// 裝置卡片的外觀（SesameDeviceList 的每一張卡片）。這裡只管長相，不操作裝置。
 
 const nameSize = 20;
 const nameMinSize = 12;

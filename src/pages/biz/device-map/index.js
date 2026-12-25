@@ -1,5 +1,4 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Box } from '@mui/material';
 import { alpha } from '@mui/system';
 import { useTranslation } from 'react-i18next';
@@ -7,13 +6,12 @@ import L from 'leaflet';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import DeviceDetailPanel from '@/components/DeviceDetailPanel';
 import { DetailPanelContext } from '@/components/detailPanelContext';
-import MapPage, { MapCard, panBesideCard, pulseAt } from '@/components/MapPage';
+import MapPage, { MapCard, panBesideCard, pulseAt, useMapDetail } from '@/components/MapPage';
 import { FailureRetry, PageLoading } from '@/components/deferredComponent';
 import { PcPage, PcSection } from '@/components/PcGrouped';
 import { SesameDeviceCards, getDeviceLockState } from '@/components/personal/SesameDeviceList';
 import { emptyNoteSx } from '@/components/SettingsGroup';
 import { devicePage } from '@/hooks/useNavigateUtils';
-import { usePageBack } from '@/hooks/usePageBack';
 import useSearch from '@/hooks/useSearch';
 import { PATHS } from '@/routes/manifest';
 
@@ -50,10 +48,6 @@ const pinSx = {
 
 function DeviceMapContent({ devices, locations }) {
   const { t } = useTranslation();
-  const navigate = useNavigate();
-  const back = usePageBack();
-  const { key, state } = useLocation();
-  const [searchParams] = useSearchParams();
   const { gIot } = useContext(GlobalStateContext);
   const map = useRef(null);
   const card = useRef(null);
@@ -88,24 +82,9 @@ function DeviceMapContent({ devices, locations }) {
   shownIds.current = shown.map((device) => device.deviceUUID);
   const shownKey = shownIds.current.join();
 
-  // 點裝置卡片：不離開地圖，網址帶上這一台（和裝置清單選中一台同一組參數，詳情面板從網址讀裝置），
-  // 多一筆瀏覽紀錄，所以返回（面板的返回鍵、瀏覽器或系統的返回）是收回短卡片；從獨立路由的子頁返回，這一台仍然開著。
-  const open = (device) => navigate(devicePage(PATHS.deviceMap, device), { state: { openedOnMap: true } });
-  const detailUUID = searchParams.get('deviceUUID');
+  // 點裝置卡片：不離開地圖，網址帶上這一台（和裝置清單選中一台同一組參數）。
+  const { detailUUID, open, close: closeDetail } = useMapDetail();
   const detailOpen = shownIds.current.includes(detailUUID);
-  // 收起面板：這一筆紀錄是在地圖上點卡片推進來的就退掉它；
-  // 不是（貼上網址、書籤）就原地拿掉網址上的裝置，不會退到地圖以外的頁面。同一筆只收一次。
-  const closeDetail = useRef();
-  const closing = useRef(false);
-  useEffect(() => {
-    closing.current = false;
-  }, [key]);
-  closeDetail.current = () => {
-    if (!detailUUID || closing.current) return;
-    closing.current = true;
-    if (state?.openedOnMap) back();
-    else navigate(PATHS.deviceMap, { replace: true });
-  };
   // 網址帶著裝置進來時（重新整理、從子頁返回），選中那一台所在的地點。
   useEffect(() => {
     const point = pointOf.get(detailUUID);
@@ -231,7 +210,7 @@ function DeviceMapContent({ devices, locations }) {
           <SesameDeviceCards
             devices={shown}
             gIot={gIot}
-            callRowClick={open}
+            callRowClick={(device) => open(devicePage(PATHS.deviceMap, device))}
             sx={{ p: 0, '& > :last-child': { mb: 0 } }}
           />
         </MapCard>

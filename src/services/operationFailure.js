@@ -70,6 +70,7 @@ const LOCAL_SENTENCES = {
   timeout: 'lockSettings.noReply',
   not_changed: 'peripheral.notChanged',
   guest_key: 'lockSettings.connectBluetooth',
+  view_only: 'cs.worldMap.viewOnly',
 };
 
 // The toast text for a caught error. Biz writes the sentence, the failing layer's own words follow untouched;

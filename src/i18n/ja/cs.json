@@ -40,7 +40,7 @@
       "activeUsers": "{{name}} アクティブユーザー {{value}} 人",
       "totalUsers": "TOTAL {{value}} 人",
       "firstShown": "最初の {{count}} 台を表示しています",
-      "usersShown": "{{total}} 人中 {{shown}} 人を表示しています",
+      "viewOnly": "このデバイスの鍵がないため、閲覧のみです",
       "search": "メール UUID デバイス名 住所 座標"
     }
   }

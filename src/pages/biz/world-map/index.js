@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Box, CircularProgress, IconButton, List, Typography } from '@mui/material';
+import { createSearchParams } from 'react-router-dom';
+import { Box, CircularProgress, IconButton, Typography } from '@mui/material';
 import FullscreenExitRoundedIcon from '@mui/icons-material/FullscreenExitRounded';
 import FullscreenRoundedIcon from '@mui/icons-material/FullscreenRounded';
 import { useTranslation } from 'react-i18next';
@@ -7,26 +8,19 @@ import L from 'leaflet';
 import useWorldMap, { DEVICE_LIMIT, useDeviceOperated, useWorldMapDevices } from '@/api/useWorldMap';
 import { FailureRetry, PageLoading } from '@/components/deferredComponent';
 import { useFailureToast, useOperationFailed } from '@/hooks/useFailureToast';
-import { BatteryBadge } from '@/components/biz/device/BatteryLevel';
-import VIotSwitch from '@/components/biz/device/VIotSwitch';
-import DeviceLinkIcons from '@/components/DeviceLinkIcons';
+import DeviceDetailPanel from '@/components/DeviceDetailPanel';
 import DotsLayer from '@/components/DotsLayer';
-import MapPage, { MapCard, fitBesideCard, panBesideCard, pulseAt } from '@/components/MapPage';
-import { ContactRow } from '@/components/MobileContactList';
+import MapPage, { MapCard, fitBesideCard, panBesideCard, pulseAt, useMapDetail } from '@/components/MapPage';
 import { PcPage } from '@/components/PcGrouped';
-import { DeviceCardNote, DeviceCardRow, DeviceCardSwitch, deviceCardSx } from '@/components/personal/DeviceCard';
-import { cardSwitchRow } from '@/components/personal/deviceCardLayout';
-import { getDeviceLockState } from '@/components/personal/SesameDeviceList';
+import { SesameDeviceCards } from '@/components/personal/SesameDeviceList';
 import { emptyNoteSx, groupLabelSx } from '@/components/SettingsGroup';
-import { deviceModelDisplayName, modelNameByProductType } from '@/constants/sesameDeviceModel';
+import { PATHS } from '@/routes/manifest';
 import { ios } from '@/theme/appHomeStyle';
-import { gUtils } from '@/utils/gUtils';
+import WebSocketManager from '@/websocket/WebSocketManager.ts';
 
-// 兩代裝置的名稱和點的顏色（固定色：和原本的 worldmap 同一組）。
-const OS1 = { name: 'SESAME OS1', color: '#28aeb1' };
-const OS2 = { name: 'SESAME OS2 / OS3', color: '#cc4a44' };
-// 鑰匙等級的名稱（i18n deviceMember.role.*）；其餘的等級照原樣顯示數字。
-const ROLES = ['owner', 'manager', 'guest'];
+// 兩代裝置（SESAME OS1、SESAME OS2 / OS3）的點的顏色（固定色：和原本的 worldmap 同一組）。
+const OS1 = { color: '#28aeb1' };
+const OS2 = { color: '#cc4a44' };
 // 找裝置至少要這麼多個字。
 const KEYWORD_MIN_LENGTH = 3;
 
@@ -93,91 +87,6 @@ function Counters({ os1, os2 }) {
   );
 }
 
-// 和裝置清單同一張卡片（DeviceCardRow）：狀態列是連線、電量（和裝置清單同一組圖示）和機型，右欄是鎖的狀態。
-// 客服沒有這些裝置的鑰匙，所以右欄的圓鈕只顯示狀態、不能操作，狀態和電量由後端讀（stateInfo）；
-// SESAME OS1 和沒有人持有的裝置讀不到，就不顯示。名稱下面是使用者：和連絡先同一列（ContactRow），行尾是鑰匙等級。
-function DeviceCard({ device }) {
-  const { t } = useTranslation();
-  const { deviceID, deviceName, deviceModel, stateInfo, users, userCount } = device;
-  const switchRow = cardSwitchRow();
-  const generation = device.sesameOS === '1' ? OS1 : OS2;
-  const model =
-    deviceModelDisplayName(deviceModel) ||
-    deviceModelDisplayName(modelNameByProductType[device.productType]) ||
-    generation.name;
-  return (
-    <Box sx={{ ...deviceCardSx, userSelect: 'text' }}>
-      <DeviceCardRow
-        status={
-          <>
-            {stateInfo && <DeviceLinkIcons device={device} />}
-            {stateInfo && <BatteryBadge level={stateInfo.batteryPercentage} />}
-            <Box
-              sx={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                minWidth: 0,
-                fontSize: 13,
-                color: ios.secondaryLabel,
-              }}
-            >
-              <Dot color={generation.color} />
-              <Box sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{model}</Box>
-            </Box>
-          </>
-        }
-        name={deviceName || deviceID}
-        notes={
-          deviceName && (
-            <DeviceCardNote sx={{ color: ios.secondaryLabel, overflowWrap: 'anywhere' }}>{deviceID}</DeviceCardNote>
-          )
-        }
-        trailing={
-          // Hub 3 Pro 的繼電器和門鎖有好幾路，各有各的設定，這裡不顯示。
-          stateInfo &&
-          !gUtils.isHub3Pro(deviceModel) && (
-            <DeviceCardSwitch endInset={switchRow.endInset}>
-              <VIotSwitch
-                disabled
-                model={deviceModel}
-                deviceUUID={deviceID}
-                defaultState={getDeviceLockState(device)}
-                size={switchRow.size}
-                pad={switchRow.pad}
-              />
-            </DeviceCardSwitch>
-          )
-        }
-        hasFooter={users.length > 0}
-      />
-      {users.length > 0 && (
-        <List disablePadding sx={{ mt: '10px' }}>
-          {users.map(({ subUUID, name, email, keyLevel }, index) => (
-            <ContactRow
-              key={subUUID ?? index}
-              user={{ employeeName: name }}
-              // 沒登入的訪客沒有姓名和 e-mail，只有 subUUID。
-              detail={email || subUUID}
-              trailing={
-                <Typography sx={{ flexShrink: 0, ml: 1, fontSize: 15, color: ios.secondaryLabel }}>
-                  {ROLES[keyLevel] ? t(`deviceMember.role.${ROLES[keyLevel]}`) : keyLevel}
-                </Typography>
-              }
-            />
-          ))}
-        </List>
-      )}
-      {/* 後端每台最多回 10 位使用者；userCount 是實際人數。 */}
-      {userCount > users.length && (
-        <DeviceCardNote sx={{ p: '8px 20px 12px', color: ios.secondaryLabel }}>
-          {t('cs.worldMap.usersShown', { shown: users.length, total: userCount })}
-        </DeviceCardNote>
-      )}
-    </Box>
-  );
-}
-
 function WorldMapContent({ os2, os1, userCounts }) {
   const { t } = useTranslation();
   const map = useRef(null);
@@ -186,6 +95,19 @@ function WorldMapContent({ os2, os1, userCounts }) {
   // 卡片現在顯示的查詢：點了一個點（at 是那個點在地圖上的位置、total 是那裡有幾台）或搜尋；null 就是沒有卡片。
   const [selection, setSelection] = useState(null);
   const { devices, truncated, failed, retry } = useWorldMapDevices(selection?.query ?? null);
+  // 點裝置卡片：不離開地圖，網址帶上這一台（名稱和型號也在網址上，面板從網址讀；客服沒有鑰匙，所以沒有鑰匙等級），
+  // 卡片換成詳情面板（和裝置地圖同一套）。
+  const { detailUUID, open, close: closeDetail } = useMapDetail();
+  const detail = detailUUID && devices?.find((device) => device.deviceUUID.toUpperCase() === detailUUID.toUpperCase());
+  // 網址帶著裝置進來時（重新整理、瀏覽器的下一頁），卡片上沒有這一台就查這一台。
+  useEffect(() => {
+    if (detailUUID && !detail) setSelection({ query: { deviceIDs: [detailUUID] } });
+  }, [detailUUID]);
+  // 關掉卡片，詳情面板開著就一起收掉。
+  const close = () => {
+    closeDetail.current();
+    setSelection(null);
+  };
   // 搜尋框裡要找裝置的文字。沒有對到裝置（太短不查，或查了一台都沒有）時，MapPage 把它當成地址去查，結果的卡片也由 MapPage 畫。
   const [keyword, setKeyword] = useState('');
   const unmatched = selection
@@ -212,6 +134,7 @@ function WorldMapContent({ os2, os1, userCounts }) {
     dotsLayer.current = dots;
     // 點到裝置就出現卡片（座標完全相同的每一台），點空白處關閉。
     const select = ({ latlng }) => {
+      closeDetail.current();
       const device = dots.nearest(latlng);
       if (!device) return setSelection(null);
       const here = ([latitude, longitude]) => latitude === device[0] && longitude === device[1];
@@ -234,25 +157,31 @@ function WorldMapContent({ os2, os1, userCounts }) {
     };
   }, [os2, os1]);
 
-  // 卡片上的裝置在地圖上各多一圈。點了一個點：把那個點移到卡片以外的地方；搜尋：地圖移到找到的裝置。
+  // 卡片上的裝置在地圖上的位置：點了一個點就是那個點，搜尋就是找到的每一台。
+  const points = useMemo(() => {
+    if (!selection) return [];
+    if (selection.at) return [selection.at];
+    return (devices ?? [])
+      .filter(({ latitude, longitude }) => latitude !== undefined && longitude !== undefined)
+      .map(pointOf);
+  }, [selection, devices]);
+  // 這些裝置在地圖上各多一圈；搜尋：地圖移到找到的裝置。
   useEffect(() => {
-    if (!selection) return;
-    const view = map.current;
-    const found = (devices ?? []).filter(
-      ({ latitude, longitude }) => latitude !== undefined && longitude !== undefined
-    );
-    const points = selection.at ? [selection.at] : found.map(pointOf);
     if (points.length === 0) return;
+    const view = map.current;
     if (!selection.at) {
       if (points.length === 1) view.setView(points[0], 16, { animate: false });
       else fitBesideCard(view, card.current, points, { padding: [28, 28], maxZoom: 16, animate: false });
     }
-    if (points.length === 1) panBesideCard(view, card.current, points[0]);
     const rings = L.layerGroup(
       points.map((at) => L.circleMarker(at, { radius: 10, color: 'white', weight: 2, fill: false, interactive: false }))
     ).addTo(view);
     return () => rings.remove();
-  }, [selection, devices]);
+  }, [points]);
+  // 只有一個位置時把它移到卡片以外的地方；卡片換成詳情面板（或換回來）大小不同，再移一次。
+  useEffect(() => {
+    if (points.length === 1) panBesideCard(map.current, card.current, points[0]);
+  }, [points, Boolean(detail)]);
 
   const located = useMemo(() => new Map(os2.map((device) => [device[2], device])), [os2]);
   useDeviceOperated(
@@ -268,6 +197,7 @@ function WorldMapContent({ os2, os1, userCounts }) {
   // 搜尋要問後端：停止輸入一會兒才查，至少三個字（和ユーザー検索相同）。
   const search = (text) => {
     const next = text.trim();
+    closeDetail.current();
     setKeyword(next);
     setSelection(next.length >= KEYWORD_MIN_LENGTH ? { query: { keyword: next } } : null);
   };
@@ -286,7 +216,17 @@ function WorldMapContent({ os2, os1, userCounts }) {
       <Counters {...userCounts} />
       <FullscreenButton full={full} />
       {selection && !unmatched && (
-        <MapCard cardRef={card} onClose={() => setSelection(null)}>
+        <MapCard
+          cardRef={card}
+          onClose={close}
+          detail={
+            detail && (
+              <ViewOnly key={detail.deviceUUID} deviceUUID={detail.deviceUUID}>
+                <DeviceDetailPanel onBack={() => closeDetail.current()} />
+              </ViewOnly>
+            )
+          }
+        >
           {failed ? (
             <FailureRetry error={failed} onRetry={retry} />
           ) : !devices ? (
@@ -296,16 +236,25 @@ function WorldMapContent({ os2, os1, userCounts }) {
           ) : devices.length === 0 ? (
             <Box sx={emptyNoteSx}>{t('cs.userSearch.noResults')}</Box>
           ) : (
-            <Box sx={{ '& > :last-child': { mb: 0 } }}>
-              {devices.map((device) => (
-                <DeviceCard key={device.deviceID} device={device} />
-              ))}
+            <>
+              {/* 和裝置清單、裝置地圖同一張裝置卡片。客服沒有這些裝置的鑰匙：開關只顯示狀態（localOnly）。 */}
+              <SesameDeviceCards
+                devices={devices}
+                localOnly
+                callRowClick={({ deviceUUID, deviceName, deviceModel = '' }) =>
+                  open({
+                    pathname: PATHS.worldMap,
+                    search: createSearchParams({ deviceUUID, deviceName, deviceModel }).toString(),
+                  })
+                }
+                sx={{ p: 0, '& > :last-child': { mb: 0 } }}
+              />
               {(truncated || selection.total > DEVICE_LIMIT) && (
-                <Typography sx={{ ...groupLabelSx, pt: '8px' }}>
+                <Typography sx={{ ...groupLabelSx, pt: '12px' }}>
                   {t('cs.worldMap.firstShown', { count: DEVICE_LIMIT })}
                 </Typography>
               )}
-            </Box>
+            </>
           )}
         </MapCard>
       )}
@@ -351,7 +300,20 @@ function FullscreenButton({ full }) {
   );
 }
 
-// 客服的世界地圖：全部 SESAME 裝置的位置，只能看。
+// 這一頁的詳情面板只能看：面板開著的期間，關於這台裝置的請求只送得出讀取，裝置指令一律不送（WebSocketManager）。
+// 先擋好才畫面板。
+function ViewOnly({ deviceUUID, children }) {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    WebSocketManager.setViewOnlyDevice(deviceUUID);
+    setOn(true);
+    return () => WebSocketManager.setViewOnlyDevice();
+  }, [deviceUUID]);
+  return on && children;
+}
+
+// 客服的世界地圖：全部 SESAME 裝置的位置，只能看。點到的裝置用裝置地圖的同一張卡片和同一個詳情面板顯示，
+// 分頁和請求都和自己的裝置相同（後端讓客服讀沒有鑰匙的裝置）；客服沒有這些裝置的鑰匙，操作和變更送不出去。
 export default function WorldMap() {
   const { loaded, failed, retry, ...data } = useWorldMap();
   // 已經有地圖時（每小時重讀）失敗只提示，地圖留著。

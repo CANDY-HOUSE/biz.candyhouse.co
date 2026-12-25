@@ -1,5 +1,6 @@
 import { useCallback, useContext, useEffect, useState } from 'react';
 import { ACTION_TYPES } from '@constants/messageConstants';
+import { modelNameByProductType } from '@/constants/sesameDeviceModel';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { useWebSocket } from '@hooks/useWebSocket.ts';
 import WebSocketManager, { WS_STATUS } from '@/websocket/WebSocketManager.ts';
@@ -78,10 +79,21 @@ export default function useWorldMap() {
 // 一次最多問這麼多台（後端的上限）。
 export const DEVICE_LIMIT = 20;
 
+// 回覆裡的一台裝置換成 Biz 裝置的形狀（裝置清單的卡片讀的那一種），頁面拿到就交給同一張卡片。
+// 沒有名稱的裝置用裝置 ID 當名稱。型號在持有人的那一行上；沒有人持有時用 device_gps 的型號編號（productType）對出來。
+// 讀不到狀態的裝置（SESAME OS1、沒有人持有的）沒有 stateInfo。
+const toDevice = ({ deviceID, deviceName, deviceModel, productType, ...device }) => ({
+  ...device,
+  deviceUUID: deviceID,
+  deviceName: deviceName || deviceID,
+  deviceModel: deviceModel || modelNameByProductType[productType],
+});
+
 /**
- * 卡片和搜尋共用的一次查詢：裝置名稱、使用者、e-mail、鑰匙等級，SESAME OS1 和 OS2 / OS3 都是這一支。
+ * 卡片和搜尋共用的一次查詢：裝置名稱、狀態、使用者、e-mail、鑰匙等級，SESAME OS1 和 OS2 / OS3 都是這一支。
  * @param {{ deviceIDs: string[] } | { keyword: string } | null} query null 就是不查
- * @returns {{ devices?: object[], truncated?: boolean, failed?: object, retry: () => void }} 還沒有回覆時 devices 和 failed 都沒有
+ * @returns {{ devices?: object[], truncated?: boolean, failed?: object, retry: () => void }} 還沒有回覆時 devices 和 failed 都沒有；
+ *   devices 的每一台：{ deviceUUID, deviceName, deviceModel, stateInfo?, latitude?, longitude?, users, userCount? }
  */
 export function useWorldMapDevices(query) {
   const { requestWorldMap } = useContext(GlobalStateContext).gManageEmployee;
@@ -92,7 +104,11 @@ export function useWorldMapDevices(query) {
     if (!key) return;
     requestWorldMap(
       'getWorldMapDevices',
-      (reply) => setAnswer({ key, ...(reply.success ? reply.data : { failed: reply }) }),
+      (reply) =>
+        setAnswer({
+          key,
+          ...(reply.success ? { ...reply.data, devices: reply.data.devices.map(toDevice) } : { failed: reply }),
+        }),
       JSON.parse(key)
     );
   }, [key, attempt, requestWorldMap]);
