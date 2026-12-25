@@ -267,7 +267,9 @@ const SortableItemComponent = ({
                 onCommandStart={
                   isAppHome && !localOnly
                     ? () => {
-                        reportDeviceLocation(device, gStripe.customerInfo.subUUID);
+                        reportDeviceLocation(device, gStripe.customerInfo.subUUID, {
+                          channel: native?.bleConnected ? 'ble' : 'iot',
+                        });
                       }
                     : undefined
                 }

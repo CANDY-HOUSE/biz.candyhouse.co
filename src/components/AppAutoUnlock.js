@@ -1,7 +1,7 @@
 import { usePageBack } from '@/hooks/usePageBack';
 import PageHeader from '@/components/PageHeader';
 import LockSettingsSlider from './LockSettingsSlider';
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { Box, IconButton, ListItem, ListItemText, Switch, Typography } from '@mui/material';
 import MyLocationIcon from '@mui/icons-material/MyLocation';
 import { useSearchParams } from 'react-router-dom';
@@ -14,6 +14,8 @@ import { lockSettingsInteraction } from './lockSettingsInteraction';
 import { Sheet, SheetText } from './Sheet';
 import { groupCardSx, groupedRowsSx, groupLabelSx, screenPageSx } from './SettingsGroup';
 import { useOperationFailed } from '@/hooks/useFailureToast';
+import { GlobalStateContext } from '@/context/GlobalContextProvider';
+import { reportDeviceLocation } from '@/services/deviceLocation';
 
 const ZOOM = 17;
 const hasPoint = (data) => !!data && !(data.latitude === 0 && data.longitude === 0);
@@ -32,6 +34,13 @@ export default function AppAutoUnlock() {
   const [params] = useSearchParams();
   const deviceUUID = params.get('deviceUUID');
   const operationFailed = useOperationFailed();
+  const { gManageDevice, gStripe } = useContext(GlobalStateContext);
+  // 上傳地點時取當下的裝置與帳號：request 在掛載時的 effect 裡被長期持有。
+  const uploader = useRef();
+  uploader.current = [
+    gManageDevice.companyDevices.find((d) => d.deviceUUID?.toUpperCase() === deviceUUID?.toUpperCase()),
+    gStripe.customerInfo.subUUID,
+  ];
   const map = useRef();
   const layers = useRef({});
   const active = useRef(false);
@@ -50,6 +59,9 @@ export default function AppAutoUnlock() {
   const request = (operation, data = {}) =>
     requestNative('autoUnlock', { deviceUUID, operation, ...data }).then(({ data }) => {
       if (active.current) apply(data);
+      // 使用者設定或變更地點、半徑，或以既有地點開啟手ぶら解錠時，把該地點上傳到伺服器。
+      if ((operation === 'region' || (operation === 'enable' && data.autoUnlock)) && hasPoint(data))
+        reportDeviceLocation(...uploader.current, { region: data });
       return data;
     });
   // Store review requires the background-location disclosure before any location permission prompt.
