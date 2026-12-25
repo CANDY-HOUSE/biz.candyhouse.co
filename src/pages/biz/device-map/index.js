@@ -88,7 +88,9 @@ function DeviceMapContent({ devices, locations, setDeviceLocation }) {
       unplaced.length > 0 ? { ids: unplaced.map((device) => device.deviceUUID) } : current?.at ? current : null
     );
   };
-  const located = rows.filter((device) => pointOf.has(device.deviceUUID));
+  // 名稱一台都不符合就不是在找裝置（MapPage 把這段文字當成地址去查）：標記全部留著，地圖不移到標記。
+  const unmatched = rows.length === 0;
+  const located = (unmatched ? devices : rows).filter((device) => pointOf.has(device.deviceUUID));
 
   // 只有裝置或座標變了才重畫：裝置狀態推播不會動到標記。
   const pointsKey = located.map((device) => `${device.deviceUUID} ${pointOf.get(device.deviceUUID)}`).join();
@@ -231,7 +233,7 @@ function DeviceMapContent({ devices, locations, setDeviceLocation }) {
     };
     view.on('zoomend', draw);
     view.on('click', close);
-    if (points.length > 0 && !keepView.current)
+    if (points.length > 0 && !keepView.current && !unmatched)
       view.fitBounds(L.latLngBounds(points.map(({ point }) => point)), { maxZoom: 16, padding: [PIN, PIN] });
     draw();
     return () => {
@@ -274,13 +276,7 @@ function DeviceMapContent({ devices, locations, setDeviceLocation }) {
   // 點了標記出現的地點卡片：裡面就是裝置清單的那張裝置卡片，同一個地點有多台時一台一張。點地圖空白處關閉。
   // 點裝置卡片後換成裝置清單旁邊的那個詳情面板。
   return (
-    <MapPage
-      mapRef={map}
-      onSearch={search}
-      unmatched={rows.length === 0}
-      placeholder={t('bizui.map.search')}
-      sx={pinSx}
-    >
+    <MapPage mapRef={map} onSearch={search} unmatched={unmatched} placeholder={t('bizui.map.search')} sx={pinSx}>
       {shown.length > 0 && (
         <MapCard
           cardRef={card}
