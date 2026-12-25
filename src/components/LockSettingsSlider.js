@@ -2,8 +2,7 @@ import { Slider } from '@mui/material';
 import { styled } from '@mui/material/styles';
 import { ios } from '@/theme/appHomeStyle';
 
-// Shared iOS-style slider for BLE power, auto-unlock radius and radar distance.
-export default styled(Slider)({
+const IosSlider = styled(Slider)({
   height: 4,
   '& .MuiSlider-rail': { backgroundColor: ios.pressedCard, opacity: 1 },
   '& .MuiSlider-track': { border: 0 },
@@ -19,3 +18,10 @@ export default styled(Slider)({
   '& .MuiSlider-valueLabel': { backgroundColor: 'currentColor', color: 'inherit' },
   '& .MuiSlider-valueLabelLabel': { color: '#fff' },
 });
+
+// Shared iOS-style slider for BLE power, auto-unlock radius and radar distance.
+// 手指點一下或快速短撥後，iPhone 會補送一組滑鼠事件，滑桿會把同一個動作再確定一次（常是上一次的舊數值）。
+// 放開手指時取消預設行為，iPhone 就不補送。
+export default function LockSettingsSlider(props) {
+  return <IosSlider onTouchEnd={(event) => event.preventDefault()} {...props} />;
+}
