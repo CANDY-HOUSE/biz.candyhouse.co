@@ -12,7 +12,13 @@ const useManageSchedule = (gStripe) => {
   const scope = useAccountScope(gStripe.customerInfo.subUUID);
   const { request, refuse, cancel, settleReply } = useCallbacks();
   const [list, setList] = useState(null);
-  const session = useMemo(() => ({ scope, items: new Map(), pending: new Set(), changes: new Map() }), [scope]);
+  // 個人空間列出本人的任務，公司空間列出成員在公司設備上的任務：換空間就是換一份清單。
+  const { companyID, isSesameApp } = gStripe.customerInfo;
+  const company = !isSesameApp && Boolean(companyID);
+  const session = useMemo(
+    () => ({ scope, companyID, company, items: new Map(), pending: new Set(), changes: new Map() }),
+    [scope, companyID, company]
+  );
 
   // 离线期间其他设备可能取消了任务。保留当前画面，但重连后的首次查询可以替换上条连接的新增项。
   useEffect(() => {
@@ -63,6 +69,7 @@ const useManageSchedule = (gStripe) => {
       action: ACTION_TYPES.BIZ3_SCHEDULE,
       userId: scope?.account,
       requestId: biz3utils.generateUUID(),
+      companyID: session.companyID,
       op: 'getScheduleList',
     };
     request(session.loading, (reply) => {
@@ -92,6 +99,7 @@ const useManageSchedule = (gStripe) => {
         action: ACTION_TYPES.BIZ3_SCHEDULE,
         userId: scope?.account,
         requestId: biz3utils.generateUUID(),
+        companyID: session.companyID,
         scheduleId,
         op: 'cancelSchedule',
       };
@@ -115,9 +123,12 @@ const useManageSchedule = (gStripe) => {
       const listId = message.op === 'getScheduleList' && (message.local ? message.request : message).requestId;
       if (listId && listId !== session.loading?.requestId) return;
       settleReply(message, `api/useManageSchedule.${message.op}`);
-      if (message.op === 'scheduleChanged' && message.success && scope?.current()) publish(message.data);
+      if (message.op !== 'scheduleChanged' || !message.success || !scope?.current()) return;
+      // 新增通知發給建立者本人，不帶設備：是否屬於這間公司只有伺服器能判斷，公司空間收到就重查。
+      if (session.company && message.data?.added) getScheduleList();
+      else publish(message.data);
     },
-    [scope, session, publish, settleReply]
+    [scope, session, publish, getScheduleList, settleReply]
   );
 
   useWebSocket(ACTION_TYPES.BIZ3_SCHEDULE, handleScheduleResponse);

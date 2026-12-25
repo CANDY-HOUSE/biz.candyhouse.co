@@ -75,7 +75,15 @@ const isContainPage = (access, id, isSesameApp = false) => {
   return false;
 };
 
-const allTags = [pageNames.members, pageNames.devices, pageNames.cards, pageNames.historys, pageNames.developer];
+// 順序即オーナー / マネージャー側欄的順序。
+const allTags = [
+  pageNames.members,
+  pageNames.devices,
+  pageNames.cards,
+  pageNames.scheduleList,
+  pageNames.historys,
+  pageNames.developer,
+];
 
 const isWifiModel = (model) => {
   const targetDeviceModels = [
