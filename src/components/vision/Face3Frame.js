@@ -297,16 +297,18 @@ export default function Face3Frame({ device, recording = null, onStartLive, chat
                 aiQueued={isFace3AiQueued(aiSession)}
                 onEndAi={() => toggleAi(device)}
               />
-              {/* 对话按钮：对话显示 / 隐藏，改的是这台的 textChat 设置。高级功能没点亮、或这个账号不能改时不可点 */}
-              <ButtonBase
-                onClick={() => saveSettings(deviceUUID, { textChat: !settings.textChat })}
-                aria-label={t('face3.aiChat.title')}
-                aria-pressed={settings.pro && settings.textChat}
-                disabled={!settings.pro || (settings.loaded && !settings.canEdit)}
-                sx={{ ...frameRoundButtonSx, ml: '8px' }}
-              >
-                <TextChatLineIcon />
-              </ButtonBase>
+              {/* 对话按钮：高级功能点亮时才有。对话显示 / 隐藏，改的是这台的 textChat 设置；这个账号不能改时不可点 */}
+              {settings.pro && (
+                <ButtonBase
+                  onClick={() => saveSettings(deviceUUID, { textChat: !settings.textChat })}
+                  aria-label={t('face3.aiChat.title')}
+                  aria-pressed={settings.textChat}
+                  disabled={settings.loaded && !settings.canEdit}
+                  sx={{ ...frameRoundButtonSx, ml: '8px' }}
+                >
+                  <TextChatLineIcon />
+                </ButtonBase>
+              )}
             </Box>
             {(live || recording || full) && (
               <IconButton
