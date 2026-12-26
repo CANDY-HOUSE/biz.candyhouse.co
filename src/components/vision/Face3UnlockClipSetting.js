@@ -13,6 +13,7 @@ import { GlobalStateContext } from '@/context/GlobalContextProvider';
 import { isGuestAppSession } from '@/services/appSession';
 import { failureMessage, failureReason, notifyOperationFailure } from '@/services/operationFailure';
 import { useFailureToast, useOperationFailed } from '@/hooks/useFailureToast';
+import { useCloudChange } from '@/api/useCloudChanges';
 import { ios } from '@/theme/appHomeStyle';
 import { pickText, sortByName } from './welcomeVidText';
 
@@ -142,24 +143,29 @@ export default function Face3UnlockClipSetting({ deviceUUID }) {
   /* 弹窗里用户点过卡片没有：没点过时，晚到的查询结果可以改选中项 */
   const pickTouchedRef = useRef(false);
 
-  /* 查当前选择。已查到过的不因为一次失败被冲掉 */
-  const refreshCurrent = useCallback(() => {
-    getAbortRef.current?.abort();
-    const controller = new AbortController();
-    getAbortRef.current = controller;
-    getFace3Settings(deviceUUID, controller.signal).then((res) => {
-      if (controller.signal.aborted) return;
-      if (res?.success && res.data?.welcomeVid) {
-        const { welcomeVid, canEdit, item, welcomeVidOff } = res.data;
-        setCurrent({ status: 'ok', welcomeVid, canEdit: !!canEdit, item: item || null, off: !!welcomeVidOff });
-        if (res.data.defaultVid) setDefaultVid(res.data.defaultVid);
-        if (!pickTouchedRef.current) setPicked(welcomeVidOff ? OFF : welcomeVid);
-      } else {
-        setCurrent((prev) => (prev.status === 'ok' ? prev : { status: 'error' }));
-        if (!res?.success) operationFailed('components/Face3UnlockClipSetting.refreshCurrent', res);
-      }
-    });
-  }, [deviceUUID, getFace3Settings, operationFailed]);
+  /* 查当前选择。已查到过的不因为一次失败被冲掉。quiet：云端通知引起的重读，失败不提示 */
+  const refreshCurrent = useCallback(
+    (quiet) => {
+      getAbortRef.current?.abort();
+      const controller = new AbortController();
+      getAbortRef.current = controller;
+      getFace3Settings(deviceUUID, controller.signal).then((res) => {
+        if (controller.signal.aborted) return;
+        if (res?.success && res.data?.welcomeVid) {
+          const { welcomeVid, canEdit, item, welcomeVidOff } = res.data;
+          setCurrent({ status: 'ok', welcomeVid, canEdit: !!canEdit, item: item || null, off: !!welcomeVidOff });
+          if (res.data.defaultVid) setDefaultVid(res.data.defaultVid);
+          if (!pickTouchedRef.current) setPicked(welcomeVidOff ? OFF : welcomeVid);
+        } else {
+          setCurrent((prev) => (prev.status === 'ok' ? prev : { status: 'error' }));
+          if (!res?.success && !quiet) operationFailed('components/Face3UnlockClipSetting.refreshCurrent', res);
+        }
+      });
+    },
+    [deviceUUID, getFace3Settings, operationFailed]
+  );
+  /* 别的画面换了这台的视频：云端通知后重读 */
+  useCloudChange('face3WelcomeVid', deviceUUID, () => refreshCurrent(true));
 
   useEffect(() => {
     setCurrent({ status: 'loading' });

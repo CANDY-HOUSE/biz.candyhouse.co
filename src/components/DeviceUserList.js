@@ -1,4 +1,4 @@
-import React, { useContext, useState, useMemo, useCallback } from 'react';
+import React, { useContext, useState, useMemo, useCallback, useRef } from 'react';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { gUtils } from '@/utils/gUtils';
 import CheckTable from './biz/CheckTable';
@@ -13,6 +13,7 @@ import BlurOverlay from './BlurOverlay';
 import { useSettingsSearchParams } from '@/components/settingsSubPage';
 import { useOperationFailed } from '@/hooks/useFailureToast';
 import { useDevice } from '@/hooks/useDevice';
+import { useCloudChange } from '@/api/useCloudChanges';
 
 // Modal content lives in global state; read employees here so async results remain reactive.
 function DeviceUserSelection({ users, ...props }) {
@@ -34,7 +35,10 @@ export default function DeviceUserList({ deviceUUID: propDeviceUUID, defaultMana
   const [qrDialog, setQrDialog] = useState({ open: false, url: '', user: null });
   const [hasMore, setHasMore] = useState(false);
 
+  // 最近一次讀清單用的筆數；還沒讀過是 null
+  const shown = useRef(null);
   const getDeviceUser = (deviceUUID, limit) => {
+    shown.current = { limit };
     gManageGroup.getDeviceEmployeeKeys({ deviceUUID, limit }, (resp) => {
       if (!resp.success) return;
       setHasMore(resp.hasMore);
@@ -57,6 +61,9 @@ export default function DeviceUserList({ deviceUUID: propDeviceUUID, defaultMana
       setUsers(userList);
     });
   };
+
+  // 別處改了這台裝置的鑰匙：雲端通知後照原來的筆數重讀。
+  useCloudChange('deviceKeys', deviceUUID, () => shown.current && getDeviceUser(deviceUUID, shown.current.limit));
 
   const currentDevice = useDevice(deviceUUID) || gManageDevice.deviceStatus;
 

@@ -5,6 +5,7 @@ import { Sheet, SheetAction, SheetField, SheetLabel, SheetNote, sheetCardSx } fr
 import { SettingsRow } from '../SettingsGroup';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
 import { useOperationFailed } from '@/hooks/useFailureToast';
+import { useCloudChange } from '@/api/useCloudChanges';
 
 // 每台門鈴只編輯主人的接待安排和偏好。舊版獨立開場白保留原欄位，不改寫接待原文。
 const given = (text = '') => text.trim() !== '';
@@ -42,21 +43,29 @@ export default function Face3AiPromptSetting({ deviceUUID }) {
   const [saving, setSaving] = useState(false);
   const getAbortRef = useRef(null);
 
-  const refresh = useCallback(() => {
-    getAbortRef.current?.abort();
-    const controller = new AbortController();
-    getAbortRef.current = controller;
-    getFace3AiPrompt(deviceUUID, controller.signal).then((res) => {
-      if (controller.signal.aborted) return;
-      if (res?.success && validPrompt(res.data)) {
-        const { canEdit, maxBytes } = res.data;
-        setCurrent({ status: 'ok', canEdit: !!canEdit, maxBytes, ...promptFields(res.data) });
-      } else {
-        setCurrent({ status: 'error' });
-        operationFailed('components/Face3AiPromptSetting.refresh', res?.success ? 'INVALID_AI_PROMPT' : res);
-      }
-    });
-  }, [deviceUUID, getFace3AiPrompt, operationFailed]);
+  // quiet：雲端通知引起的重讀，失敗時已讀到的照舊顯示，不提示。
+  const refresh = useCallback(
+    (quiet) => {
+      getAbortRef.current?.abort();
+      const controller = new AbortController();
+      getAbortRef.current = controller;
+      getFace3AiPrompt(deviceUUID, controller.signal).then((res) => {
+        if (controller.signal.aborted) return;
+        if (res?.success && validPrompt(res.data)) {
+          const { canEdit, maxBytes } = res.data;
+          setCurrent({ status: 'ok', canEdit: !!canEdit, maxBytes, ...promptFields(res.data) });
+        } else if (quiet) {
+          setCurrent((prev) => (prev.status === 'ok' ? prev : { status: 'error' }));
+        } else {
+          setCurrent({ status: 'error' });
+          operationFailed('components/Face3AiPromptSetting.refresh', res?.success ? 'INVALID_AI_PROMPT' : res);
+        }
+      });
+    },
+    [deviceUUID, getFace3AiPrompt, operationFailed]
+  );
+  // 別處改了這台的接待設定：雲端通知後重讀。
+  useCloudChange('face3AiPrompt', deviceUUID, () => refresh(true));
 
   useEffect(() => {
     refresh();

@@ -2,6 +2,7 @@ import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Box, ButtonBase, CircularProgress, Collapse, IconButton, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
+import { useCloudChange } from '@/api/useCloudChanges';
 import { hairline, ios } from '@/theme/appHomeStyle';
 import SettingsGroup from '@/components/SettingsGroup';
 import DisclosureChevron from '@/components/DisclosureChevron';
@@ -217,7 +218,7 @@ export default function OtpPanel({ deviceUUID, sx }) {
     (count, label) => setItems((old) => old.map((item) => (item.count === count ? { ...item, label } : item))),
     []
   );
-  const { getOtps, issueOtp, otpChange } = gManageAuthData;
+  const { getOtps, issueOtp } = gManageAuthData;
 
   /* 失败一律弹提示（带代码）；一个号码都还没有时，卡片里留一行「点按重试」 */
   const fail = useCallback(
@@ -291,12 +292,8 @@ export default function OtpPanel({ deviceUUID, sx }) {
 
   useEffect(() => load(null), [load]);
 
-  /* 状态同步：号码被用掉、别处签发了新号码（含第三方 WebAPI）、改名、设备重新注册，服务端都会推过来 */
-  useEffect(() => {
-    if (!otpChange || String(otpChange.deviceUUID).toUpperCase() !== String(deviceUUID || '').toUpperCase())
-      return undefined;
-    return load(null, true);
-  }, [otpChange, deviceUUID, load]);
+  /* 状态同步：号码被用掉、别处签发了新号码（含第三方 WebAPI）、改名、设备重新注册，云端都会通知 */
+  useCloudChange('otp', deviceUUID, () => load(null, true));
 
   const [current, ...past] = items;
   const busy = loading || issuing;

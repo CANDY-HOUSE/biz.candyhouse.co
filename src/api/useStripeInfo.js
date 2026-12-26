@@ -1,11 +1,12 @@
 import { isAppHome } from '@/services/deviceService';
-import { useEffect, useState, useCallback, useMemo } from 'react';
+import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { useWebSocket } from '@hooks/useWebSocket.ts';
 import { ACTION_TYPES } from '@constants/messageConstants.js';
 import { gConfig } from '@constants/gConfig';
 import { useCallbacks } from '../hooks/useCallbacks.js';
 import { gUtils } from '@/utils/gUtils.js';
 import { collectEnvInfo, ensureIdentifyId, isEnvReportEnabled } from '@/utils/envIdentity.js';
+import { useCloudChange } from './useCloudChanges.js';
 
 export const personalSpace = 'ch_CandyhouseMobile';
 const INIT_CUSTOMER = {
@@ -72,16 +73,32 @@ export const useStripeInfo = (gAuth) => {
     return priorityCompany?.tag && priorityCompany.tag[0] === 'オーナー';
   }, [priorityCompany]);
 
-  const getCompanies = useCallback(() => {
-    if (isAppHome) {
-      return;
-    }
-    const message = {
-      action: ACTION_TYPES.BIZ3_MANAGE_COMPANY,
-      op: 'get',
-    };
-    request(message);
-  }, [request]);
+  const getCompanies = useCallback(
+    (cb) => {
+      if (isAppHome) {
+        return;
+      }
+      const message = {
+        action: ACTION_TYPES.BIZ3_MANAGE_COMPANY,
+        op: 'get',
+      };
+      request(message, cb);
+    },
+    [request]
+  );
+  // 雲端通知組織變了（建立、改名、刪除、被加入或移出）：重讀組織清單。
+  // 回覆到的當下所在的組織已不在清單裡（被刪除、被移出）：和自己刪除組織時一樣，回到個人空間。
+  const current = useRef(customerInfo);
+  current.current = customerInfo;
+  useCloudChange('companies', null, () =>
+    getCompanies((reply) => {
+      const { companyID, isSesameApp } = current.current;
+      if (!reply.success || isSesameApp || !companyID) return;
+      if (reply.data.some((company) => company.companyID === companyID)) return;
+      localStorage.setItem('curLogin', personalSpace);
+      getCustomerInfo(personalSpace);
+    })
+  );
 
   // 上报 web 环境信息，后端据此维护账户的 envId 与最近登录列表（仅正式域名）
   const reportEnv = useCallback(async () => {
@@ -182,6 +199,11 @@ export const useStripeInfo = (gAuth) => {
         case 'get':
           if (message.success) {
             setCompanies(message.data);
+            // 目前組織顯示的名稱跟著清單（別處改了名）。
+            setCustomerInfo((prev) => {
+              const name = !prev.isSesameApp && message.data.find((row) => row.companyID === prev.companyID)?.name;
+              return name && name !== prev.name ? { ...prev, name } : prev;
+            });
           }
           break;
         case 'updateName':

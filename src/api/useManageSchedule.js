@@ -5,6 +5,7 @@ import { biz3utils } from '@/utils/biz3utils';
 import WebSocketManager from '@/websocket/WebSocketManager.ts';
 import useAccountScope from '../hooks/useAccountScope';
 import { useCallbacks } from '../hooks/useCallbacks.js';
+import { useCloudChange } from './useCloudChanges.js';
 
 const EMPTY = { count: 0, Items: [] };
 
@@ -185,17 +186,21 @@ const useManageSchedule = (gStripe) => {
       const listId = message.op === 'getScheduleList' && (message.local ? message.request : message).requestId;
       if (listId && listId !== session.loading?.requestId) return;
       settleReply(message, `api/useManageSchedule.${message.op}`);
-      if (message.op !== 'scheduleChanged' || !message.success || !scope?.current()) return;
-      // 新增通知發給建立者本人，不帶設備：是否屬於這間公司只有伺服器能判斷，公司空間收到就重查。
-      if (session.company && message.data?.added) getScheduleList();
-      else publish(message.data);
-      // 在別處取消的任務進了履歷。
-      if (message.data?.removed) getScheduleHistory();
     },
-    [scope, session, publish, getScheduleList, getScheduleHistory, settleReply]
+    [session, settleReply]
   );
 
   useWebSocket(ACTION_TYPES.BIZ3_SCHEDULE, handleScheduleResponse);
+
+  // 雲端通知任務變了，payload 是 { added } 或 { removed }。清單沒讀過、也不在讀取中就不處理。
+  useCloudChange('schedules', null, ({ payload }) => {
+    if ((!session.loaded && !session.loading) || !scope?.current()) return;
+    // 新增的任務是否屬於這間公司只有伺服器能判斷，公司空間收到就重查；沒帶內容的通知也重查。
+    if (!payload || (session.company && payload.added)) getScheduleList();
+    else publish(payload);
+    // 在別處取消的任務進了履歷。
+    if (payload?.removed) getScheduleHistory();
+  });
 
   return {
     schedules: session.schedules ?? EMPTY,

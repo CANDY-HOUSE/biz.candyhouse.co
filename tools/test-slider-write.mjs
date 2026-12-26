@@ -499,6 +499,7 @@ async function promptEditor(t) {
   const notices = [];
   const view = {};
   let receive;
+  let cloudChanged;
   const { default: useFace3 } = loadAssistant('@/api/useFace3', {
     '@hooks/useWebSocket.ts': {
       sendMessage: (message) => requests.push(message),
@@ -517,6 +518,7 @@ async function promptEditor(t) {
     'react-i18next': { useTranslation: () => ({ t: translate }) },
     '@mui/material': { Box: children },
     '@/components/SettingsGroup': { SettingsRow: capture('row') },
+    '@/api/useCloudChanges': { useCloudChange: (kind, id, reload) => (cloudChanged = { kind, id, reload }) },
     '@/components/Sheet': {
       Sheet: capture('sheet'),
       SheetAction: (props) => capture(props.children)(props),
@@ -546,6 +548,8 @@ async function promptEditor(t) {
     open,
     notices,
     reply,
+    cloudChanged: () => act(async () => cloudChanged.reload()),
+    cloudChange: () => cloudChanged,
     refresh: () => {
       operationFailed = (...args) => failed(...args);
       return render();
@@ -568,6 +572,20 @@ test('接待設定讀取失敗或缺少版本時不得以空白內容覆蓋舊�
   assert.equal(view.field.disabled, true);
   assert.equal(view.sheet.canConfirm, false);
   assert.ok(requests.every(({ op }) => op === 'aiPromptGet'));
+});
+
+test('雲端通知接待設定變了就重讀，重讀失敗保留已讀到的內容且不提示', async (t) => {
+  const { requests, view, reply, fail, notices, cloudChanged, cloudChange } = await promptEditor(t);
+  await reply(requests[0], { editVersion: 'one' });
+  assert.deepEqual([cloudChange().kind, cloudChange().id], ['face3AiPrompt', 'd1']);
+  await cloudChanged();
+  assert.equal(requests.length, 2);
+  await fail(requests[1], 'offline');
+  assert.equal(view.row.value, 'face3.aiPrompt.custom');
+  assert.deepEqual(notices, []);
+  await cloudChanged();
+  await reply(requests[2], { editVersion: 'two', instructions: '' });
+  assert.equal(view.row.value, 'face3.aiPrompt.empty');
 });
 
 test('接待設定的唯讀回覆沒有編輯版本，仍可正常顯示狀態', async (t) => {

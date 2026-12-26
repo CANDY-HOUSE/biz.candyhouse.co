@@ -9,6 +9,7 @@ import { ReactComponent as VisionIcon } from '@assets/svg/vision.svg';
 import { ios } from '@/theme/appHomeStyle';
 import { useFailureToast } from '@/hooks/useFailureToast';
 import { failureReason } from '@/services/operationFailure';
+import { useCloudChange } from '@/api/useCloudChanges';
 
 export const recordingTime = (item) => Number(item.startTs) * 1000;
 
@@ -102,18 +103,22 @@ export default function Face3EventRecordings({ device, listRecordings, selectedR
   const deviceId = device.deviceUUID;
 
   const load = useCallback(
-    async (before = null) => {
+    /* quiet：云端通知引起的重读，不转圈；失败了原来的列表照旧，不提示 */
+    async (before = null, quiet = false) => {
       const request = requestRef.current;
       if (request.busy) return;
       request.busy = true;
       const generation = ++request.generation;
-      request.failedBefore = before;
-      setList((current) => ({ ...current, loading: true, error: '' }));
+      if (!quiet) {
+        request.failedBefore = before;
+        setList((current) => ({ ...current, loading: true, error: '' }));
+      }
       request.abort = new AbortController();
       const response = await listRecordings(deviceId, { before, limit: 30, signal: request.abort.signal });
       if (generation !== request.generation) return;
       request.busy = false;
       if (!response.success) {
+        if (quiet) return;
         setList((current) => ({
           ...current,
           loading: false,
@@ -144,6 +149,8 @@ export default function Face3EventRecordings({ device, listRecordings, selectedR
       request.abort?.abort();
     };
   }, [load]);
+  /* 别的画面删了这台的录像、或有了新录像：云端通知后从最新一页重读 */
+  useCloudChange('face3Recordings', deviceId, () => load(null, true));
 
   const clock = (item) =>
     new Date(recordingTime(item)).toLocaleTimeString(i18n.language, { hour: '2-digit', minute: '2-digit' });

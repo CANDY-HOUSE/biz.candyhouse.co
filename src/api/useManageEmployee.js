@@ -10,6 +10,7 @@ import WebSocketManager from '@/websocket/WebSocketManager.ts';
 import { isAppHome } from '@/services/deviceService';
 import { biz3utils } from '@/utils/biz3utils';
 import { setEnvId } from '@/utils/envIdentity.js';
+import { useCloudChange } from './useCloudChanges.js';
 
 const PubedEmployees = 'pubEmployees';
 export const useManageEmployee = (gAuth, gStripe) => {
@@ -99,6 +100,11 @@ export const useManageEmployee = (gAuth, gStripe) => {
       }
     );
   }, [gStripe.customerInfo.companyID, request]);
+
+  // 雲端通知成員、成員群組、角色變了：讀過的那一份才重讀。
+  useCloudChange('members', null, () => employeesLoaded && getEmployees());
+  useCloudChange('memberGroups', null, () => employeeGroups && getEmployeeGroups());
+  useCloudChange('roles', null, () => tagsLoaded && getTags());
 
   const handleEmployeeGroup = useCallback((message) => {
     switch (message.op) {

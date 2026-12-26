@@ -12,11 +12,10 @@ import debounce from 'lodash/debounce';
 import i18n from '@/i18n';
 import { credentialCountKey, credentialLimit } from '@/services/peripheralSettings';
 import { isAppHome } from '@/services/deviceService';
+import { sameId, useCloudChange } from './useCloudChanges.js';
 
 const PubedCardLinkedDeviceIDs = 'pubCardLinkedIDs';
 const PubedPasscodeLinkedDeviceIDs = 'pubPasscodeLinkedIDs';
-// 服务端推送：某台设备的一次性密码有变化（签发、被用掉、改名、设备重新注册；也包括第三方用 WebAPI 签发的）
-const PubedOtpChanged = 'pubOtpChanged';
 // 经 Hub 对设备上的卡片、暗证番号做的事，每台 Hub 一次只做一件，做完隔 2 秒再做下一件：
 // Hub 在 2 秒内只转发 5 条指令，多的直接丢掉。不同 Hub 下的设备各排各的。
 // 轮到了才发现不用发的，回 NOT_SENT：后面不用隔这 2 秒。
@@ -89,8 +88,6 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
   const { request, refuse, settleReply } = useCallbacks();
   const [nfcCardFetchState, setNfcCardFetchState] = useState({ start: false, done: false });
   const [passcodeFetchState, setPasscodeFetchState] = useState({ start: false, done: false });
-  // 最近一次收到的 pubOtpChanged：{ deviceUUID, at }。OtpPanel 看到自己那台设备就重新取列表
-  const [otpChange, setOtpChange] = useState(null);
 
   const accessControlDevicesCount = useMemo(
     () => gManageDevice.filteredAccessControlDevices.length,
@@ -165,6 +162,18 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
     },
     [gManageDevice.filteredAccessControlDevices, passcodeFetchState, getAuthenticationData]
   );
+
+  // 云端通知卡片、暗证番号变了：读过清单才重读。设备的通知只读清单里的那一台，组织的通知读全部。
+  const reloadChanged = (op, done) => (data) =>
+    done &&
+    getAuthenticationData({
+      op,
+      devices: gManageDevice.filteredAccessControlDevices.filter(
+        (device) => data.scope !== 'device' || sameId(device.deviceUUID, data.id)
+      ),
+    });
+  useCloudChange('cards', null, reloadChanged(AuthDataOpType.getCards, nfcCardFetchState.done));
+  useCloudChange('passcodes', null, reloadChanged(AuthDataOpType.getPasscodes, passcodeFetchState.done));
 
   useEffect(() => {
     // 数量变化时，清理对应数据
@@ -352,9 +361,6 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
             return;
           }
           break;
-        case PubedOtpChanged:
-          if (message.data?.deviceUUID) setOtpChange({ deviceUUID: message.data.deviceUUID, at: Date.now() });
-          break;
         default:
           break;
       }
@@ -431,10 +437,11 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
   const updateCardOwner = useCallback(
     (item, cb) => {
       if ('ownerSubUUID' in item) {
-        handlePutCardName('updateCardOwner', item, cb);
+        // companyID：卡片归属不属于某一台设备，云端据此通知同组织的其他画面
+        handlePutCardName('updateCardOwner', { ...item, companyID: gStripe.customerInfo.companyID }, cb);
       }
     },
-    [handlePutCardName]
+    [handlePutCardName, gStripe.customerInfo.companyID]
   );
 
   const deleteCards = useCallback(async (items) => {
@@ -1051,6 +1058,5 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
     issueOtp,
     getOtps,
     renameOtp,
-    otpChange,
   };
 };

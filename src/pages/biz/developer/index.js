@@ -18,6 +18,7 @@ import { roleLabel } from '@/utils/accessLabels';
 import { PcPage, PcRow, PcSection, pcFieldSx } from '@/components/PcGrouped';
 import { ios } from '@/theme/appHomeStyle';
 import { useOperationFailed } from '@/hooks/useFailureToast';
+import { useCloudChange } from '@/api/useCloudChanges';
 
 export default function Developer() {
   const { t } = useTranslation(); // i18n
@@ -47,6 +48,8 @@ export default function Developer() {
   useEffect(() => {
     getApiInfo(false);
   }, [gStripe.customerInfo.companyID]);
+  // 别处换了 API 密钥或 Webhook：这一页开着时，云端通知后重读。
+  useCloudChange('devApi', null, () => getApiInfo(false));
 
   const CustomWidthTooltip = styled(({ className, ...props }) => (
     <Tooltip {...props} classes={{ popper: className }} />

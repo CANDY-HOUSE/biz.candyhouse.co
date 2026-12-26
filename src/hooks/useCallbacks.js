@@ -4,6 +4,19 @@ import { localFailure, notificationCount, reportFailure } from '@/services/opera
 
 const REPLY_TIMEOUT_MS = 30000;
 
+/* 背景請求：不是使用者下的操作（雲端通知引起的重讀，api/useCloudChanges），失敗時不提示。
+   inBackground(run) 執行 run 的當下發出的請求都算；沒帶 callback 的也記下來等回包，雲端回的失敗才對得上。 */
+let background = false;
+const quiet = new WeakSet();
+export const inBackground = (run) => {
+  background = true;
+  try {
+    run();
+  } finally {
+    background = false;
+  }
+};
+
 /* 接口层（src/api）发请求、收回包的统一出口。任何请求都有结果：成功、云端回的失败，或本地合成的失败回包
  * （success: false、local: true，code 为 offline / timeout / no_company 等），三者走同一条路回到 settleReply。
  *
@@ -53,7 +66,8 @@ export const useCallbacks = () => {
     (message, callback, { allowQueue = true, timeoutMs = REPLY_TIMEOUT_MS } = {}) => {
       own.current.add(message);
       const tracked = typeof callback === 'function';
-      if (tracked) {
+      if (background) quiet.add(message);
+      if (tracked || background) {
         const timer = setTimeout(() => {
           WebSocketManager.dropQueued(message);
           fail(message, 'timeout');
@@ -90,13 +104,13 @@ export const useCallbacks = () => {
     if (entry) {
       clearTimeout(entry.timer);
       try {
-        entry.callback(reply);
+        entry.callback?.(reply);
       } catch (error) {
         reportFailure(logScope, error);
       }
     }
     // 等这一轮结束再看：callback 包成 Promise 时，页面的 catch 要到微任务里才提示。
-    if (reply.success === false)
+    if (reply.success === false && !quiet.has(reply.local ? reply.request : entry?.message))
       setTimeout(() => {
         if (notificationCount() === shown) reportFailure(logScope, reply, msg);
       });

@@ -16,7 +16,6 @@ import { reportCommandLocation } from '@/services/deviceLocation';
 const APP_IOT_HISTORY_PREFIX = appIotHistoryPrefix;
 const UNLOGIN_HISTORY_UUID = 'ffffffff-ffff-ffff-ffff-ffffffffffff';
 const PubedDeviceStateChange = 'pubDeviceStateChange';
-const PubedUserDeviceChange = 'pubUserDeviceChange';
 
 // IoT 开关锁命令携带的历史标签：2 字节前缀 + 16 字节 UUID，base64；
 // 未取得 envId/subUUID（访客）时按协议使用全 ff，云端显示为未登入用户
@@ -32,8 +31,6 @@ export const useIotCtrl = (gAuth, gStripe, gManageDevice) => {
         case ACTION_TYPES.BIZ3_TRIGGER_LOCKER:
           if (message.op === PubedDeviceStateChange) {
             gManageDevice.updateDeviceState(message.data);
-          } else if (message.op === PubedUserDeviceChange) {
-            gManageDevice.getCompanyDevices();
           } else if (message.success === false) {
             // 403：云端不允许这把访客钥匙经网关开关锁
             const error = message.code === 403 ? { code: 'guest_key', local: true } : message;
