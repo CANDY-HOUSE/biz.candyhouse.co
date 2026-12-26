@@ -577,8 +577,7 @@ export default function Face3AiChat({
             sx={{
               flex: '0 1 auto',
               minHeight: 0,
-              /* 底边贴着输入框，滚动时消息切在输入框上沿，不切在半空。最新一句和输入框之间的空隙放在里面。
-                 上下两边都留一小段渐隐，宽度等于空隙，停着的那一句不会变淡 */
+              /* 底边贴着输入框，滚动时消息切在输入框上沿，不切在半空。最新一句和输入框之间的空隙放在里面 */
               pb: '12px',
               width: '100%',
               /* 一直排到画面框的顶边：停在半空会像被切了一刀。顶边留一小段渐隐 */
@@ -592,10 +591,8 @@ export default function Face3AiChat({
               gap: '6px',
               pointerEvents: 'auto',
               overscrollBehavior: 'contain',
-              maskImage:
-                'linear-gradient(to bottom, transparent 0, #000 12px, #000 calc(100% - 12px), transparent 100%)',
-              WebkitMaskImage:
-                'linear-gradient(to bottom, transparent 0, #000 12px, #000 calc(100% - 12px), transparent 100%)',
+              maskImage: 'linear-gradient(to bottom, transparent 0, #000 12px)',
+              WebkitMaskImage: 'linear-gradient(to bottom, transparent 0, #000 12px)',
               /* 消息少时贴底；用首个子项的上外边距顶下去，消息多了仍能滚到最上面 */
               '& > :first-of-type': { mt: 'auto' },
               color: 'rgba(255,255,255,0.75)',
