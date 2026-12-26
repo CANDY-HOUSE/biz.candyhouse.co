@@ -513,7 +513,8 @@ export default function Face3AiChat({
           position: 'absolute',
           left: 0,
           bottom: 38,
-          width: '100%',
+          /* 消息和输入框同宽。没在看实时时画面正中是播放按钮，这一列只占左边一条，不压到它 */
+          width: status === 'notLive' ? '40%' : 'min(74%, 340px)',
           maxHeight: 'calc(100% - 38px)',
           display: 'flex',
           flexDirection: 'column',
@@ -535,8 +536,7 @@ export default function Face3AiChat({
               /* 底边贴着输入框，滚动时消息切在输入框上沿，不切在半空。最新一句和输入框之间的空隙放在里面。
                  上下两边都留一小段渐隐，宽度等于空隙，停着的那一句不会变淡 */
               pb: '12px',
-              /* 没在看实时时画面正中是播放按钮，消息只占左边一条，不压到它 */
-              width: status === 'notLive' ? '40%' : 'min(74%, 340px)',
+              width: '100%',
               /* 一直排到画面框的顶边：停在半空会像被切了一刀。顶边留一小段渐隐 */
               overflowY: 'auto',
               scrollbarWidth: 'none',
@@ -632,7 +632,7 @@ export default function Face3AiChat({
               position: 'relative',
               flexShrink: 0,
               ml: '10px',
-              width: 'calc(min(74%, 340px) - 10px)',
+              width: 'calc(100% - 10px)',
               zIndex: 4,
               pointerEvents: 'auto',
               display: 'flex',
