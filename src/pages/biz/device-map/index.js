@@ -1,5 +1,5 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Box } from '@mui/material';
+import { Box, ButtonBase } from '@mui/material';
 import { alpha } from '@mui/system';
 import { useTranslation } from 'react-i18next';
 import L from 'leaflet';
@@ -12,6 +12,7 @@ import { FailureRetry, PageLoading } from '@/components/deferredComponent';
 import { PcPage, PcSection } from '@/components/PcGrouped';
 import { SesameDeviceCards, getDeviceLockState } from '@/components/personal/SesameDeviceList';
 import { emptyNoteSx } from '@/components/SettingsGroup';
+import { ios } from '@/theme/appHomeStyle';
 import { useOperationFailed } from '@/hooks/useFailureToast';
 import { devicePage } from '@/hooks/useNavigateUtils';
 import useSearch, { textMatches } from '@/hooks/useSearch';
@@ -91,6 +92,10 @@ function DeviceMapContent({ devices, locations, setDeviceLocation }) {
   // 名稱一台都不符合就不是在找裝置（MapPage 把這段文字當成地址去查）：標記全部留著，地圖不移到標記。
   const unmatched = rows.length === 0;
   const located = (unmatched ? devices : rows).filter((device) => pointOf.has(device.deviceUUID));
+
+  // 還沒有位置的裝置在地圖上沒有標記：左下角的按鈕列出它們（和選中地點同一張卡片），從卡片拖到地圖上就有位置。
+  const unplaced = devices.filter((device) => !pointOf.has(device.deviceUUID));
+  const unplacedShown = Boolean(place) && !place.at;
 
   // 只有裝置或座標變了才重畫：裝置狀態推播不會動到標記。
   const pointsKey = located.map((device) => `${device.deviceUUID} ${pointOf.get(device.deviceUUID)}`).join();
@@ -289,6 +294,9 @@ function DeviceMapContent({ devices, locations, setDeviceLocation }) {
             )
           }
         >
+          {unplacedShown && (
+            <Box sx={{ p: '0 6px 8px', fontSize: 13, color: ios.secondaryLabel }}>{t('bizui.map.unplacedHint')}</Box>
+          )}
           <SesameDeviceCards
             devices={shown}
             gIot={gIot}
@@ -296,6 +304,27 @@ function DeviceMapContent({ devices, locations, setDeviceLocation }) {
             sx={{ p: 0, '& > :last-child': { mb: 0 } }}
           />
         </MapCard>
+      )}
+      {unplaced.length > 0 && shown.length === 0 && (
+        <ButtonBase
+          onClick={() => setPlace({ ids: unplaced.map((device) => device.deviceUUID) })}
+          sx={{
+            position: 'absolute',
+            zIndex: 1,
+            left: 12,
+            bottom: 12,
+            height: 36,
+            px: '14px',
+            borderRadius: '18px',
+            bgcolor: ios.background,
+            boxShadow: 4,
+            fontSize: 14,
+            fontWeight: 500,
+            color: ios.label,
+          }}
+        >
+          {t('bizui.map.unplaced', { count: unplaced.length })}
+        </ButtonBase>
       )}
       <ActionMenu
         open={Boolean(movingDevice)}

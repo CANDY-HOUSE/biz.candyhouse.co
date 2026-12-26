@@ -24,7 +24,9 @@
     "map": {
       "search": "Device, address or coordinates",
       "notFound": "Nothing found",
-      "moveConfirm": "Change the location of {{name}}?"
+      "moveConfirm": "Change the location of {{name}}?",
+      "unplaced": "No location: {{count}}",
+      "unplacedHint": "Press and hold, then drag onto the map to set the location"
     },
     "table": {
       "sort": "Sort",

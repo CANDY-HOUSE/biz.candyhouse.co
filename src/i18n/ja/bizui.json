@@ -24,7 +24,9 @@
     "map": {
       "search": "デバイス・住所・座標を検索",
       "notFound": "見つかりませんでした",
-      "moveConfirm": "{{name}} の位置を変更しますか？"
+      "moveConfirm": "{{name}} の位置を変更しますか？",
+      "unplaced": "位置未設定 {{count}} 台",
+      "unplacedHint": "長押しして地図までドラッグすると、位置を設定できます"
     },
     "table": {
       "sort": "並べ替え",
