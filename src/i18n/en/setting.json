@@ -11,7 +11,7 @@
     "logout": "Log Out",
     "deleteAccount": "Delete account",
     "deleteOrg": "Delete organization",
-    "deleteOrgConfirm": "Once deleted, all data in the current organization cannot be recovered (app data is not affected). Are you sure you want to continue?",
+    "deleteOrgConfirm": "Once deleted, all data in the current organization cannot be recovered (your personal data is not affected). Are you sure you want to continue?",
     "deleteOrgLast": "You can't delete the last organization you own.",
     "deleteOrgDowngrade": "Downgrade to the Free plan before deleting.",
     "deleteOrgFailed": "Couldn't delete. Please try again."

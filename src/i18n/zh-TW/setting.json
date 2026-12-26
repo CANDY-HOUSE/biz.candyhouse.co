@@ -11,7 +11,7 @@
     "logout": "登出",
     "deleteAccount": "刪除帳號",
     "deleteOrg": "刪除組織",
-    "deleteOrgConfirm": "刪除後當前組織中所有資料將不可恢復（app資料不受影響），確定繼續嗎？",
+    "deleteOrgConfirm": "刪除後當前組織中所有資料將不可恢復（個人資料不受影響），確定繼續嗎？",
     "deleteOrgLast": "這是你擁有的最後一個組織，無法刪除。",
     "deleteOrgDowngrade": "請先降級到 Free 方案再刪除。",
     "deleteOrgFailed": "刪除失敗，請重試。"
