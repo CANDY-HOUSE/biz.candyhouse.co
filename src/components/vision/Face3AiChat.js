@@ -398,7 +398,9 @@ export default function Face3AiChat({
   const view = useRef({ first: undefined, last: undefined, height: 0 });
   /* 显示还是隐藏由高级功能列表里的开关定（见 face3Pro）。重新显示时当作第一次：滚到最新的一句 */
   const { pro, textChat } = useFace3Settings(deviceUUID);
-  const hidden = !textChat;
+  /* 对话放进页面时（外层带 data-chat-dock，由 Face3Frame 定）不挡画面，一直显示，不看 textChat */
+  const [docked, setDocked] = useState(false);
+  const hidden = !textChat && !docked;
   const wasHidden = useRef(hidden);
   if (wasHidden.current !== hidden) {
     wasHidden.current = hidden;
@@ -419,6 +421,15 @@ export default function Face3AiChat({
      量的是一个高度恒为 0 的探针，不是装输入框的那一层：输入框一出现那一层就变高，量它等于回调里改了被量者自己的
      大小，同样会报上面那个错 */
   const probeRef = useRef(null);
+  useLayoutEffect(() => {
+    const layer = probeRef.current?.parentElement;
+    if (!layer || typeof MutationObserver === 'undefined') return undefined;
+    const read = () => setDocked(layer.hasAttribute('data-chat-dock'));
+    read();
+    const observer = new MutationObserver(read);
+    observer.observe(layer, { attributes: true, attributeFilter: ['data-chat-dock'] });
+    return () => observer.disconnect();
+  }, []);
   const [shown, setShown] = useState(true);
   useEffect(() => {
     const el = probeRef.current;

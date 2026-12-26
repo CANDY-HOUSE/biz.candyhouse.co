@@ -83,10 +83,10 @@ function Face3DevicePanel({ deviceUUID: rawDeviceUUID, deviceName = '', keyLevel
 
   /* 手机的详情页：画面、事件录像下面还空着大半屏，文字对话放到那里（不再叠在画面上）。
      宽屏、放在设备列表旁的面板（fill）没有这块空，对话照旧叠在画面上。
-     没有对话可显示时（高级功能没点亮，或对话被隐藏）不留这一块，这一列和以前一样只有画面框和事件录像 */
+     高级功能没点亮时不留这一块；放在这里不挡画面，不受对话按钮（textChat）影响，这一列和以前一样只有画面框和事件录像 */
   const narrow = useMediaQuery((theme) => theme.breakpoints.down('md'), { noSsr: true });
-  const { pro, textChat } = useFace3Settings(deviceUUID);
-  const chatShown = pro && textChat;
+  const { pro } = useFace3Settings(deviceUUID);
+  const chatShown = pro;
   const [chatDock, setChatDock] = useState(null);
 
   const playback = useRecordingPlayback(device?.deviceUUID, face3.playFace3Recording);
