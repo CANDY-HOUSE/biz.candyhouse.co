@@ -659,9 +659,11 @@ export default function Face3AiChat({
                   borderRadius: '18px',
                   backdropFilter: 'blur(12px)',
                   WebkitBackdropFilter: 'blur(12px)',
-                  bgcolor: aiAnswering ? BUBBLE_STYLE.ai.bgcolor : 'rgba(44,44,46,0.72)',
+                  /* 没在看时画面框是深灰底，和访客气泡同色的底会看不出这里能打字：用亮一档的底加一圈细边 */
+                  bgcolor: aiAnswering ? BUBBLE_STYLE.ai.bgcolor : 'rgba(118,118,128,0.4)',
+                  boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.28)',
                   transition: `background-color ${FADE}`,
-                  [DOCKED]: { ...PLAIN, bgcolor: aiAnswering ? ios.tintFill : ios.fill },
+                  [DOCKED]: { ...PLAIN, boxShadow: 'none', bgcolor: aiAnswering ? ios.tintFill : ios.fill },
                 }}
               >
                 <Box sx={{ position: 'relative', flex: 1, minWidth: 0 }}>
@@ -720,9 +722,9 @@ export default function Face3AiChat({
                       '& textarea, & input': { WebkitTextFillColor: 'currentColor', p: 0, textOverflow: 'ellipsis' },
                       /* 单行时与多行的一行同高，就绪后换成多行时不差那 1px */
                       '& input': { height: '1.4em' },
-                      '& textarea::placeholder, & input::placeholder': { color: 'rgba(255,255,255,0.6)', opacity: 1 },
+                      '& textarea::placeholder, & input::placeholder': { color: 'rgba(255,255,255,0.8)', opacity: 1 },
                       '& .Mui-disabled textarea, & .Mui-disabled input': {
-                        WebkitTextFillColor: 'rgba(255,255,255,0.6)',
+                        WebkitTextFillColor: 'rgba(255,255,255,0.8)',
                       },
                       [DOCKED]: {
                         '& .MuiOutlinedInput-root': { color: 'text.primary' },
@@ -756,7 +758,7 @@ export default function Face3AiChat({
                   bgcolor: 'primary.main',
                   color: 'common.white',
                   '&:hover': { bgcolor: 'primary.main' },
-                  '&.Mui-disabled': { bgcolor: 'rgba(44,44,46,0.72)', color: 'rgba(255,255,255,0.4)' },
+                  '&.Mui-disabled': { bgcolor: 'rgba(118,118,128,0.4)', color: 'rgba(255,255,255,0.6)' },
                   [DOCKED]: { '&.Mui-disabled': { bgcolor: ios.fill, color: ios.tertiaryLabel } },
                 }}
               >
