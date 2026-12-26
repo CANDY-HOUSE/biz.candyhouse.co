@@ -256,6 +256,14 @@ export default function Face3Services({
           onToggle={togglePro}
         />
         <Box sx={{ mx: '10px', my: '2px', height: '1px', bgcolor: 'rgba(255,255,255,0.15)' }} />
+        {/* 访客对话：这里只说明有这项功能；显示还是隐藏由画面左下角的对话按钮定（见 Face3Frame） */}
+        <ServiceRow
+          icon={<TextChatLineIcon />}
+          label={t('face3.pro.textChat')}
+          desc={t('face3.pro.textChatDesc')}
+          check={pro}
+          dim={!pro}
+        />
         {/* 自动接待：有人来访时由云端请 AI 来 */}
         <ServiceRow
           icon={<ReceptionLineIcon />}

@@ -159,7 +159,9 @@
       "ai": "Auto reception",
       "aiDesc": "AI greets visitors for you when someone arrives",
       "multiView": "Group viewing",
-      "multiViewDesc": "Family can watch and talk at the same time"
+      "multiViewDesc": "Family can watch and talk at the same time",
+      "textChat": "Visitor chat",
+      "textChatDesc": "Type to speak, or use AI"
     },
     "aiChat": {
       "title": "Conversation with visitor",
