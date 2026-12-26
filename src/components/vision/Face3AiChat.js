@@ -412,23 +412,6 @@ export default function Face3AiChat({
     else if (firstId !== before.first) el.scrollTop += el.scrollHeight - before.height;
     view.current = { first: firstId, last: lastKey, height: el.scrollHeight };
   });
-  /* 停在最新一句时，内容自己变高（画面框变窄、字体载入后重新折行）也跟到底，最后一句不被底边切掉。
-     有的浏览器不会替滚动区记住位置，所以自己跟。用户往上翻了就不动 */
-  const contentRef = useRef(null);
-  const pinned = useRef(true);
-  const listShown = pro && !hidden;
-  useEffect(() => {
-    const el = listRef.current;
-    const content = contentRef.current;
-    if (!el || !content || typeof ResizeObserver === 'undefined') return undefined;
-    pinned.current = true;
-    const observer = new ResizeObserver(() => {
-      if (pinned.current) el.scrollTop = el.scrollHeight;
-    });
-    observer.observe(el);
-    observer.observe(content);
-    return () => observer.disconnect();
-  }, [listShown]);
 
   /* 所在面板被 display:none 收起时（如设备详情切到别的标签）先不渲染输入框：MUI 多行输入框在收起时把高度量成 0，
      再显示时在 ResizeObserver 回调里改回来，浏览器报「ResizeObserver loop completed with undelivered notifications」
@@ -530,10 +513,6 @@ export default function Face3AiChat({
           aria-live="polite"
           aria-label={t('face3.aiChat.title')}
           aria-busy={!historyRead || Boolean(history.loadingEarlier)}
-          onScroll={(event) => {
-            const el = event.currentTarget;
-            pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 8;
-          }}
           sx={{
             position: 'absolute',
             left: 0,
@@ -550,10 +529,13 @@ export default function Face3AiChat({
             pt: '16px',
             display: 'flex',
             flexDirection: 'column',
+            gap: '6px',
             pointerEvents: 'auto',
             overscrollBehavior: 'contain',
             maskImage: 'linear-gradient(to bottom, transparent 0, #000 16px)',
             WebkitMaskImage: 'linear-gradient(to bottom, transparent 0, #000 16px)',
+            /* 消息少时贴底；用首个子项的上外边距顶下去，消息多了仍能滚到最上面 */
+            '& > :first-of-type': { mt: 'auto' },
             color: 'rgba(255,255,255,0.75)',
             fontSize: 12,
             textShadow: '0 0 2px rgba(0,0,0,0.8)',
@@ -576,58 +558,52 @@ export default function Face3AiChat({
             },
           }}
         >
-          {/* 消息少时贴底：用上外边距顶下去，消息多了仍能滚到最上面 */}
-          <Box
-            ref={contentRef}
-            sx={{ mt: 'auto', flexShrink: 0, display: 'flex', flexDirection: 'column', gap: '6px' }}
-          >
-            {history?.loadingEarlier && <BubbleSkeleton {...HISTORY_SKELETON[0]} />}
-            {history?.next && !history.loadingEarlier && (
-              <Button
-                size="small"
-                onClick={history.loadEarlier}
-                sx={{
-                  alignSelf: 'flex-start',
-                  flexShrink: 0,
-                  height: BUBBLE_HEIGHT,
-                  fontSize: 12,
-                  color: '#FFFFFF',
-                  [DOCKED]: { color: 'primary.main' },
-                }}
-              >
-                {t('face3.aiChat.loadEarlier')}
+          {history?.loadingEarlier && <BubbleSkeleton {...HISTORY_SKELETON[0]} />}
+          {history?.next && !history.loadingEarlier && (
+            <Button
+              size="small"
+              onClick={history.loadEarlier}
+              sx={{
+                alignSelf: 'flex-start',
+                flexShrink: 0,
+                height: BUBBLE_HEIGHT,
+                fontSize: 12,
+                color: '#FFFFFF',
+                [DOCKED]: { color: 'primary.main' },
+              }}
+            >
+              {t('face3.aiChat.loadEarlier')}
+            </Button>
+          )}
+          {history?.earlierFailed && (
+            <Box sx={{ flexShrink: 0 }}>
+              {withFailureReason(t('face3.aiChat.historyFailed'), history.earlierFailed)}
+            </Box>
+          )}
+          {history?.status === 'failed' && (
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexShrink: 0 }}>
+              {withFailureReason(t('face3.aiChat.historyFailed'), history.reason)}
+              <Button size="small" onClick={history.retry} sx={{ minWidth: 0, px: 0.5, py: 0, fontSize: 12 }}>
+                {t('bizui.common.retry')}
               </Button>
-            )}
-            {history?.earlierFailed && (
-              <Box sx={{ flexShrink: 0 }}>
-                {withFailureReason(t('face3.aiChat.historyFailed'), history.earlierFailed)}
-              </Box>
-            )}
-            {history?.status === 'failed' && (
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexShrink: 0 }}>
-                {withFailureReason(t('face3.aiChat.historyFailed'), history.reason)}
-                <Button size="small" onClick={history.retry} sx={{ minWidth: 0, px: 0.5, py: 0, fontSize: 12 }}>
-                  {t('bizui.common.retry')}
-                </Button>
-              </Box>
-            )}
-            {messages.length === 0 &&
-              (historyRead ? (
-                <Box sx={{ flexShrink: 0 }}>{emptyText}</Box>
-              ) : (
-                HISTORY_SKELETON.map((bubble, index) => <BubbleSkeleton key={index} {...bubble} />)
-              ))}
-            {messages.map((message, index) => (
-              <Fragment key={message.id}>
-                {needsTimeLabel(message, messages[index - 1]) && (
-                  <Box sx={{ flexShrink: 0, pl: '28px', fontSize: 11, fontWeight: 500 }}>
-                    {timeLabel(message.at, i18n.language)}
-                  </Box>
-                )}
-                <Bubble message={message} ownerInitial={ownerInitial} onResend={onResend} />
-              </Fragment>
+            </Box>
+          )}
+          {messages.length === 0 &&
+            (historyRead ? (
+              <Box sx={{ flexShrink: 0 }}>{emptyText}</Box>
+            ) : (
+              HISTORY_SKELETON.map((bubble, index) => <BubbleSkeleton key={index} {...bubble} />)
             ))}
-          </Box>
+          {messages.map((message, index) => (
+            <Fragment key={message.id}>
+              {needsTimeLabel(message, messages[index - 1]) && (
+                <Box sx={{ flexShrink: 0, pl: '28px', fontSize: 11, fontWeight: 500 }}>
+                  {timeLabel(message.at, i18n.language)}
+                </Box>
+              )}
+              <Bubble message={message} ownerInitial={ownerInitial} onResend={onResend} />
+            </Fragment>
+          ))}
         </Box>
       )}
 
