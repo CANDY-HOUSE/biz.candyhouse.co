@@ -516,12 +516,14 @@ export default function Face3AiChat({
           sx={{
             position: 'absolute',
             left: 0,
-            /* 让出画面底部那一行按钮和输入框；输入框一律按两行高算，开始、切换、结束时消息都不跳 */
-            bottom: 106,
+            /* 底边贴着输入框，滚动时消息切在输入框上沿，不切在半空。
+               最新一句和输入框之间的空隙放在里面（pb）：输入框一律按两行高算，开始、切换、结束时消息都不跳 */
+            bottom: 78,
+            pb: '28px',
             /* 没在看实时时画面正中是播放按钮，消息只占左边一条，不压到它 */
             width: status === 'notLive' ? '40%' : 'min(74%, 340px)',
             /* 一直排到画面框的顶边：停在半空会像被切了一刀。顶边留一小段渐隐 */
-            maxHeight: 'calc(100% - 106px)',
+            maxHeight: 'calc(100% - 78px)',
             overflowY: 'auto',
             scrollbarWidth: 'none',
             '&::-webkit-scrollbar': { display: 'none' },
