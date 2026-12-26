@@ -1,6 +1,7 @@
 {
   "company": {
     "add": "Create an organization",
+    "demo": "Demo 組織",
     "name": "Organization name",
     "register": "Create"
   }

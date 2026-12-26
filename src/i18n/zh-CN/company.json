@@ -1,6 +1,7 @@
 {
   "company": {
     "add": "创建组织",
+    "demo": "Demo 組織",
     "name": "组织名称",
     "register": "创建"
   }

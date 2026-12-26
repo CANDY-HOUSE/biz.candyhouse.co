@@ -29,7 +29,7 @@ import {
   Typography,
 } from '@mui/material';
 import Divider from '@mui/material/Divider';
-import { useContext, useEffect, useMemo, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import PrivateRoute from './Auth/PrivateRoute.js';
 import BuildInfoBar from './BuildInfoBar.js';
@@ -106,6 +106,18 @@ const Layout = () => {
       setNewCompany('');
     }
   }, [gStripe.customerInfo.name, open]);
+
+  // 從瀏覽器進 Biz 的使用者一個組織都沒有（清單讀回來只有個人空間）時，替使用者建一個，和「組織を作る」同一條路。
+  // APP 內、只從商城被帶來登入的人不會到這個畫面，不建。一次載入只試一次，失敗的原因照一般請求顯示。
+  const demoRequested = useRef(false);
+  useEffect(() => {
+    const [personal, ...organizations] = gStripe.companies;
+    if (isAppHome || demoRequested.current) return;
+    if (!personal?.isSesameApp || !personal.employeeEmail || organizations.length > 0) return;
+    demoRequested.current = true;
+    // 名稱四種語言都是「Demo 組織」，建立時寫進資料，之後使用者可以自己改。
+    gStripe.addCompany(t('company.demo'), personal.employeeEmail, personal.subUUID);
+  }, [gStripe.companies]);
 
   const SidebarContent = useMemo(() => {
     return ({ onItemClick, onCollapse }) => (
