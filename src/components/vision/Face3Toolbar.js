@@ -185,6 +185,17 @@ export const frameButtonSx = {
   '&.Mui-disabled': { color: 'rgba(255,255,255,0.4)' },
 };
 
+/* 画面左下角常有摄像头自己烙在画面里的台标，图标直接叠上去会看不出来：垫一块半透明深色圆底
+   （与右上角的叉同一种），什么画面上都看得见 */
+export const frameRoundButtonSx = {
+  ...frameButtonSx,
+  borderRadius: '50%',
+  bgcolor: 'rgba(0,0,0,0.45)',
+  backdropFilter: 'blur(20px)',
+  WebkitBackdropFilter: 'blur(20px)',
+  '&:hover': { bgcolor: 'rgba(0,0,0,0.45)' },
+};
+
 /** 画面右侧的一竖排（记录类的按钮），上下居中 */
 const FrameTools = ({ children }) => (
   <Box

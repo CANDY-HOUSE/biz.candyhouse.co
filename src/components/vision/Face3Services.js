@@ -2,7 +2,7 @@ import React, { useRef, useState } from 'react';
 import { Box, ButtonBase, Popover, SvgIcon } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import LineIcon from '@/components/LineIcon';
-import { frameButtonSx } from './Face3Toolbar';
+import { frameRoundButtonSx } from './Face3Toolbar';
 import { useFace3Settings } from './face3Pro';
 
 /**
@@ -295,16 +295,7 @@ export default function Face3Services({
         aria-expanded={open}
         aria-label={t('face3.pro.title')}
         aria-pressed={pro || aiLive}
-        /* 画面左下角常有摄像头自己烙在画面里的台标，图标直接叠上去会看不出来：垫一块半透明深色圆底
-           （与右上角的叉同一种），什么画面上都看得见 */
-        sx={{
-          ...frameButtonSx,
-          borderRadius: '50%',
-          bgcolor: 'rgba(0,0,0,0.45)',
-          backdropFilter: 'blur(20px)',
-          WebkitBackdropFilter: 'blur(20px)',
-          '&:hover': { bgcolor: 'rgba(0,0,0,0.45)' },
-        }}
+        sx={frameRoundButtonSx}
       >
         <PremiumIcon />
       </ButtonBase>

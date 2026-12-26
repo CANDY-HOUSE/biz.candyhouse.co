@@ -1,11 +1,12 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Box, CircularProgress, IconButton, Typography } from '@mui/material';
+import { Box, ButtonBase, CircularProgress, IconButton, Typography } from '@mui/material';
+import ChatBubbleRoundedIcon from '@mui/icons-material/ChatBubbleRounded';
 import FullscreenRoundedIcon from '@mui/icons-material/FullscreenRounded';
 import FullscreenExitRoundedIcon from '@mui/icons-material/FullscreenExitRounded';
 import { useTranslation } from 'react-i18next';
 import { ReactComponent as VisionIcon } from '@assets/svg/vision.svg';
-import { Face3PlayButton, frameButtonSx } from './Face3Toolbar';
+import { Face3PlayButton, frameButtonSx, frameRoundButtonSx } from './Face3Toolbar';
 import { Face3LiveSlot, useFace3Context } from './face3Context';
 import { isFace3AiActive, isFace3AiQueued } from './useFace3AiSession';
 import { useFace3AiChatHistory } from './useFace3AiChatHistory';
@@ -76,7 +77,8 @@ function LiveWaitBadge({ startedAt, result }) {
  *   - 看实时：画面由 Face3Provider 里这台的会话渲染进来（Face3LiveSlot），通话、拍照、录制由 Face3LiveView 自己放；
  *     几张卡片可以同时看，各看各的
  *   - 左下角：高级功能入口（任何时候都在，点开是 总开关和它点亮的功能，见 Face3Services）；消息从左下往上排。
- *     没在看时这里放一份只看历史的；看实时时 Face3LiveView 把能发送的那份渲染进同一层
+ *     没在看时这里放一份只看历史的；看实时时 Face3LiveView 把能发送的那份渲染进同一层。
+ *     叠在画面上的对话默认不显示，点高级功能入口右边的对话按钮才出现，再点收起
  *   - 右上角、叉的左边是全屏：在看实时或放录像时出现。全屏 = 画面框铺满整个窗口（上面的按钮都跟着），
  *     浏览器支持时同时让页面进系统全屏；APP 里没有系统全屏，铺满窗口就是全屏。
  *     画面框里的东西都渲染在一个常驻的容器里，平时挂在画面框的位置，全屏时整个挪到 body 下 ——
@@ -151,13 +153,15 @@ export default function Face3Frame({ device, recording = null, onStartLive, chat
      带 data-chat-dock 时对话换成页面里的样子（见 Face3AiChat 的 DOCKED）；叠在画面上时这一层自己不接鼠标，里面的东西才接 */
   const [chatHost] = useState(() => document.createElement('div'));
   const docked = Boolean(chatDock) && !full;
+  /* 叠在画面上的对话要不要显示：默认不显示（挡画面），由左下角的对话按钮开关。放进页面里的那份不挡画面，一直显示 */
+  const [chatShown, setChatShown] = useState(false);
   useLayoutEffect(() => {
     host.style.cssText = full
       ? 'position:fixed;inset:0;z-index:1250;background:#2A2A2E;'
       : 'position:absolute;inset:0;';
     chatHost.style.cssText = docked
       ? 'position:absolute;inset:0;display:flex;flex-direction:column;'
-      : 'position:absolute;inset:0;z-index:1;pointer-events:none;';
+      : `position:absolute;inset:0;z-index:1;pointer-events:none;${chatShown ? '' : 'display:none;'}`;
     chatHost.toggleAttribute('data-chat-dock', docked);
     /* 挪动会丢两样东西，挪完补回来：
        正在放的画面可能被浏览器暂停 —— 挪之前在放的补一次 play（用户自己暂停的不动）；
@@ -172,7 +176,7 @@ export default function Face3Frame({ device, recording = null, onStartLive, chat
     logs.forEach(([log, below]) => {
       log.scrollTop = log.scrollHeight - log.clientHeight - below;
     });
-  }, [full, host, chatHost, chatDock, docked]);
+  }, [full, host, chatHost, chatDock, docked, chatShown]);
   /* 卸载时带走容器。和上面同为 layout effect：两者的清理、重跑顺序才是固定的（先摘、后挂） */
   useLayoutEffect(
     () => () => {
@@ -295,6 +299,17 @@ export default function Face3Frame({ device, recording = null, onStartLive, chat
                 aiQueued={isFace3AiQueued(aiSession)}
                 onEndAi={() => toggleAi(device)}
               />
+              {/* 对话按钮：叠在画面上的对话显示 / 收起。对话放在页面里、或放录像（那时不显示对话）时没有这个按钮 */}
+              {!docked && (live || !recording) && (
+                <ButtonBase
+                  onClick={() => setChatShown(!chatShown)}
+                  aria-label={t('face3.aiChat.title')}
+                  aria-pressed={chatShown}
+                  sx={{ ...frameRoundButtonSx, ml: '8px', '& .MuiSvgIcon-root': { fontSize: 18 } }}
+                >
+                  <ChatBubbleRoundedIcon />
+                </ButtonBase>
+              )}
             </Box>
             {(live || recording || full) && (
               <IconButton
