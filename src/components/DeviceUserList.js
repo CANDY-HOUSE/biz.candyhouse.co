@@ -13,7 +13,9 @@ import BlurOverlay from './BlurOverlay';
 import { useSettingsSearchParams } from '@/components/settingsSubPage';
 import { useOperationFailed } from '@/hooks/useFailureToast';
 import { useDevice } from '@/hooks/useDevice';
-import { useCloudChange } from '@/api/useCloudChanges';
+import { GROUP_KINDS, useCloudChange } from '@/api/useCloudChanges';
+
+const KEY_SOURCES = ['members', ...GROUP_KINDS];
 
 // Modal content lives in global state; read employees here so async results remain reactive.
 function DeviceUserSelection({ users, ...props }) {
@@ -63,7 +65,10 @@ export default function DeviceUserList({ deviceUUID: propDeviceUUID, defaultMana
   };
 
   // 別處改了這台裝置的鑰匙：雲端通知後照原來的筆數重讀。
-  useCloudChange('deviceKeys', deviceUUID, () => shown.current && getDeviceUser(deviceUUID, shown.current.limit));
+  const reloadKeys = () => shown.current && getDeviceUser(deviceUUID, shown.current.limit);
+  useCloudChange('deviceKeys', deviceUUID, reloadKeys);
+  // 移除成員、群組綁定或解除，也會收回或發出這台的鑰匙。
+  useCloudChange(KEY_SOURCES, null, reloadKeys);
 
   const currentDevice = useDevice(deviceUUID) || gManageDevice.deviceStatus;
 

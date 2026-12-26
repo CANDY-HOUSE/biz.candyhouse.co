@@ -4,7 +4,7 @@ import { biz3utils } from '@/utils/biz3utils';
 import { ACTION_TYPES } from '@constants/messageConstants';
 import { useWebSocket } from '@hooks/useWebSocket.ts';
 import { useCallbacks } from '../hooks/useCallbacks.js';
-import { useCloudChange } from './useCloudChanges.js';
+import { GROUP_KINDS, useCloudChange } from './useCloudChanges.js';
 
 const useManageGroup = (gStripe) => {
   const init = { count: 0, Items: [] };
@@ -28,7 +28,7 @@ const useManageGroup = (gStripe) => {
     );
   }, [gStripe.customerInfo.companyID, request]);
   // 雲端通知裝置群組變了：讀過清單才重讀。
-  useCloudChange('deviceGroups', null, () => deviceGroupsLoaded && getDeviceGroups());
+  useCloudChange(GROUP_KINDS, null, () => deviceGroupsLoaded && getDeviceGroups());
 
   const handleDeviceResponse = useCallback(
     (message) => {

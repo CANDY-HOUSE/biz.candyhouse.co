@@ -11,15 +11,18 @@ import { inBackground } from '@hooks/useCallbacks.js';
    整個 APP 都掛著的資料層（src/api）自己判斷：清單還沒讀過就不讀，裝置的通知只認清單裡有的裝置。
    reload 裡發出的請求是背景請求，失敗不提示。 */
 const listeners = new Set();
+/* 成員群組與裝置群組互相綁定：一邊變了，另一邊列出的綁定也跟著變 */
+export const GROUP_KINDS = ['memberGroups', 'deviceGroups'];
 export const sameId = (a, b) => String(a ?? '').toLowerCase() === String(b ?? '').toLowerCase();
 
-/** kind 這類資料變了就呼叫 reload(data)。id 給了只收那一個（裝置 UUID 等，不分大小寫），不給則這一類都收。 */
+/** kind 這類資料變了就呼叫 reload(data)；kind 可以是陣列（其中任一類變了都算）。
+    id 給了只收那一個（裝置 UUID 等，不分大小寫），不給則這一類都收。 */
 export const useCloudChange = (kind, id, reload) => {
   const latest = useRef(reload);
   latest.current = reload;
   useEffect(() => {
     const listener = (data) => {
-      if (data.kind === kind && (id == null || sameId(data.id, id))) latest.current(data);
+      if ([].concat(kind).includes(data.kind) && (id == null || sameId(data.id, id))) latest.current(data);
     };
     listeners.add(listener);
     return () => listeners.delete(listener);
