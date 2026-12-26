@@ -25,6 +25,7 @@
       "search": "Device, address or coordinates",
       "notFound": "Nothing found",
       "moveConfirm": "Change the location of {{name}}?",
+      "all": "All devices: {{count}}",
       "unplaced": "No location: {{count}}",
       "unplacedHint": "Press and hold, then drag onto the map to set the location"
     },

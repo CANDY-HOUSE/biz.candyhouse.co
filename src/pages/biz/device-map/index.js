@@ -93,7 +93,7 @@ function DeviceMapContent({ devices, locations, setDeviceLocation }) {
   const unmatched = rows.length === 0;
   const located = (unmatched ? devices : rows).filter((device) => pointOf.has(device.deviceUUID));
 
-  // 還沒有位置的裝置在地圖上沒有標記：左下角的按鈕列出它們（和選中地點同一張卡片），從卡片拖到地圖上就有位置。
+  // 左下角兩顆按鈕：全部裝置、還沒有位置的裝置（地圖上沒有標記）。列在和選中地點同一張卡片裡，從卡片拖到地圖上就有位置。
   const unplaced = devices.filter((device) => !pointOf.has(device.deviceUUID));
   const unplacedShown = Boolean(place) && !place.at;
 
@@ -305,26 +305,35 @@ function DeviceMapContent({ devices, locations, setDeviceLocation }) {
           />
         </MapCard>
       )}
-      {unplaced.length > 0 && shown.length === 0 && (
-        <ButtonBase
-          onClick={() => setPlace({ ids: unplaced.map((device) => device.deviceUUID) })}
-          sx={{
-            position: 'absolute',
-            zIndex: 1,
-            left: 12,
-            bottom: 12,
-            height: 36,
-            px: '14px',
-            borderRadius: '18px',
-            bgcolor: ios.background,
-            boxShadow: 4,
-            fontSize: 14,
-            fontWeight: 500,
-            color: ios.label,
-          }}
+      {shown.length === 0 && (
+        <Box
+          sx={{ position: 'absolute', zIndex: 1, left: 12, bottom: 12, display: 'flex', flexWrap: 'wrap', gap: '8px' }}
         >
-          {t('bizui.map.unplaced', { count: unplaced.length })}
-        </ButtonBase>
+          {[
+            ['all', devices],
+            ['unplaced', unplaced],
+          ].map(
+            ([name, list]) =>
+              list.length > 0 && (
+                <ButtonBase
+                  key={name}
+                  onClick={() => setPlace({ ids: list.map((device) => device.deviceUUID) })}
+                  sx={{
+                    height: 36,
+                    px: '14px',
+                    borderRadius: '18px',
+                    bgcolor: ios.background,
+                    boxShadow: 4,
+                    fontSize: 14,
+                    fontWeight: 500,
+                    color: ios.label,
+                  }}
+                >
+                  {t(`bizui.map.${name}`, { count: list.length })}
+                </ButtonBase>
+              )
+          )}
+        </Box>
       )}
       <ActionMenu
         open={Boolean(movingDevice)}

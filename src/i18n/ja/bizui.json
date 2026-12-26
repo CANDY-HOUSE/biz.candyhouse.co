@@ -25,6 +25,7 @@
       "search": "デバイス・住所・座標を検索",
       "notFound": "見つかりませんでした",
       "moveConfirm": "{{name}} の位置を変更しますか？",
+      "all": "すべてのデバイス {{count}} 台",
       "unplaced": "位置未設定 {{count}} 台",
       "unplacedHint": "長押しして地図までドラッグすると、位置を設定できます"
     },

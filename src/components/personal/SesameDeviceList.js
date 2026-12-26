@@ -2,17 +2,16 @@ import { requestNative } from '@/services/appBridge';
 import { bleStateLabel } from '@/services/blePresentation';
 import { reportFailure } from '@/services/operationFailure';
 import { useOperationFailed } from '@/hooks/useFailureToast';
-import { reportDeviceLocation } from '@/services/deviceLocation';
+import { reportCommandLocation } from '@/services/deviceLocation';
 import { useBotScripts } from '@/hooks/useBotScripts';
 import { useAppOnlyNotice } from '@/hooks/useBleSnapshot';
 import { isScriptBotModel } from '@/services/botScripts';
 import { deviceService, isAppHome } from '@/services/deviceService';
 import { isGuestKey } from '@/services/commandSign';
-import { GlobalStateContext } from '@/context/GlobalContextProvider';
 import BotScriptList from './BotScriptList';
 import { cardSwitchRow, cardTrailingPad } from './deviceCardLayout';
 import { DeviceCardFooter, DeviceCardNote, DeviceCardRow, DeviceCardSwitch, deviceCardSx } from './DeviceCard';
-import React, { useState, useEffect, useRef, useCallback, useSyncExternalStore, useContext } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useSyncExternalStore } from 'react';
 import { Box, List, Collapse, Typography } from '@mui/material';
 import DeviceLinkIcons from '@/components/DeviceLinkIcons';
 import { BatteryBadge } from '../biz/device/BatteryLevel';
@@ -109,7 +108,6 @@ const SortableItemComponent = ({
 
   const nativeDevices = useSyncExternalStore(deviceService.subscribe, deviceService.getSnapshot);
   const native = isAppHome ? nativeDevices[device.deviceUUID.toUpperCase()] : null;
-  const { gStripe } = useContext(GlobalStateContext);
   const operationFailed = useOperationFailed();
   const bot = useBotScripts(device.deviceUUID, device.deviceModel, localOnly);
   const isScriptBot = bot.enabled;
@@ -120,11 +118,13 @@ const SortableItemComponent = ({
     if (localOnly) return reportFailure('components/personal/SesameDeviceList.localCommand', error);
     operationFailed('components/personal/SesameDeviceList.reportError', error);
   };
-  const runNative = (scriptIndex) =>
-    requestNative('command', {
+  const runNative = (scriptIndex) => {
+    if (!localOnly) reportCommandLocation(device.deviceUUID, native?.bleConnected ? 'ble' : 'iot');
+    return requestNative('command', {
       deviceUUID: device.deviceUUID,
       ...(scriptIndex === undefined ? {} : { scriptIndex }),
     }).catch(reportError);
+  };
   // 云端标记只能用蓝牙的钥匙：锁按网关不在线显示。
   const bleOnly = device.bleOnly === true;
   const cloudDevice =
@@ -265,15 +265,6 @@ const SortableItemComponent = ({
                 deviceUUID={device.deviceUUID}
                 gIot={gIot}
                 defaultState={getDeviceLockState(shownDevice)}
-                onCommandStart={
-                  isAppHome && !localOnly
-                    ? () => {
-                        reportDeviceLocation(device, gStripe.customerInfo.subUUID, {
-                          channel: native?.bleConnected ? 'ble' : 'iot',
-                        });
-                      }
-                    : undefined
-                }
                 disabled={(localOnly || bleOnly) && !native?.bleConnected}
                 onCommand={
                   native?.bleConnected

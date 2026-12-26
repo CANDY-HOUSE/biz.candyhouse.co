@@ -25,6 +25,7 @@
       "search": "搜索设备、地址、坐标",
       "notFound": "未找到匹配的结果",
       "moveConfirm": "要更改 {{name}} 的位置吗？",
+      "all": "全部设备 {{count}} 台",
       "unplaced": "未设置位置 {{count}} 台",
       "unplacedHint": "长按后拖到地图上，即可设置位置"
     },

@@ -91,7 +91,6 @@ const VIotSwitch = ({
   jemaIndex,
   jemaMode = 0,
   onCommand,
-  onCommandStart,
   position,
   size,
   pad,
@@ -124,7 +123,6 @@ const VIotSwitch = ({
     }
     try {
       if (lock && isAppHome) notifyNative('haptic', { duration: 100 });
-      onCommandStart?.();
       await command();
     } catch (error) {
       stopShake();

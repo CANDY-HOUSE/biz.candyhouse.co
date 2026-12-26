@@ -4,6 +4,7 @@ import { useWebSocket } from './useWebSocket.ts';
 import { ACTION_TYPES } from '@constants/messageConstants.js';
 import { getIotCallbacks, rejectIotRequests } from './useIotCallbackRegistry.js';
 import { notificationCount, reportFailure } from '@/services/operationFailure';
+import { reportCommandLocation } from '@/services/deviceLocation';
 const useOperateIoT = () => {
   const iotReceive = (message) => {
     console.log({ '【iotReceive】': message });
@@ -53,6 +54,8 @@ const useOperateIoT = () => {
       action: ACTION_TYPES.BIZ3_OPERATE_IOT,
       ...cmd,
     };
+    // topic 是「三個字的前綴 + 裝置編號 + cmd」
+    if (typeof cmd.topic === 'string') reportCommandLocation(cmd.topic.slice(3, -3), 'iot');
     await WebSocketManager.sendMessage(message, false);
   };
 

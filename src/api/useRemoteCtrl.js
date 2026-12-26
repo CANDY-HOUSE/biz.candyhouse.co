@@ -5,6 +5,7 @@ import { useCallbacks } from '../hooks/useCallbacks.js';
 import { useTranslation } from 'react-i18next';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { appEvent } from '@/services/appNavigation';
+import { reportCommandLocation } from '@/services/deviceLocation';
 import { deviceDetailFor } from '@/services/deviceDetail';
 
 // 红外遥控器相关的后台操作类型，统一在此声明，避免字符串散落各处
@@ -523,6 +524,7 @@ export const useRemoteCtrl = (gAuth, gStripe, setSnackbarValue) => {
         `Sending IR code - Device: ${deviceId}, Command: ${command}, Operation: ${operation}, Type: ${irType}`
       );
 
+      reportCommandLocation(deviceId, 'iot');
       const companyID = gStripe.customerInfo.companyID;
       const message = {
         action: ACTION_TYPES.BIZ3_IR_REMOTE,

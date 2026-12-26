@@ -11,6 +11,7 @@ import { useWebSocket } from '@hooks/useWebSocket.ts';
 import { useCallbacks } from '../hooks/useCallbacks.js';
 import { personalSpace } from './useStripeInfo';
 import WebSocketManager, { WS_STATUS } from '@/websocket/WebSocketManager.ts';
+import { setLocationDevices } from '@/services/deviceLocation';
 import i18n from '@/i18n';
 
 const PubedCompanyDevice = 'PubedCompanyDevice';
@@ -22,6 +23,10 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
   const [companyDevices, setCompanyDevices] = useState([]); //公司用户所有设备
   const [deviceStatus, setDeviceStatus] = useState(null); //单个设备详情
   const [locations, setLocations] = useState(NO_LOCATIONS);
+  // 送指令時上傳手機位置要用的裝置和使用者（services/deviceLocation）
+  useEffect(() => {
+    setLocationDevices(companyDevices, gStripe.customerInfo.subUUID);
+  }, [companyDevices, gStripe.customerInfo.subUUID]);
   const setLocationsReply = useCallback(
     (reply) =>
       setLocations(

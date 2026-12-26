@@ -10,6 +10,7 @@ import { gConfig } from '@constants/gConfig.js';
 import useOperateIoT from '@/hooks/useOperateIoT';
 import { getEnvId } from '@/utils/envIdentity.js';
 import { reportFailure } from '@/services/operationFailure';
+import { reportCommandLocation } from '@/services/deviceLocation';
 
 // APP 内 IoT 开关锁的历史标签类型（APP 用户 WIFI 类型，历史记录显示 wifi icon），由宿主决定；PC 不设，沿用 BIZ 类型
 const APP_IOT_HISTORY_PREFIX = appIotHistoryPrefix;
@@ -59,6 +60,7 @@ export const useIotCtrl = (gAuth, gStripe, gManageDevice) => {
         history,
         device_id,
       };
+      reportCommandLocation(device_id, 'iot');
       await WebSocketManager.sendMessage(msgData, false);
     },
     [gStripe.customerInfo.subUUID]
