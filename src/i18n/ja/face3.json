@@ -159,9 +159,7 @@
       "ai": "自動応対",
       "aiDesc": "来客時に AI が代わりに応対します",
       "multiView": "複数人で視聴",
-      "multiViewDesc": "家族が同時に視聴・通話できます",
-      "textChat": "訪問者との会話",
-      "textChatDesc": "文字でも AI でも応対可能"
+      "multiViewDesc": "家族が同時に視聴・通話できます"
     },
     "aiChat": {
       "title": "訪問者との会話",

@@ -159,9 +159,7 @@
       "ai": "自動接待",
       "aiDesc": "有人來訪時，AI 代你接待",
       "multiView": "多人觀看",
-      "multiViewDesc": "家人可以同時觀看和通話",
-      "textChat": "訪客對話",
-      "textChatDesc": "可打字發音，也可讓 AI 回答"
+      "multiViewDesc": "家人可以同時觀看和通話"
     },
     "aiChat": {
       "title": "與訪客的對話",

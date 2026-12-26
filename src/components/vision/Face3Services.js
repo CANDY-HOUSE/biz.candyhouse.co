@@ -50,7 +50,7 @@ const MultiViewLineIcon = (props) => (
 );
 
 /** 文字对话：对话气泡 */
-const TextChatLineIcon = (props) => (
+export const TextChatLineIcon = (props) => (
   <LineIcon {...props}>
     <path d="M5 5h14a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 19 17h-6.5L8 20.5V17H5a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 5 5z" />
     <path d="M8 9.5h8M8 12.75h5" />
@@ -203,7 +203,7 @@ export default function Face3Services({
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const buttonRef = useRef(null);
-  const { pro, textChat, aiReception: reception, loaded, canEdit } = useFace3Settings(deviceUUID);
+  const { pro, aiReception: reception, loaded, canEdit } = useFace3Settings(deviceUUID);
   /* 读到了且这个账号不能改：开关不可点；还没读到时先放行，保存时由云端判定 */
   const locked = loaded && !canEdit;
   const save = (patch) => onSave?.(deviceUUID, patch);
@@ -256,17 +256,6 @@ export default function Face3Services({
           onToggle={togglePro}
         />
         <Box sx={{ mx: '10px', my: '2px', height: '1px', bgcolor: 'rgba(255,255,255,0.15)' }} />
-        {/* 文字对话：行尾的开关管画面上的对话显示还是隐藏（没点亮时对话本来就不显示，开关显示为关） */}
-        <ServiceRow
-          icon={<TextChatLineIcon />}
-          label={t('face3.pro.textChat')}
-          desc={t('face3.pro.textChatDesc')}
-          check={pro}
-          on={pro && textChat}
-          disabled={!pro || locked}
-          dim={!pro}
-          onToggle={() => save({ textChat: !textChat })}
-        />
         {/* 自动接待：有人来访时由云端请 AI 来 */}
         <ServiceRow
           icon={<ReceptionLineIcon />}

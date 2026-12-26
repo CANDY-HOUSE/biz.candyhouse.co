@@ -1,7 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Box, ButtonBase, CircularProgress, IconButton, Typography } from '@mui/material';
-import ChatBubbleRoundedIcon from '@mui/icons-material/ChatBubbleRounded';
 import FullscreenRoundedIcon from '@mui/icons-material/FullscreenRounded';
 import FullscreenExitRoundedIcon from '@mui/icons-material/FullscreenExitRounded';
 import { useTranslation } from 'react-i18next';
@@ -13,8 +12,8 @@ import { useFace3AiChatHistory } from './useFace3AiChatHistory';
 import { selectFace3Protocol } from './protocols';
 import { relativeTime } from './face3Utils';
 import Face3AiChat from './Face3AiChat';
-import Face3Services from './Face3Services';
-import { isFace3ProOn } from './face3Pro';
+import Face3Services, { TextChatLineIcon } from './Face3Services';
+import { isFace3ProOn, useFace3Settings } from './face3Pro';
 import useAppLayer from '@/hooks/useAppLayer';
 
 /**
@@ -78,7 +77,7 @@ function LiveWaitBadge({ startedAt, result }) {
  *     几张卡片可以同时看，各看各的
  *   - 左下角：高级功能入口（任何时候都在，点开是 总开关和它点亮的功能，见 Face3Services）；消息从左下往上排。
  *     没在看时这里放一份只看历史的；看实时时 Face3LiveView 把能发送的那份渲染进同一层。
- *     叠在画面上的对话默认不显示，点高级功能入口右边的对话按钮才出现，再点收起
+ *     对话显示还是隐藏由高级功能入口右边的对话按钮定（这台设备的 textChat 设置，存在云端，见 face3Pro）
  *   - 右上角、叉的左边是全屏：在看实时或放录像时出现。全屏 = 画面框铺满整个窗口（上面的按钮都跟着），
  *     浏览器支持时同时让页面进系统全屏；APP 里没有系统全屏，铺满窗口就是全屏。
  *     画面框里的东西都渲染在一个常驻的容器里，平时挂在画面框的位置，全屏时整个挪到 body 下 ——
@@ -112,6 +111,7 @@ export default function Face3Frame({ device, recording = null, onStartLive, chat
     listAiChat,
   } = useFace3Context();
   const deviceUUID = (device?.deviceUUID || '').toUpperCase();
+  const settings = useFace3Settings(deviceUUID);
   useEffect(() => (deviceUUID ? watchAiDevice(deviceUUID) : undefined), [deviceUUID, watchAiDevice]);
   /* 这台的高级功能设置：画面框一出现就从云端读一次；页面重新显示时再读（门铃上改过的在这里跟上） */
   useEffect(() => {
@@ -153,15 +153,13 @@ export default function Face3Frame({ device, recording = null, onStartLive, chat
      带 data-chat-dock 时对话换成页面里的样子（见 Face3AiChat 的 DOCKED）；叠在画面上时这一层自己不接鼠标，里面的东西才接 */
   const [chatHost] = useState(() => document.createElement('div'));
   const docked = Boolean(chatDock) && !full;
-  /* 叠在画面上的对话要不要显示：默认不显示（挡画面），由左下角的对话按钮开关。放进页面里的那份不挡画面，一直显示 */
-  const [chatShown, setChatShown] = useState(false);
   useLayoutEffect(() => {
     host.style.cssText = full
       ? 'position:fixed;inset:0;z-index:1250;background:#2A2A2E;'
       : 'position:absolute;inset:0;';
     chatHost.style.cssText = docked
       ? 'position:absolute;inset:0;display:flex;flex-direction:column;'
-      : `position:absolute;inset:0;z-index:1;pointer-events:none;${chatShown ? '' : 'display:none;'}`;
+      : 'position:absolute;inset:0;z-index:1;pointer-events:none;';
     chatHost.toggleAttribute('data-chat-dock', docked);
     /* 挪动会丢两样东西，挪完补回来：
        正在放的画面可能被浏览器暂停 —— 挪之前在放的补一次 play（用户自己暂停的不动）；
@@ -176,7 +174,7 @@ export default function Face3Frame({ device, recording = null, onStartLive, chat
     logs.forEach(([log, below]) => {
       log.scrollTop = log.scrollHeight - log.clientHeight - below;
     });
-  }, [full, host, chatHost, chatDock, docked, chatShown]);
+  }, [full, host, chatHost, chatDock, docked]);
   /* 卸载时带走容器。和上面同为 layout effect：两者的清理、重跑顺序才是固定的（先摘、后挂） */
   useLayoutEffect(
     () => () => {
@@ -299,17 +297,16 @@ export default function Face3Frame({ device, recording = null, onStartLive, chat
                 aiQueued={isFace3AiQueued(aiSession)}
                 onEndAi={() => toggleAi(device)}
               />
-              {/* 对话按钮：叠在画面上的对话显示 / 收起。对话放在页面里、或放录像（那时不显示对话）时没有这个按钮 */}
-              {!docked && (live || !recording) && (
-                <ButtonBase
-                  onClick={() => setChatShown(!chatShown)}
-                  aria-label={t('face3.aiChat.title')}
-                  aria-pressed={chatShown}
-                  sx={{ ...frameRoundButtonSx, ml: '8px', '& .MuiSvgIcon-root': { fontSize: 18 } }}
-                >
-                  <ChatBubbleRoundedIcon />
-                </ButtonBase>
-              )}
+              {/* 对话按钮：对话显示 / 隐藏，改的是这台的 textChat 设置。高级功能没点亮、或这个账号不能改时不可点 */}
+              <ButtonBase
+                onClick={() => saveSettings(deviceUUID, { textChat: !settings.textChat })}
+                aria-label={t('face3.aiChat.title')}
+                aria-pressed={settings.pro && settings.textChat}
+                disabled={!settings.pro || (settings.loaded && !settings.canEdit)}
+                sx={{ ...frameRoundButtonSx, ml: '8px' }}
+              >
+                <TextChatLineIcon />
+              </ButtonBase>
             </Box>
             {(live || recording || full) && (
               <IconButton

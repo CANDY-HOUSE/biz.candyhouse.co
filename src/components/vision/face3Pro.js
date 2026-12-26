@@ -5,7 +5,7 @@ import { useSyncExternalStore } from 'react';
  * 绑过这台设备的人看到的都一样；改要拥有者 / 管理员（canEdit）。还没有付费流程，「点亮」先只是其中一个开关。
  *   pro          高级功能总开关
  *   aiReception  自动接待：门铃看到访客时上报，云端按这个开关请 AI 来接待
- *   textChat     访客对话：画面上显示对话和输入框，打的字由 AI 念给访客，也可以让 AI 接管（开关在 Face3Services 的那一行，对话本身在 Face3AiChat）。
+ *   textChat     访客对话：画面上显示对话和输入框，打的字由 AI 念给访客，也可以让 AI 接管（开关是画面左下角的对话按钮，见 Face3Frame；对话本身在 Face3AiChat）。
  *                没存过时云端按开给：点亮高级功能后默认就有
  *   canEdit      这个账号能不能改；loaded：这次打开后是否已从云端读到
  *
@@ -38,6 +38,6 @@ export const useFace3Settings = (deviceUUID) => {
   return useSyncExternalStore(subscribe, () => getFace3Settings(id));
 };
 
-/* 画面底边那一行：高级功能入口在最左（left 8，宽 32）；通话那组在画面正中，画面框窄到正中放不下时就接在入口的后面
-   （call 是它最靠左能到的位置）。分在两个组件里（Face3Services、Face3LiveView），改一个要看另一个 */
-export const FRAME_ROW = { call: 46 };
+/* 画面底边那一行：高级功能入口在最左（left 8，宽 32），右边隔 8 是对话按钮（宽 32）；通话那组在画面正中，画面框窄到正中放不下时就接在入口的后面
+   （call 是它最靠左能到的位置）。分在三个组件里（Face3Services、Face3Frame、Face3LiveView），改一个要看另一个 */
+export const FRAME_ROW = { call: 86 };
