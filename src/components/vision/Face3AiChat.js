@@ -465,8 +465,9 @@ export default function Face3AiChat({
   const inputRef = useRef(null);
   const wantFocus = useRef(false);
   const canBegin = Boolean(onStart) && !started && !starting && !ready;
-  /* 发送按钮：能打字时（或正在开始、转圈时）才有。还不能发的时候不摆一个点不了的按钮 */
-  const sendOn = canType || starting;
+  /* 发送按钮：对聊就绪后（或正在开始、转圈时）才有。还没开始时不摆一个点不了的按钮；
+     AI 接管时按钮留着（禁用），换回打字时还是同一个 */
+  const sendOn = (ready && features.say) || starting;
   const startChat = () => {
     if (!canBegin) return;
     wantFocus.current = true;
