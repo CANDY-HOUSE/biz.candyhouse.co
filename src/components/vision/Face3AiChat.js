@@ -463,8 +463,9 @@ export default function Face3AiChat({
      点它或光标落进去，外面就去开实时、把 AI 请进房间，期间发送键转圈，AI 就绪后光标自动落进去 */
   const inputOn = pro && !hidden;
   const inputRef = useRef(null);
-  /* 提示文字一行放不下时换行（最多 3 行），不截成「…」也不缩字。输入框宽度变了就重算 */
-  const [hintRows, setHintRows] = useState(1);
+  /* 提示文字一行放不下时先把字缩小（最小 12px），缩到最小还放不下才换行（最多 3 行），不截成「…」。
+     输入框宽度变了就重算 */
+  const [hint, setHint] = useState({ size: null, rows: 1 });
   useLayoutEffect(() => {
     const el = inputRef.current;
     if (!el || typeof ResizeObserver === 'undefined') return undefined;
@@ -475,7 +476,11 @@ export default function Face3AiChat({
       pen.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
       const need = pen.measureText(placeholder).width + (parseFloat(style.letterSpacing) || 0) * placeholder.length;
       const room = el.clientWidth;
-      setHintRows(room > 0 ? Math.min(3, Math.max(1, Math.ceil(need / room))) : 1);
+      if (!(room > 0) || need <= room) return setHint((now) => (now.size ? { size: null, rows: 1 } : now));
+      const base = parseFloat(style.fontSize);
+      const size = Math.max(12, Math.floor((base * room * 10) / need) / 10);
+      const rows = Math.min(3, Math.ceil((need * size) / base / room));
+      return setHint((now) => (now.size === size && now.rows === rows ? now : { size, rows }));
     });
     observer.observe(el);
     return () => observer.disconnect();
@@ -717,9 +722,9 @@ export default function Face3AiChat({
                       placeholder={placeholder}
                       disabled={!canType && !canBegin}
                       /* AI 就绪后才自动长高：自动长高的输入框跟着宽度重算高度，页面刚打开、画面框还在定宽时
-                       会在同一帧里来回变，报 ResizeObserver loop。还没就绪时只是提示，行数固定（hintRows） */
+                       会在同一帧里来回变，报 ResizeObserver loop。还没就绪时只是提示，行数固定（hint.rows） */
                       multiline
-                      rows={multiline ? undefined : hintRows}
+                      rows={multiline ? undefined : hint.rows}
                       maxRows={multiline ? 2 : undefined}
                       size="small"
                       fullWidth
@@ -766,6 +771,7 @@ export default function Face3AiChat({
                         '& textarea::placeholder, & input::placeholder': {
                           color: 'rgba(255,255,255,0.8)',
                           opacity: 1,
+                          ...(hint.size && { fontSize: hint.size }),
                         },
                         '& .Mui-disabled textarea, & .Mui-disabled input': {
                           WebkitTextFillColor: 'rgba(255,255,255,0.8)',
