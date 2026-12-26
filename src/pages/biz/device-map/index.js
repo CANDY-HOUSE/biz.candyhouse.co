@@ -93,9 +93,14 @@ function DeviceMapContent({ devices, locations, setDeviceLocation }) {
   const unmatched = rows.length === 0;
   const located = (unmatched ? devices : rows).filter((device) => pointOf.has(device.deviceUUID));
 
-  // 左下角兩顆按鈕：全部裝置、還沒有位置的裝置（地圖上沒有標記）。列在和選中地點同一張卡片裡，從卡片拖到地圖上就有位置。
+  // 左下角的按鈕把全部裝置列在和選中地點同一張卡片裡；卡片關閉鈕左邊的按鈕切換成只列還沒有位置的裝置（地圖上沒有標記），從卡片拖到地圖上就有位置。
   const unplaced = devices.filter((device) => !pointOf.has(device.deviceUUID));
   const unplacedShown = Boolean(place) && !place.at;
+  const listDevices = (onlyUnplaced) =>
+    setPlace({
+      ids: (onlyUnplaced ? unplaced : devices).map((device) => device.deviceUUID),
+      list: onlyUnplaced ? 'unplaced' : 'all',
+    });
 
   // 只有裝置或座標變了才重畫：裝置狀態推播不會動到標記。
   const pointsKey = located.map((device) => `${device.deviceUUID} ${pointOf.get(device.deviceUUID)}`).join();
@@ -286,6 +291,27 @@ function DeviceMapContent({ devices, locations, setDeviceLocation }) {
         <MapCard
           cardRef={card}
           onClose={() => setPlace(null)}
+          action={
+            place.list &&
+            unplaced.length > 0 && (
+              <ButtonBase
+                aria-pressed={place.list === 'unplaced'}
+                onClick={() => listDevices(place.list !== 'unplaced')}
+                sx={{
+                  height: 30,
+                  px: '12px',
+                  borderRadius: '15px',
+                  fontSize: 13,
+                  fontWeight: 500,
+                  bgcolor: ios.fill,
+                  color: ios.secondaryLabel,
+                  '&[aria-pressed="true"]': { bgcolor: ios.tintFill, color: ios.tint },
+                }}
+              >
+                {t('bizui.map.unplaced', { count: unplaced.length })}
+              </ButtonBase>
+            )
+          }
           detail={
             detailOpen && (
               <DetailPanelContext.Provider value={panel}>
@@ -305,35 +331,26 @@ function DeviceMapContent({ devices, locations, setDeviceLocation }) {
           />
         </MapCard>
       )}
-      {shown.length === 0 && (
-        <Box
-          sx={{ position: 'absolute', zIndex: 1, left: 12, bottom: 12, display: 'flex', flexWrap: 'wrap', gap: '8px' }}
+      {shown.length === 0 && devices.length > 0 && (
+        <ButtonBase
+          onClick={() => listDevices(false)}
+          sx={{
+            position: 'absolute',
+            zIndex: 1,
+            left: 12,
+            bottom: 12,
+            height: 36,
+            px: '14px',
+            borderRadius: '18px',
+            bgcolor: ios.background,
+            boxShadow: 4,
+            fontSize: 14,
+            fontWeight: 500,
+            color: ios.label,
+          }}
         >
-          {[
-            ['all', devices],
-            ['unplaced', unplaced],
-          ].map(
-            ([name, list]) =>
-              list.length > 0 && (
-                <ButtonBase
-                  key={name}
-                  onClick={() => setPlace({ ids: list.map((device) => device.deviceUUID) })}
-                  sx={{
-                    height: 36,
-                    px: '14px',
-                    borderRadius: '18px',
-                    bgcolor: ios.background,
-                    boxShadow: 4,
-                    fontSize: 14,
-                    fontWeight: 500,
-                    color: ios.label,
-                  }}
-                >
-                  {t(`bizui.map.${name}`, { count: list.length })}
-                </ButtonBase>
-              )
-          )}
-        </Box>
+          {t('bizui.map.all', { count: devices.length })}
+        </ButtonBase>
       )}
       <ActionMenu
         open={Boolean(movingDevice)}

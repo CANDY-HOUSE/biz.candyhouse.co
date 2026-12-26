@@ -93,7 +93,8 @@ const fadeIn = keyframes`from { opacity: 0; transform: translateY(-8px); }`;
  * 浮在地圖左上角的卡片，任何寬度都是同一個排法，地圖比卡片窄時卡片跟著縮；內容太長在卡片內捲動。
  * 給了 detail，卡片就長到和地圖同高，內容換成 detail。
  */
-export function MapCard({ cardRef, onClose, detail, children }) {
+// action：放在關閉鈕左邊的按鈕。
+export function MapCard({ cardRef, onClose, detail, action, children }) {
   const { t } = useTranslation();
   return (
     <Box
@@ -126,7 +127,17 @@ export function MapCard({ cardRef, onClose, detail, children }) {
       {detail || (
         <>
           {/* 和 Apple Maps 的地點卡片一樣，右上角有關閉鈕。 */}
-          <Box sx={{ display: 'flex', justifyContent: 'flex-end', flexShrink: 0, p: '10px 10px 0' }}>
+          <Box
+            sx={{
+              display: 'flex',
+              justifyContent: 'flex-end',
+              alignItems: 'center',
+              gap: '8px',
+              flexShrink: 0,
+              p: '10px 10px 0',
+            }}
+          >
+            {action}
             <IconButton
               aria-label={t('bizui.common.close')}
               onClick={onClose}
