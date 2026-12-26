@@ -632,7 +632,8 @@ export default function Face3AiChat({
               position: 'relative',
               flexShrink: 0,
               ml: '10px',
-              width: 'calc(100% - 10px)',
+              /* 输入框本身和消息同宽，发送按钮（32px + 间距 8px）在它右边 */
+              width: 'calc(100% + 30px)',
               zIndex: 4,
               pointerEvents: 'auto',
               display: 'flex',
