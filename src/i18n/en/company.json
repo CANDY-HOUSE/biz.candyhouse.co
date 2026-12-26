@@ -1,7 +1,7 @@
 {
   "company": {
     "add": "Register a new workspace",
-    "name": "Company name",
-    "register": "Register company"
+    "name": "Workspace name",
+    "register": "Register workspace"
   }
 }

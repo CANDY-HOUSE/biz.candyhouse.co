@@ -1,7 +1,7 @@
 {
   "company": {
     "add": "注册新工作区",
-    "name": "公司名称",
-    "register": "注册公司"
+    "name": "工作区名称",
+    "register": "注册工作区"
   }
 }

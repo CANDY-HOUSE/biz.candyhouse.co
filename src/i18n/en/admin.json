@@ -10,7 +10,7 @@
       "deviceUnit": "devices"
     },
     "settings": {
-      "company": "Company",
+      "company": "Workspace",
       "currentPlan": "Current plan",
       "nextPaymentDate": "Next payment date",
       "nextPaymentAmount": "Next payment amount",
