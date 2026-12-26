@@ -465,6 +465,8 @@ export default function Face3AiChat({
   const inputRef = useRef(null);
   const wantFocus = useRef(false);
   const canBegin = Boolean(onStart) && !started && !starting && !ready;
+  /* 发送按钮：能打字时（或正在开始、转圈时）才有。还不能发的时候不摆一个点不了的按钮 */
+  const sendOn = canType || starting;
   const startChat = () => {
     if (!canBegin) return;
     wantFocus.current = true;
@@ -633,7 +635,7 @@ export default function Face3AiChat({
               flexShrink: 0,
               ml: '10px',
               /* 输入框本身和消息同宽，发送按钮（32px + 间距 8px）在它右边 */
-              width: 'calc(100% + 30px)',
+              width: sendOn ? 'calc(100% + 30px)' : 'calc(100% - 10px)',
               zIndex: 4,
               pointerEvents: 'auto',
               display: 'flex',
@@ -768,28 +770,30 @@ export default function Face3AiChat({
                     />
                   )}
                 </Box>
-                <IconButton
-                  onClick={submit}
-                  disabled={!canSend}
-                  aria-label={t('face3.aiChat.send')}
-                  sx={{
-                    mb: '2px',
-                    width: 32,
-                    height: 32,
-                    flexShrink: 0,
-                    bgcolor: 'primary.main',
-                    color: 'common.white',
-                    '&:hover': { bgcolor: 'primary.main' },
-                    '&.Mui-disabled': { bgcolor: 'rgba(118,118,128,0.4)', color: 'rgba(255,255,255,0.6)' },
-                    [DOCKED]: { '&.Mui-disabled': { bgcolor: ios.fill, color: ios.tertiaryLabel } },
-                  }}
-                >
-                  {sending || starting ? (
-                    <CircularProgress size={18} color="inherit" />
-                  ) : (
-                    <ArrowUpwardRoundedIcon sx={{ fontSize: 20 }} />
-                  )}
-                </IconButton>
+                {sendOn && (
+                  <IconButton
+                    onClick={submit}
+                    disabled={!canSend}
+                    aria-label={t('face3.aiChat.send')}
+                    sx={{
+                      mb: '2px',
+                      width: 32,
+                      height: 32,
+                      flexShrink: 0,
+                      bgcolor: 'primary.main',
+                      color: 'common.white',
+                      '&:hover': { bgcolor: 'primary.main' },
+                      '&.Mui-disabled': { bgcolor: 'rgba(118,118,128,0.4)', color: 'rgba(255,255,255,0.6)' },
+                      [DOCKED]: { '&.Mui-disabled': { bgcolor: ios.fill, color: ios.tertiaryLabel } },
+                    }}
+                  >
+                    {sending || starting ? (
+                      <CircularProgress size={18} color="inherit" />
+                    ) : (
+                      <ArrowUpwardRoundedIcon sx={{ fontSize: 20 }} />
+                    )}
+                  </IconButton>
+                )}
                 {/* 结束：通知 AI 结束对聊（让它退出房间），输入框回到没开始的样子，之后只看文字。
                   接在这一行的右边、不占行内的宽度：它出现 / 消失时输入框不变宽窄（多行输入框跟着宽度重算高度，
                   同一帧里来回变会报 ResizeObserver loop） */}
