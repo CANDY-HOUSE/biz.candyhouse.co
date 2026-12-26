@@ -15,6 +15,7 @@ import Face3AiChat from './Face3AiChat';
 import Face3Services, { TextChatLineIcon } from './Face3Services';
 import { isFace3ProOn, useFace3Settings } from './face3Pro';
 import useAppLayer from '@/hooks/useAppLayer';
+import { useCloudChange } from '@/api/useCloudChanges';
 
 /**
  * 点播放后的等待计时，精确到毫秒，叠在画面左上角（画质标签下面）。
@@ -122,6 +123,8 @@ export default function Face3Frame({ device, recording = null, onStartLive, chat
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, [deviceUUID, loadSettings]);
+  /* 别的画面（另一台电脑、手机）改了这台的设置：云端通知后重读 */
+  useCloudChange('face3Settings', deviceUUID, () => loadSettings(deviceUUID, true));
 
   /* 这台的实时会话（没在看时为 undefined）。同时在看别的台不影响这里 */
   const liveSession = deviceUUID ? liveSessions[deviceUUID] : undefined;
