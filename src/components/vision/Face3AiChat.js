@@ -516,8 +516,8 @@ export default function Face3AiChat({
           position: 'absolute',
           left: 0,
           bottom: 38,
-          /* 消息和输入框同宽。没在看实时时画面正中是播放按钮，这一列只占左边一条，不压到它 */
-          width: status === 'notLive' ? '40%' : 'min(74%, 340px)',
+          /* 消息和输入框同宽。没在看实时时这一列占左半边，播放按钮在右半边（Face3Frame） */
+          width: status === 'notLive' ? 'min(50%, 340px)' : 'min(74%, 340px)',
           maxHeight: 'calc(100% - 38px)',
           display: 'flex',
           flexDirection: 'column',

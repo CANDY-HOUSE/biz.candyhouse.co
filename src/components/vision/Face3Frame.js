@@ -231,6 +231,8 @@ export default function Face3Frame({ device, recording = null, onStartLive, chat
         sx={{
           position: 'absolute',
           inset: 0,
+          /* 对话叠在画面左半边时，logo 和播放按钮居中在右半边，两边互不相压 */
+          left: settings.pro && settings.textChat && !docked ? '50%' : 0,
           /* 在文字代聊那一层之上：播放按钮不被消息挡住；空白处不接鼠标，消息仍然能滚 */
           zIndex: 2,
           pointerEvents: 'none',
