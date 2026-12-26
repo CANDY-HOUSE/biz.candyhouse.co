@@ -506,311 +506,330 @@ export default function Face3AiChat({
         </Typography>
       )}
 
-      {pro && !hidden && (
-        <Box
-          ref={listRef}
-          role="log"
-          aria-live="polite"
-          aria-label={t('face3.aiChat.title')}
-          aria-busy={!historyRead || Boolean(history.loadingEarlier)}
-          sx={{
-            position: 'absolute',
-            left: 0,
-            /* 底边贴着输入框，滚动时消息切在输入框上沿，不切在半空。
-               最新一句和输入框之间的空隙放在里面（pb）：输入框一律按两行高算，开始、切换、结束时消息都不跳 */
-            bottom: 78,
-            pb: '28px',
-            /* 没在看实时时画面正中是播放按钮，消息只占左边一条，不压到它 */
-            width: status === 'notLive' ? '40%' : 'min(74%, 340px)',
-            /* 一直排到画面框的顶边：停在半空会像被切了一刀。顶边留一小段渐隐 */
-            maxHeight: 'calc(100% - 78px)',
-            overflowY: 'auto',
-            scrollbarWidth: 'none',
-            '&::-webkit-scrollbar': { display: 'none' },
-            pl: '10px',
-            pt: '16px',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '6px',
-            pointerEvents: 'auto',
-            overscrollBehavior: 'contain',
-            maskImage: 'linear-gradient(to bottom, transparent 0, #000 16px)',
-            WebkitMaskImage: 'linear-gradient(to bottom, transparent 0, #000 16px)',
-            /* 消息少时贴底；用首个子项的上外边距顶下去，消息多了仍能滚到最上面 */
-            '& > :first-of-type': { mt: 'auto' },
-            color: 'rgba(255,255,255,0.75)',
-            fontSize: 12,
-            textShadow: '0 0 2px rgba(0,0,0,0.8)',
-            /* 放进页面：占满小标题和输入框之间的高度；
-               右边让出全局 AI 助手的悬浮按钮（右 16px、宽 56px），最新的几句不被它盖住 */
-            [DOCKED]: {
-              position: 'static',
-              flex: '1 1 0',
+      {/* 消息和输入框排成一列，贴在画面底部按钮那一行的上面：输入框多高，消息就让多高，两者间距固定。
+          放进页面时这一层不参与排版 */}
+      <Box
+        sx={{
+          position: 'absolute',
+          left: 0,
+          bottom: 38,
+          width: '100%',
+          maxHeight: 'calc(100% - 38px)',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'flex-start',
+          pointerEvents: 'none',
+          [DOCKED]: { display: 'contents' },
+        }}
+      >
+        {pro && !hidden && (
+          <Box
+            ref={listRef}
+            role="log"
+            aria-live="polite"
+            aria-label={t('face3.aiChat.title')}
+            aria-busy={!historyRead || Boolean(history.loadingEarlier)}
+            sx={{
+              flex: '0 1 auto',
               minHeight: 0,
-              width: 'auto',
-              maxHeight: 'none',
-              pl: '16px',
-              pr: '80px',
-              pt: '4px',
-              pb: '8px',
-              maskImage: 'none',
-              WebkitMaskImage: 'none',
-              color: ios.secondaryLabel,
-              textShadow: 'none',
-            },
-          }}
-        >
-          {history?.loadingEarlier && <BubbleSkeleton {...HISTORY_SKELETON[0]} />}
-          {history?.next && !history.loadingEarlier && (
-            <Button
-              size="small"
-              onClick={history.loadEarlier}
-              sx={{
-                alignSelf: 'flex-start',
-                flexShrink: 0,
-                height: BUBBLE_HEIGHT,
-                fontSize: 12,
-                color: '#FFFFFF',
-                [DOCKED]: { color: 'primary.main' },
-              }}
-            >
-              {t('face3.aiChat.loadEarlier')}
-            </Button>
-          )}
-          {history?.earlierFailed && (
-            <Box sx={{ flexShrink: 0 }}>
-              {withFailureReason(t('face3.aiChat.historyFailed'), history.earlierFailed)}
-            </Box>
-          )}
-          {history?.status === 'failed' && (
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexShrink: 0 }}>
-              {withFailureReason(t('face3.aiChat.historyFailed'), history.reason)}
-              <Button size="small" onClick={history.retry} sx={{ minWidth: 0, px: 0.5, py: 0, fontSize: 12 }}>
-                {t('bizui.common.retry')}
+              /* 底边贴着输入框，滚动时消息切在输入框上沿，不切在半空。最新一句和输入框之间的空隙放在里面。
+                 上下两边都留一小段渐隐，宽度等于空隙，停着的那一句不会变淡 */
+              pb: '12px',
+              /* 没在看实时时画面正中是播放按钮，消息只占左边一条，不压到它 */
+              width: status === 'notLive' ? '40%' : 'min(74%, 340px)',
+              /* 一直排到画面框的顶边：停在半空会像被切了一刀。顶边留一小段渐隐 */
+              overflowY: 'auto',
+              scrollbarWidth: 'none',
+              '&::-webkit-scrollbar': { display: 'none' },
+              pl: '10px',
+              pt: '12px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '6px',
+              pointerEvents: 'auto',
+              overscrollBehavior: 'contain',
+              maskImage:
+                'linear-gradient(to bottom, transparent 0, #000 12px, #000 calc(100% - 12px), transparent 100%)',
+              WebkitMaskImage:
+                'linear-gradient(to bottom, transparent 0, #000 12px, #000 calc(100% - 12px), transparent 100%)',
+              /* 消息少时贴底；用首个子项的上外边距顶下去，消息多了仍能滚到最上面 */
+              '& > :first-of-type': { mt: 'auto' },
+              color: 'rgba(255,255,255,0.75)',
+              fontSize: 12,
+              textShadow: '0 0 2px rgba(0,0,0,0.8)',
+              /* 放进页面：占满小标题和输入框之间的高度；
+               右边让出全局 AI 助手的悬浮按钮（右 16px、宽 56px），最新的几句不被它盖住 */
+              [DOCKED]: {
+                position: 'static',
+                flex: '1 1 0',
+                minHeight: 0,
+                width: 'auto',
+                maxHeight: 'none',
+                pl: '16px',
+                pr: '80px',
+                pt: '4px',
+                pb: '8px',
+                maskImage: 'none',
+                WebkitMaskImage: 'none',
+                color: ios.secondaryLabel,
+                textShadow: 'none',
+              },
+            }}
+          >
+            {history?.loadingEarlier && <BubbleSkeleton {...HISTORY_SKELETON[0]} />}
+            {history?.next && !history.loadingEarlier && (
+              <Button
+                size="small"
+                onClick={history.loadEarlier}
+                sx={{
+                  alignSelf: 'flex-start',
+                  flexShrink: 0,
+                  height: BUBBLE_HEIGHT,
+                  fontSize: 12,
+                  color: '#FFFFFF',
+                  [DOCKED]: { color: 'primary.main' },
+                }}
+              >
+                {t('face3.aiChat.loadEarlier')}
               </Button>
-            </Box>
-          )}
-          {messages.length === 0 &&
-            (historyRead ? (
-              <Box sx={{ flexShrink: 0 }}>{emptyText}</Box>
-            ) : (
-              HISTORY_SKELETON.map((bubble, index) => <BubbleSkeleton key={index} {...bubble} />)
+            )}
+            {history?.earlierFailed && (
+              <Box sx={{ flexShrink: 0 }}>
+                {withFailureReason(t('face3.aiChat.historyFailed'), history.earlierFailed)}
+              </Box>
+            )}
+            {history?.status === 'failed' && (
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexShrink: 0 }}>
+                {withFailureReason(t('face3.aiChat.historyFailed'), history.reason)}
+                <Button size="small" onClick={history.retry} sx={{ minWidth: 0, px: 0.5, py: 0, fontSize: 12 }}>
+                  {t('bizui.common.retry')}
+                </Button>
+              </Box>
+            )}
+            {messages.length === 0 &&
+              (historyRead ? (
+                <Box sx={{ flexShrink: 0 }}>{emptyText}</Box>
+              ) : (
+                HISTORY_SKELETON.map((bubble, index) => <BubbleSkeleton key={index} {...bubble} />)
+              ))}
+            {messages.map((message, index) => (
+              <Fragment key={message.id}>
+                {needsTimeLabel(message, messages[index - 1]) && (
+                  <Box sx={{ flexShrink: 0, pl: '28px', fontSize: 11, fontWeight: 500 }}>
+                    {timeLabel(message.at, i18n.language)}
+                  </Box>
+                )}
+                <Bubble message={message} ownerInitial={ownerInitial} onResend={onResend} />
+              </Fragment>
             ))}
-          {messages.map((message, index) => (
-            <Fragment key={message.id}>
-              {needsTimeLabel(message, messages[index - 1]) && (
-                <Box sx={{ flexShrink: 0, pl: '28px', fontSize: 11, fontWeight: 500 }}>
-                  {timeLabel(message.at, i18n.language)}
-                </Box>
-              )}
-              <Bubble message={message} ownerInitial={ownerInitial} onResend={onResend} />
-            </Fragment>
-          ))}
-        </Box>
-      )}
+          </Box>
+        )}
 
-      {/* 输入框：接在消息那一列的下面、与它同宽，在画面底部按钮那一行的上面。还没开始时整块可点（开始聊天） */}
-      {inputOn && (
-        <Box
-          sx={{
-            position: 'absolute',
-            left: 10,
-            width: 'calc(min(74%, 340px) - 10px)',
-            bottom: 38,
-            zIndex: 4,
-            pointerEvents: 'auto',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '4px',
-            [DOCKED]: {
-              position: 'static',
+        {/* 输入框：接在消息那一列的下面、与它同宽，在画面底部按钮那一行的上面。还没开始时整块可点（开始聊天） */}
+        {inputOn && (
+          <Box
+            sx={{
+              position: 'relative',
               flexShrink: 0,
-              width: 'auto',
-              mx: '12px',
-              mb: 'calc(10px + env(safe-area-inset-bottom))',
-            },
-          }}
-        >
-          {ready && !features.transcript && (
-            <Box
-              sx={{
-                fontSize: 11,
-                color: 'rgba(255,255,255,0.75)',
-                textShadow: '0 0 2px rgba(0,0,0,0.8)',
-                [DOCKED]: { px: '4px', color: ios.secondaryLabel, textShadow: 'none' },
-              }}
-            >
-              {t('face3.aiChat.noTranscript')}
-            </Box>
-          )}
-          {shown && (
-            <Box
-              sx={{
-                position: 'relative',
-                display: 'flex',
-                alignItems: 'flex-end',
-                gap: '8px',
-                /* 放进页面时「结束」不跟着这一行，改按整块对话定位：到小标题那一行的右边 */
-                [DOCKED]: { position: 'static' },
-              }}
-            >
+              ml: '10px',
+              width: 'calc(min(74%, 340px) - 10px)',
+              zIndex: 4,
+              pointerEvents: 'auto',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '4px',
+              [DOCKED]: {
+                position: 'static',
+                flexShrink: 0,
+                width: 'auto',
+                mx: '12px',
+                mb: 'calc(10px + env(safe-area-inset-bottom))',
+              },
+            }}
+          >
+            {ready && !features.transcript && (
               <Box
                 sx={{
-                  flex: 1,
-                  minWidth: 0,
-                  display: 'flex',
-                  borderRadius: '18px',
-                  backdropFilter: 'blur(12px)',
-                  WebkitBackdropFilter: 'blur(12px)',
-                  /* 没在看时画面框是深灰底，和访客气泡同色的底会看不出这里能打字：用亮一档的底加一圈细边 */
-                  bgcolor: aiAnswering ? BUBBLE_STYLE.ai.bgcolor : 'rgba(118,118,128,0.4)',
-                  boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.28)',
-                  transition: `background-color ${FADE}`,
-                  [DOCKED]: { ...PLAIN, boxShadow: 'none', bgcolor: aiAnswering ? ios.tintFill : ios.fill },
+                  fontSize: 11,
+                  color: 'rgba(255,255,255,0.75)',
+                  textShadow: '0 0 2px rgba(0,0,0,0.8)',
+                  [DOCKED]: { px: '4px', color: ios.secondaryLabel, textShadow: 'none' },
                 }}
               >
-                <Box sx={{ position: 'relative', flex: 1, minWidth: 0 }}>
-                  <TextField
-                    value={draft}
-                    onChange={(event) => setDraft(limitChars(event.target.value))}
-                    onKeyDown={onKeyDown}
-                    inputRef={inputRef}
-                    onFocus={startChat}
-                    onClick={startChat}
-                    placeholder={placeholder}
-                    disabled={!canType && !canBegin}
-                    /* AI 就绪后才用多行（自动长高）：多行输入框跟着宽度重算高度，页面刚打开、画面框还在定宽时
-                       会在同一帧里来回变，报 ResizeObserver loop。还没就绪时只是一行提示，用单行 */
-                    multiline={multiline}
-                    maxRows={multiline ? 2 : undefined}
-                    size="small"
-                    fullWidth
-                    inputProps={{ 'aria-label': placeholder, readOnly: !canType }}
-                    InputProps={{
-                      /* 字数快到上限时才显示，平时把位置留给文字 */
-                      endAdornment: (
-                        <>
-                          {nearLimit && (
-                            <Box
-                              component="span"
-                              sx={{
-                                alignSelf: 'flex-end',
-                                flexShrink: 0,
-                                pl: '8px',
-                                fontSize: 11,
-                                color: 'rgba(255,255,255,0.5)',
-                                [DOCKED]: { color: ios.tertiaryLabel },
-                              }}
-                            >
-                              {countChars(draft)}/{AI_SAY_MAX_CHARS}
-                            </Box>
-                          )}
-                        </>
-                      ),
-                    }}
-                    sx={{
-                      '& .MuiOutlinedInput-root': {
-                        pl: '14px',
-                        pr: canSwitch ? '4px' : '14px',
-                        py: '8px',
-                        color: '#FFFFFF',
-                        opacity: aiAnswering ? 0 : 1,
-                        transition: `opacity ${FADE}`,
-                        /* 不小于 16px：再小，iOS 在光标落进去时会把整页放大，而且不会自己缩回去 */
-                        fontSize: 16,
-                        lineHeight: 1.4,
-                        '& fieldset, &.Mui-focused fieldset': { border: 0 },
-                      },
-                      /* 提示放不下时（窄手机）末尾省略，不被按钮挡住半个字 */
-                      '& textarea, & input': { WebkitTextFillColor: 'currentColor', p: 0, textOverflow: 'ellipsis' },
-                      /* 单行时与多行的一行同高，就绪后换成多行时不差那 1px */
-                      '& input': { height: '1.4em' },
-                      '& textarea::placeholder, & input::placeholder': { color: 'rgba(255,255,255,0.8)', opacity: 1 },
-                      '& .Mui-disabled textarea, & .Mui-disabled input': {
-                        WebkitTextFillColor: 'rgba(255,255,255,0.8)',
-                      },
-                      [DOCKED]: {
-                        '& .MuiOutlinedInput-root': { color: 'text.primary' },
-                        '& textarea::placeholder, & input::placeholder': { color: ios.secondaryLabel },
-                        '& .Mui-disabled textarea, & .Mui-disabled input': { WebkitTextFillColor: ios.secondaryLabel },
-                      },
-                    }}
-                  />
-                  {canSwitch && <TakenOverStatus on={aiAnswering} />}
-                </Box>
-                {canSwitch && (
-                  <SwitchButton
-                    takeover={aiAnswering}
-                    disabled={takeoverPending}
-                    onClick={() => {
-                      wantFocus.current = aiAnswering;
-                      onTakeover(!aiAnswering);
-                    }}
-                  />
-                )}
+                {t('face3.aiChat.noTranscript')}
               </Box>
-              <IconButton
-                onClick={submit}
-                disabled={!canSend}
-                aria-label={t('face3.aiChat.send')}
+            )}
+            {shown && (
+              <Box
                 sx={{
-                  mb: '2px',
-                  width: 32,
-                  height: 32,
-                  flexShrink: 0,
-                  bgcolor: 'primary.main',
-                  color: 'common.white',
-                  '&:hover': { bgcolor: 'primary.main' },
-                  '&.Mui-disabled': { bgcolor: 'rgba(118,118,128,0.4)', color: 'rgba(255,255,255,0.6)' },
-                  [DOCKED]: { '&.Mui-disabled': { bgcolor: ios.fill, color: ios.tertiaryLabel } },
+                  position: 'relative',
+                  display: 'flex',
+                  alignItems: 'flex-end',
+                  gap: '8px',
+                  /* 放进页面时「结束」不跟着这一行，改按整块对话定位：到小标题那一行的右边 */
+                  [DOCKED]: { position: 'static' },
                 }}
               >
-                {sending || starting ? (
-                  <CircularProgress size={18} color="inherit" />
-                ) : (
-                  <ArrowUpwardRoundedIcon sx={{ fontSize: 20 }} />
-                )}
-              </IconButton>
-              {/* 结束：通知 AI 结束对聊（让它退出房间），输入框回到没开始的样子，之后只看文字。
-                  接在这一行的右边、不占行内的宽度：它出现 / 消失时输入框不变宽窄（多行输入框跟着宽度重算高度，
-                  同一帧里来回变会报 ResizeObserver loop） */}
-              {onEnd && (starting || started) && (
-                <ButtonBase
-                  onClick={onEnd}
+                <Box
                   sx={{
-                    position: 'absolute',
-                    left: 'calc(100% + 8px)',
-                    bottom: 2,
-                    height: 32,
-                    px: '12px',
-                    whiteSpace: 'nowrap',
-                    borderRadius: '16px',
-                    fontSize: 13,
-                    color: '#FFFFFF',
-                    bgcolor: 'rgba(44,44,46,0.72)',
+                    flex: 1,
+                    minWidth: 0,
+                    display: 'flex',
+                    borderRadius: '18px',
                     backdropFilter: 'blur(12px)',
                     WebkitBackdropFilter: 'blur(12px)',
-                    [DOCKED]: {
-                      ...PLAIN,
-                      left: 'auto',
-                      right: 8,
-                      bottom: 'auto',
-                      top: 0,
-                      px: '8px',
-                      fontSize: 13,
-                      fontWeight: 500,
-                      color: 'primary.main',
-                      bgcolor: 'transparent',
-                    },
+                    /* 没在看时画面框是深灰底，和访客气泡同色的底会看不出这里能打字：用亮一档的底加一圈细边 */
+                    bgcolor: aiAnswering ? BUBBLE_STYLE.ai.bgcolor : 'rgba(118,118,128,0.4)',
+                    boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.28)',
+                    transition: `background-color ${FADE}`,
+                    [DOCKED]: { ...PLAIN, boxShadow: 'none', bgcolor: aiAnswering ? ios.tintFill : ios.fill },
                   }}
                 >
-                  {t('face3.aiChat.end')}
-                </ButtonBase>
-              )}
-            </Box>
-          )}
-        </Box>
-      )}
+                  <Box sx={{ position: 'relative', flex: 1, minWidth: 0 }}>
+                    <TextField
+                      value={draft}
+                      onChange={(event) => setDraft(limitChars(event.target.value))}
+                      onKeyDown={onKeyDown}
+                      inputRef={inputRef}
+                      onFocus={startChat}
+                      onClick={startChat}
+                      placeholder={placeholder}
+                      disabled={!canType && !canBegin}
+                      /* AI 就绪后才用多行（自动长高）：多行输入框跟着宽度重算高度，页面刚打开、画面框还在定宽时
+                       会在同一帧里来回变，报 ResizeObserver loop。还没就绪时只是一行提示，用单行 */
+                      multiline={multiline}
+                      maxRows={multiline ? 2 : undefined}
+                      size="small"
+                      fullWidth
+                      inputProps={{ 'aria-label': placeholder, readOnly: !canType }}
+                      InputProps={{
+                        /* 字数快到上限时才显示，平时把位置留给文字 */
+                        endAdornment: (
+                          <>
+                            {nearLimit && (
+                              <Box
+                                component="span"
+                                sx={{
+                                  alignSelf: 'flex-end',
+                                  flexShrink: 0,
+                                  pl: '8px',
+                                  fontSize: 11,
+                                  color: 'rgba(255,255,255,0.5)',
+                                  [DOCKED]: { color: ios.tertiaryLabel },
+                                }}
+                              >
+                                {countChars(draft)}/{AI_SAY_MAX_CHARS}
+                              </Box>
+                            )}
+                          </>
+                        ),
+                      }}
+                      sx={{
+                        '& .MuiOutlinedInput-root': {
+                          pl: '14px',
+                          pr: canSwitch ? '4px' : '14px',
+                          py: '8px',
+                          color: '#FFFFFF',
+                          opacity: aiAnswering ? 0 : 1,
+                          transition: `opacity ${FADE}`,
+                          /* 不小于 16px：再小，iOS 在光标落进去时会把整页放大，而且不会自己缩回去 */
+                          fontSize: 16,
+                          lineHeight: 1.4,
+                          '& fieldset, &.Mui-focused fieldset': { border: 0 },
+                        },
+                        /* 提示放不下时（窄手机）末尾省略，不被按钮挡住半个字 */
+                        '& textarea, & input': { WebkitTextFillColor: 'currentColor', p: 0, textOverflow: 'ellipsis' },
+                        /* 单行时与多行的一行同高，就绪后换成多行时不差那 1px */
+                        '& input': { height: '1.4em' },
+                        '& textarea::placeholder, & input::placeholder': { color: 'rgba(255,255,255,0.8)', opacity: 1 },
+                        '& .Mui-disabled textarea, & .Mui-disabled input': {
+                          WebkitTextFillColor: 'rgba(255,255,255,0.8)',
+                        },
+                        [DOCKED]: {
+                          '& .MuiOutlinedInput-root': { color: 'text.primary' },
+                          '& textarea::placeholder, & input::placeholder': { color: ios.secondaryLabel },
+                          '& .Mui-disabled textarea, & .Mui-disabled input': {
+                            WebkitTextFillColor: ios.secondaryLabel,
+                          },
+                        },
+                      }}
+                    />
+                    {canSwitch && <TakenOverStatus on={aiAnswering} />}
+                  </Box>
+                  {canSwitch && (
+                    <SwitchButton
+                      takeover={aiAnswering}
+                      disabled={takeoverPending}
+                      onClick={() => {
+                        wantFocus.current = aiAnswering;
+                        onTakeover(!aiAnswering);
+                      }}
+                    />
+                  )}
+                </Box>
+                <IconButton
+                  onClick={submit}
+                  disabled={!canSend}
+                  aria-label={t('face3.aiChat.send')}
+                  sx={{
+                    mb: '2px',
+                    width: 32,
+                    height: 32,
+                    flexShrink: 0,
+                    bgcolor: 'primary.main',
+                    color: 'common.white',
+                    '&:hover': { bgcolor: 'primary.main' },
+                    '&.Mui-disabled': { bgcolor: 'rgba(118,118,128,0.4)', color: 'rgba(255,255,255,0.6)' },
+                    [DOCKED]: { '&.Mui-disabled': { bgcolor: ios.fill, color: ios.tertiaryLabel } },
+                  }}
+                >
+                  {sending || starting ? (
+                    <CircularProgress size={18} color="inherit" />
+                  ) : (
+                    <ArrowUpwardRoundedIcon sx={{ fontSize: 20 }} />
+                  )}
+                </IconButton>
+                {/* 结束：通知 AI 结束对聊（让它退出房间），输入框回到没开始的样子，之后只看文字。
+                  接在这一行的右边、不占行内的宽度：它出现 / 消失时输入框不变宽窄（多行输入框跟着宽度重算高度，
+                  同一帧里来回变会报 ResizeObserver loop） */}
+                {onEnd && (starting || started) && (
+                  <ButtonBase
+                    onClick={onEnd}
+                    sx={{
+                      position: 'absolute',
+                      left: 'calc(100% + 8px)',
+                      bottom: 2,
+                      height: 32,
+                      px: '12px',
+                      whiteSpace: 'nowrap',
+                      borderRadius: '16px',
+                      fontSize: 13,
+                      color: '#FFFFFF',
+                      bgcolor: 'rgba(44,44,46,0.72)',
+                      backdropFilter: 'blur(12px)',
+                      WebkitBackdropFilter: 'blur(12px)',
+                      [DOCKED]: {
+                        ...PLAIN,
+                        left: 'auto',
+                        right: 8,
+                        bottom: 'auto',
+                        top: 0,
+                        px: '8px',
+                        fontSize: 13,
+                        fontWeight: 500,
+                        color: 'primary.main',
+                        bgcolor: 'transparent',
+                      },
+                    }}
+                  >
+                    {t('face3.aiChat.end')}
+                  </ButtonBase>
+                )}
+              </Box>
+            )}
+          </Box>
+        )}
+      </Box>
     </>
   );
 }
