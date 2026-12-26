@@ -463,6 +463,23 @@ export default function Face3AiChat({
      点它或光标落进去，外面就去开实时、把 AI 请进房间，期间发送键转圈，AI 就绪后光标自动落进去 */
   const inputOn = pro && !hidden;
   const inputRef = useRef(null);
+  /* 提示文字一行放不下时换行（最多 3 行），不截成「…」也不缩字。输入框宽度变了就重算 */
+  const [hintRows, setHintRows] = useState(1);
+  useLayoutEffect(() => {
+    const el = inputRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return undefined;
+    const pen = document.createElement('canvas').getContext('2d');
+    if (!pen) return undefined;
+    const observer = new ResizeObserver(() => {
+      const style = getComputedStyle(el);
+      pen.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+      const need = pen.measureText(placeholder).width + (parseFloat(style.letterSpacing) || 0) * placeholder.length;
+      const room = el.clientWidth;
+      setHintRows(room > 0 ? Math.min(3, Math.max(1, Math.ceil(need / room))) : 1);
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [placeholder, multiline, shown, inputOn]);
   const wantFocus = useRef(false);
   const canBegin = Boolean(onStart) && !started && !starting && !ready;
   /* 发送按钮：对聊就绪后（或正在开始、转圈时）才有。还没开始时不摆一个点不了的按钮；
@@ -516,8 +533,8 @@ export default function Face3AiChat({
           position: 'absolute',
           left: 0,
           bottom: 38,
-          /* 消息和输入框同宽。没在看实时时这一列占左半边，播放按钮在右半边（Face3Frame） */
-          width: status === 'notLive' ? 'min(50%, 340px)' : 'min(74%, 340px)',
+          /* 消息和输入框同宽。没在看实时时画面正中是播放按钮，这一列只占左边一条，不压到它 */
+          width: status === 'notLive' ? '40%' : 'min(74%, 340px)',
           maxHeight: 'calc(100% - 38px)',
           display: 'flex',
           flexDirection: 'column',
@@ -699,9 +716,10 @@ export default function Face3AiChat({
                       onClick={startChat}
                       placeholder={placeholder}
                       disabled={!canType && !canBegin}
-                      /* AI 就绪后才用多行（自动长高）：多行输入框跟着宽度重算高度，页面刚打开、画面框还在定宽时
-                       会在同一帧里来回变，报 ResizeObserver loop。还没就绪时只是一行提示，用单行 */
-                      multiline={multiline}
+                      /* AI 就绪后才自动长高：自动长高的输入框跟着宽度重算高度，页面刚打开、画面框还在定宽时
+                       会在同一帧里来回变，报 ResizeObserver loop。还没就绪时只是提示，行数固定（hintRows） */
+                      multiline
+                      rows={multiline ? undefined : hintRows}
                       maxRows={multiline ? 2 : undefined}
                       size="small"
                       fullWidth
@@ -745,7 +763,10 @@ export default function Face3AiChat({
                         '& textarea, & input': { WebkitTextFillColor: 'currentColor', p: 0, textOverflow: 'ellipsis' },
                         /* 单行时与多行的一行同高，就绪后换成多行时不差那 1px */
                         '& input': { height: '1.4em' },
-                        '& textarea::placeholder, & input::placeholder': { color: 'rgba(255,255,255,0.8)', opacity: 1 },
+                        '& textarea::placeholder, & input::placeholder': {
+                          color: 'rgba(255,255,255,0.8)',
+                          opacity: 1,
+                        },
                         '& .Mui-disabled textarea, & .Mui-disabled input': {
                           WebkitTextFillColor: 'rgba(255,255,255,0.8)',
                         },

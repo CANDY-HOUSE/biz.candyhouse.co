@@ -231,8 +231,6 @@ export default function Face3Frame({ device, recording = null, onStartLive, chat
         sx={{
           position: 'absolute',
           inset: 0,
-          /* 对话叠在画面左半边时，logo 和播放按钮居中在右半边，两边互不相压 */
-          left: settings.pro && settings.textChat && !docked ? '50%' : 0,
           /* 在文字代聊那一层之上：播放按钮不被消息挡住；空白处不接鼠标，消息仍然能滚 */
           zIndex: 2,
           pointerEvents: 'none',
@@ -299,8 +297,8 @@ export default function Face3Frame({ device, recording = null, onStartLive, chat
                 aiQueued={isFace3AiQueued(aiSession)}
                 onEndAi={() => toggleAi(device)}
               />
-              {/* 对话按钮：高级功能点亮时才有。对话显示 / 隐藏，改的是这台的 textChat 设置；这个账号不能改时不可点 */}
-              {settings.pro && (
+              {/* 对话按钮：高级功能点亮时才有；对话放进页面（不叠在画面上）时不需要，不显示。对话显示 / 隐藏，改的是这台的 textChat 设置；这个账号不能改时不可点 */}
+              {settings.pro && !docked && (
                 <ButtonBase
                   onClick={() => saveSettings(deviceUUID, { textChat: !settings.textChat })}
                   aria-label={t('face3.aiChat.title')}
