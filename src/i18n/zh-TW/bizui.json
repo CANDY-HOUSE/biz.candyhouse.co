@@ -26,8 +26,7 @@
       "notFound": "找不到符合的結果",
       "moveConfirm": "要變更 {{name}} 的位置嗎？",
       "remove": "移除位置",
-      "removeConfirm": "要移除 {{name}} 的位置嗎？",
-      "removeConfirmCount": "要移除這個地點 {{count}} 台設備的位置嗎？",
+      "removePick": "點一下要移除位置的設備",
       "all": "全部設備 {{count}} 台",
       "unplaced": "未設定位置 {{count}} 台",
       "unplacedHint": "長按後拖到地圖上，即可設定位置"

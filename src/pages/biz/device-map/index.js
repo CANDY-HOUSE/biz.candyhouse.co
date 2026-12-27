@@ -78,8 +78,9 @@ function DeviceMapContent({ devices, locations, setDeviceLocation }) {
   // 使用者拖到新位置、等確認的那一台：{ deviceUUID, at: 新位置, back: 重畫標記（放回去） }；saving 是正在存。
   const [moving, setMoving] = useState(null);
   const [saving, setSaving] = useState(false);
-  // 地點卡片上按了「移除位置」、等確認：這張卡片裡的裝置（同一個地點的全部）。
-  const [removing, setRemoving] = useState(null);
+  // 地點卡片上按了「移除位置」：選單列出這張卡片裡的裝置，點一台移除一台，可以連續點。removed 是正在移除的那一台。
+  const [removing, setRemoving] = useState(false);
+  const [removed, setRemoved] = useState(null);
 
   const pointOf = useMemo(
     () => new Map(locations.map(({ deviceUUID, latitude, longitude }) => [deviceUUID, [latitude, longitude]])),
@@ -307,23 +308,25 @@ function DeviceMapContent({ devices, locations, setDeviceLocation }) {
     setMoving(null);
   };
 
-  // 把這個地點的裝置的位置拿掉：一台一台送，拿掉一台標記就少一台；中途失敗就停下，原因提示出來，剩下的留在地圖上。
-  // 全部拿掉後卡片換成還沒有位置的清單，剛拿掉的就在裡面。
-  const removeLocations = async () => {
-    setSaving(true);
+  // 把一台裝置的位置拿掉：標記少一台，卡片和選單裡也少這一台，選單留著接著點下一台。失敗就把原因提示出來。
+  // 這個地點最後一台也拿掉了，卡片換成還沒有位置的清單，剛拿掉的就在裡面。
+  const removeLocation = async (device) => {
+    const { deviceUUID } = device;
+    setRemoved(deviceUUID);
     try {
-      for (const device of removing) {
-        await removeDeviceMapLocation(device);
-        keepView.current = true;
-        setDeviceLocation(device.deviceUUID);
+      await removeDeviceMapLocation(device);
+      keepView.current = true;
+      setDeviceLocation(deviceUUID);
+      if (deviceUUID === detailUUID) closeDetail.current();
+      if (shown.length > 1) setPlace((current) => ({ ...current, ids: current.ids.filter((id) => id !== deviceUUID) }));
+      else {
+        setRemoving(false);
+        setPlace({ ids: [...unplaced, device].map((item) => item.deviceUUID), list: 'unplaced' });
       }
-      closeDetail.current();
-      setPlace({ ids: [...unplaced, ...removing].map((device) => device.deviceUUID), list: 'unplaced' });
     } catch (error) {
       operationFailed('pages/biz/device-map', error);
     }
-    setSaving(false);
-    setRemoving(null);
+    setRemoved(null);
   };
 
   // 點了標記出現的地點卡片：裡面就是裝置清單的那張裝置卡片，同一個地點有多台時一台一張。點地圖空白處關閉。
@@ -336,7 +339,7 @@ function DeviceMapContent({ devices, locations, setDeviceLocation }) {
           onClose={() => setPlace(null)}
           action={
             place.at ? (
-              <ButtonBase onClick={() => setRemoving(shown)} sx={{ ...cardActionSx, color: ios.red }}>
+              <ButtonBase onClick={() => setRemoving(true)} sx={{ ...cardActionSx, color: ios.red }}>
                 {t('bizui.map.remove')}
               </ButtonBase>
             ) : (
@@ -402,18 +405,21 @@ function DeviceMapContent({ devices, locations, setDeviceLocation }) {
         </ActionMenuItem>
       </ActionMenu>
       <ActionMenu
-        open={Boolean(removing)}
-        title={
-          removing &&
-          (removing.length === 1
-            ? t('bizui.map.removeConfirm', { name: nameOf(removing[0]) })
-            : t('bizui.map.removeConfirmCount', { count: removing.length }))
-        }
-        onClose={saving ? undefined : () => setRemoving(null)}
+        open={removing}
+        title={t('bizui.map.removePick')}
+        onClose={removed ? undefined : () => setRemoving(false)}
       >
-        <ActionMenuItem danger busy={saving} onClick={removeLocations}>
-          {t('bizui.map.remove')}
-        </ActionMenuItem>
+        {shown.map((device) => (
+          <ActionMenuItem
+            key={device.deviceUUID}
+            danger
+            busy={removed === device.deviceUUID}
+            disabled={Boolean(removed)}
+            onClick={() => removeLocation(device)}
+          >
+            {nameOf(device)}
+          </ActionMenuItem>
+        ))}
       </ActionMenu>
     </MapPage>
   );

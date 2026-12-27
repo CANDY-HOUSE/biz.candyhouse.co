@@ -26,8 +26,7 @@
       "notFound": "Nothing found",
       "moveConfirm": "Change the location of {{name}}?",
       "remove": "Remove location",
-      "removeConfirm": "Remove the location of {{name}}?",
-      "removeConfirmCount": "Remove the location of these {{count}} devices?",
+      "removePick": "Tap a device to remove its location",
       "all": "All devices: {{count}}",
       "unplaced": "No location: {{count}}",
       "unplacedHint": "Press and hold, then drag onto the map to set the location"
