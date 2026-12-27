@@ -35,6 +35,7 @@
       "exceptions": "例外情况",
       "changedOrders": "变更订单情况"
     },
+    "others": "其他",
     "orderDocument": {
       "title": "AI 已开立的領収書・納品書",
       "type": {

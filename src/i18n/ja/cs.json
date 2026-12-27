@@ -35,6 +35,7 @@
       "exceptions": "例外",
       "changedOrders": "変更された注文"
     },
+    "others": "その他",
     "orderDocument": {
       "title": "AI 発行済みの領収書・納品書",
       "type": {

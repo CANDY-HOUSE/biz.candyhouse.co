@@ -35,6 +35,7 @@
       "exceptions": "Exceptions",
       "changedOrders": "Changed Orders"
     },
+    "others": "Others",
     "orderDocument": {
       "title": "AI-issued receipts and delivery notes",
       "type": {

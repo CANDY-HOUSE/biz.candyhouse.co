@@ -35,6 +35,7 @@
       "exceptions": "例外狀況",
       "changedOrders": "更動訂單情況"
     },
+    "others": "其他",
     "orderDocument": {
       "title": "AI 已發行的領収書・納品書",
       "type": {
