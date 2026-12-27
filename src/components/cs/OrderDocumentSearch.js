@@ -21,7 +21,6 @@ const OrderDocumentSearch = ({ title }) => {
   const load = (asked, cursor) => {
     if (loading) return;
     setLoading(true);
-    if (!cursor) setFound(null);
     // 開立者只有日本店，所以畫面沒有店的選擇；店的代號是伺服器認的值。
     const fields = { store: 'jp', ...(asked && { keyword: asked }), ...(cursor && { cursor }) };
     requestOrderDocuments('listOrderDocuments', fields, (reply) => {
@@ -44,7 +43,8 @@ const OrderDocumentSearch = ({ title }) => {
   // 新分頁要在點擊的當下開（Safari 不讓回覆到了才開），拿到連結再前往；拿不到就關掉。
   const open = ({ document, issueCount }) => {
     const tab = window.open('', '_blank');
-    if (!tab) return operationFailed('components/cs/OrderDocumentSearch.open', t('cs.orderDocument.popupBlocked'));
+    if (!tab)
+      return operationFailed('components/cs/OrderDocumentSearch.open', undefined, t('cs.orderDocument.popupBlocked'));
     tab.opener = null;
     requestOrderDocuments('openOrderDocument', { document, issueCount }, (reply) => {
       if (reply.success) tab.location.href = reply.data.url;
