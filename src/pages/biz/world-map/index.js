@@ -196,8 +196,7 @@ function WorldMapContent({ os2, os1, userCounts }) {
   );
 
   // 搜尋要問後端：停止輸入一會兒才查，至少三個字（和ユーザー検索相同）。
-  const search = (text) => {
-    const next = text.trim();
+  const search = (next) => {
     closeDetail.current();
     setKeyword(next);
     setSelection(next.length >= KEYWORD_MIN_LENGTH ? { query: { keyword: next } } : null);

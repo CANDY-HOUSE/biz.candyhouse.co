@@ -7,7 +7,7 @@ import { GlobalStateContext } from '@context/GlobalContextProvider';
 import ActionMenu, { ActionMenuItem } from '@/components/ActionMenu';
 import DeviceDetailPanel from '@/components/DeviceDetailPanel';
 import { DetailPanelContext } from '@/components/detailPanelContext';
-import MapPage, { MapCard, panBesideCard, pulseAt, useMapDetail } from '@/components/MapPage';
+import MapPage, { MapCard, fitBesideCard, panBesideCard, pulseAt, useMapDetail } from '@/components/MapPage';
 import { FailureRetry, PageLoading } from '@/components/deferredComponent';
 import { PcPage, PcSection } from '@/components/PcGrouped';
 import { SesameDeviceCards, getDeviceLockState } from '@/components/personal/SesameDeviceList';
@@ -72,13 +72,14 @@ function DeviceMapContent({ devices, locations, setDeviceLocation }) {
   const operationFailed = useOperationFailed();
   const map = useRef(null);
   const card = useRef(null);
-  // 選中的地點：{ ids: 這個標記的裝置, at: 標記的座標 }。
-  // 搜尋到、還沒有位置的裝置也用同一張卡片列出來，沒有 at。
+  // 開著的卡片：{ ids: 卡片裡的裝置 }。三種：
+  // 地點卡片 { ids, at }：從標記點出來的，連續點的標記都加進 ids；at 是第一個標記的座標，只決定卡片打開時地圖移到哪裡。
+  // 清單卡片 { ids, list: 'all' | 'unplaced' }；搜尋到、還沒有位置的裝置 { ids }。
   const [place, setPlace] = useState(null);
   // 使用者拖到新位置、等確認的那一台：{ deviceUUID, at: 新位置, back: 重畫標記（放回去） }；saving 是正在存。
   const [moving, setMoving] = useState(null);
   const [saving, setSaving] = useState(false);
-  // 地點卡片上按了「移除位置」、等確認：這張卡片裡的裝置（同一個地點的全部）。
+  // 地點卡片上按了「移除位置」、等確認：這張卡片裡的裝置。
   const [removing, setRemoving] = useState(null);
 
   const pointOf = useMemo(
@@ -92,6 +93,7 @@ function DeviceMapContent({ devices, locations, setDeviceLocation }) {
   // 使用者自己把標記拖到新位置存好之後也一樣：地圖留在原地。
   const keepView = useRef(false);
   const search = (text, coordinates) => {
+    closeDetail.current();
     keepView.current = coordinates;
     setQuery(text);
     // 名稱符合、還沒有位置的裝置在地圖上沒有標記：用卡片列出來，從卡片拖到地圖上就有位置。
@@ -127,9 +129,13 @@ function DeviceMapContent({ devices, locations, setDeviceLocation }) {
     [pointsKey]
   );
 
-  // 卡片只列出選中地點裡、搜尋後還符合的裝置（還沒有位置的也算）；一台都不剩就關掉卡片。
+  // 卡片只列出 ids 裡、搜尋後還符合的裝置；地點卡片裡的還要有位置（位置移除了就離開卡片）。一台都不剩就關掉卡片。
   // 打的是地址（名稱一台都不符合）就不篩：和標記一樣全部留著。
-  const shown = place ? (unmatched ? devices : rows).filter((device) => place.ids.includes(device.deviceUUID)) : [];
+  const shown = place
+    ? (unmatched ? devices : rows).filter(
+        ({ deviceUUID }) => place.ids.includes(deviceUUID) && (!place.at || pointOf.has(deviceUUID))
+      )
+    : [];
   const shownIds = useRef([]);
   shownIds.current = shown.map((device) => device.deviceUUID);
   const shownKey = shownIds.current.join();
@@ -137,10 +143,11 @@ function DeviceMapContent({ devices, locations, setDeviceLocation }) {
   // 點裝置卡片：不離開地圖，網址帶上這一台（和裝置清單選中一台同一組參數）。
   const { detailUUID, open, close: closeDetail } = useMapDetail();
   const detailOpen = shownIds.current.includes(detailUUID);
-  // 網址帶著裝置進來時（重新整理、從子頁返回），選中那一台所在的地點。
+  // 網址帶著裝置進來時（重新整理、從子頁返回），卡片裡要有那一台：有位置就是地點卡片，還沒有位置就只列那一台。
   useEffect(() => {
-    const point = pointOf.get(detailUUID);
-    if (point) setPlace((current) => (current?.ids.includes(detailUUID) ? current : { ids: [detailUUID], at: point }));
+    if (!detailUUID) return;
+    const at = pointOf.get(detailUUID);
+    setPlace((current) => (current?.ids.includes(detailUUID) ? current : { ids: [detailUUID], ...(at && { at }) }));
   }, [detailUUID, pointOf]);
   // 搜尋把開著的那一台濾掉就收起面板；這個地點一台都不剩就連卡片一起關。
   useEffect(() => {
@@ -196,7 +203,6 @@ function DeviceMapContent({ devices, locations, setDeviceLocation }) {
             ? { ids: [...new Set([...current.ids, ...ids])], at: current.at }
             : { ids, at: bounds.getCenter() }
         );
-      setPlace(null);
       view.fitBounds(bounds, { padding: [PIN, PIN] });
     };
     // 長按抬起來、正在拖的那一台：marker 跟著手指（滑鼠）走，grab 是按下的地方離標記中心多遠。
@@ -233,14 +239,18 @@ function DeviceMapContent({ devices, locations, setDeviceLocation }) {
     };
     const move = (event) => held.marker.setLatLng(view.containerPointToLatLng(pointer(event).add(held.grab)));
     // 放下：放在地圖裡就問要不要存；沒拖、拖到地圖外面就重畫，標記回原位（從卡片拖出來的就沒有了）。
+    // 問的期間標記留在新位置（held 還在，縮放不重畫），回答「取消」或存不了才放回去。
+    const back = () => {
+      held = undefined;
+      draw();
+    };
     const drop = (event) => {
       const { deviceUUID, marker } = held;
-      held = undefined;
       view.dragging.enable();
       if (card.current) card.current.style.opacity = '';
-      if (!event || !L.bounds([0, 0], view.getSize()).contains(pointer(event))) return draw();
+      if (!event || !L.bounds([0, 0], view.getSize()).contains(pointer(event))) return back();
       marker.getElement().classList.remove('lifted');
-      setMoving({ deviceUUID, at: marker.getLatLng().wrap(), back: draw });
+      setMoving({ deviceUUID, at: marker.getLatLng().wrap(), back });
     };
     // 地圖和卡片共用一套長按（掛在兩者共同的外層）。按下時只記是哪幾台，長按成立時才照當下的標記決定：
     // 標記（記的是裝置陣列）只有一台就抬起來拖，多台和點一下一樣；
@@ -268,7 +278,12 @@ function DeviceMapContent({ devices, locations, setDeviceLocation }) {
     view.on('zoomend', draw);
     view.on('click', close);
     if (points.length > 0 && !keepView.current && !unmatched)
-      view.fitBounds(L.latLngBounds(points.map(({ point }) => point)), { maxZoom: 16, padding: [PIN, PIN] });
+      fitBesideCard(
+        view,
+        card.current,
+        points.map(({ point }) => point),
+        { maxZoom: 16, padding: [PIN, PIN] }
+      );
     draw();
     return () => {
       view.off('zoomend', draw);
@@ -280,18 +295,23 @@ function DeviceMapContent({ devices, locations, setDeviceLocation }) {
 
   useEffect(() => highlight.current(), [shownKey]);
 
-  // 選了地點，地圖就把那個標記移到卡片以外的地方。
+  // 地點卡片打開，地圖把第一個標記移到卡片以外的地方；打開一台的詳情面板（卡片變大），移的是那一台。
   useEffect(() => {
     if (place?.at && card.current) panBesideCard(map.current, card.current, place.at);
-  }, [place?.at, detailOpen]);
+  }, [place?.at]);
+  useEffect(() => {
+    const at = detailOpen && pointOf.get(detailUUID);
+    if (at) panBesideCard(map.current, card.current, at);
+  }, [detailOpen]);
 
   const movingDevice = moving && devices.find((device) => device.deviceUUID === moving.deviceUUID);
   const cancelMove = () => {
     moving.back();
     setMoving(null);
   };
-  // 存好了：標記留在新位置（座標換掉後重畫），地圖不動。從清單卡片拖出來的，清單留著接著放下一台
-  // （只列還沒有位置的那份清單少掉這一台）；拖的是地圖上的標記，卡片換成這一台。存不了：標記回去，原因提示出來。
+  // 存好了：標記留在新位置（座標換掉後重畫），地圖不重新對到全部標記。從清單卡片拖出來的，清單留著接著放下一台
+  // （只列還沒有位置的那份清單少掉這一台）；地點卡片開著就把這一台加進去（和點標記一樣）；沒有卡片就開這一台的地點卡片。
+  // 存不了：標記回去，原因提示出來。
   const saveMove = async () => {
     const { at, back } = moving;
     setSaving(true);
@@ -301,7 +321,8 @@ function DeviceMapContent({ devices, locations, setDeviceLocation }) {
       setDeviceLocation(moving.deviceUUID, at.lat, at.lng);
       const placed = moving.deviceUUID;
       setPlace((current) => {
-        if (!current || current.at) return { ids: [placed], at };
+        if (!current) return { ids: [placed], at };
+        if (current.at) return { ...current, ids: [...new Set([...current.ids, placed])] };
         return current.list === 'all' ? current : { ...current, ids: current.ids.filter((id) => id !== placed) };
       });
     } catch (error) {
@@ -312,7 +333,7 @@ function DeviceMapContent({ devices, locations, setDeviceLocation }) {
     setMoving(null);
   };
 
-  // 把這個地點的裝置的位置拿掉：一台一台送，拿掉一台標記就少一台；中途失敗就停下，原因提示出來，剩下的留在地圖上。
+  // 把卡片裡的裝置的位置拿掉：一台一台送，拿掉一台，標記和卡片裡就少一台；中途失敗就停下，原因提示出來，剩下的留在地圖和卡片上。
   // 全部拿掉後卡片換成還沒有位置的清單，剛拿掉的就在裡面。
   const removeLocations = async () => {
     setSaving(true);
@@ -331,7 +352,7 @@ function DeviceMapContent({ devices, locations, setDeviceLocation }) {
     setRemoving(null);
   };
 
-  // 點了標記出現的地點卡片：裡面就是裝置清單的那張裝置卡片，同一個地點有多台時一台一張。點地圖空白處關閉。
+  // 點了標記出現的地點卡片：裡面就是裝置清單的那張裝置卡片，一台一張。點地圖空白處關閉。
   // 點裝置卡片後換成裝置清單旁邊的那個詳情面板。
   return (
     <MapPage mapRef={map} onSearch={search} unmatched={unmatched} placeholder={t('bizui.map.search')} sx={pinSx}>

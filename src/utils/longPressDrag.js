@@ -50,6 +50,8 @@ export default function longPressDrag(element, { pick, lift, move, drop }) {
     if (!event.isPrimary || event.button !== 0) return;
     const picked = pick(event);
     if (picked === undefined) return;
+    // 抬起來的還沒放下又按了一次：當成被打斷，放回去。
+    if (lifted) drop();
     stop();
     from = event;
     moved = false;

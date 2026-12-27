@@ -77,9 +77,9 @@ export function panBesideCard(view, card, at) {
   view.panBy(view.latLngToContainerPoint(at).subtract(areaBesideCard(view, card).getCenter()));
 }
 
-/** 把這些座標全部放進卡片以外最大那一塊；options 是 fitBounds 的選項，padding 是那一塊四邊的留白。 */
+/** 把這些座標全部放進卡片以外最大那一塊（沒有卡片就是整張地圖）；options 是 fitBounds 的選項，padding 是那一塊四邊的留白。 */
 export function fitBesideCard(view, card, points, options) {
-  const { min } = areaBesideCard(view, card);
+  const min = card ? areaBesideCard(view, card).min : L.point(0, 0);
   view.fitBounds(points, { ...options, paddingTopLeft: min.add(options.padding) });
 }
 
@@ -95,10 +95,11 @@ const fadeIn = keyframes`from { opacity: 0; transform: translateY(-8px); }`;
  */
 // action：放在關閉鈕左邊的按鈕。
 // 地圖上同時只有一張卡片：頁面自己的卡片開著時，MapPage 查到的地址寫在這張卡片最上面（PlaceNoteContext），不另外疊一張。
+// 關掉這張卡片，寫在上面的地址也一起關（dismiss），不會換成另一張地址卡片跳出來。
 const PlaceNoteContext = createContext(null);
 export function MapCard({ cardRef, onClose, detail, action, children }) {
   const { t } = useTranslation();
-  const { note, setCard } = useContext(PlaceNoteContext) ?? {};
+  const { note, setCard, dismiss } = useContext(PlaceNoteContext) ?? {};
   const root = useCallback(
     (node) => {
       if (cardRef) cardRef.current = node;
@@ -150,7 +151,10 @@ export function MapCard({ cardRef, onClose, detail, action, children }) {
             {action}
             <IconButton
               aria-label={t('bizui.common.close')}
-              onClick={onClose}
+              onClick={() => {
+                dismiss?.();
+                onClose();
+              }}
               sx={{ width: 30, height: 30, p: 0, bgcolor: ios.fill, color: ios.secondaryLabel }}
             >
               <CloseRoundedIcon sx={{ fontSize: 18 }} />
@@ -250,7 +254,7 @@ export default function MapPage({
   const search = (value) => {
     const next = value.trim();
     const toCoordinates = Boolean(parseCoordinates(next));
-    onSearch(toCoordinates ? '' : value, toCoordinates);
+    onSearch(toCoordinates ? '' : next, toCoordinates);
     setText(next);
     setDismissed(null);
   };
@@ -346,7 +350,9 @@ export default function MapPage({
           }}
           {...view}
         >
-          <PlaceNoteContext.Provider value={{ note, setCard: setPageCard }}>{children}</PlaceNoteContext.Provider>
+          <PlaceNoteContext.Provider value={{ note, setCard: setPageCard, dismiss: () => setDismissed(asked) }}>
+            {children}
+          </PlaceNoteContext.Provider>
           {note && !pageCard && (
             <MapCard cardRef={card} onClose={() => setDismissed(asked)}>
               {note}
