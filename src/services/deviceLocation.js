@@ -105,3 +105,8 @@ export const setDeviceMapLocation = (device, { latitude, longitude }) =>
     },
     device.deviceUUID
   );
+
+// 使用者在裝置地圖上把這一台的位置拿掉：雲端不再有這一台的座標（之後有人用 APP 操作這一台，手機的位置會再傳上來）。
+// 各手機自己存的手ぶら解錠地點不受影響。失敗就丟出原因。
+export const removeDeviceMapLocation = (device) =>
+  webOperation('deviceInfo', { source: 'deviceMap', remove: true }, device.deviceUUID);

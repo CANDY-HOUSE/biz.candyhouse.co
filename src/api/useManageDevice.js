@@ -311,11 +311,15 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
   }, [gStripe.customerInfo.companyID, request, refuse, setLocationsReply]);
 
   // 使用者在裝置地圖上把一台裝置放到新位置、後端存好之後：手上的座標跟著換（原本沒有座標的就多一筆），不重讀。
+  // 沒給座標就是把位置拿掉：手上的那一筆也拿掉。
   const setDeviceLocation = useCallback(
     (deviceUUID, latitude, longitude) =>
       setLocations((current) => ({
         ...current,
-        list: [...current.list.filter((item) => item.deviceUUID !== deviceUUID), { deviceUUID, latitude, longitude }],
+        list: [
+          ...current.list.filter((item) => item.deviceUUID !== deviceUUID),
+          ...(latitude === undefined ? [] : [{ deviceUUID, latitude, longitude }]),
+        ],
       })),
     []
   );

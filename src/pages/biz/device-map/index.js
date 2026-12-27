@@ -17,13 +17,24 @@ import { useOperationFailed } from '@/hooks/useFailureToast';
 import { devicePage } from '@/hooks/useNavigateUtils';
 import useSearch, { textMatches } from '@/hooks/useSearch';
 import { PATHS } from '@/routes/manifest';
-import { setDeviceMapLocation } from '@/services/deviceLocation';
+import { removeDeviceMapLocation, setDeviceMapLocation } from '@/services/deviceLocation';
 import longPressDrag from '@/utils/longPressDrag';
 
 const PIN = 28;
 // 兩個標記在畫面上的中心距離小於這個值就合成一個：圓點不重疊，中間留一點空隙。
 const MERGE = 40;
 const nameOf = (device) => device.deviceName || device.deviceUUID;
+// 卡片關閉鈕左邊的按鈕。
+const cardActionSx = {
+  height: 30,
+  px: '12px',
+  borderRadius: '15px',
+  fontSize: 13,
+  fontWeight: 500,
+  bgcolor: ios.fill,
+  color: ios.secondaryLabel,
+  '&[aria-pressed="true"]': { bgcolor: ios.tintFill, color: ios.tint },
+};
 
 // 標記只畫圓點和台數（數字）；裝置名稱是使用者輸入的文字，一律由 React 畫在地點卡片裡，不交給 Leaflet。
 // 選中的標記反白，外面多一圈。
@@ -67,6 +78,8 @@ function DeviceMapContent({ devices, locations, setDeviceLocation }) {
   // 使用者拖到新位置、等確認的那一台：{ deviceUUID, at: 新位置, back: 重畫標記（放回去） }；saving 是正在存。
   const [moving, setMoving] = useState(null);
   const [saving, setSaving] = useState(false);
+  // 地點卡片上按了「移除位置」、等確認：這張卡片裡的裝置（同一個地點的全部）。
+  const [removing, setRemoving] = useState(null);
 
   const pointOf = useMemo(
     () => new Map(locations.map(({ deviceUUID, latitude, longitude }) => [deviceUUID, [latitude, longitude]])),
@@ -294,6 +307,25 @@ function DeviceMapContent({ devices, locations, setDeviceLocation }) {
     setMoving(null);
   };
 
+  // 把這個地點的裝置的位置拿掉：一台一台送，拿掉一台標記就少一台；中途失敗就停下，原因提示出來，剩下的留在地圖上。
+  // 全部拿掉後卡片換成還沒有位置的清單，剛拿掉的就在裡面。
+  const removeLocations = async () => {
+    setSaving(true);
+    try {
+      for (const device of removing) {
+        await removeDeviceMapLocation(device);
+        keepView.current = true;
+        setDeviceLocation(device.deviceUUID);
+      }
+      closeDetail.current();
+      setPlace({ ids: [...unplaced, ...removing].map((device) => device.deviceUUID), list: 'unplaced' });
+    } catch (error) {
+      operationFailed('pages/biz/device-map', error);
+    }
+    setSaving(false);
+    setRemoving(null);
+  };
+
   // 點了標記出現的地點卡片：裡面就是裝置清單的那張裝置卡片，同一個地點有多台時一台一張。點地圖空白處關閉。
   // 點裝置卡片後換成裝置清單旁邊的那個詳情面板。
   return (
@@ -303,24 +335,21 @@ function DeviceMapContent({ devices, locations, setDeviceLocation }) {
           cardRef={card}
           onClose={() => setPlace(null)}
           action={
-            place.list &&
-            unplaced.length > 0 && (
-              <ButtonBase
-                aria-pressed={place.list === 'unplaced'}
-                onClick={() => listDevices(place.list !== 'unplaced')}
-                sx={{
-                  height: 30,
-                  px: '12px',
-                  borderRadius: '15px',
-                  fontSize: 13,
-                  fontWeight: 500,
-                  bgcolor: ios.fill,
-                  color: ios.secondaryLabel,
-                  '&[aria-pressed="true"]': { bgcolor: ios.tintFill, color: ios.tint },
-                }}
-              >
-                {t('bizui.map.unplaced', { count: unplaced.length })}
+            place.at ? (
+              <ButtonBase onClick={() => setRemoving(shown)} sx={{ ...cardActionSx, color: ios.red }}>
+                {t('bizui.map.remove')}
               </ButtonBase>
+            ) : (
+              place.list &&
+              unplaced.length > 0 && (
+                <ButtonBase
+                  aria-pressed={place.list === 'unplaced'}
+                  onClick={() => listDevices(place.list !== 'unplaced')}
+                  sx={cardActionSx}
+                >
+                  {t('bizui.map.unplaced', { count: unplaced.length })}
+                </ButtonBase>
+              )
             )
           }
           detail={
@@ -370,6 +399,20 @@ function DeviceMapContent({ devices, locations, setDeviceLocation }) {
       >
         <ActionMenuItem busy={saving} onClick={saveMove}>
           {t('bizui.common.save')}
+        </ActionMenuItem>
+      </ActionMenu>
+      <ActionMenu
+        open={Boolean(removing)}
+        title={
+          removing &&
+          (removing.length === 1
+            ? t('bizui.map.removeConfirm', { name: nameOf(removing[0]) })
+            : t('bizui.map.removeConfirmCount', { count: removing.length }))
+        }
+        onClose={saving ? undefined : () => setRemoving(null)}
+      >
+        <ActionMenuItem danger busy={saving} onClick={removeLocations}>
+          {t('bizui.map.remove')}
         </ActionMenuItem>
       </ActionMenu>
     </MapPage>
