@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Box, ButtonBase, Link, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { SheetField, SheetNote, SheetText, sheetCardSx } from '@/components/Sheet';
@@ -55,6 +55,10 @@ const renderHighlightedText = (text, keyword) => {
 export default function CsResults({ rows, total, keyword = '', search, onEmail, onRow, empty, paged = false, more }) {
   const { t } = useTranslation();
   const [filter, setFilter] = useState('');
+  /* 結果清掉了（重新查詢、關鍵字清空）：篩選的字也一起清掉 */
+  useEffect(() => {
+    if (!rows) setFilter('');
+  }, [rows]);
   const target = rows ? filter.trim().toLowerCase() : '';
   const shown = target ? rows.filter((row) => row.text.toLowerCase().includes(target)) : (rows ?? []);
   const highlight = target ? filter : keyword;
@@ -127,9 +131,7 @@ export default function CsResults({ rows, total, keyword = '', search, onEmail, 
             <SheetText>{rows.length > 0 || !empty ? t('cs.userSearch.noResults') : empty}</SheetText>
           )}
           {!paged && (
-            <SheetNote>
-              {t('cs.userSearch.resultCount', { shown: shown.length, total: total ?? rows.length })}
-            </SheetNote>
+            <SheetNote>{t('cs.userSearch.resultCount', { shown: rows.length, total: total ?? rows.length })}</SheetNote>
           )}
         </Box>
       )}

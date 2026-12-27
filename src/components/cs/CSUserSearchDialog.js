@@ -75,7 +75,7 @@ const CSUserSearchDialog = ({ title, gManageEmployee, setSnackbarValue }) => {
     });
   };
 
-  /* 结果原文照登；每次查询都是新的清单，筛选框跟着清空 */
+  /* 结果原文照登 */
   const rows =
     rowDatas &&
     (Array.isArray(rowDatas) ? rowDatas : []).map((result, index) => ({
@@ -86,7 +86,6 @@ const CSUserSearchDialog = ({ title, gManageEmployee, setSnackbarValue }) => {
   return (
     <>
       <CsResults
-        key={searching && !rowDatas ? 'searching' : 'results'}
         rows={rows}
         total={totalCount ?? 0}
         keyword={keyword}
