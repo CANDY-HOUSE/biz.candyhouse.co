@@ -13,6 +13,7 @@ import i18n from '@/i18n';
 import { credentialCountKey, credentialLimit } from '@/services/peripheralSettings';
 import { isAppHome } from '@/services/deviceService';
 import { sameId, useCloudChange } from './useCloudChanges.js';
+import { fromFirstPageSource } from '@/websocket/liveEnvelope.js';
 
 const PubedCardLinkedDeviceIDs = 'pubCardLinkedIDs';
 const PubedPasscodeLinkedDeviceIDs = 'pubPasscodeLinkedIDs';
@@ -84,6 +85,10 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
   const [devicePasscodes, setDevicePasscodes] = useState({});
   const listsNow = useRef();
   listsNow.current = { updateCardName: deviceCards, updatePasscodeName: devicePasscodes };
+  const readersNow = useRef();
+  readersNow.current = gManageDevice.filteredAccessControlDevices;
+  // 每台设备的清单的第 1 页是谁送的（见 handleDeviceCardData）
+  const firstPages = useRef(new Map());
   const { sendCmd } = useOperateIoT();
   const { request, refuse, settleReply } = useCallbacks();
   const [nfcCardFetchState, setNfcCardFetchState] = useState({ start: false, done: false });
@@ -192,7 +197,8 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
     }
   }, [accessControlDevicesCount]);
 
-  const handleDeviceCardData = useCallback((data, op) => {
+  // source：这一页是谁送的。自己发的请求的回包是空字符串，云端推送的是原请求（liveRequest）。
+  const handleDeviceCardData = useCallback((data, op, source = '') => {
     const { deviceUUID, page, list = [] } = data;
     const stateMap = {
       [PubedCardLinkedDeviceIDs]: setDeviceCards,
@@ -200,6 +206,10 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
     };
     const setStateFunction = stateMap[op];
     if (!setStateFunction) return;
+    // 换组织不会重连，云端仍会推送上一个组织的清单：不是现在的认证机器的不收（refreshAuthData 保证的同一件事）
+    if (!readersNow.current.some((device) => sameId(device.deviceUUID, deviceUUID))) return;
+    // 同一台的清单可能有两个来源同时在送：后续页只收送第 1 页的那个来源的
+    if (!fromFirstPageSource(firstPages.current, `${op} ${deviceUUID}`, page, source)) return;
     setStateFunction((prevState) => {
       const currentItems = prevState[deviceUUID] || [];
       const newItemsList = page === 1 ? [...list] : [...currentItems, ...list];
@@ -281,10 +291,10 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
           setNfcCardFetchState((prev) => ({ ...prev, done: true }));
           break;
         case PubedCardLinkedDeviceIDs:
-          handleDeviceCardData(message.data, PubedCardLinkedDeviceIDs);
+          handleDeviceCardData(message.data, PubedCardLinkedDeviceIDs, message.liveRequest);
           break;
         case PubedPasscodeLinkedDeviceIDs:
-          handleDeviceCardData(message.data, PubedPasscodeLinkedDeviceIDs);
+          handleDeviceCardData(message.data, PubedPasscodeLinkedDeviceIDs, message.liveRequest);
           break;
         case 'updateCardName':
         case 'updatePasscodeName':
