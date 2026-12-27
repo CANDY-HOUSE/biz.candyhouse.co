@@ -12,11 +12,14 @@ import { useCallbacks } from '../hooks/useCallbacks.js';
 import { personalSpace } from './useStripeInfo';
 import { sameId, useCloudChange } from './useCloudChanges.js';
 import WebSocketManager, { WS_STATUS } from '@/websocket/WebSocketManager.ts';
+import { fromFirstPageSource } from '@/websocket/liveEnvelope.js';
 import { productTypeOf, setLocationDevices } from '@/services/deviceLocation';
 import i18n from '@/i18n';
 
 const PubedCompanyDevice = 'PubedCompanyDevice';
 const PubedUserDevice = 'PubedUserDevice';
+// 分頁送來的清單：每一頁的 op → 原請求的 op
+const LIST_REQUEST = { [PubedCompanyDevice]: 'getCompanyDevice', [PubedUserDevice]: 'getUserDevice' };
 const NO_LOCATIONS = { loaded: false, failed: null, list: [] };
 export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
   const [userDevices, setUserDevices] = useState([]); //个人用户所有设备
@@ -37,7 +40,11 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
       ),
     []
   );
-  const { request, refuse, settleReply } = useCallbacks();
+  // 兩份清單、單一裝置的詳情都用 read（常駐讀取）：鑰匙、組織的裝置、名稱或排序變了，雲端重跑原請求把新回包推過來（帶 liveRequest），
+  // 和自己發的請求的回包走同一段處理。
+  const { request, read, stalePush, refuse, settleReply } = useCallbacks();
+  // 分頁送來的清單：第 1 頁是誰送的（自己發的請求，或雲端推送的重跑）
+  const firstPages = useRef(new Map());
   // A completed save may arrive after sign-out, an account switch, or unmount.
   const orderScope = useRef({ key: null, revision: 0 });
   const orderScopeKey = JSON.stringify([
@@ -59,14 +66,16 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
 
   const companyPages = useRef(createDevicePageCollector());
   const userPages = useRef(createDevicePageCollector());
-  const [companyRefresh] = useState(() => createListRefresh(request, (message) => WebSocketManager.isQueued(message)));
+  const [companyRefresh] = useState(() => createListRefresh(read, (message) => WebSocketManager.isQueued(message)));
   // APP 启动时和账号资料同时读的清单：账号资料到之前先放在这里，不提前结束离线画面。
   const earlyDevices = useRef(null);
 
   const handleManageDeviceResponse = useCallback(
     (message) => {
       if (message.action !== ACTION_TYPES.BIZ3_MANAGE_DEVICE) return;
-      if (message.op === 'getCompanyDevice') companyRefresh.settle();
+      // 推送只收現在這一筆請求的（換了組織、換了裝置之前的不收）；推送不是這一次請求的結果，等待中的請求照常等自己的回包
+      if (stalePush(message, LIST_REQUEST[message.op] ?? message.op)) return;
+      if (message.op === 'getCompanyDevice' && !message.liveRequest) companyRefresh.settle();
       settleReply(
         message,
         `api/useManageDevice.${message.op}`,
@@ -80,6 +89,8 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
             totalPage,
             data: { list, page },
           } = message.data;
+          // 兩個來源同時在送時，後續頁只收送第 1 頁的那個來源的
+          if (!fromFirstPageSource(firstPages.current, message.op, page, message.liveRequest ?? '')) break;
           const collector = message.op === PubedCompanyDevice ? companyPages : userPages;
           const complete = collector.current({ list, page, totalPage });
           if (complete !== null) {
@@ -112,7 +123,7 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
           break;
       }
     },
-    [gAuth, gStripe]
+    [gAuth, gStripe, stalePush]
   );
 
   useWebSocket(ACTION_TYPES.BIZ3_MANAGE_DEVICE, handleManageDeviceResponse);
@@ -268,8 +279,8 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
 
   const getUserDevices = useCallback(() => {
     let message = { action: ACTION_TYPES.BIZ3_MANAGE_DEVICE, op: 'getUserDevice' };
-    request(message);
-  }, [request]);
+    read(message);
+  }, [read]);
 
   const getCompanyDevices = useCallback(() => {
     const companyID = gStripe.customerInfo.companyID;
@@ -277,6 +288,8 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
     companyRefresh.request({ action: ACTION_TYPES.BIZ3_MANAGE_DEVICE, op: 'getCompanyDevice', companyID });
   }, [companyRefresh, gStripe.customerInfo.companyID]);
   // 雲端通知裝置清單變了：讀過清單才重讀；單一裝置的通知只認清單裡有的。
+  // 清單的新內容雲端也會直接推來，這裡的重讀仍要留著：裝置狀態推送的訂閱只在自己發的請求裡登記，
+  // 雲端重跑不登記，新加進清單的裝置要靠這一次重讀才收得到狀態。
   useCloudChange('devices', null, ({ scope, id }) => {
     if (!devicesLoaded) return;
     if (scope === 'device' && !companyDevices.some((device) => sameId(device.deviceUUID, id))) return;
@@ -491,9 +504,9 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
         deviceUUID,
         op: 'getDeviceStatus',
       };
-      request(messageData);
+      read(messageData);
     },
-    [request]
+    [read]
   );
 
   const getFactoryInfo = useCallback(

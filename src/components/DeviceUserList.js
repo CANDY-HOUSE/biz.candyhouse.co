@@ -64,7 +64,7 @@ export default function DeviceUserList({ deviceUUID: propDeviceUUID, defaultMana
     });
   };
 
-  // 別處改了這台裝置的鑰匙：雲端通知後照原來的筆數重讀。
+  // 照原來的筆數重讀：請求內容與畫面上這一筆常駐讀取相同，雲端不會多記一筆訂閱。自己改了鑰匙之後、別處改了雲端通知之後都用它。
   const reloadKeys = () => shown.current && getDeviceUser(deviceUUID, shown.current.limit);
   useCloudChange('deviceKeys', deviceUUID, reloadKeys);
   // 移除成員、群組綁定或解除，也會收回或發出這台的鑰匙。
@@ -101,7 +101,7 @@ export default function DeviceUserList({ deviceUUID: propDeviceUUID, defaultMana
             cb && cb();
             if (!res.success) return;
             setCustomModalOpen(false);
-            getDeviceUser(deviceUUID);
+            reloadKeys();
           });
         }}
       />
@@ -144,7 +144,7 @@ export default function DeviceUserList({ deviceUUID: propDeviceUUID, defaultMana
       };
     }
     gManageGroup.removeEmployeeDeviceKey(data, (res) => {
-      res.success && getDeviceUser(deviceUUID);
+      res.success && reloadKeys();
     });
   };
 
@@ -243,7 +243,7 @@ export default function DeviceUserList({ deviceUUID: propDeviceUUID, defaultMana
         onEncryptChange={handleQRCodeSecureChange}
         onClose={() => {
           setQrDialog((preState) => ({ ...preState, open: false }));
-          getDeviceUser(deviceUUID);
+          reloadKeys();
         }}
       />
     </BlurOverlay>

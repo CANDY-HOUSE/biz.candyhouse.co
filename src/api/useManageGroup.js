@@ -10,7 +10,7 @@ const useManageGroup = (gStripe) => {
   const init = { count: 0, Items: [] };
   const [deviceGroups, setDeviceGroups] = useState(init);
   const [deviceGroupsLoaded, setDeviceGroupsLoaded] = useState(false);
-  // getGroups、getBindUserGroup 用 read（常駐讀取）：資料變了雲端推來的回包由 settleReply 交給同一個 callback。
+  // getGroups、getBindUserGroup、getDeviceEmployeeKeys 用 read（常駐讀取）：資料變了雲端推來的回包由 settleReply 交給同一個 callback。
   const { request, read, refuse, settleReply } = useCallbacks();
 
   const getDeviceGroups = useCallback(() => {
@@ -278,9 +278,10 @@ const useManageGroup = (gStripe) => {
         op,
       };
       if (!companyID) return refuse(msgData, cb, 'no_company');
-      request(msgData, cb);
+      // 常駐讀取：鑰匙、成員、訪客鑰匙變了，雲端重跑同一個請求，把新清單（或失去權限後的空清單）推給同一個 callback。
+      read(msgData, cb);
     },
-    [gStripe.customerInfo.companyID, request, refuse]
+    [gStripe.customerInfo.companyID, read, refuse]
   );
 
   useWebSocket(ACTION_TYPES.BIZ3_GET_DEVICEHISTORY, handleDeviceResponse);
