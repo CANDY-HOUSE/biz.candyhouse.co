@@ -50,8 +50,9 @@ const renderHighlightedText = (text, keyword) => {
 /* 客服工具的結果清單：原文照登，上方的「結果内を検索」留下含那些字的列，並把字標色。
  * rows：[{ key, text }]，還沒有結果時是 null。total：伺服器說的總數。keyword：查出這些列的字（沒在結果裡再篩時標這個）。
  * search：放在篩選框上面的欄位（查詢用的關鍵字框），沒有就只有篩選框。
- * onEmail：列裡的信箱可以點。onRow：整列可以點。empty：一列都沒有時的說明。 */
-export default function CsResults({ rows, total, keyword = '', search, onEmail, onRow, empty }) {
+ * onEmail：列裡的信箱可以點。onRow：整列可以點。empty：一列都沒有時的說明。
+ * paged：結果是伺服器一頁一頁給的，還沒讀完，所以不在畫面上再篩（篩不到沒讀到的列）；more 是讀下一頁的按鈕。 */
+export default function CsResults({ rows, total, keyword = '', search, onEmail, onRow, empty, paged = false, more }) {
   const { t } = useTranslation();
   const [filter, setFilter] = useState('');
   const target = rows ? filter.trim().toLowerCase() : '';
@@ -88,10 +89,10 @@ export default function CsResults({ rows, total, keyword = '', search, onEmail, 
 
   return (
     <>
-      {(search || rows) && (
+      {(search || (rows && !paged)) && (
         <Box sx={sheetCardSx}>
           {search}
-          {rows && (
+          {rows && !paged && (
             <SheetField
               label={t('cs.userSearch.filterPlaceholder')}
               placeholder={t('cs.userSearch.filterPlaceholder')}
@@ -120,11 +121,16 @@ export default function CsResults({ rows, total, keyword = '', search, onEmail, 
                   </Typography>
                 )
               )}
+              {more}
             </Box>
           ) : (
             <SheetText>{rows.length > 0 || !empty ? t('cs.userSearch.noResults') : empty}</SheetText>
           )}
-          <SheetNote>{t('cs.userSearch.resultCount', { shown: shown.length, total: total ?? rows.length })}</SheetNote>
+          {!paged && (
+            <SheetNote>
+              {t('cs.userSearch.resultCount', { shown: shown.length, total: total ?? rows.length })}
+            </SheetNote>
+          )}
         </Box>
       )}
     </>

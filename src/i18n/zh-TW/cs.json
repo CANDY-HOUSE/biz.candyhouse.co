@@ -43,7 +43,9 @@
       },
       "issueCount": "第 {{n}} 次",
       "popupBlocked": "無法開啟新分頁",
-      "empty": "還沒有發行過領収書或納品書"
+      "empty": "還沒有發行過領収書或納品書",
+      "placeholder": "電子郵件或 JP#",
+      "more": "顯示更多"
     },
     "worldMap": {
       "title": "世界地圖",

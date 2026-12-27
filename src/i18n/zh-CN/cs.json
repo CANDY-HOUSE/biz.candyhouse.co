@@ -43,7 +43,9 @@
       },
       "issueCount": "第 {{n}} 次",
       "popupBlocked": "无法打开新标签页",
-      "empty": "还没有开立过領収書或納品書"
+      "empty": "还没有开立过領収書或納品書",
+      "placeholder": "邮箱或 JP#",
+      "more": "显示更多"
     },
     "worldMap": {
       "title": "世界地图",

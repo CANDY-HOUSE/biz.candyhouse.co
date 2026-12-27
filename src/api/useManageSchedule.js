@@ -181,7 +181,7 @@ const useManageSchedule = (gStripe) => {
   );
 
   // 客服的領収書・納品書一覽（components/cs/OrderDocumentSearch）：listOrderDocuments、openOrderDocument。
-  // 和定時任務同一條路由；伺服器只認連線上的客服身分。
+  // 和定時任務同一條路由；伺服器只認連線上的客服身分，比對和分頁都在伺服器。
   const requestOrderDocuments = useCallback(
     (op, fields, cb) =>
       request({ action: ACTION_TYPES.BIZ3_SCHEDULE, requestId: biz3utils.generateUUID(), op, ...fields }, cb),

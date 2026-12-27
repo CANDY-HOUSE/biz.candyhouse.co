@@ -43,7 +43,9 @@
       },
       "issueCount": "Issue {{n}}",
       "popupBlocked": "Could not open a new tab",
-      "empty": "No receipts or delivery notes have been issued yet"
+      "empty": "No receipts or delivery notes have been issued yet",
+      "placeholder": "Email or JP#",
+      "more": "Show more"
     },
     "worldMap": {
       "title": "World Map",
