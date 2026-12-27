@@ -17,7 +17,6 @@ import { useOperationFailed } from '@/hooks/useFailureToast';
 import { devicePage } from '@/hooks/useNavigateUtils';
 import useSearch, { textMatches } from '@/hooks/useSearch';
 import { PATHS } from '@/routes/manifest';
-import { removeDeviceMapLocation, setDeviceMapLocation } from '@/services/deviceLocation';
 import longPressDrag from '@/utils/longPressDrag';
 
 const PIN = 28;
@@ -316,9 +315,8 @@ function DeviceMapContent({ devices, locations, setDeviceLocation }) {
     const { at, back } = moving;
     setSaving(true);
     try {
-      await setDeviceMapLocation(movingDevice, { latitude: at.lat, longitude: at.lng });
       keepView.current = true;
-      setDeviceLocation(moving.deviceUUID, at.lat, at.lng);
+      await setDeviceLocation(movingDevice, { latitude: at.lat, longitude: at.lng });
       const placed = moving.deviceUUID;
       setPlace((current) => {
         if (!current) return { ids: [placed], at };
@@ -339,9 +337,8 @@ function DeviceMapContent({ devices, locations, setDeviceLocation }) {
     setSaving(true);
     try {
       for (const device of removing) {
-        await removeDeviceMapLocation(device);
         keepView.current = true;
-        setDeviceLocation(device.deviceUUID);
+        await setDeviceLocation(device);
       }
       closeDetail.current();
       setPlace({ ids: [...unplaced, ...removing].map((device) => device.deviceUUID), list: 'unplaced' });

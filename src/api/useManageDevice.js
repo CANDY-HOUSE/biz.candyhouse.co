@@ -12,7 +12,7 @@ import { useCallbacks } from '../hooks/useCallbacks.js';
 import { personalSpace } from './useStripeInfo';
 import { sameId, useCloudChange } from './useCloudChanges.js';
 import WebSocketManager, { WS_STATUS } from '@/websocket/WebSocketManager.ts';
-import { setLocationDevices } from '@/services/deviceLocation';
+import { productTypeOf, setLocationDevices } from '@/services/deviceLocation';
 import i18n from '@/i18n';
 
 const PubedCompanyDevice = 'PubedCompanyDevice';
@@ -310,18 +310,33 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
     request(message, setLocationsReply);
   }, [gStripe.customerInfo.companyID, request, refuse, setLocationsReply]);
 
-  // 使用者在裝置地圖上把一台裝置放到新位置、後端存好之後：手上的座標跟著換（原本沒有座標的就多一筆），不重讀。
-  // 沒給座標就是把位置拿掉：手上的那一筆也拿掉。
+  // 使用者在裝置地圖上把一台裝置放到新位置；沒給座標就是把位置拿掉。能改的裝置和讀得到的（getLocations）同一條規則：
+  // 目前空間的裝置（組織空間是組織成員）。後端存好，手上的座標跟著換（原本沒有座標的就多一筆），不重讀；
+  // 存不了就丟出那一則回覆。回覆用 requestId 對上這一次請求。
   const setDeviceLocation = useCallback(
-    (deviceUUID, latitude, longitude) =>
-      setLocations((current) => ({
-        ...current,
-        list: [
-          ...current.list.filter((item) => item.deviceUUID !== deviceUUID),
-          ...(latitude === undefined ? [] : [{ deviceUUID, latitude, longitude }]),
-        ],
-      })),
-    []
+    ({ deviceUUID, deviceModel }, point) =>
+      new Promise((resolve, reject) => {
+        const message = {
+          action: ACTION_TYPES.BIZ3_MANAGE_DEVICE,
+          requestId: biz3utils.generateUUID(),
+          op: point ? 'setLocation' : 'removeLocation',
+          companyID: gStripe.customerInfo.companyID,
+          deviceUUID,
+          ...(point && { deviceModel: productTypeOf(deviceModel), ...point }),
+        };
+        request(message, (reply) => {
+          if (!reply.success) return reject(reply);
+          setLocations((current) => ({
+            ...current,
+            list: [
+              ...current.list.filter((item) => item.deviceUUID !== deviceUUID),
+              ...(point ? [{ deviceUUID, ...point }] : []),
+            ],
+          }));
+          resolve();
+        });
+      }),
+    [gStripe.customerInfo.companyID, request]
   );
 
   // 地圖搜尋框的地址查詢（api/usePlaceSearch）。回覆用 requestId 對上這一次請求。

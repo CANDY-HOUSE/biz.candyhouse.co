@@ -1,6 +1,6 @@
 import { requestNative } from './appBridge';
 import { isAppHome } from './deviceService';
-import { appOperation, webOperation } from './appOperations';
+import { appOperation } from './appOperations';
 import { biz3utils } from '@/utils/biz3utils';
 import { modelNameByProductType } from '@/constants/sesameDeviceModel';
 
@@ -25,7 +25,7 @@ const metersBetween = (a, b) => {
 };
 
 // 後端收的 deviceModel 是產品類型的編號；對不到的機種是 undefined。
-const productTypeOf = (deviceModel) =>
+export const productTypeOf = (deviceModel) =>
   Object.keys(modelNameByProductType).find((type) => modelNameByProductType[type] === deviceModel);
 
 // APP 對任何一台裝置下指令時，上傳手機當下的位置（指令成不成功都傳）。不跳權限詢問、不重試。
@@ -91,22 +91,3 @@ export function reportCommandLocation(id, channel) {
 // 這台裝置最後一次由使用者親手設的地點（手ぶら解錠設定頁或裝置地圖），持有鑰匙的人共用；半徑各手機自己定。沒設過是 null。
 export const readAutoUnlockRegion = (deviceUUID, account) =>
   appOperation('autoUnlockRegion', {}, { deviceUUID, account }).then(({ region }) => region);
-
-// 使用者在裝置地圖上把這一台放到的位置（和手ぶら解錠設定頁設的地點同一個優先順序，持有鑰匙的人共用）。
-// 瀏覽器和 APP 都從這裡送：後端只認 WebSocket 連線自己的使用者，不需要 APP 的原生會話。失敗就丟出原因。
-export const setDeviceMapLocation = (device, { latitude, longitude }) =>
-  webOperation(
-    'deviceInfo',
-    {
-      deviceModel: productTypeOf(device.deviceModel),
-      longitude: String(longitude),
-      latitude: String(latitude),
-      source: 'deviceMap',
-    },
-    device.deviceUUID
-  );
-
-// 使用者在裝置地圖上把這一台的位置拿掉：雲端不再有這一台的座標（之後有人用 APP 操作這一台，手機的位置會再傳上來）。
-// 各手機自己存的手ぶら解錠地點不受影響。失敗就丟出原因。
-export const removeDeviceMapLocation = (device) =>
-  webOperation('deviceInfo', { source: 'deviceMap', remove: true }, device.deviceUUID);
