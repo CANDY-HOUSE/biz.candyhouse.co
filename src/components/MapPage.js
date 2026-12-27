@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Box, CircularProgress, IconButton, Typography } from '@mui/material';
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
 import { keyframes } from '@mui/system';
@@ -14,7 +14,7 @@ import { DataSearch } from '@/components/biz/device/DataSearch';
 import { usePageBack } from '@/hooks/usePageBack';
 import { listSearchSx, openLinkInApp } from '@/services/appNavigation';
 import { parseCoordinates } from '@/services/mapSearch';
-import { ios } from '@/theme/appHomeStyle';
+import { hairline, ios } from '@/theme/appHomeStyle';
 
 // 裝置動了（開鎖、上鎖）時擴散的一圈綠光：直徑和播放一次的時間。
 const PULSE = 80;
@@ -94,11 +94,21 @@ const fadeIn = keyframes`from { opacity: 0; transform: translateY(-8px); }`;
  * 給了 detail，卡片就長到和地圖同高，內容換成 detail。
  */
 // action：放在關閉鈕左邊的按鈕。
+// 地圖上同時只有一張卡片：頁面自己的卡片開著時，MapPage 查到的地址寫在這張卡片最上面（PlaceNoteContext），不另外疊一張。
+const PlaceNoteContext = createContext(null);
 export function MapCard({ cardRef, onClose, detail, action, children }) {
   const { t } = useTranslation();
+  const { note, setCard } = useContext(PlaceNoteContext) ?? {};
+  const root = useCallback(
+    (node) => {
+      if (cardRef) cardRef.current = node;
+      setCard?.(node);
+    },
+    [cardRef, setCard]
+  );
   return (
     <Box
-      ref={cardRef}
+      ref={root}
       sx={{
         position: 'absolute',
         zIndex: 1,
@@ -147,6 +157,7 @@ export function MapCard({ cardRef, onClose, detail, action, children }) {
             </IconButton>
           </Box>
           <Box sx={{ minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', p: '8px 10px 10px' }}>
+            {note && <Box sx={{ mb: '8px', pb: '8px', borderBottom: hairline }}>{note}</Box>}
             {children}
           </Box>
         </>
@@ -228,6 +239,8 @@ export default function MapPage({
   // 地址只替登入的使用者查（後端按使用者限制次數，訪客一律拒絕）。
   const signedIn = !useContext(GlobalStateContext).gStripe.customerInfo.isAnonymous;
   const card = useRef(null);
+  // 頁面自己開著的卡片（DOM）：有的話查到的地址寫進那一張，地圖也避開那一張。
+  const [pageCard, setPageCard] = useState(null);
   // 搜尋框裡的文字（去掉頭尾空白）、已經停止輸入夠久的文字、使用者關掉結果的那段文字。
   const [text, setText] = useState('');
   const [settled, setSettled] = useState('');
@@ -262,10 +275,10 @@ export default function MapPage({
       // 這張地圖把地點放在哪一份世界，範圍就跟著移到那一份。
       const shift = at[1] - target.longitude;
       const corners = target.bounds.map(([latitude, longitude]) => [latitude, longitude + shift]);
-      fitBesideCard(map, card.current, corners, { padding: [28, 28], maxZoom: 16, animate: false });
+      fitBesideCard(map, pageCard ?? card.current, corners, { padding: [28, 28], maxZoom: 16, animate: false });
     } else {
       map.setView(at, 16, { animate: false });
-      if (card.current) panBesideCard(map, card.current, at);
+      if (pageCard ?? card.current) panBesideCard(map, pageCard ?? card.current, at);
     }
     const marker = L.marker(at, {
       icon: L.divIcon({ className: 'map-place', iconSize: [PLACE_PIN, PLACE_PIN] }),
@@ -284,6 +297,33 @@ export default function MapPage({
     map.on('click', close);
     return () => map.off('click', close);
   }, [asked]);
+
+  // 查到的地點（或查詢中、查不到、查詢失敗）：頁面沒有開卡片時自己一張卡片，有開就寫在那一張最上面。
+  const note = !asked ? null : failed ? (
+    <FailureRetry error={failed} onRetry={retry} />
+  ) : place === undefined ? (
+    <Box sx={{ display: 'flex', justifyContent: 'center', p: 3 }}>
+      <CircularProgress size={22} />
+    </Box>
+  ) : place === null ? (
+    <Box sx={emptyNoteSx}>{t('bizui.map.notFound')}</Box>
+  ) : (
+    <Box sx={{ p: '0 6px 4px', userSelect: 'text' }}>
+      <Typography sx={{ fontSize: 17, fontWeight: 600, color: ios.label, overflowWrap: 'anywhere' }}>
+        {place.label}
+      </Typography>
+      <Box
+        component="a"
+        href={ATTRIBUTION_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+        onClick={(event) => openLinkInApp(event, ATTRIBUTION_URL)}
+        sx={{ display: 'inline-block', mt: '4px', fontSize: 13, color: ios.secondaryLabel }}
+      >
+        Amazon Location Service
+      </Box>
+    </Box>
+  );
 
   return (
     <>
@@ -306,34 +346,10 @@ export default function MapPage({
           }}
           {...view}
         >
-          {children}
-          {asked && (
+          <PlaceNoteContext.Provider value={{ note, setCard: setPageCard }}>{children}</PlaceNoteContext.Provider>
+          {note && !pageCard && (
             <MapCard cardRef={card} onClose={() => setDismissed(asked)}>
-              {failed ? (
-                <FailureRetry error={failed} onRetry={retry} />
-              ) : place === undefined ? (
-                <Box sx={{ display: 'flex', justifyContent: 'center', p: 3 }}>
-                  <CircularProgress size={22} />
-                </Box>
-              ) : place === null ? (
-                <Box sx={emptyNoteSx}>{t('bizui.map.notFound')}</Box>
-              ) : (
-                <Box sx={{ p: '0 6px 4px', userSelect: 'text' }}>
-                  <Typography sx={{ fontSize: 17, fontWeight: 600, color: ios.label, overflowWrap: 'anywhere' }}>
-                    {place.label}
-                  </Typography>
-                  <Box
-                    component="a"
-                    href={ATTRIBUTION_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={(event) => openLinkInApp(event, ATTRIBUTION_URL)}
-                    sx={{ display: 'inline-block', mt: '4px', fontSize: 13, color: ios.secondaryLabel }}
-                  >
-                    Amazon Location Service
-                  </Box>
-                </Box>
-              )}
+              {note}
             </MapCard>
           )}
         </MapView>

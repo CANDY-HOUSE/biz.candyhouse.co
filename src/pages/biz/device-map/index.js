@@ -85,8 +85,13 @@ function DeviceMapContent({ devices, locations, setDeviceLocation }) {
     const unplaced = text
       ? devices.filter((device) => !pointOf.has(device.deviceUUID) && textMatches(nameOf(device), text))
       : [];
+    // 開著的地點卡片、清單卡片留著：接著打新地址把地圖移過去，再從卡片把裝置拖到地圖上。
     setPlace((current) =>
-      unplaced.length > 0 ? { ids: unplaced.map((device) => device.deviceUUID) } : current?.at ? current : null
+      unplaced.length > 0
+        ? { ids: unplaced.map((device) => device.deviceUUID) }
+        : current?.at || current?.list
+          ? current
+          : null
     );
   };
   // 名稱一台都不符合就不是在找裝置（MapPage 把這段文字當成地址去查）：標記全部留著，地圖不移到標記。
@@ -110,7 +115,8 @@ function DeviceMapContent({ devices, locations, setDeviceLocation }) {
   );
 
   // 卡片只列出選中地點裡、搜尋後還符合的裝置（還沒有位置的也算）；一台都不剩就關掉卡片。
-  const shown = place ? rows.filter((device) => place.ids.includes(device.deviceUUID)) : [];
+  // 打的是地址（名稱一台都不符合）就不篩：和標記一樣全部留著。
+  const shown = place ? (unmatched ? devices : rows).filter((device) => place.ids.includes(device.deviceUUID)) : [];
   const shownIds = useRef([]);
   shownIds.current = shown.map((device) => device.deviceUUID);
   const shownKey = shownIds.current.join();
