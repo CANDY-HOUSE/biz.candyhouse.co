@@ -1,49 +1,85 @@
-// Only migration metadata is persisted here; BLE secrets remain in native key storage.
+// 這台 APP 在未登入時（安裝身份）持有的裝置帳本。只存搬移用的資料，藍牙密鑰留在原生的金鑰儲存區。
 const storageKey = 'appGuestDevices';
 export const guestDevices = () => JSON.parse(localStorage.getItem(storageKey) || '[]');
-const save = (items) => {
-  localStorage.setItem(storageKey, JSON.stringify(items));
-  window.dispatchEvent(new Event('app-guest-devices'));
-};
+const save = (items) => localStorage.setItem(storageKey, JSON.stringify(items));
+const row = (subUUID, { deviceUUID, deviceName, keyLevel, orderKey }) => ({
+  subUUID,
+  deviceUUID,
+  deviceName,
+  keyLevel,
+  orderKey,
+});
 
+// 以雲端清單取代同一身份的列
 export function rememberGuestDevices(subUUID, devices) {
   if (!subUUID) return;
-  const previous = guestDevices();
   save([
-    ...previous.filter((item) => item.subUUID !== subUUID || item.target),
-    ...devices
-      .filter(
-        (device) =>
-          device.subUUID === subUUID &&
-          !previous.some((item) => item.subUUID === subUUID && item.deviceUUID === device.deviceUUID && item.target)
-      )
-      .map(({ deviceUUID, deviceName, keyLevel, orderKey }) => ({
-        subUUID,
-        deviceUUID,
-        deviceName,
-        keyLevel,
-        orderKey,
-      })),
+    ...guestDevices().filter((item) => item.subUUID !== subUUID),
+    ...devices.filter((device) => device.subUUID === subUUID).map((device) => row(subUUID, device)),
   ]);
 }
 
-export function rememberGuestDevice(subUUID, { deviceUUID, deviceName, keyLevel, orderKey }) {
+export function rememberGuestDevice(subUUID, device) {
   if (!subUUID) return;
   const previous = guestDevices();
-  if (previous.some((item) => item.subUUID === subUUID && item.deviceUUID === deviceUUID)) return;
-  save([...previous, { subUUID, deviceUUID, deviceName, keyLevel, orderKey }]);
-}
-
-export function claimGuestDevices(target) {
-  save(guestDevices().map((item) => (item.target ? item : { ...item, target })));
+  if (previous.some((item) => item.subUUID === subUUID && item.deviceUUID === device.deviceUUID)) return;
+  save([...previous, row(subUUID, device)]);
 }
 
 export function forgetGuestDevice(item) {
-  save(
-    guestDevices().filter(
-      (saved) => saved.subUUID !== item.subUUID || saved.deviceUUID !== item.deviceUUID || saved.target !== item.target
-    )
-  );
+  save(guestDevices().filter((saved) => saved.subUUID !== item.subUUID || saved.deviceUUID !== item.deviceUUID));
+}
+
+// 登入後把安裝身份持有的鑰匙帶進帳號：帳本中不屬於這個帳號的列，依來源身份每 20 把一批上傳。
+// 雲端逐把回報，每一把必在三者之一（deviceKey(deviceUUID) 向原生取鑰匙，upload(keys, source) 回這三個清單）：
+//   uploaded 帶進帳號了：從帳本移除。
+//   rejected 雲端的定論（鑰匙已作廢，例如鎖重置過）：從帳本移除，不再重送，連同原因交回（只說這一次）。
+//   failed   這一次沒做成：留在帳本，下次再送，連同原因交回。向原生取不到鑰匙的也歸在這裡，原因是原生給的。
+// rejected、failed 的 error 是 { reason: 原因碼, message: 原文 }。整批請求失敗、或回覆漏報了某一把，照樣拋出，帳本不動。
+export async function carryInstallationKeys({ account, deviceKey, upload, isCurrent }) {
+  const rows = guestDevices().filter((item) => item.subUUID !== account);
+  const outcome = { carried: 0, rejected: [], failed: [] };
+  for (const source of new Set(rows.map((item) => item.subUUID))) {
+    const held = [];
+    for (const item of rows.filter((candidate) => candidate.subUUID === source)) {
+      if (!isCurrent()) return outcome;
+      try {
+        const { deviceName, keyLevel, orderKey } = item;
+        held.push({ item, key: { ...(await deviceKey(item.deviceUUID)), deviceName, keyLevel, orderKey } });
+      } catch (error) {
+        outcome.failed.push({ item, error });
+      }
+    }
+    for (let offset = 0; offset < held.length; offset += 20) {
+      if (!isCurrent()) return outcome;
+      const batch = held.slice(offset, offset + 20);
+      const result = await upload(
+        batch.map(({ key }) => key),
+        source
+      );
+      const told = (list, deviceUUID) => list.find((entry) => entry.deviceUUID.toUpperCase() === deviceUUID);
+      const verdicts = batch.map(({ item, key }) => {
+        const deviceUUID = key.deviceUUID.toUpperCase();
+        const verdict = {
+          item,
+          carried: result.uploaded.includes(deviceUUID),
+          rejected: told(result.rejected, deviceUUID),
+          failed: told(result.failed, deviceUUID),
+        };
+        if (!verdict.carried && !verdict.rejected && !verdict.failed)
+          throw new Error(`uploadKeys reply does not report ${deviceUUID}`);
+        return verdict;
+      });
+      for (const { item, carried, rejected, failed } of verdicts) {
+        if (carried || rejected) forgetGuestDevice(item);
+        if (carried) outcome.carried++;
+        else if (rejected)
+          outcome.rejected.push({ item, error: { reason: rejected.reason, message: rejected.message } });
+        else outcome.failed.push({ item, error: { reason: failed.reason, message: failed.message } });
+      }
+    }
+  }
+  return outcome;
 }
 
 export function preserveGuestDevices(clear) {

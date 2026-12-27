@@ -4,7 +4,7 @@
     "off": "オフ",
     "seconds": "{{count}} 秒",
     "connectBluetooth": "Bluetoothをオンにしてデバイスに接続してください",
-    "noBluetoothNoGateway": "Bluetoothが接続されておらず、このデバイスにはWiFiモジュールがありません",
+    "noGateway": "このデバイスは Hub に接続されていないため、遠隔操作できません",
     "useApp": "アプリで操作してください",
     "failed": "操作に失敗しました",
     "noReply": "応答がありません。しばらくしてからもう一度お試しください",

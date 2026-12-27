@@ -5,7 +5,7 @@ import { appOperation } from '@/services/appOperations';
 import { isPeripheralModel } from '@/services/peripheralSettings';
 import usePeripheralSettings from '@/hooks/usePeripheralSettings';
 import { setEnvId } from '@/utils/envIdentity';
-import { guestDevices, rememberGuestDevices, forgetGuestDevice } from '@/services/guestDevices';
+import { carryInstallationKeys, rememberGuestDevices } from '@/services/guestDevices';
 import { useTranslation } from 'react-i18next';
 import { gConfig } from '@/constants/gConfig';
 import { URLs } from '@/constants/URLs';
@@ -30,7 +30,13 @@ import {
   rememberAppTab,
 } from '@/services/appNavigation';
 import { PATHS } from '@/routes/manifest';
-import { failureMessage, failureReason, notifyOperationFailure } from '@/services/operationFailure';
+import {
+  failureMessage,
+  failureReason,
+  hasReasonSentence,
+  isCloudVerdict,
+  notifyOperationFailure,
+} from '@/services/operationFailure';
 
 export default function AppHomeRuntime() {
   const navigate = useNavigate();
@@ -72,7 +78,14 @@ export default function AppHomeRuntime() {
   }, [context.gStripe.customerInfo.subUUID]);
   const tabIndex = useRef(null);
   const devicesFailure = useRef(null);
-  const guestKeyFailures = useRef(new Set());
+  // 殼層重問的訪客鑰匙、帶進帳號沒做成的鑰匙：同一裝置的同一原因每次啟動只說一次；本機原因（離線、逾時）不分裝置只說一次。
+  const toldFailures = useRef(new Set());
+  const firstFailure = (deviceUUID, error) => {
+    const key = `${error?.local ? '' : deviceUUID}:${failureReason(error)}`;
+    if (toldFailures.current.has(key)) return false;
+    toldFailures.current.add(key);
+    return true;
+  };
   const loadingAccount = useRef(false);
   useEffect(() => {
     if (!isAppHome) return;
@@ -117,25 +130,23 @@ export default function AppHomeRuntime() {
       else if (index > (tabIndex.current ?? 0)) navigate(-1);
       else go(currentAppTab(), true);
     };
-    const showError = (error, msg) =>
+    const showError = (error, msg, values) =>
       notifyOperationFailure(
         current.current.context.setSnackbarValue,
         'components/AppHomeRuntime.showError',
-        failureMessage(t, error, msg)
+        failureMessage(t, error, msg, values)
       );
     // The shell asks again on every reconnect: one device's same reason is told once, an offline reason once for all.
     const showGuestKeyFailure = (deviceUUID, error) => {
       // The page's own socket is being re-established while the phone is online; the shell asks again right after.
       if (error?.code === 'offline' && navigator.onLine) return;
-      const reason = failureReason(error);
-      const key = `${error?.local ? '' : deviceUUID}:${reason}`;
-      if (guestKeyFailures.current.has(key)) return;
-      guestKeyFailures.current.add(key);
+      if (!firstFailure(deviceUUID, error)) return;
       const device = current.current.context.gManageDevice.companyDevices.find(
         (item) => item.deviceUUID.toUpperCase() === deviceUUID?.toUpperCase()
       );
-      const sentence = error?.code === 404 ? 'appHome.guestKeyRejected' : 'appHome.guestKeyUnverified';
-      showError(error, t(sentence, { name: device?.deviceName || '' }));
+      // 雲端給了原因碼的（失效、未到開始時間、過期…）由原因碼的句子說明；其餘是這一次沒能確認。
+      const name = device?.deviceName || '';
+      showError(error, hasReasonSentence(error) ? undefined : t('appHome.guestKeyUnverified', { name }), { name });
     };
     const showNotice = (msg) => current.current.context.setSnackbarValue({ open: true, msg, severity: 'warning' });
     const refresh = async () => {
@@ -377,36 +388,21 @@ export default function AppHomeRuntime() {
         const { data: keys } = await requestNative('localKeys');
         for (const key of keys) {
           if (!sameAccount()) return;
-          await cloudCallback((cb) => current.current.context.gManageDevice.addSesameDevicesToBiz3([key], cb));
-          if (!sameAccount()) return;
-          await requestNative('keysUploaded', { deviceUUID: key.deviceUUID });
-        }
-        if (guest || !sameAccount()) return;
-        const migrations = guestDevices().filter((item) => item.target === account && item.subUUID !== account);
-        for (const source of new Set(migrations.map((item) => item.subUUID))) {
-          const items = migrations.filter((item) => item.subUUID === source);
-          const payload = [];
-          for (const item of items) {
+          // 一把鑰匙的失敗只說那一把，其餘照常進行
+          try {
+            await cloudCallback((cb) => current.current.context.gManageDevice.addSesameDevicesToBiz3([key], cb));
             if (!sameAccount()) return;
-            const { data: key } = await requestNative('deviceKey', { deviceUUID: item.deviceUUID });
-            payload.push({ ...key, deviceName: item.deviceName, keyLevel: item.keyLevel, orderKey: item.orderKey });
-          }
-          if (!sameAccount()) return;
-          // The socket adapter reuses the old upload Lambda and confirms guest cleanup before acknowledging.
-          const uploaded = [];
-          for (let offset = 0; offset < payload.length; offset += 20) {
+            await requestNative('keysUploaded', { deviceUUID: key.deviceUUID });
+          } catch (error) {
             if (!sameAccount()) return;
-            const result = await appOperation('uploadKeys', payload.slice(offset, offset + 20), {
-              account,
-              guestIdentityId: source,
-            });
-            uploaded.push(...(result?.uploaded || []));
+            notifyOperationFailure(
+              current.current.context.setSnackbarValue,
+              'components/AppHomeRuntime.sync',
+              failureMessage(t, error, undefined, { name: key.deviceName || '' })
+            );
+            // 雲端的定論（例如訪客鑰匙已作廢）：這把鑰匙的交接到此為止，向原生確認，之後不再重送。
+            if (isCloudVerdict(error)) await requestNative('keysUploaded', { deviceUUID: key.deviceUUID });
           }
-          if (!sameAccount()) return;
-          if (!payload.every((key) => uploaded.includes(key.deviceUUID.toUpperCase())))
-            throw new Error('Device migration not confirmed');
-          items.forEach(forgetGuestDevice);
-          current.current.context.gManageDevice.getCompanyDevices();
         }
       } catch (error) {
         if (sameAccount())
@@ -439,6 +435,63 @@ export default function AppHomeRuntime() {
     context.gStripe.customerInfo.subUUID,
     context.gStripe.customerInfo.isAnonymous,
     location.pathname,
+  ]);
+  // 登入後把安裝身份（未登入時）持有的鑰匙帶進帳號。帳號的裝置清單載入後跑一次；
+  // 這一次沒做成的（留在帳本）在回到前景、恢復連線時再送。雲端對一把鑰匙的定論不重問：那一列已不在帳本。
+  useEffect(() => {
+    const { subUUID: account, companyID, isAnonymous } = context.gStripe.customerInfo;
+    if (!isAppHome || !context.gManageDevice.devicesLoaded || !companyID || isAnonymous === true) return;
+    let active = true;
+    let carrying = false;
+    const sameAccount = () =>
+      active &&
+      current.current.context.gStripe.customerInfo.subUUID === account &&
+      current.current.context.gAuth.loginState === gConfig.loginState.login &&
+      !isGuestAppSession();
+    // 同一把鑰匙的同一原因每次啟動只說一次
+    const tell = (deviceUUID, error, values) => {
+      if (sameAccount() && firstFailure(deviceUUID, error))
+        notifyOperationFailure(
+          current.current.context.setSnackbarValue,
+          'components/AppHomeRuntime.carry',
+          failureMessage(t, error, undefined, values)
+        );
+    };
+    const carry = async () => {
+      if (carrying || !sameAccount()) return;
+      carrying = true;
+      try {
+        const { carried, rejected, failed } = await carryInstallationKeys({
+          account,
+          deviceKey: async (deviceUUID) => (await requestNative('deviceKey', { deviceUUID })).data,
+          upload: (batch, source) => appOperation('uploadKeys', batch, { account, guestIdentityId: source }),
+          isCurrent: sameAccount,
+        });
+        if (carried && sameAccount()) current.current.context.gManageDevice.getCompanyDevices();
+        [...rejected, ...failed].forEach(({ item, error }) =>
+          tell(item.deviceUUID, error, { name: item.deviceName || '' })
+        );
+      } catch (error) {
+        tell('', error);
+      } finally {
+        carrying = false;
+      }
+    };
+    carry();
+    const off = onNativeEvent(({ type }) => {
+      if (type === 'resume') carry();
+    });
+    window.addEventListener('online', carry);
+    return () => {
+      active = false;
+      off();
+      window.removeEventListener('online', carry);
+    };
+  }, [
+    context.gManageDevice.devicesLoaded,
+    context.gStripe.customerInfo.companyID,
+    context.gStripe.customerInfo.subUUID,
+    context.gStripe.customerInfo.isAnonymous,
   ]);
   useEffect(() => {
     if (!isAppHome) return;

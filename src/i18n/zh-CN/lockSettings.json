@@ -4,7 +4,7 @@
     "off": "关闭",
     "seconds": "{{count}} 秒",
     "connectBluetooth": "请开启蓝牙并连接设备",
-    "noBluetoothNoGateway": "蓝牙未连接，且这台设备没有 Wi-Fi 模块",
+    "noGateway": "这台设备没有连接 Hub，无法远程操作",
     "useApp": "请使用APP操作",
     "failed": "操作失败",
     "noReply": "没有收到回复，请稍后重试",

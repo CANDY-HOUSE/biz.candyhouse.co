@@ -32,7 +32,6 @@ import AppTopBar from './components/AppTopBar';
 import usePageColors from './hooks/usePageColors';
 import AppQrScanner from './components/AppQrScanner';
 import AppInternalTest from './components/AppInternalTest';
-import AppGuestTransfer from './components/AppGuestTransfer';
 import AppOfflineDevices, { AppOfflineStateContext } from './components/AppOfflineDevices';
 import { currentAppToken } from './services/appSession';
 import { appRouteInfo, appTabTopBarHeight, appTopBarHeight } from './services/appNavigation';
@@ -238,7 +237,6 @@ const App = () => {
               <BizAiAssistant />
               {isAppHome && <AppQrScanner />}
               {isAppHome && <AppInternalTest />}
-              {isAppHome && <AppGuestTransfer />}
             </GlobalContextProvider>
           </AppBootstrap>
         </AppFrame>

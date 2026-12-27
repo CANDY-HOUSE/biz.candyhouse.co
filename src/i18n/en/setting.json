@@ -1,7 +1,5 @@
 {
   "setting": {
-    "transferGuestDevices": "Transfer guest devices",
-    "transferGuestConfirm": "Transfer these guest devices from this phone to {{email}}? They will leave the guest list once the transfer is complete.",
     "enableNotification": "Notifications",
     "notificationEnabled": "Notification permission granted",
     "notificationDisabled": "Notification permission not granted",

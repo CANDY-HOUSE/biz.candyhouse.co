@@ -178,7 +178,7 @@ export async function ticketSignIn(username, ticket) {
   if (!signInUserSession) throw new Error('ticket sign-in returned no session');
 }
 
-// 登入只結束原會話，訪客裝置由使用者另行確認。
+// 登入只結束原會話；未登入時持有的鑰匙由 AppHomeRuntime 在登入後帶進帳號（carryInstallationKeys）。
 // 登入已經成立，這裡出錯只回報原因，不算登入失敗
 export async function adoptUserSession() {
   try {

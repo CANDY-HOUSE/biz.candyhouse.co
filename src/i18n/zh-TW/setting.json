@@ -1,7 +1,5 @@
 {
   "setting": {
-    "transferGuestDevices": "轉移訪客裝置",
-    "transferGuestConfirm": "確定要將本機的下列訪客裝置轉移至 {{email}} 嗎？轉移完成後，這些裝置將從訪客清單中移除。",
     "enableNotification": "通知",
     "notificationEnabled": "已取得通知權限",
     "notificationDisabled": "未取得通知權限",

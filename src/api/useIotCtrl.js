@@ -16,8 +16,6 @@ import { reportCommandLocation } from '@/services/deviceLocation';
 const APP_IOT_HISTORY_PREFIX = appIotHistoryPrefix;
 const UNLOGIN_HISTORY_UUID = 'ffffffff-ffff-ffff-ffff-ffffffffffff';
 const PubedDeviceStateChange = 'pubDeviceStateChange';
-// iot_lock_operator 的两种“指令无处可投”：设备从未挂过网关（没有 shadow），或 shadow 里没有网关
-const NO_GATEWAY_REASONS = ['Device shadow not found', 'NO_GATEWAY'];
 
 // IoT 开关锁命令携带的历史标签：2 字节前缀 + 16 字节 UUID，base64；
 // 未取得 envId/subUUID（访客）时按协议使用全 ff，云端显示为未登入用户
@@ -34,15 +32,7 @@ export const useIotCtrl = (gAuth, gStripe, gManageDevice) => {
           if (message.op === PubedDeviceStateChange) {
             gManageDevice.updateDeviceState(message.data);
           } else if (message.success === false) {
-            // 403：云端不允许这把访客钥匙经网关开关锁
-            // 没有 shadow / 没有网关：蓝牙没连上才会走到云端，而这台设备没有 Wi-Fi 模块可以转发；云端的原始代码和文字照样带出
-            const error =
-              message.code === 403
-                ? { code: 'guest_key', local: true }
-                : NO_GATEWAY_REASONS.includes(message.message)
-                  ? { code: 'no_gateway', local: true, message: `${message.code} ${message.message}` }
-                  : message;
-            reportFailure('api/useIotCtrl.triggerLocker', error);
+            reportFailure('api/useIotCtrl.triggerLocker', message);
           }
           break;
         default:

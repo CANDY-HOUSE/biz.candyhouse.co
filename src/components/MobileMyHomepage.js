@@ -1,6 +1,5 @@
 import { appPromotion } from '@/services/appPromotion';
 import { appDistributesApk, onNativeEvent, requestNative } from '@/services/appBridge';
-import { guestDevices } from '@/services/guestDevices';
 import { isGuestAppSession } from '@/services/appSession';
 import { gConfig } from '@/constants/gConfig';
 import { appEvent, appTabBarHeight } from '@/services/appNavigation';
@@ -118,19 +117,12 @@ const MobileMyHomepage = () => {
   const signedIn = gAuth.loginState === gConfig.loginState.login && !isGuestAppSession();
   const buildInfo = useBuildInfo();
   const [appVersion, setAppVersion] = useState(null); // { versionName, versionCode, display }
-  const [hasGuestDevices, setHasGuestDevices] = useState(false);
   const [pendingConfirm, setPendingConfirm] = useState(null); // { title, onConfirm }
   const appearance = useAppearance();
   const appearanceRef = useAssistantControl('appearance', undefined, appearance, setAppearance);
 
   const { getCurrentUserInfo } = gManageEmployee;
-  const { subUUID, isAnonymous, employeeEmail } = gStripe.customerInfo;
-  useEffect(() => {
-    const refresh = () => setHasGuestDevices(guestDevices().some((item) => !item.target));
-    refresh();
-    window.addEventListener('app-guest-devices', refresh);
-    return () => window.removeEventListener('app-guest-devices', refresh);
-  }, []);
+  const { subUUID, isAnonymous } = gStripe.customerInfo;
   useEffect(() => {
     let active = true;
     // 讀 APP 版本、通知狀態與帳號資料：進頁面與回到前景都走這裡；失敗就保留上一次的值並提示
@@ -327,14 +319,6 @@ const MobileMyHomepage = () => {
               title={t('access.scheduleList')}
               onClick={() => appEvent('app-navigate', PATHS.scheduleList)}
             />
-            {signedIn && employeeEmail && hasGuestDevices && (
-              <AppRow
-                icon={<PersonOutlineIcon />}
-                iconBg="#007AFF"
-                title={t('setting.transferGuestDevices')}
-                onClick={() => appEvent('app-guest-transfer')}
-              />
-            )}
             {marketEntryVisible && (
               <AppRow
                 icon={<ExtensionRoundedIcon />}

@@ -22,9 +22,14 @@ function send(message, isCurrent, queue = false) {
     const receive = (message) => {
       if (message.requestId !== requestId) return;
       if (!isCurrent()) finish(new Error('Session changed'));
-      // Pass on what the backend said (code and message) instead of a generic sentence.
+      // Pass on what the backend said (code, reason code and message) instead of a generic sentence.
       else if (!message.success)
-        finish(Object.assign(new Error(message.message || 'App operation failed'), { code: message.code }));
+        finish(
+          Object.assign(new Error(message.message || 'App operation failed'), {
+            code: message.code,
+            reason: message.reason,
+          })
+        );
       else finish(null, message.data);
     };
     WebSocketManager.subscribe(action, receive);

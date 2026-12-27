@@ -1,7 +1,5 @@
 {
   "setting": {
-    "transferGuestDevices": "ゲストのデバイスを移行",
-    "transferGuestConfirm": "この端末でゲストとして登録した以下のデバイスを {{email}} に移行しますか？移行後はゲストの一覧から削除されます。",
     "enableNotification": "通知",
     "notificationEnabled": "通知は許可されています",
     "notificationDisabled": "通知は許可されていません",
