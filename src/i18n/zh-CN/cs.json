@@ -36,16 +36,14 @@
       "changedOrders": "变更订单情况"
     },
     "orderDocument": {
-      "title": "收据・发货单检索",
-      "placeholder": "订单编号或宛名",
+      "title": "已开立的領収書・納品書",
       "type": {
         "receipt": "收据",
         "delivery_note": "发货单"
       },
       "issueCount": "第 {{n}} 次",
-      "resultCount": "{{shown}} 条",
-      "more": "显示更多",
-      "popupBlocked": "无法打开新标签页"
+      "popupBlocked": "无法打开新标签页",
+      "empty": "还没有开立过領収書或納品書"
     },
     "worldMap": {
       "title": "世界地图",

@@ -36,16 +36,14 @@
       "changedOrders": "変更された注文"
     },
     "orderDocument": {
-      "title": "領収書・納品書検索",
-      "placeholder": "注文番号 または 宛名",
+      "title": "発行済みの領収書・納品書",
       "type": {
         "receipt": "領収書",
         "delivery_note": "納品書"
       },
       "issueCount": "第{{n}}回",
-      "resultCount": "{{shown}} 件",
-      "more": "続きを表示",
-      "popupBlocked": "新しいタブを開けませんでした"
+      "popupBlocked": "新しいタブを開けませんでした",
+      "empty": "まだ発行された領収書・納品書はありません"
     },
     "worldMap": {
       "title": "ワールドマップ",

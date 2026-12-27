@@ -36,16 +36,14 @@
       "changedOrders": "更動訂單情況"
     },
     "orderDocument": {
-      "title": "收據・出貨單檢索",
-      "placeholder": "訂單編號或宛名",
+      "title": "已發行的領収書・納品書",
       "type": {
         "receipt": "收據",
         "delivery_note": "出貨單"
       },
       "issueCount": "第 {{n}} 次",
-      "resultCount": "{{shown}} 筆",
-      "more": "顯示更多",
-      "popupBlocked": "無法開啟新分頁"
+      "popupBlocked": "無法開啟新分頁",
+      "empty": "還沒有發行過領収書或納品書"
     },
     "worldMap": {
       "title": "世界地圖",

@@ -36,16 +36,14 @@
       "changedOrders": "Changed Orders"
     },
     "orderDocument": {
-      "title": "Receipt & delivery note search",
-      "placeholder": "Order number or addressee",
+      "title": "Issued receipts and delivery notes",
       "type": {
         "receipt": "Receipt",
         "delivery_note": "Delivery note"
       },
       "issueCount": "Issue {{n}}",
-      "resultCount": "{{shown}} results",
-      "more": "Show more",
-      "popupBlocked": "Could not open a new tab"
+      "popupBlocked": "Could not open a new tab",
+      "empty": "No receipts or delivery notes have been issued yet"
     },
     "worldMap": {
       "title": "World Map",
