@@ -1,6 +1,5 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Box, ButtonBase, CircularProgress, IconButton } from '@mui/material';
-import RemoveCircleRoundedIcon from '@mui/icons-material/RemoveCircleRounded';
+import { Box, ButtonBase } from '@mui/material';
 import { alpha } from '@mui/system';
 import { useTranslation } from 'react-i18next';
 import L from 'leaflet';
@@ -79,8 +78,8 @@ function DeviceMapContent({ devices, locations, setDeviceLocation }) {
   // 使用者拖到新位置、等確認的那一台：{ deviceUUID, at: 新位置, back: 重畫標記（放回去） }；saving 是正在存。
   const [moving, setMoving] = useState(null);
   const [saving, setSaving] = useState(false);
-  // 卡片裡（地點卡片和清單卡片）每一台有位置的裝置右上角的紅色「－」：點一台移除一台的位置，可以連續點。removed 是正在移除的那一台。
-  const [removed, setRemoved] = useState(null);
+  // 地點卡片上按了「移除位置」、等確認：這張卡片裡的裝置（同一個地點的全部）。
+  const [removing, setRemoving] = useState(null);
 
   const pointOf = useMemo(
     () => new Map(locations.map(({ deviceUUID, latitude, longitude }) => [deviceUUID, [latitude, longitude]])),
@@ -308,24 +307,23 @@ function DeviceMapContent({ devices, locations, setDeviceLocation }) {
     setMoving(null);
   };
 
-  // 把一台裝置的位置拿掉：標記少一台，卡片裡也少這一台，接著點下一台。失敗就把原因提示出來。
-  // 這個地點最後一台也拿掉了，卡片換成還沒有位置的清單，剛拿掉的就在裡面。
-  const removeLocation = async (device) => {
-    const { deviceUUID } = device;
-    setRemoved(deviceUUID);
+  // 把這個地點的裝置的位置拿掉：一台一台送，拿掉一台標記就少一台；中途失敗就停下，原因提示出來，剩下的留在地圖上。
+  // 全部拿掉後卡片換成還沒有位置的清單，剛拿掉的就在裡面。
+  const removeLocations = async () => {
+    setSaving(true);
     try {
-      await removeDeviceMapLocation(device);
-      keepView.current = true;
-      setDeviceLocation(deviceUUID);
-      if (deviceUUID === detailUUID) closeDetail.current();
-      // 清單卡片不動（這一台留在清單裡，只是沒有「－」了）；地點卡片少這一台。
-      if (place.at && shown.length > 1)
-        setPlace((current) => ({ ...current, ids: current.ids.filter((id) => id !== deviceUUID) }));
-      else if (place.at) setPlace({ ids: [...unplaced, device].map((item) => item.deviceUUID), list: 'unplaced' });
+      for (const device of removing) {
+        await removeDeviceMapLocation(device);
+        keepView.current = true;
+        setDeviceLocation(device.deviceUUID);
+      }
+      closeDetail.current();
+      setPlace({ ids: [...unplaced, ...removing].map((device) => device.deviceUUID), list: 'unplaced' });
     } catch (error) {
       operationFailed('pages/biz/device-map', error);
     }
-    setRemoved(null);
+    setSaving(false);
+    setRemoving(null);
   };
 
   // 點了標記出現的地點卡片：裡面就是裝置清單的那張裝置卡片，同一個地點有多台時一台一張。點地圖空白處關閉。
@@ -337,15 +335,21 @@ function DeviceMapContent({ devices, locations, setDeviceLocation }) {
           cardRef={card}
           onClose={() => setPlace(null)}
           action={
-            place.list &&
-            unplaced.length > 0 && (
-              <ButtonBase
-                aria-pressed={place.list === 'unplaced'}
-                onClick={() => listDevices(place.list !== 'unplaced')}
-                sx={cardActionSx}
-              >
-                {t('bizui.map.unplaced', { count: unplaced.length })}
+            place.at ? (
+              <ButtonBase onClick={() => setRemoving(shown)} sx={{ ...cardActionSx, color: ios.red }}>
+                {t('bizui.map.remove')}
               </ButtonBase>
+            ) : (
+              place.list &&
+              unplaced.length > 0 && (
+                <ButtonBase
+                  aria-pressed={place.list === 'unplaced'}
+                  onClick={() => listDevices(place.list !== 'unplaced')}
+                  sx={cardActionSx}
+                >
+                  {t('bizui.map.unplaced', { count: unplaced.length })}
+                </ButtonBase>
+              )
             )
           }
           detail={
@@ -359,31 +363,12 @@ function DeviceMapContent({ devices, locations, setDeviceLocation }) {
           {unplacedShown && (
             <Box sx={{ p: '0 6px 8px', fontSize: 13, color: ios.secondaryLabel }}>{t('bizui.map.unplacedHint')}</Box>
           )}
-          {/* 一台一塊：有位置的裝置右上角是移除位置的「－」。 */}
-          {shown.map((device, index) => (
-            <Box key={device.deviceUUID} sx={{ position: 'relative' }}>
-              <SesameDeviceCards
-                devices={[device]}
-                gIot={gIot}
-                callRowClick={() => open(devicePage(PATHS.deviceMap, device))}
-                sx={{ p: 0, ...(index === shown.length - 1 && { '& > :last-child': { mb: 0 } }) }}
-              />
-              {pointOf.has(device.deviceUUID) && (
-                <IconButton
-                  aria-label={t('bizui.map.remove')}
-                  disabled={Boolean(removed)}
-                  onClick={() => removeLocation(device)}
-                  sx={{ position: 'absolute', top: 4, right: 4, p: '4px', color: ios.red }}
-                >
-                  {removed === device.deviceUUID ? (
-                    <CircularProgress size={20} color="inherit" />
-                  ) : (
-                    <RemoveCircleRoundedIcon sx={{ fontSize: 22 }} />
-                  )}
-                </IconButton>
-              )}
-            </Box>
-          ))}
+          <SesameDeviceCards
+            devices={shown}
+            gIot={gIot}
+            callRowClick={(device) => open(devicePage(PATHS.deviceMap, device))}
+            sx={{ p: 0, '& > :last-child': { mb: 0 } }}
+          />
         </MapCard>
       )}
       {shown.length === 0 && devices.length > 0 && (
@@ -414,6 +399,20 @@ function DeviceMapContent({ devices, locations, setDeviceLocation }) {
       >
         <ActionMenuItem busy={saving} onClick={saveMove}>
           {t('bizui.common.save')}
+        </ActionMenuItem>
+      </ActionMenu>
+      <ActionMenu
+        open={Boolean(removing)}
+        title={
+          removing &&
+          (removing.length === 1
+            ? t('bizui.map.removeConfirm', { name: nameOf(removing[0]) })
+            : t('bizui.map.removeConfirmCount', { count: removing.length }))
+        }
+        onClose={saving ? undefined : () => setRemoving(null)}
+      >
+        <ActionMenuItem danger busy={saving} onClick={removeLocations}>
+          {t('bizui.map.remove')}
         </ActionMenuItem>
       </ActionMenu>
     </MapPage>
