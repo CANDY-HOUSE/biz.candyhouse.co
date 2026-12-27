@@ -79,7 +79,7 @@ function DeviceMapContent({ devices, locations, setDeviceLocation }) {
   // 使用者拖到新位置、等確認的那一台：{ deviceUUID, at: 新位置, back: 重畫標記（放回去） }；saving 是正在存。
   const [moving, setMoving] = useState(null);
   const [saving, setSaving] = useState(false);
-  // 地點卡片裡每一台右上角的紅色「－」：點一台移除一台的位置，可以連續點。removed 是正在移除的那一台。
+  // 卡片裡（地點卡片和清單卡片）每一台有位置的裝置右上角的紅色「－」：點一台移除一台的位置，可以連續點。removed 是正在移除的那一台。
   const [removed, setRemoved] = useState(null);
 
   const pointOf = useMemo(
@@ -318,10 +318,10 @@ function DeviceMapContent({ devices, locations, setDeviceLocation }) {
       keepView.current = true;
       setDeviceLocation(deviceUUID);
       if (deviceUUID === detailUUID) closeDetail.current();
-      if (shown.length > 1) setPlace((current) => ({ ...current, ids: current.ids.filter((id) => id !== deviceUUID) }));
-      else {
-        setPlace({ ids: [...unplaced, device].map((item) => item.deviceUUID), list: 'unplaced' });
-      }
+      // 清單卡片不動（這一台留在清單裡，只是沒有「－」了）；地點卡片少這一台。
+      if (place.at && shown.length > 1)
+        setPlace((current) => ({ ...current, ids: current.ids.filter((id) => id !== deviceUUID) }));
+      else if (place.at) setPlace({ ids: [...unplaced, device].map((item) => item.deviceUUID), list: 'unplaced' });
     } catch (error) {
       operationFailed('pages/biz/device-map', error);
     }
@@ -359,23 +359,23 @@ function DeviceMapContent({ devices, locations, setDeviceLocation }) {
           {unplacedShown && (
             <Box sx={{ p: '0 6px 8px', fontSize: 13, color: ios.secondaryLabel }}>{t('bizui.map.unplacedHint')}</Box>
           )}
-          {/* 地點卡片一台一塊，右上角是移除位置的「－」；清單卡片整份一塊。 */}
-          {(place.at ? shown.map((device) => [device]) : [shown]).map((group, index, groups) => (
-            <Box key={group[0].deviceUUID} sx={{ position: 'relative' }}>
+          {/* 一台一塊：有位置的裝置右上角是移除位置的「－」。 */}
+          {shown.map((device, index) => (
+            <Box key={device.deviceUUID} sx={{ position: 'relative' }}>
               <SesameDeviceCards
-                devices={group}
+                devices={[device]}
                 gIot={gIot}
-                callRowClick={(device) => open(devicePage(PATHS.deviceMap, device))}
-                sx={{ p: 0, ...(index === groups.length - 1 && { '& > :last-child': { mb: 0 } }) }}
+                callRowClick={() => open(devicePage(PATHS.deviceMap, device))}
+                sx={{ p: 0, ...(index === shown.length - 1 && { '& > :last-child': { mb: 0 } }) }}
               />
-              {place.at && (
+              {pointOf.has(device.deviceUUID) && (
                 <IconButton
                   aria-label={t('bizui.map.remove')}
                   disabled={Boolean(removed)}
-                  onClick={() => removeLocation(group[0])}
+                  onClick={() => removeLocation(device)}
                   sx={{ position: 'absolute', top: 4, right: 4, p: '4px', color: ios.red }}
                 >
-                  {removed === group[0].deviceUUID ? (
+                  {removed === device.deviceUUID ? (
                     <CircularProgress size={20} color="inherit" />
                   ) : (
                     <RemoveCircleRoundedIcon sx={{ fontSize: 22 }} />
