@@ -190,7 +190,12 @@ function DeviceMapContent({ devices, locations, setDeviceLocation }) {
     const select = (ids, bounds) => {
       closeDetail.current();
       if (ids.length === 1 || bounds.getNorthEast().equals(bounds.getSouthWest()))
-        return setPlace({ ids, at: bounds.getCenter() });
+        // 地點卡片開著時接著點別的標記：那些裝置加進同一張卡片，at 不變所以地圖不動，可以連續點。
+        return setPlace((current) =>
+          current?.at
+            ? { ids: [...new Set([...current.ids, ...ids])], at: current.at }
+            : { ids, at: bounds.getCenter() }
+        );
       setPlace(null);
       view.fitBounds(bounds, { padding: [PIN, PIN] });
     };
@@ -278,7 +283,7 @@ function DeviceMapContent({ devices, locations, setDeviceLocation }) {
   // 選了地點，地圖就把那個標記移到卡片以外的地方。
   useEffect(() => {
     if (place?.at && card.current) panBesideCard(map.current, card.current, place.at);
-  }, [place, detailOpen]);
+  }, [place?.at, detailOpen]);
 
   const movingDevice = moving && devices.find((device) => device.deviceUUID === moving.deviceUUID);
   const cancelMove = () => {
