@@ -8,7 +8,8 @@ import { useOperationFailed } from '@/hooks/useFailureToast';
 
 /* 客服、查帳用：列出開立給客人的領収書・納品書（由新到舊），點一列就在新分頁打開當次交付的那一頁。
  * 打開先列出最新的一頁；檢索框填購買信箱或訂單編號，按檢索由伺服器精確比對。兩種都是伺服器分頁，「顯示更多」讀下一頁。
- * 結果清單和ユーザー検索共用 CsResults。失敗的原因由請求層原樣提示。 */
+ * 結果清單和ユーザー検索共用 CsResults。失敗的原因由請求層原樣提示。
+ * 整個功能的說明與圖：candyhouse-aws 的 lambda/ai_mcp-server-stack/docs/architecture/order-document.md。 */
 const OrderDocumentSearch = ({ title }) => {
   const { t, i18n } = useTranslation();
   const { requestOrderDocuments } = useContext(GlobalStateContext).gSchedule;
