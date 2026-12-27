@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import WebSocketManager from '@/websocket/WebSocketManager.ts';
 import { localFailure, notificationCount, reportFailure } from '@/services/operationFailure';
+import { settle } from '@/services/replySettle';
 
 const REPLY_TIMEOUT_MS = 30000;
 
@@ -25,7 +26,8 @@ export const inBackground = (run) => {
  * cancel(message)：不再需要結果的請求整筆撤銷，之後不會有回包。
  * settleReply(reply, logScope, msg)：收到回包时调用。按 action + op + requestId 匹配 callback。
  *   只有不带编号的请求才按发送顺序匹配；失败而 callback 没有自己提示的，按标准格式「句子 (code 原因)」提示，句子默认是
- *   通用的「操作失败」，要更具体就传 msg（已翻译）。返回是否有 callback 接了。 */
+ *   通用的「操作失败」，要更具体就传 msg（已翻译）。返回是否有 callback 接了。
+ *   對哪一筆、算不算失敗由 services/replySettle 決定：雲端主動推送的回包（帶 liveRequest）不碰 pending、不提示失敗。 */
 export const useCallbacks = () => {
   const pending = useRef([]);
   const own = useRef(new WeakSet());
@@ -92,14 +94,7 @@ export const useCallbacks = () => {
 
   const settleReply = useCallback((reply, logScope, msg) => {
     if (reply.local && !own.current.has(reply.request)) return false;
-    const index = pending.current.findIndex((entry) =>
-      reply.local
-        ? entry.message === reply.request
-        : entry.message.action === reply.action &&
-          entry.message.op === reply.op &&
-          (entry.message.requestId ?? null) === (reply.requestId ?? null)
-    );
-    const entry = index === -1 ? null : pending.current.splice(index, 1)[0];
+    const { entry, failed } = settle(pending.current, reply);
     const shown = notificationCount();
     if (entry) {
       clearTimeout(entry.timer);
@@ -110,7 +105,7 @@ export const useCallbacks = () => {
       }
     }
     // 等这一轮结束再看：callback 包成 Promise 时，页面的 catch 要到微任务里才提示。
-    if (reply.success === false && !quiet.has(reply.local ? reply.request : entry?.message))
+    if (failed && !quiet.has(reply.local ? reply.request : entry?.message))
       setTimeout(() => {
         if (notificationCount() === shown) reportFailure(logScope, reply, msg);
       });

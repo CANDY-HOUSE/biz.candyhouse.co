@@ -5,6 +5,7 @@ import i18n from '@/i18n';
 import { appUpdateEnabled } from '@/services/appBuildVersion';
 import { reportFailure } from '@/services/operationFailure';
 import { tokenSubject } from '@/services/appSession';
+import { unwrapLive } from './liveEnvelope';
 
 // 聊天會夾帶短效交接碼，收發及佇列都只記錄操作與關聯編號。
 function logMessage(message: any) {
@@ -70,6 +71,8 @@ class WebSocketManager {
   private statusListeners: Set<(_status: WS_STATUS) => void> = new Set();
   private connectionIdListeners: Set<(_connectionId: string) => void> = new Set();
   private socketLostListeners: Set<(_signedOut: boolean) => void> = new Set();
+  /** 雲端推送（liveEnvelope）各請求已套用到第幾次重跑；編號屬於一條連線，連線沒了就清掉。 */
+  private liveRuns = new Map<string, number>();
 
   private constructor() {
     window.addEventListener('offline', () => {
@@ -133,6 +136,7 @@ class WebSocketManager {
   }
 
   private socketLost(signedOut = false) {
+    this.liveRuns.clear();
     this.socketLostListeners.forEach((listener) => listener(signedOut));
   }
 
@@ -352,6 +356,10 @@ class WebSocketManager {
       } catch (e) {
         reportFailure('websocket.parse', e);
         return;
+      }
+      if (message.action === ACTION_TYPES.BIZ3_LIVE) {
+        message = unwrapLive(this.liveRuns, message);
+        if (!message) return;
       }
       if (message.action !== 'biz3AppOperations' && message.op !== 'eventRecPlay')
         console.log(`【WS 收到消息⬇${new Date().toLocaleString()}】`, message.action, logMessage(message));
