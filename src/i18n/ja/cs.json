@@ -37,23 +37,14 @@
     },
     "orderDocument": {
       "title": "領収書・納品書検索",
-      "issuedDate": "発行日",
-      "orderedDate": "注文日",
-      "from": "開始日",
-      "to": "終了日",
-      "minAmount": "最小金額",
-      "maxAmount": "最大金額",
-      "addressee": "宛名",
-      "orderNumber": "注文番号",
-      "note": "日付は日本時間です。注文番号を入力すると、日付は省略できます。",
+      "placeholder": "注文番号 または 宛名",
       "type": {
         "receipt": "領収書",
         "delivery_note": "納品書"
       },
       "issueCount": "第{{n}}回",
       "resultCount": "{{shown}} 件",
-      "more": "続きを検索",
-      "partial": "期間の途中まで検索しました。",
+      "more": "続きを表示",
       "popupBlocked": "新しいタブを開けませんでした"
     },
     "worldMap": {

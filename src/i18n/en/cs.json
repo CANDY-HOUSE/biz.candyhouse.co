@@ -37,23 +37,14 @@
     },
     "orderDocument": {
       "title": "Receipt & delivery note search",
-      "issuedDate": "Issue date",
-      "orderedDate": "Order date",
-      "from": "From",
-      "to": "To",
-      "minAmount": "Min amount",
-      "maxAmount": "Max amount",
-      "addressee": "Addressee",
-      "orderNumber": "Order number",
-      "note": "Dates are in Japan time. With an order number, the dates can be left empty.",
+      "placeholder": "Order number or addressee",
       "type": {
         "receipt": "Receipt",
         "delivery_note": "Delivery note"
       },
       "issueCount": "Issue {{n}}",
       "resultCount": "{{shown}} results",
-      "more": "Search further",
-      "partial": "Only part of the period has been searched.",
+      "more": "Show more",
       "popupBlocked": "Could not open a new tab"
     },
     "worldMap": {

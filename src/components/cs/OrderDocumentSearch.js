@@ -1,56 +1,42 @@
-import { useContext, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { Box, ButtonBase, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
-import Segmented from '@/components/Segmented';
 import { SheetAction, SheetField, SheetNote, SheetText, sheetCardSx, useModalBar } from '@/components/Sheet';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { useOperationFailed } from '@/hooks/useFailureToast';
-import { emptyOrderDocumentForm, orderDocumentQuery } from '@/services/orderDocumentSearch';
 import { ios } from '@/theme/appHomeStyle';
 
-/* 卡片裡的一行：左邊是欄位名稱，右邊是輸入框（靠右） */
-function Field({ label, ...field }) {
-  return (
-    <Box sx={{ display: 'flex', alignItems: 'center', pl: '16px' }}>
-      <Typography sx={{ flexShrink: 0, fontSize: 17, color: ios.label }}>{label}</Typography>
-      <Box sx={{ flex: 1, minWidth: 0 }}>
-        <SheetField label={label} inputProps={{ style: { textAlign: 'right' } }} {...field} />
-      </Box>
-    </Box>
-  );
-}
-
 /* 客服、查帳用：找出開立過的領収書・納品書，點一列就在新分頁打開當次交付的那一頁。
- * 條件和篩選都在伺服器（searchOrderDocuments），這裡只送條件、照回覆的順序列出；失敗的原因由請求層原樣提示。 */
+ * 打開就列出最新的；檢索框填訂單編號或宛名。條件和篩選都在伺服器（searchOrderDocuments），這裡只送條件、照回覆的順序列出；失敗的原因由請求層原樣提示。 */
 const OrderDocumentSearch = ({ title }) => {
   const { t, i18n } = useTranslation();
   const { requestOrderDocuments } = useContext(GlobalStateContext).gSchedule;
   const operationFailed = useOperationFailed();
-  const [form, setForm] = useState(emptyOrderDocumentForm);
+  const [keyword, setKeyword] = useState('');
   const [searching, setSearching] = useState(false);
-  // 查到的結果：query 是查出這些列的條件，「繼續檢索」接著同一個條件往下查。
+  // 查到的結果：query 是查出這些列的字，「繼續檢索」接著同一個字往下查。
   const [found, setFound] = useState(null);
-  const set = (name) => (value) => setForm((shown) => ({ ...shown, [name]: value }));
-  const query = orderDocumentQuery(form);
 
-  const search = (criteria, cursor) => {
-    if (!criteria || searching) return;
+  const search = (query, cursor) => {
+    if (searching) return;
     setSearching(true);
     if (!cursor) setFound(null);
-    requestOrderDocuments('searchOrderDocuments', { ...criteria, ...(cursor && { cursor }) }, (reply) => {
+    // 開立者只有日本店，所以畫面沒有店的選擇；店的代號是伺服器認的值。
+    requestOrderDocuments('searchOrderDocuments', { store: 'jp', query, ...(cursor && { cursor }) }, (reply) => {
       setSearching(false);
       if (!reply.success) return;
       const { rows, cursor: next } = reply.data;
-      setFound((shown) => ({ query: criteria, rows: cursor ? [...shown.rows, ...rows] : rows, cursor: next }));
+      setFound((shown) => ({ query, rows: cursor ? [...shown.rows, ...rows] : rows, cursor: next }));
     });
   };
+  // 打開就列出最新的開立。
+  useEffect(() => search(''), []);
   useModalBar({
     title,
     confirmLabel: t('cs.search'),
-    canConfirm: Boolean(query),
     busy: searching,
     page: true,
-    onConfirm: () => search(query),
+    onConfirm: () => search(keyword.trim()),
   });
 
   // 新分頁要在點擊的當下開（Safari 不讓回覆到了才開），拿到連結再前往；拿不到就關掉。
@@ -75,41 +61,15 @@ const OrderDocumentSearch = ({ title }) => {
 
   return (
     <>
-      <Segmented
-        fill
-        value={form.dateKind}
-        options={[
-          { value: 'issued', label: t('cs.orderDocument.issuedDate') },
-          { value: 'ordered', label: t('cs.orderDocument.orderedDate') },
-        ]}
-        onChange={set('dateKind')}
-      />
-      <Box>
-        <Box sx={sheetCardSx}>
-          <Field label={t('cs.orderDocument.from')} type="date" value={form.from} onChange={set('from')} />
-          <Field label={t('cs.orderDocument.to')} type="date" value={form.to} onChange={set('to')} />
-          <Field
-            label={t('cs.orderDocument.minAmount')}
-            type="number"
-            value={form.minAmount}
-            onChange={set('minAmount')}
-          />
-          <Field
-            label={t('cs.orderDocument.maxAmount')}
-            type="number"
-            value={form.maxAmount}
-            onChange={set('maxAmount')}
-          />
-          <Field label={t('cs.orderDocument.addressee')} value={form.addressee} onChange={set('addressee')} />
-          <Field
-            label={t('cs.orderDocument.orderNumber')}
-            placeholder="JP#"
-            value={form.orderNumber}
-            onChange={set('orderNumber')}
-            onEnter={() => search(query)}
-          />
-        </Box>
-        <SheetNote>{t('cs.orderDocument.note')}</SheetNote>
+      <Box sx={sheetCardSx}>
+        <SheetField
+          autoFocus
+          label={t('cs.orderDocument.placeholder')}
+          placeholder={t('cs.orderDocument.placeholder')}
+          value={keyword}
+          onChange={setKeyword}
+          onEnter={() => search(keyword.trim())}
+        />
       </Box>
       {found && (
         <Box>
@@ -159,14 +119,7 @@ const OrderDocumentSearch = ({ title }) => {
           ) : (
             <SheetText>{t('cs.userSearch.noResults')}</SheetText>
           )}
-          <SheetNote>
-            {[
-              t('cs.orderDocument.resultCount', { shown: found.rows.length }),
-              found.cursor && t('cs.orderDocument.partial'),
-            ]
-              .filter(Boolean)
-              .join(' ')}
-          </SheetNote>
+          <SheetNote>{t('cs.orderDocument.resultCount', { shown: found.rows.length })}</SheetNote>
         </Box>
       )}
     </>

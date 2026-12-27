@@ -37,23 +37,14 @@
     },
     "orderDocument": {
       "title": "收据・发货单检索",
-      "issuedDate": "开立日",
-      "orderedDate": "下单日",
-      "from": "开始日",
-      "to": "结束日",
-      "minAmount": "最小金额",
-      "maxAmount": "最大金额",
-      "addressee": "抬头",
-      "orderNumber": "订单号",
-      "note": "日期为日本时间。输入订单号时可以不填日期。",
+      "placeholder": "订单编号或宛名",
       "type": {
         "receipt": "收据",
         "delivery_note": "发货单"
       },
       "issueCount": "第 {{n}} 次",
       "resultCount": "{{shown}} 条",
-      "more": "继续检索",
-      "partial": "只检索了期间的一部分。",
+      "more": "显示更多",
       "popupBlocked": "无法打开新标签页"
     },
     "worldMap": {
