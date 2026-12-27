@@ -266,7 +266,8 @@ function DeviceMapContent({ devices, locations, setDeviceLocation }) {
     moving.back();
     setMoving(null);
   };
-  // 存好了：標記留在新位置（座標換掉後重畫），地圖不動，卡片換成這一台。存不了：標記回去，原因提示出來。
+  // 存好了：標記留在新位置（座標換掉後重畫），地圖不動。從清單卡片拖出來的，清單留著接著放下一台
+  // （只列還沒有位置的那份清單少掉這一台）；拖的是地圖上的標記，卡片換成這一台。存不了：標記回去，原因提示出來。
   const saveMove = async () => {
     const { at, back } = moving;
     setSaving(true);
@@ -274,7 +275,11 @@ function DeviceMapContent({ devices, locations, setDeviceLocation }) {
       await setDeviceMapLocation(movingDevice, { latitude: at.lat, longitude: at.lng });
       keepView.current = true;
       setDeviceLocation(moving.deviceUUID, at.lat, at.lng);
-      setPlace({ ids: [moving.deviceUUID], at });
+      const placed = moving.deviceUUID;
+      setPlace((current) => {
+        if (!current || current.at) return { ids: [placed], at };
+        return current.list === 'all' ? current : { ...current, ids: current.ids.filter((id) => id !== placed) };
+      });
     } catch (error) {
       back();
       operationFailed('pages/biz/device-map', error);
