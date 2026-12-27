@@ -4,6 +4,7 @@
     "off": "Off",
     "seconds": "{{count}} sec",
     "connectBluetooth": "Turn on Bluetooth and connect to the device",
+    "noBluetoothNoGateway": "Bluetooth is not connected, and this device has no Wi-Fi module",
     "useApp": "Please use the app for this operation",
     "failed": "Operation failed",
     "noReply": "No response. Please try again later.",

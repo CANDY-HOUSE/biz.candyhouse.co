@@ -70,6 +70,7 @@ const LOCAL_SENTENCES = {
   timeout: 'lockSettings.noReply',
   not_changed: 'peripheral.notChanged',
   guest_key: 'lockSettings.connectBluetooth',
+  no_gateway: 'lockSettings.noBluetoothNoGateway',
   view_only: 'cs.worldMap.viewOnly',
 };
 
