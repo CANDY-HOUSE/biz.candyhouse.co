@@ -35,6 +35,27 @@
       "exceptions": "例外狀況",
       "changedOrders": "更動訂單情況"
     },
+    "orderDocument": {
+      "title": "收據・出貨單檢索",
+      "issuedDate": "開立日",
+      "orderedDate": "下單日",
+      "from": "開始日",
+      "to": "結束日",
+      "minAmount": "最小金額",
+      "maxAmount": "最大金額",
+      "addressee": "抬頭",
+      "orderNumber": "訂單編號",
+      "note": "日期為日本時間。輸入訂單編號時可以不填日期。",
+      "type": {
+        "receipt": "收據",
+        "delivery_note": "出貨單"
+      },
+      "issueCount": "第 {{n}} 次",
+      "resultCount": "{{shown}} 筆",
+      "more": "繼續檢索",
+      "partial": "只檢索了期間的一部分。",
+      "popupBlocked": "無法開啟新分頁"
+    },
     "worldMap": {
       "title": "世界地圖",
       "activeUsers": "{{name}} 活躍使用者 {{value}} 人",

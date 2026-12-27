@@ -180,6 +180,14 @@ const useManageSchedule = (gStripe) => {
     [scope, session, request, refuse, publish, getScheduleList]
   );
 
+  // 客服的領収書・納品書檢索（components/cs/OrderDocumentSearch）：searchOrderDocuments、openOrderDocument。
+  // 和定時任務同一條路由；伺服器只認連線上的客服身分，條件和篩選都在伺服器。
+  const requestOrderDocuments = useCallback(
+    (op, fields, cb) =>
+      request({ action: ACTION_TYPES.BIZ3_SCHEDULE, requestId: biz3utils.generateUUID(), op, ...fields }, cb),
+    [request]
+  );
+
   const handleScheduleResponse = useCallback(
     (message) => {
       // 已結算（逾時）的查詢遲到的回包不再提示：畫面以在途那一筆為準。
@@ -216,6 +224,7 @@ const useManageSchedule = (gStripe) => {
     getScheduleList,
     getScheduleHistory,
     cancelSchedule,
+    requestOrderDocuments,
   };
 };
 

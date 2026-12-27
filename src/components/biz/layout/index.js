@@ -41,11 +41,13 @@ import { GroupedSurface } from '@/components/SettingsGroup';
 const CSUserSearchDialog = deferredComponent(() => import('@/components/cs/CSUserSearchDialog.js'));
 const RepairCsv = deferredComponent(() => import('@/components/cs/RepairCsv.js'));
 const YamatoShippingCsv = deferredComponent(() => import('@/components/cs/YamatoShippingCsv.js'));
+const OrderDocumentSearch = deferredComponent(() => import('@/components/cs/OrderDocumentSearch.js'));
 /* 客服的内部工具：账号菜单里各一项，标题只在这里给。有 path 的是整頁，點了前往該頁；其餘在彈窗裡打開 */
 const csTools = [
   { title: 'cs.userSearch.title', View: CSUserSearchDialog },
   { title: 'cs.repair.title', View: RepairCsv },
   { title: 'cs.shipping.title', View: YamatoShippingCsv },
+  { title: 'cs.orderDocument.title', View: OrderDocumentSearch },
   { title: 'cs.worldMap.title', path: PATHS.worldMap },
 ];
 
