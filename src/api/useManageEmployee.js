@@ -464,6 +464,7 @@ export const useManageEmployee = (gAuth, gStripe) => {
       let companyID = gStripe.customerInfo.companyID;
       const messageData = {
         action: ACTION_TYPES.BIZ3_MANAGE_EMPLOYEE_GROUP,
+        cid: companyID,
         gid,
         op: 'getBindDeviceGroup',
       };

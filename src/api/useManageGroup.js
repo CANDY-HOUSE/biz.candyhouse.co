@@ -201,14 +201,17 @@ const useManageGroup = (gStripe) => {
 
   const getEmployeeGroup = useCallback(
     (gid, cb) => {
+      const companyID = gStripe.customerInfo.companyID;
       const msgData = {
         action: ACTION_TYPES.BIZ3_MANAGE_DEVICE_GROUP,
+        cid: companyID,
         gid,
         op: 'getBindUserGroup',
       };
+      if (!companyID) return refuse(msgData, cb, 'no_company');
       read(msgData, cb);
     },
-    [read]
+    [gStripe.customerInfo.companyID, read, refuse]
   );
 
   const removeEmployeeGroup = useCallback(
