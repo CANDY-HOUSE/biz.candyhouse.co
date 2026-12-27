@@ -21,6 +21,9 @@ const TIMEOUT_MS = 30000;
  * op:irItems        按 id 取几件：{ ids } → { items: [item] }
  * op:irWorkInstall  装到一台 Hub 3 上：{ workId, hub3DeviceId, lang } → { remote }（与遥控器列表的一项相同）
  *
+ * irWorkList、irShop 的第一頁（不帶 cursor）、irItems 是常駐讀取（eventRecordingRequests 的 read）：
+ * 回包與之後資料變了雲端推來的回包都交給 apply。irShop 後面各頁只問一次。
+ *
  * work: { workId, lang, name, desc, category, keys, createdAt, listed, priceJpy, sold }
  * item: { workId, name, desc, category, keys, author, priceJpy, owned, mine }
  * name / desc 按语言给；category 是电器类别（同遥控器的 irType，0 = 其他）；keys 是按键名
@@ -38,18 +41,35 @@ const useIrWork = () => {
   useWebSocket(ACTION_TYPES.BIZ3_IR_REMOTE, requests.current.handle);
 
   const createIrWork = useCallback((fields) => requests.current.request('irWorkCreate', fields), []);
-  const listIrWorks = useCallback((signal) => requests.current.request('irWorkList', {}, signal), []);
+  const listIrWorks = useCallback((apply, signal) => requests.current.read('irWorkList', {}, apply, signal), []);
   const editIrWork = useCallback((workId, fields) => requests.current.request('irWorkEdit', { workId, ...fields }), []);
   const deleteIrWork = useCallback((workId) => requests.current.request('irWorkDelete', { workId }), []);
   const shelfIrWork = useCallback((workId, listed) => requests.current.request('irWorkShelf', { workId, listed }), []);
-  const listIrShop = useCallback((fields, signal) => requests.current.request('irShop', fields, signal), []);
-  const getIrItems = useCallback((ids, signal) => requests.current.request('irItems', { ids }, signal), []);
+  const listIrShop = useCallback(
+    (limit, apply, signal) => requests.current.read('irShop', { limit }, apply, signal),
+    []
+  );
+  const listIrShopMore = useCallback(
+    (cursor, limit, signal) => requests.current.request('irShop', { cursor, limit }, signal),
+    []
+  );
+  const getIrItems = useCallback((ids, apply, signal) => requests.current.read('irItems', { ids }, apply, signal), []);
   const installIrWork = useCallback(
     (workId, hub3DeviceId, lang) => requests.current.request('irWorkInstall', { workId, hub3DeviceId, lang }),
     []
   );
 
-  return { createIrWork, listIrWorks, editIrWork, deleteIrWork, shelfIrWork, listIrShop, getIrItems, installIrWork };
+  return {
+    createIrWork,
+    listIrWorks,
+    editIrWork,
+    deleteIrWork,
+    shelfIrWork,
+    listIrShop,
+    listIrShopMore,
+    getIrItems,
+    installIrWork,
+  };
 };
 
 export default useIrWork;

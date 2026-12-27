@@ -11,6 +11,7 @@ import { isAppHome } from '@/services/deviceService';
 import { biz3utils } from '@/utils/biz3utils';
 import { setEnvId } from '@/utils/envIdentity.js';
 import { GROUP_KINDS, useCloudChange } from './useCloudChanges.js';
+import { fromFirstPageSource } from '@/websocket/liveEnvelope.js';
 
 const PubedEmployees = 'pubEmployees';
 export const useManageEmployee = (gAuth, gStripe) => {
@@ -29,7 +30,10 @@ export const useManageEmployee = (gAuth, gStripe) => {
   const [employeeGroups, setEmployeeGroups] = useState(null);
   const [tags, setTags] = useState([]);
   const [tagsLoaded, setTagsLoaded] = useState(false);
-  const { request, refuse, settleReply } = useCallbacks();
+  // 清單、群組、角色都用 read（常駐讀取）：資料變了雲端推來的回包由 settleReply 交給同一個 callback。
+  const { request, read, stalePush, refuse, settleReply } = useCallbacks();
+  // 成員名單分頁送來：第 1 頁是誰送的（自己發的請求，或雲端推送的重跑）
+  const firstPages = useRef(new Map());
   const csChunk = useRef(null);
   // A completed save may arrive after sign-out, an account switch, or unmount.
   const orderScope = useRef({ key: null, revision: 0 });
@@ -53,9 +57,10 @@ export const useManageEmployee = (gAuth, gStripe) => {
   const [employeeRefresh] = useState(() =>
     createListRefresh(
       (message) =>
-        request(message, () => {
+        read(message, (reply) => {
           setEmployeesLoaded(true);
-          employeeRefresh.settle();
+          // 推送不是這一次請求的結果，等待中的請求照常等它自己的回包
+          if (!reply.liveRequest) employeeRefresh.settle();
         }),
       (message) => WebSocketManager.isQueued(message)
     )
@@ -75,7 +80,7 @@ export const useManageEmployee = (gAuth, gStripe) => {
   const getEmployeeGroups = useCallback(() => {
     let companyID = gStripe.customerInfo.companyID;
     if (!companyID) return;
-    request(
+    read(
       {
         action: ACTION_TYPES.BIZ3_MANAGE_EMPLOYEE_GROUP,
         cid: companyID,
@@ -83,12 +88,12 @@ export const useManageEmployee = (gAuth, gStripe) => {
       },
       (res) => setEmployeeGroups((prevState) => (res.success ? res.data : (prevState ?? [])))
     );
-  }, [gStripe.customerInfo.companyID, request]);
+  }, [gStripe.customerInfo.companyID, read]);
 
   const getTags = useCallback(() => {
     let companyID = gStripe.customerInfo.companyID;
     if (!companyID) return;
-    request(
+    read(
       {
         action: ACTION_TYPES.BIZ3_MANAGE_ROLE,
         companyID,
@@ -99,7 +104,7 @@ export const useManageEmployee = (gAuth, gStripe) => {
         setTagsLoaded(true);
       }
     );
-  }, [gStripe.customerInfo.companyID, request]);
+  }, [gStripe.customerInfo.companyID, read]);
 
   // 雲端通知成員、成員群組、角色變了：讀過的那一份才重讀。
   useCloudChange('members', null, () => employeesLoaded && getEmployees());
@@ -148,6 +153,9 @@ export const useManageEmployee = (gAuth, gStripe) => {
             totalCount,
             data: { list, page },
           } = message.data;
+          // 推送的名單只收現在這個請求（op 'get'）的；兩個來源同時在送時，後續頁只收送第 1 頁的那個來源的
+          if (stalePush(message, 'get')) break;
+          if (!fromFirstPageSource(firstPages.current, PubedEmployees, page, message.liveRequest ?? '')) break;
           setEmployeesLoaded(true);
           setEmployees((prevState) => {
             const fresh = withoutDeleted(list);
@@ -178,7 +186,7 @@ export const useManageEmployee = (gAuth, gStripe) => {
           break;
       }
     },
-    [getEmployees]
+    [getEmployees, stalePush]
   );
 
   const handleRoleResponse = useCallback(
@@ -460,9 +468,9 @@ export const useManageEmployee = (gAuth, gStripe) => {
         op: 'getBindDeviceGroup',
       };
       if (!companyID) return refuse(messageData, cb, 'no_company');
-      request(messageData, cb);
+      read(messageData, cb);
     },
-    [gStripe.customerInfo.companyID, request, refuse]
+    [gStripe.customerInfo.companyID, read, refuse]
   );
 
   const addEmployeeInGroup = useCallback(

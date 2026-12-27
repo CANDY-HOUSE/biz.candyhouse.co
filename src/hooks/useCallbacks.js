@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import WebSocketManager from '@/websocket/WebSocketManager.ts';
 import { localFailure, notificationCount, reportFailure } from '@/services/operationFailure';
-import { settle } from '@/services/replySettle';
+import { createStandingReads, settle } from '@/services/replySettle';
 
 const REPLY_TIMEOUT_MS = 30000;
 
@@ -22,6 +22,11 @@ export const inBackground = (run) => {
  * （success: false、local: true，code 为 offline / timeout / no_company 等），三者走同一条路回到 settleReply。
  *
  * request(message, callback)：发送；发不出去（code 是 WebSocketManager 给的原因，没有就是 offline）、带 callback 而 30 秒内没有回包，都合成失败回包。
+ * read(message, callback)：常駐讀取。內容固定的讀取請求用它發：和 request 一樣發送、一樣回到 callback；之後資料變了，
+ *   雲端重跑同一個請求推過來的回包（services/replySettle 的 createStandingReads）也由 settleReply 交給同一個 callback
+ *   （reply.liveRequest 有值的就是推送）。推送不結算等待中的請求、不提示失敗；讀取失敗的、換了組織或群組之前那一筆的不收。
+ *   callback 可以不給：回包只由該 action 的訊息處理收時，用 stalePush 判斷推送收不收。
+ * stalePush(reply, op)：這個推送的回包該丟（見 createStandingReads 的 stale）。分頁送的清單，每一頁用原請求的 op 問。
  * refuse(message, callback, code)：条件不够、根本不发的请求，同样合成失败回包，不让页面一直等。
  * cancel(message)：不再需要結果的請求整筆撤銷，之後不會有回包。
  * settleReply(reply, logScope, msg)：收到回包时调用。按 action + op + requestId 匹配 callback。
@@ -31,6 +36,7 @@ export const inBackground = (run) => {
 export const useCallbacks = () => {
   const pending = useRef([]);
   const own = useRef(new WeakSet());
+  const [standing] = useState(createStandingReads);
 
   useEffect(
     () => () => {
@@ -83,6 +89,14 @@ export const useCallbacks = () => {
     [fail]
   );
 
+  const read = useCallback(
+    (message, callback) => {
+      standing.sent(message, callback);
+      request(message, callback);
+    },
+    [standing, request]
+  );
+
   const refuse = useCallback(
     (message, callback, code) => {
       own.current.add(message);
@@ -92,25 +106,27 @@ export const useCallbacks = () => {
     [fail]
   );
 
-  const settleReply = useCallback((reply, logScope, msg) => {
-    if (reply.local && !own.current.has(reply.request)) return false;
-    const { entry, failed } = settle(pending.current, reply);
-    const shown = notificationCount();
-    if (entry) {
-      clearTimeout(entry.timer);
+  const settleReply = useCallback(
+    (reply, logScope, msg) => {
+      if (reply.local && !own.current.has(reply.request)) return false;
+      const { entry, failed } = settle(pending.current, reply);
+      const shown = notificationCount();
+      clearTimeout(entry?.timer);
+      const callback = entry ? entry.callback : standing.callback(reply);
       try {
-        entry.callback?.(reply);
+        callback?.(reply);
       } catch (error) {
         reportFailure(logScope, error);
       }
-    }
-    // 等这一轮结束再看：callback 包成 Promise 时，页面的 catch 要到微任务里才提示。
-    if (failed && !quiet.has(reply.local ? reply.request : entry?.message))
-      setTimeout(() => {
-        if (notificationCount() === shown) reportFailure(logScope, reply, msg);
-      });
-    return !!entry;
-  }, []);
+      // 等这一轮结束再看：callback 包成 Promise 时，页面的 catch 要到微任务里才提示。
+      if (failed && !quiet.has(reply.local ? reply.request : entry?.message))
+        setTimeout(() => {
+          if (notificationCount() === shown) reportFailure(logScope, reply, msg);
+        });
+      return !!entry;
+    },
+    [standing]
+  );
 
   // 不再需要結果的請求（換帳號）：撤掉計時器與 callback，還沒送出的也不送。
   const cancel = useCallback((message) => {
@@ -119,5 +135,5 @@ export const useCallbacks = () => {
     WebSocketManager.dropQueued(message);
   }, []);
 
-  return { request, refuse, cancel, settleReply };
+  return { request, read, stalePush: standing.stale, refuse, cancel, settleReply };
 };

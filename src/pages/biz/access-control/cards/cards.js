@@ -57,7 +57,7 @@ export default function VCards() {
   ]);
 
   useEffect(() => {
-    if (!gManageAuthData.nfcCardFetchState.done) {
+    if (!gManageAuthData.cardsRead) {
       return;
     }
     const device = gManageDevice.filteredAccessControlDevices.find((item) => item.deviceUUID === state.uuid);
@@ -67,7 +67,7 @@ export default function VCards() {
     if (device.stateInfo?.cards_num !== nfcCards.length) {
       refreshCards();
     }
-  }, [gManageAuthData.nfcCardFetchState.done]);
+  }, [gManageAuthData.cardsRead]);
 
   const showError = () => operationFailed('pages/biz/access-control/cards.csv', undefined, t('csv.cards.invalid'));
 

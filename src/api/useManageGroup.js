@@ -10,12 +10,13 @@ const useManageGroup = (gStripe) => {
   const init = { count: 0, Items: [] };
   const [deviceGroups, setDeviceGroups] = useState(init);
   const [deviceGroupsLoaded, setDeviceGroupsLoaded] = useState(false);
-  const { request, refuse, settleReply } = useCallbacks();
+  // getGroups、getBindUserGroup 用 read（常駐讀取）：資料變了雲端推來的回包由 settleReply 交給同一個 callback。
+  const { request, read, refuse, settleReply } = useCallbacks();
 
   const getDeviceGroups = useCallback(() => {
     const companyID = gStripe.customerInfo.companyID;
     if (!companyID) return;
-    request(
+    read(
       {
         action: ACTION_TYPES.BIZ3_MANAGE_DEVICE_GROUP,
         cid: companyID,
@@ -26,7 +27,7 @@ const useManageGroup = (gStripe) => {
         setDeviceGroupsLoaded(true);
       }
     );
-  }, [gStripe.customerInfo.companyID, request]);
+  }, [gStripe.customerInfo.companyID, read]);
   // 雲端通知裝置群組變了：讀過清單才重讀。
   useCloudChange(GROUP_KINDS, null, () => deviceGroupsLoaded && getDeviceGroups());
 
@@ -205,9 +206,9 @@ const useManageGroup = (gStripe) => {
         gid,
         op: 'getBindUserGroup',
       };
-      request(msgData, cb);
+      read(msgData, cb);
     },
-    [request]
+    [read]
   );
 
   const removeEmployeeGroup = useCallback(

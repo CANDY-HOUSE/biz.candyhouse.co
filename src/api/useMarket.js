@@ -14,6 +14,8 @@ import { createEventRecordingRequests } from '../utils/eventRecordingRequests';
  *                        seller（給買家看的賣家：作者的賬號郵箱）
  * op:marketPriceSet      定價：{ itemId, type, priceJpy }（0 = 免費）→ { itemId, priceJpy }；官方商品只有運營賬號能改，
  *                        用戶作品只有作者能改（要收費得先開通收款，否則回 seller_not_ready），其他人回 no_permission
+ * marketOrderList、marketSalesList 是常駐讀取（eventRecordingRequests 的 read）：回包與之後資料變了雲端推來的回包都交給 apply。
+ *
  * op:marketOrderList     購買記錄：{ items: [{ itemId, type, amountJpy, paidAt, status: paid / refunded, official }] }，新的在前
  * op:marketSellerStatus  我的收款賬戶：{ seller: null | { chargesEnabled, payoutsEnabled, detailsSubmitted, requirementsDue } }
  * op:marketSellerOnboard 開通 / 補辦收款：{ returnUrl } → { url }（Stripe 托管的頁面，辦完回到 returnUrl）
@@ -26,6 +28,9 @@ import { createEventRecordingRequests } from '../utils/eventRecordingRequests';
  *                        （id 是 Stripe 的付款編號；buyer / buyerId / itemId 只有官方商品的帶：buyer 是買家的賬號郵箱，
  *                        早先的單沒有；buyerId / itemId 退款時原樣帶回）
  */
+/* 這個 action 與組織的付款（useStripeInfo）共用：market 開頭的 op 是這裡的 */
+export const isMarketOp = (op) => String(op).startsWith('market');
+
 const useMarket = () => {
   const requests = useRef(null);
   if (!requests.current) {
@@ -48,10 +53,10 @@ const useMarket = () => {
     []
   );
 
-  const listOrders = useCallback((signal) => requests.current.request('marketOrderList', {}, signal), []);
+  const listOrders = useCallback((apply, signal) => requests.current.read('marketOrderList', {}, apply, signal), []);
   const getSeller = useCallback((signal) => requests.current.request('marketSellerStatus', {}, signal), []);
   const onboardSeller = useCallback((returnUrl) => requests.current.request('marketSellerOnboard', { returnUrl }), []);
-  const listSales = useCallback((signal) => requests.current.request('marketSalesList', {}, signal), []);
+  const listSales = useCallback((apply, signal) => requests.current.read('marketSalesList', {}, apply, signal), []);
   const refundSale = useCallback((saleId) => requests.current.request('marketRefund', { saleId }), []);
   const refundOfficialSale = useCallback(
     (saleId, buyerId, itemId) => requests.current.request('marketRefund', { saleId, buyerId, itemId }),

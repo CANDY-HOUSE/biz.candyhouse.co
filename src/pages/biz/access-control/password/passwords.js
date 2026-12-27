@@ -58,14 +58,14 @@ export default function Passwords() {
   ]);
 
   useEffect(() => {
-    if (!gManageAuthData.passcodeFetchState.done) {
+    if (!gManageAuthData.passcodesRead) {
       return;
     }
     const device = gManageDevice.filteredAccessControlDevices.find((item) => item.deviceUUID === state.uuid);
     if (device && device.stateInfo?.keyboards_num !== passwords.length) {
       refreshPasswords();
     }
-  }, [gManageAuthData.passcodeFetchState.done]);
+  }, [gManageAuthData.passcodesRead]);
 
   const showError = () =>
     operationFailed('pages/biz/access-control/password/passwords.csv', undefined, t('csv.passcodes.invalid'));

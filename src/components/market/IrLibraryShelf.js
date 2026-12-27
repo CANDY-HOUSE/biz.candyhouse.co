@@ -22,7 +22,7 @@ const PAGE_SIZE = 20;
 export default function IrLibraryShelf({ market }) {
   const { t, i18n } = useTranslation();
   const { setSnackbarValue } = useContext(GlobalStateContext);
-  const { listIrShop, installIrWork } = useIrWork();
+  const { listIrShop, listIrShopMore, installIrWork } = useIrWork();
   const { createOrder, confirmOrder } = market;
   /* null：还没读到 */
   const [items, setItems] = useState(null);
@@ -36,27 +36,36 @@ export default function IrLibraryShelf({ market }) {
   const [installing, setInstalling] = useState(false);
   const abortRef = useRef(null);
 
-  /* 云端一页最多 20 件，这里一页页取完再筛选、排序 */
-  const load = useCallback(async () => {
+  /* 云端一页最多 20 件，这里一页页取完再筛选、排序。
+     第一页是常驻读取：这次的回包、之后货架变了云端推来的回包都走这里，后面各页跟着它重新取。
+     取到一半又来了新的第一页：前一轮作废（latest 记着最新的一轮） */
+  const load = useCallback(() => {
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
+    const { signal } = controller;
     setItems(null);
     setFailed(false);
-    const all = [];
-    let page;
-    do {
-      const res = await listIrShop({ cursor: page?.nextCursor, limit: PAGE_SIZE }, controller.signal);
-      if (controller.signal.aborted) return;
-      if (!res?.success || !Array.isArray(res.data?.items)) {
-        setFailed(failureReason(res));
-        return;
-      }
-      page = res.data;
-      all.push(...page.items);
-    } while (page.nextCursor);
-    setItems(all);
-  }, [listIrShop]);
+    let latest;
+    listIrShop(
+      PAGE_SIZE,
+      async (first) => {
+        latest = first;
+        const all = [];
+        for (let res = first; ; res = await listIrShopMore(res.data.nextCursor, PAGE_SIZE, signal)) {
+          if (signal.aborted || latest !== first) return;
+          if (!res?.success || !Array.isArray(res.data?.items)) {
+            setFailed(failureReason(res));
+            return;
+          }
+          all.push(...res.data.items);
+          if (!res.data.nextCursor) break;
+        }
+        setItems(all);
+      },
+      signal
+    );
+  }, [listIrShop, listIrShopMore]);
 
   useEffect(() => {
     load();

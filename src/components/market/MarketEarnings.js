@@ -41,7 +41,8 @@ export default function MarketEarnings() {
   const { getSeller, onboardSeller, listSales, refundSale } = useMarket();
   /* undefined：还没读到；null：还没开通 */
   const [seller, setSeller] = useState(undefined);
-  const [sales, setSales] = useState([]);
+  /* null：还没读到 */
+  const [sales, setSales] = useState(null);
   const [names, setNames] = useState({});
   const [failed, setFailed] = useState(false);
   const [opening, setOpening] = useState(false);
@@ -54,30 +55,30 @@ export default function MarketEarnings() {
   useFailureToast(namesFailed, `${LOG_SCOPE}.works`, t('market.works.loadFailed'));
   const operationFailed = useOperationFailed();
 
-  const load = useCallback(async () => {
+  /* 收款账户和卖出记录都读到才显示。卖出记录、红外码库的作品是常驻读取：这次的回包、之后资料变了云端推来的回包都走同一个 callback */
+  const load = useCallback(() => {
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
+    const { signal } = controller;
     setFailed(false);
     setNamesFailed(false);
-    const [account, sold, face3, ir] = await Promise.all([
-      getSeller(controller.signal),
-      listSales(controller.signal),
-      listAllFace3Works(listFace3Works, controller.signal),
-      listIrWorks(controller.signal),
-    ]);
-    if (controller.signal.aborted) return;
-    if (!account?.success || !Array.isArray(sold?.data?.items)) {
-      const reasons = [account, sold].filter((res) => !res?.success).map(failureReason);
-      setFailed(reasons.filter((reason) => reason !== true).join('; ') || true);
-      return;
-    }
-    setSeller(account.data.seller);
-    setSales(sold.data.items);
-    const namesRead = !!face3.works && !!ir?.success;
-    setNamesFailed(namesRead ? false : failureReason(face3.works ? ir : face3.failure));
-    const works = [...(face3.works?.items || []), ...(ir?.data?.items || [])];
-    setNames(Object.fromEntries(works.map((work) => [work.workId, work.name])));
+    const fail = (res) =>
+      setFailed((prev) => [prev, failureReason(res)].filter((reason) => typeof reason === 'string').join('; ') || true);
+    const addNames = (works) =>
+      setNames((prev) => ({ ...prev, ...Object.fromEntries(works.map((work) => [work.workId, work.name])) }));
+    getSeller(signal).then((account) => {
+      if (signal.aborted) return;
+      if (account?.success) setSeller(account.data.seller);
+      else fail(account);
+    });
+    listSales((sold) => (Array.isArray(sold?.data?.items) ? setSales(sold.data.items) : fail(sold)), signal);
+    listAllFace3Works(listFace3Works, signal).then((face3) => {
+      if (signal.aborted) return;
+      if (face3.works) addNames(face3.works.items);
+      else setNamesFailed(failureReason(face3.failure));
+    });
+    listIrWorks((ir) => (ir?.success ? addNames(ir.data?.items || []) : setNamesFailed(failureReason(ir))), signal);
   }, [getSeller, listSales, listFace3Works, listIrWorks]);
 
   useEffect(() => {
@@ -128,7 +129,8 @@ export default function MarketEarnings() {
     setSnackbarValue({ open: true, msg: t('market.earnings.refundDone') });
   };
 
-  const paid = sales.filter((sale) => sale.status === 'paid');
+  const loaded = seller !== undefined && !!sales;
+  const paid = (sales || []).filter((sale) => sale.status === 'paid');
   const gross = paid.reduce((sum, sale) => sum + sale.amountJpy, 0);
   const fee = paid.reduce((sum, sale) => sum + sale.feeJpy, 0);
   const dateOf = (ms) =>
@@ -138,12 +140,12 @@ export default function MarketEarnings() {
     <Box sx={{ pb: 4 }}>
       <PageHeader onBack={back} title={t('market.mine.earnings')} />
       <Box sx={{ px: gMediaType.isMobile ? 2 : 4, pt: 1 }}>
-        {seller === undefined && (
+        {!loaded && (
           <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
             {failed ? <Button onClick={load}>{t('market.retry')}</Button> : <CircularProgress />}
           </Box>
         )}
-        {seller !== undefined && (
+        {loaded && (
           <>
             <Box sx={groupCardSx}>
               <Box sx={{ ...rowSx, justifyContent: 'space-between' }}>

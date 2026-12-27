@@ -43,30 +43,39 @@ export default function MarketOrders() {
   const [goodsFailed, setGoodsFailed] = useState(false);
   useFailureToast(goodsFailed, 'components/market/MarketOrders.items', t('market.orders.loadFailed'));
 
-  const load = useCallback(async () => {
+  /* 購買記錄、紅外碼庫的商品是常駐讀取：這次的回包、之後資料變了雲端推來的回包都走同一個 callback。
+     記錄變了，商品跟著重新取。 */
+  const load = useCallback(() => {
+    abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
+    const { signal } = controller;
     setFailed(false);
     setGoodsFailed(false);
-    const res = await listOrders(controller.signal);
-    if (controller.signal.aborted) return;
-    if (!res?.success || !Array.isArray(res.data?.items)) {
-      setFailed(failureReason(res));
-      return;
-    }
-    setOrders(res.data.items);
-    const readGoods = async (type, getItems, idField) => {
-      const ids = res.data.items.filter((order) => order.type === type).map((order) => order.itemId);
-      for (let at = 0; at < ids.length; at += ITEMS_PER_REQUEST) {
-        const found = await getItems(ids.slice(at, at + ITEMS_PER_REQUEST), controller.signal);
-        if (controller.signal.aborted) return;
-        if (!found?.success) setGoodsFailed(failureReason(found));
-        const items = found?.data?.items || [];
-        setGoods((prev) => ({ ...prev, ...Object.fromEntries(items.map((item) => [item[idField], item])) }));
-      }
+    const addGoods = (idField) => (found) => {
+      if (!found?.success) setGoodsFailed(failureReason(found));
+      const items = found?.data?.items || [];
+      setGoods((prev) => ({ ...prev, ...Object.fromEntries(items.map((item) => [item[idField], item])) }));
     };
-    await readGoods('face3Anim', getFace3Items, 'welcomeVid');
-    await readGoods(IR_WORK_TYPE, getIrItems, 'workId');
+    listOrders(async (res) => {
+      if (!res?.success || !Array.isArray(res.data?.items)) {
+        setFailed(failureReason(res));
+        return;
+      }
+      setOrders(res.data.items);
+      const chunks = (type) => {
+        const ids = res.data.items.filter((order) => order.type === type).map((order) => order.itemId);
+        return Array.from({ length: Math.ceil(ids.length / ITEMS_PER_REQUEST) }, (_, index) =>
+          ids.slice(index * ITEMS_PER_REQUEST, (index + 1) * ITEMS_PER_REQUEST)
+        );
+      };
+      chunks(IR_WORK_TYPE).forEach((ids) => getIrItems(ids, addGoods('workId'), signal));
+      for (const ids of chunks('face3Anim')) {
+        const found = await getFace3Items(ids, signal);
+        if (signal.aborted) return;
+        addGoods('welcomeVid')(found);
+      }
+    }, signal);
   }, [listOrders, getFace3Items, getIrItems]);
 
   useEffect(() => {

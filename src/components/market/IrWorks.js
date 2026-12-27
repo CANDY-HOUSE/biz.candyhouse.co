@@ -49,17 +49,19 @@ export default function IrWorks({ typeSwitch }) {
   useFailureToast(failed, LOG_SCOPE, t('market.works.loadFailed'));
   const operationFailed = useOperationFailed();
 
-  const load = useCallback(async () => {
+  /* 常驻读取：这次的回包、之后作品变了云端推来的回包都走这里 */
+  const load = useCallback(() => {
+    abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
     setFailed(false);
-    const res = await listIrWorks(controller.signal);
-    if (controller.signal.aborted) return;
-    if (!res?.success || !Array.isArray(res.data?.items)) {
-      setFailed(failureReason(res));
-      return;
-    }
-    setList(res.data);
+    listIrWorks((res) => {
+      if (!res?.success || !Array.isArray(res.data?.items)) {
+        setFailed(failureReason(res));
+        return;
+      }
+      setList(res.data);
+    }, controller.signal);
   }, [listIrWorks]);
 
   useEffect(() => {

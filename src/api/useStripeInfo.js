@@ -7,6 +7,7 @@ import { useCallbacks } from '../hooks/useCallbacks.js';
 import { gUtils } from '@/utils/gUtils.js';
 import { collectEnvInfo, ensureIdentifyId, isEnvReportEnabled } from '@/utils/envIdentity.js';
 import { useCloudChange } from './useCloudChanges.js';
+import { isMarketOp } from './useMarket.js';
 
 export const personalSpace = 'ch_CandyhouseMobile';
 const INIT_CUSTOMER = {
@@ -24,7 +25,7 @@ export const useStripeInfo = (gAuth) => {
   const [cardList, setCardList] = useState([]);
   const [quotas, setQuotasInfo] = useState({});
   const [companies, setCompanies] = useState([]);
-  const { request, refuse, settleReply } = useCallbacks();
+  const { request, read, stalePush, refuse, settleReply } = useCallbacks();
 
   // Helper function to process tags and set access permissions
   const newTags = useCallback((res) => {
@@ -73,32 +74,22 @@ export const useStripeInfo = (gAuth) => {
     return priorityCompany?.tag && priorityCompany.tag[0] === 'オーナー';
   }, [priorityCompany]);
 
-  const getCompanies = useCallback(
-    (cb) => {
-      if (isAppHome) {
-        return;
-      }
-      const message = {
-        action: ACTION_TYPES.BIZ3_MANAGE_COMPANY,
-        op: 'get',
-      };
-      request(message, cb);
-    },
-    [request]
-  );
+  const getCompanies = useCallback(() => {
+    if (isAppHome) {
+      return;
+    }
+    const message = {
+      action: ACTION_TYPES.BIZ3_MANAGE_COMPANY,
+      op: 'get',
+    };
+    request(message);
+  }, [request]);
   // 雲端通知組織變了（建立、改名、刪除、被加入或移出）：重讀組織清單。
-  // 回覆到的當下所在的組織已不在清單裡（被刪除、被移出）：和自己刪除組織時一樣，回到個人空間。
   const current = useRef(customerInfo);
   current.current = customerInfo;
-  useCloudChange('companies', null, () =>
-    getCompanies((reply) => {
-      const { companyID, isSesameApp } = current.current;
-      if (!reply.success || isSesameApp || !companyID) return;
-      if (reply.data.some((company) => company.companyID === companyID)) return;
-      localStorage.setItem('curLogin', personalSpace);
-      getCustomerInfo(personalSpace);
-    })
-  );
+  useCloudChange('companies', null, () => getCompanies());
+  // 登入資料正在讀（送出請求到該請求自己的回包之間，成功失敗都算回來了；雲端推送的回包不是誰在等的結果，不改它）。
+  const reading = useRef(false);
 
   // 上报 web 环境信息，后端据此维护账户的 envId 与最近登录列表（仅正式域名）
   const reportEnv = useCallback(async () => {
@@ -115,7 +106,11 @@ export const useStripeInfo = (gAuth) => {
   const handleBiz3GetCustomerInfoResponse = useCallback(
     (message) => {
       if (message.action === ACTION_TYPES.BIZ3_GET_LOGIN_INFO) {
+        // 雲端推送（資料變了，雲端重跑原請求）：只換資料。換組織不會重連，雲端仍會推送先前選過的空間的登入資料：
+        // 讀取失敗的、不是最近一次請求的都不收（常駐讀取，見 hooks/useCallbacks 的 read）。
+        if (stalePush(message)) return;
         settleReply(message, 'api/useStripeInfo.getCustomerInfo');
+        if (!message.liveRequest) reading.current = false;
         if (!message.success) {
           // 已有账号资料时（切换组织、刷新失败）回到原来的画面；首次读取失败时没有可显示的内容。
           if (customerInfo.companyID) setIsPending(false);
@@ -127,11 +122,12 @@ export const useStripeInfo = (gAuth) => {
         setCustomerInfo(customerInfoData);
         setQuotasInfo(message.data.quotas);
         localStorage.setItem('curLogin', customerInfoData.companyID);
+        if (message.liveRequest) return;
         getCompanies();
         reportEnv(); // 拿到用户信息后再上报环境信息
       }
     },
-    [newTags, getCompanies, reportEnv, settleReply, customerInfo.companyID]
+    [newTags, getCompanies, reportEnv, settleReply, stalePush, customerInfo.companyID]
   );
 
   const getCardList = useCallback(() => {
@@ -147,8 +143,8 @@ export const useStripeInfo = (gAuth) => {
 
   const handlePaymentResponse = useCallback(
     (message) => {
-      // 带 requestId 的回包属于 useMarket 的请求，由它自己处理。
-      if (message.action === ACTION_TYPES.BIZ3_MANAGE_PAYMENT && message.requestId === undefined) {
+      // 扩展市场的 op（market 开头）属于 useMarket 的请求，由它自己处理。
+      if (message.action === ACTION_TYPES.BIZ3_MANAGE_PAYMENT && !isMarketOp(message.op)) {
         settleReply(message, `api/useStripeInfo.${message.op}`);
         if (!message.success) return;
         switch (message.op) {
@@ -204,6 +200,19 @@ export const useStripeInfo = (gAuth) => {
               const name = !prev.isSesameApp && message.data.find((row) => row.companyID === prev.companyID)?.name;
               return name && name !== prev.name ? { ...prev, name } : prev;
             });
+            // 當下所在的組織已不在清單裡（被刪除、被移出）：和自己刪除組織時一樣，回到個人空間。
+            // 自己重讀的回覆與雲端推送的清單都走這裡，登入資料回來之前可能來好幾份：正在讀登入資料（換組織途中、
+            // 已經在要個人空間）就不判斷，等回來的那一份；讀失敗了，下一份清單再要一次。
+            const { companyID, isSesameApp } = current.current;
+            if (
+              !isSesameApp &&
+              companyID &&
+              !reading.current &&
+              !message.data.some((company) => company.companyID === companyID)
+            ) {
+              localStorage.setItem('curLogin', personalSpace);
+              getCustomerInfo(personalSpace);
+            }
           }
           break;
         case 'updateName':
@@ -247,10 +256,11 @@ export const useStripeInfo = (gAuth) => {
         action: ACTION_TYPES.BIZ3_GET_LOGIN_INFO,
         email: space || personalSpace,
       };
-      request(message);
+      reading.current = true;
+      read(message);
       setIsPending(true);
     },
-    [request]
+    [read]
   );
 
   const updateLevel = useCallback(
@@ -416,6 +426,7 @@ export const useStripeInfo = (gAuth) => {
   );
 
   const reset = () => {
+    reading.current = false;
     setCustomerInfo(INIT_CUSTOMER);
     setIsPending(false);
   };

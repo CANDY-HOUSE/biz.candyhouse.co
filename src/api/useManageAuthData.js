@@ -91,8 +91,13 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
   const firstPages = useRef(new Map());
   const { sendCmd } = useOperateIoT();
   const { request, refuse, settleReply } = useCallbacks();
-  const [nfcCardFetchState, setNfcCardFetchState] = useState({ start: false, done: false });
-  const [passcodeFetchState, setPasscodeFetchState] = useState({ start: false, done: false });
+  // 整份清单读过没有（有了成功的回包），按 op 记。
+  const [cardsRead, setCardsRead] = useState(false);
+  const [passcodesRead, setPasscodesRead] = useState(false);
+  // 整份清单的请求发了没有，按 op 记：true 已发出、'read' 已读到；失败了回到没发。
+  // 发之前就要同步记下，所以放 ref 不放 state：state 要等下一次渲染才变，同一轮里再调一次（两个页面同时挂上、
+  // 开发模式下 effect 连跑两次）看到的还是「没发」，同一个请求就发出去两次。
+  const wholeList = useRef({});
 
   const accessControlDevicesCount = useMemo(
     () => gManageDevice.filteredAccessControlDevices.length,
@@ -114,8 +119,9 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
   }, [gManageDevice.filteredAccessControlDevices]);
 
   useEffect(() => {
-    setNfcCardFetchState({ start: false, done: false });
-    setPasscodeFetchState({ start: false, done: false });
+    wholeList.current = {};
+    setCardsRead(false);
+    setPasscodesRead(false);
   }, [gStripe.customerInfo.companyID]);
 
   const getAuthenticationData = useCallback(({ op, devices = [] }) => {
@@ -134,38 +140,24 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
     request(message, () => {});
   }, []);
 
-  const fetchNfcCards = useCallback(
-    (deviceIds = []) => {
+  // 给了 deviceIds：重读这几台的。没给：读整份清单，发过（没失败）就不再发。
+  const fetchList = useCallback(
+    (op, deviceIds) => {
       if (deviceIds.length > 0) {
-        getAuthenticationData({
-          op: AuthDataOpType.getCards,
-          devices: deviceIds.map((deviceUUID) => ({ deviceUUID })),
-        });
+        getAuthenticationData({ op, devices: deviceIds.map((deviceUUID) => ({ deviceUUID })) });
         return;
       }
       const devices = gManageDevice.filteredAccessControlDevices;
-      if (nfcCardFetchState.start) return;
-      setNfcCardFetchState({ start: true, done: false });
-      getAuthenticationData({ op: AuthDataOpType.getCards, devices });
+      if (wholeList.current[op] || !devices.length) return;
+      wholeList.current[op] = true;
+      getAuthenticationData({ op, devices });
     },
-    [gManageDevice.filteredAccessControlDevices, nfcCardFetchState, getAuthenticationData]
+    [gManageDevice.filteredAccessControlDevices, getAuthenticationData]
   );
-
+  const fetchNfcCards = useCallback((deviceIds = []) => fetchList(AuthDataOpType.getCards, deviceIds), [fetchList]);
   const fetchPasscodes = useCallback(
-    (deviceIds = []) => {
-      if (deviceIds.length > 0) {
-        getAuthenticationData({
-          op: AuthDataOpType.getPasscodes,
-          devices: deviceIds.map((deviceUUID) => ({ deviceUUID })),
-        });
-        return;
-      }
-      const devices = gManageDevice.filteredAccessControlDevices;
-      if (passcodeFetchState.start) return;
-      setPasscodeFetchState({ start: true, done: false });
-      getAuthenticationData({ op: AuthDataOpType.getPasscodes, devices });
-    },
-    [gManageDevice.filteredAccessControlDevices, passcodeFetchState, getAuthenticationData]
+    (deviceIds = []) => fetchList(AuthDataOpType.getPasscodes, deviceIds),
+    [fetchList]
   );
 
   // 云端通知卡片、暗证番号变了：读过清单才重读。设备的通知只读清单里的那一台，组织的通知读全部。
@@ -177,8 +169,8 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
         (device) => data.scope !== 'device' || sameId(device.deviceUUID, data.id)
       ),
     });
-  useCloudChange('cards', null, reloadChanged(AuthDataOpType.getCards, nfcCardFetchState.done));
-  useCloudChange('passcodes', null, reloadChanged(AuthDataOpType.getPasscodes, passcodeFetchState.done));
+  useCloudChange('cards', null, reloadChanged(AuthDataOpType.getCards, cardsRead));
+  useCloudChange('passcodes', null, reloadChanged(AuthDataOpType.getPasscodes, passcodesRead));
 
   useEffect(() => {
     // 数量变化时，清理对应数据
@@ -186,15 +178,9 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
       return;
     }
     refreshAuthData();
-    if (nfcCardFetchState.done || passcodeFetchState.done) {
-      const devices = gManageDevice.filteredAccessControlDevices;
-      if (nfcCardFetchState.done) {
-        getAuthenticationData({ op: AuthDataOpType.getCards, devices });
-      }
-      if (passcodeFetchState.done) {
-        getAuthenticationData({ op: AuthDataOpType.getPasscodes, devices });
-      }
-    }
+    const devices = gManageDevice.filteredAccessControlDevices;
+    if (cardsRead) getAuthenticationData({ op: AuthDataOpType.getCards, devices });
+    if (passcodesRead) getAuthenticationData({ op: AuthDataOpType.getPasscodes, devices });
   }, [accessControlDevicesCount]);
 
   // source：这一页是谁送的。自己发的请求的回包是空字符串，云端推送的是原请求（liveRequest）。
@@ -276,19 +262,18 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
         reply.code === 'device_timeout' ? i18n.t('admin.authData.checkHubConnection') : undefined
       );
       if (!reply.success) {
-        // 没读到就不算读过：留着「未读到」，下次进页面再读。
-        if (message.op === AuthDataOpType.getPasscodes)
-          setPasscodeFetchState((prev) => (prev.done ? prev : { start: false, done: false }));
-        if (message.op === AuthDataOpType.getCards)
-          setNfcCardFetchState((prev) => (prev.done ? prev : { start: false, done: false }));
+        // 整份清单没读到就不算发过：下次进页面再读。
+        if (wholeList.current[message.op] === true) wholeList.current[message.op] = false;
         return;
       }
       switch (message.op) {
         case AuthDataOpType.getPasscodes:
-          setPasscodeFetchState((prev) => ({ ...prev, done: true }));
+          wholeList.current[message.op] = 'read';
+          setPasscodesRead(true);
           break;
         case AuthDataOpType.getCards:
-          setNfcCardFetchState((prev) => ({ ...prev, done: true }));
+          wholeList.current[message.op] = 'read';
+          setCardsRead(true);
           break;
         case PubedCardLinkedDeviceIDs:
           handleDeviceCardData(message.data, PubedCardLinkedDeviceIDs, message.liveRequest);
@@ -1032,8 +1017,8 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
 
   // Read: the request was answered, or the account has no readers to ask.
   const noReaders = gManageDevice.devicesLoaded && gManageDevice.filteredAccessControlDevices.length === 0;
-  const cardsLoaded = nfcCardFetchState.done || noReaders;
-  const passcodesLoaded = passcodeFetchState.done || noReaders;
+  const cardsLoaded = cardsRead || noReaders;
+  const passcodesLoaded = passcodesRead || noReaders;
 
   return {
     cardsLoaded,
@@ -1058,8 +1043,8 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
     clearPasswords,
     findPasscodesByPasscodeID,
     updatePasswordName,
-    nfcCardFetchState,
-    passcodeFetchState,
+    cardsRead,
+    passcodesRead,
 
     sendDelCardsCmd,
     sendDelPasswordsCmd,
