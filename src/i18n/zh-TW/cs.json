@@ -36,7 +36,7 @@
       "changedOrders": "更動訂單情況"
     },
     "orderDocument": {
-      "title": "已發行的領収書・納品書",
+      "title": "AI 已發行的領収書・納品書",
       "type": {
         "receipt": "收據",
         "delivery_note": "出貨單"

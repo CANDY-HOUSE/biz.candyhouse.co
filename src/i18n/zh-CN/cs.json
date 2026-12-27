@@ -36,7 +36,7 @@
       "changedOrders": "变更订单情况"
     },
     "orderDocument": {
-      "title": "已开立的領収書・納品書",
+      "title": "AI 已开立的領収書・納品書",
       "type": {
         "receipt": "收据",
         "delivery_note": "发货单"

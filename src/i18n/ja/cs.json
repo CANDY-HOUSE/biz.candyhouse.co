@@ -36,7 +36,7 @@
       "changedOrders": "変更された注文"
     },
     "orderDocument": {
-      "title": "発行済みの領収書・納品書",
+      "title": "AI 発行済みの領収書・納品書",
       "type": {
         "receipt": "領収書",
         "delivery_note": "納品書"

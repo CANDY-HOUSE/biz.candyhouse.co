@@ -36,7 +36,7 @@
       "changedOrders": "Changed Orders"
     },
     "orderDocument": {
-      "title": "Issued receipts and delivery notes",
+      "title": "AI-issued receipts and delivery notes",
       "type": {
         "receipt": "Receipt",
         "delivery_note": "Delivery note"
