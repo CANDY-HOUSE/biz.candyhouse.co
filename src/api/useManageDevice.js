@@ -473,16 +473,6 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
     [gStripe.customerInfo.companyID, request, refuse]
   );
 
-  // 设备状态订阅由服务端在 getCompanyDevice / getDeviceStatus 时自动完成；重连后重新拉取即重新订阅
-  useEffect(() => {
-    const unsubscribe = WebSocketManager.onConnectionIdChange((newConnectionId) => {
-      console.log('【Device】检测到 WebSocket connectionId 变化:', newConnectionId);
-      // 在途的那次就是在新连接上发出的，订阅已经跟着它建立。
-      if (!companyRefresh.pending()) getCompanyDevices();
-    });
-    return () => unsubscribe();
-  }, [getCompanyDevices, companyRefresh]);
-
   const switchRechargebleBattery = useCallback(
     ({ deviceUUID, isRechargeBattery }, cb) => {
       const messageData = {

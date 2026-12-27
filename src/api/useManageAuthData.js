@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useWebSocket } from '@hooks/useWebSocket.ts';
 import { ACTION_TYPES } from '@constants/messageConstants';
-import { useCallbacks } from '../hooks/useCallbacks.js';
+import { inBackground, useCallbacks } from '../hooks/useCallbacks.js';
+import WebSocketManager from '@/websocket/WebSocketManager.ts';
 import { iotRequest, localError, registerIotCallback, REPLY_TIMEOUT } from '@hooks/useIotCallbackRegistry';
 import { cloudCallback } from '@/services/cloudCallback';
 import { biz3utils } from '@/utils/biz3utils.js';
@@ -12,7 +13,7 @@ import debounce from 'lodash/debounce';
 import i18n from '@/i18n';
 import { credentialCountKey, credentialLimit } from '@/services/peripheralSettings';
 import { isAppHome } from '@/services/deviceService';
-import { sameId, useCloudChange } from './useCloudChanges.js';
+import { sameId } from './useCloudChanges.js';
 import { fromFirstPageSource } from '@/websocket/liveEnvelope.js';
 
 const PubedCardLinkedDeviceIDs = 'pubCardLinkedIDs';
@@ -160,17 +161,12 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
     [fetchList]
   );
 
-  // 云端通知卡片、暗证番号变了：读过清单才重读。设备的通知只读清单里的那一台，组织的通知读全部。
-  const reloadChanged = (op, done) => (data) =>
-    done &&
-    getAuthenticationData({
-      op,
-      devices: gManageDevice.filteredAccessControlDevices.filter(
-        (device) => data.scope !== 'device' || sameId(device.deviceUUID, data.id)
-      ),
-    });
-  useCloudChange('cards', null, reloadChanged(AuthDataOpType.getCards, cardsRead));
-  useCloudChange('passcodes', null, reloadChanged(AuthDataOpType.getPasscodes, passcodesRead));
+  // 读过的整份清单，照现在的认证机器重读。
+  const rereadLists = useCallback(() => {
+    const devices = readersNow.current;
+    if (cardsRead) getAuthenticationData({ op: AuthDataOpType.getCards, devices });
+    if (passcodesRead) getAuthenticationData({ op: AuthDataOpType.getPasscodes, devices });
+  }, [cardsRead, passcodesRead, getAuthenticationData]);
 
   useEffect(() => {
     // 数量变化时，清理对应数据
@@ -178,10 +174,11 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
       return;
     }
     refreshAuthData();
-    const devices = gManageDevice.filteredAccessControlDevices;
-    if (cardsRead) getAuthenticationData({ op: AuthDataOpType.getCards, devices });
-    if (passcodesRead) getAuthenticationData({ op: AuthDataOpType.getPasscodes, devices });
+    rereadLists();
   }, [accessControlDevicesCount]);
+
+  // 云端的订阅记在连接上：换了连接重读一次，推送才会继续来。不是使用者下的操作，失败不提示。
+  useEffect(() => WebSocketManager.onConnectionIdChange(() => inBackground(rereadLists)), [rereadLists]);
 
   // source：这一页是谁送的。自己发的请求的回包是空字符串，云端推送的是原请求（liveRequest）。
   const handleDeviceCardData = useCallback((data, op, source = '') => {

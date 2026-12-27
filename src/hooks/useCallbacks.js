@@ -5,7 +5,7 @@ import { createStandingReads, settle } from '@/services/replySettle';
 
 const REPLY_TIMEOUT_MS = 30000;
 
-/* 背景請求：不是使用者下的操作（雲端通知引起的重讀，api/useCloudChanges），失敗時不提示。
+/* 背景請求：不是使用者下的操作（雲端通知引起的重讀，api/useCloudChanges；換了連線後常駐讀取的重送），失敗時不提示。
    inBackground(run) 執行 run 的當下發出的請求都算；沒帶 callback 的也記下來等回包，雲端回的失敗才對得上。 */
 let background = false;
 const quiet = new WeakSet();
@@ -26,6 +26,7 @@ export const inBackground = (run) => {
  *   雲端重跑同一個請求推過來的回包（services/replySettle 的 createStandingReads）也由 settleReply 交給同一個 callback
  *   （reply.liveRequest 有值的就是推送）。推送不結算等待中的請求、不提示失敗；讀取失敗的、換了組織或群組之前那一筆的不收。
  *   callback 可以不給：回包只由該 action 的訊息處理收時，用 stalePush 判斷推送收不收。
+ *   雲端的訂閱記在連線上：換了連線，送過的常駐讀取在這裡各重送一次（背景請求），各 hook 不用自己重讀。
  * stalePush(reply, op)：這個推送的回包該丟（見 createStandingReads 的 stale）。分頁送的清單，每一頁用原請求的 op 問。
  * refuse(message, callback, code)：条件不够、根本不发的请求，同样合成失败回包，不让页面一直等。
  * cancel(message)：不再需要結果的請求整筆撤銷，之後不會有回包。
@@ -57,8 +58,10 @@ export const useCallbacks = () => {
         if (signedOut) {
           pending.current.forEach((entry) => clearTimeout(entry.timer));
           pending.current = [];
+          standing.clear();
           return;
         }
+        standing.lost((message) => WebSocketManager.isQueued(message));
         pending.current
           .filter((entry) => entry.timer && !WebSocketManager.isQueued(entry.message))
           .forEach((entry) => {
@@ -67,7 +70,7 @@ export const useCallbacks = () => {
             fail(entry.message, 'offline');
           });
       }),
-    [fail]
+    [fail, standing]
   );
 
   const request = useCallback(
@@ -95,6 +98,11 @@ export const useCallbacks = () => {
       request(message, callback);
     },
     [standing, request]
+  );
+
+  useEffect(
+    () => WebSocketManager.onConnectionIdChange(() => inBackground(() => standing.resend(read))),
+    [standing, read]
   );
 
   const refuse = useCallback(

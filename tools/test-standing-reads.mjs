@@ -56,6 +56,37 @@ test('分頁送的清單：每一頁用原請求的 op 問，callback 只給原�
   assert.equal(reads.stale(pushed(read('c0'), page), 'getGroups'), true);
 });
 
+test('連線沒了：記下的讀取換了連線後各重送一次；還在排隊的、之後才送的不重送', () => {
+  const reads = createStandingReads();
+  const groups = read('c1');
+  const roles = { action: 'zzFixture', op: 'getRoles' };
+  const keys = { action: 'zzFixture', op: 'getKeys' };
+  const callback = () => {};
+  reads.sent(groups, callback);
+  reads.sent(roles);
+  reads.lost((message) => message === roles);
+  reads.sent(keys);
+  const resent = [];
+  const send = (message, cb) => {
+    resent.push([message, cb]);
+    reads.sent(message, cb);
+  };
+  reads.resend(send);
+  assert.deepEqual(resent, [[groups, callback]]);
+  reads.resend(send);
+  assert.equal(resent.length, 1);
+  assert.equal(reads.callback(pushed(groups, reply({ data: [1] }))), callback);
+});
+
+test('登出：記下的讀取作廢，不重送，推送不收', () => {
+  const reads = createStandingReads();
+  reads.sent(read('c1'), () => {});
+  reads.lost(() => false);
+  reads.clear();
+  reads.resend(() => assert.fail('resent'));
+  assert.equal(reads.stale(pushed(read('c1'), reply({ data: [1] }))), true);
+});
+
 // utils/eventRecordingRequests 的 read：不帶編號、內容固定，回包與推送交給同一個 apply
 const requests = () => {
   const sent = [];

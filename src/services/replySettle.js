@@ -20,7 +20,11 @@ export function settle(pending, reply) {
    sent(message, callback)：送出時記下。
    stale(reply, op)：推送的回包該不該丟：讀取失敗的、不是現在這一筆的。分頁送的清單每一頁的 op 與原請求不同，op 傳原請求的。
                      不是推送的一律 false。
-   callback(reply)：該收的推送交給哪個 callback（原請求自己的回包才有）；其餘回 undefined。 */
+   callback(reply)：該收的推送交給哪個 callback（原請求自己的回包才有）；其餘回 undefined。
+   雲端的訂閱記在連線上，連線沒了訂閱就沒了，換了連線要把記下的讀取重送一次，推送才會繼續來：
+   lost(queued)：連線沒了。記下的讀取都要重送；queued(message) 為真的還在排隊、連上後才送出，不算。
+   resend(send)：換了連線。要重送的逐筆交給 send(message, callback)。
+   clear()：登出。記下的全部作廢。 */
 export function createStandingReads() {
   const last = new Map();
   const key = (action, op) => `${action} ${op}`;
@@ -28,9 +32,17 @@ export function createStandingReads() {
     Boolean(reply.liveRequest) &&
     (reply.success === false || last.get(key(reply.action, op))?.text !== reply.liveRequest);
   return {
-    sent: (message, callback) => last.set(key(message.action, message.op), { text: JSON.stringify(message), callback }),
+    sent: (message, callback) =>
+      last.set(key(message.action, message.op), { message, text: JSON.stringify(message), callback }),
     stale,
     callback: (reply) =>
       reply.liveRequest && !stale(reply) ? last.get(key(reply.action, reply.op)).callback : undefined,
+    lost: (queued) =>
+      last.forEach((read) => {
+        if (!queued(read.message)) read.lost = true;
+      }),
+    resend: (send) =>
+      [...last.values()].filter((read) => read.lost).forEach((read) => send(read.message, read.callback)),
+    clear: () => last.clear(),
   };
 }

@@ -10,7 +10,7 @@ import WebSocketManager from '@/websocket/WebSocketManager.ts';
 import { isAppHome } from '@/services/deviceService';
 import { biz3utils } from '@/utils/biz3utils';
 import { setEnvId } from '@/utils/envIdentity.js';
-import { GROUP_KINDS, useCloudChange } from './useCloudChanges.js';
+import { useCloudChange } from './useCloudChanges.js';
 import { fromFirstPageSource } from '@/websocket/liveEnvelope.js';
 
 const PubedEmployees = 'pubEmployees';
@@ -106,10 +106,8 @@ export const useManageEmployee = (gAuth, gStripe) => {
     );
   }, [gStripe.customerInfo.companyID, read]);
 
-  // 雲端通知成員、成員群組、角色變了：讀過的那一份才重讀。
+  // 個人空間好友清單（user_friend 沒有活讀取）：雲端通知成員變了，讀過才重讀。
   useCloudChange('members', null, () => employeesLoaded && getEmployees());
-  useCloudChange(GROUP_KINDS, null, () => employeeGroups && getEmployeeGroups());
-  useCloudChange('roles', null, () => tagsLoaded && getTags());
 
   const handleEmployeeGroup = useCallback((message) => {
     switch (message.op) {
@@ -594,13 +592,6 @@ export const useManageEmployee = (gAuth, gStripe) => {
     }
     getEmployees();
   }, [gStripe.customerInfo.companyID, getEmployees]);
-
-  useEffect(() => {
-    if (!isAppHome || gStripe.customerInfo.isAnonymous !== false) return;
-    return WebSocketManager.onConnectionIdChange(() => {
-      if (!employeeRefresh.pending()) getEmployees();
-    });
-  }, [gStripe.customerInfo.isAnonymous, getEmployees, employeeRefresh]);
 
   useWebSocket(ACTION_TYPES.BIZ3_MANAGE_EMPLOYEE, handleEmployeesResponse);
   useWebSocket(ACTION_TYPES.BIZ3_MANAGE_EMPLOYEE_GROUP, handleEmployeesResponse);
