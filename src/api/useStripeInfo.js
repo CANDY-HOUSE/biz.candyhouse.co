@@ -340,18 +340,16 @@ export const useStripeInfo = (gAuth) => {
   );
 
   const getDevApiInfo = useCallback(
-    (isUpdate = null, cb) => {
+    (isUpdate = false, cb) => {
       const customerId = priorityCompanyId;
       const email = priorityCompany.employeeEmail;
-      let msgData = {
+      const msgData = {
         action: ACTION_TYPES.BIZ3_MANAGE_PAYMENT,
         customerId,
         email,
         op: 'getDevApiInfo',
+        update: isUpdate,
       };
-      if (isUpdate !== null) {
-        msgData = { ...msgData, update: isUpdate };
-      }
       if (!customerId || !email) {
         if (cb) refuse(msgData, cb, customerId ? 'no_email' : 'no_company');
         return;

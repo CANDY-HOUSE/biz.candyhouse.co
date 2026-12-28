@@ -10,7 +10,6 @@ import { ACTION_TYPES } from '@constants/messageConstants';
 import { useWebSocket } from '@hooks/useWebSocket.ts';
 import { useCallbacks } from '../hooks/useCallbacks.js';
 import { personalSpace } from './useStripeInfo';
-import { sameId, useCloudChange } from './useCloudChanges.js';
 import WebSocketManager, { WS_STATUS } from '@/websocket/WebSocketManager.ts';
 import { fromFirstPageSource } from '@/websocket/liveEnvelope.js';
 import { productTypeOf, setLocationDevices } from '@/services/deviceLocation';
@@ -287,14 +286,6 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
     if (!companyID) return;
     companyRefresh.request({ action: ACTION_TYPES.BIZ3_MANAGE_DEVICE, op: 'getCompanyDevice', companyID });
   }, [companyRefresh, gStripe.customerInfo.companyID]);
-  // 雲端通知裝置清單變了：讀過清單才重讀；單一裝置的通知只認清單裡有的。
-  // 清單的新內容雲端也會直接推來，這裡的重讀仍要留著：裝置狀態推送的訂閱只在自己發的請求裡登記，
-  // 雲端重跑不登記，新加進清單的裝置要靠這一次重讀才收得到狀態。
-  useCloudChange('devices', null, ({ scope, id }) => {
-    if (!devicesLoaded) return;
-    if (scope === 'device' && !companyDevices.some((device) => sameId(device.deviceUUID, id))) return;
-    getCompanyDevices();
-  });
 
   const removeSesameDevices = useCallback(
     (items, cb) => {

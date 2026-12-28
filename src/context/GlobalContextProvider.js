@@ -47,7 +47,7 @@ const GlobalContextProvider = ({ children, location }) => {
   const gManageAuthData = useManageAuthData(gManageDevice, gStripe);
   const gManageEmployee = useManageEmployee(gAuth, gStripe);
   const gManageGroup = useManageGroup(gStripe);
-  const gDeveloper = useDeveloper(gStripe, gAuth);
+  const gDeveloper = useDeveloper(gStripe);
   const gIot = useIotCtrl(gAuth, gStripe, gManageDevice);
   const gSchedule = useManageSchedule(gStripe);
   const gFace3 = useFace3();

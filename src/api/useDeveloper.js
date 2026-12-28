@@ -11,23 +11,15 @@ const API = {
   WEBAPI_DEVICE_TRIGGER: 'webapi_cmd_send',
 };
 
-export const useDeveloper = (gStripe, gAuth) => {
+export const useDeveloper = (gStripe) => {
   const { request, settleReply } = useCallbacks();
 
   const handleAPIInfoResponse = useCallback(
     (message) => {
       if (message.action !== ACTION_TYPES.BIZ3_INVOKE_WEBAPI) return;
       settleReply(message, `api/useDeveloper.${message.op}`);
-      if (!message.success) return;
-      switch (message.action) {
-        case ACTION_TYPES.BIZ3_INVOKE_WEBAPI:
-          gStripe.getDevApiInfo();
-          break;
-        default:
-          break;
-      }
     },
-    [gAuth]
+    [settleReply]
   );
 
   useWebSocket(ACTION_TYPES.BIZ3_INVOKE_WEBAPI, handleAPIInfoResponse);
