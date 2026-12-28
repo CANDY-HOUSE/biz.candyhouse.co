@@ -1,4 +1,4 @@
-import WebSocketManager, { WS_STATUS } from '@/websocket/WebSocketManager.ts';
+import WebSocketManager from '@/websocket/WebSocketManager.ts';
 import { onNativeEvent } from './appBridge';
 import { appBuildHash, appUpdateEnabled } from './appBuildVersion';
 import { PATHS } from '@/routes/manifest';
@@ -73,9 +73,7 @@ export function watchAppUpdate() {
     check();
   };
   WebSocketManager.subscribe(action, onRelease);
-  const offStatus = WebSocketManager.onStatusChange((status) => {
-    if (status === WS_STATUS.CONNECTED) check();
-  });
+  const offConnection = WebSocketManager.onConnectionIdChange(check);
   const offNative = onNativeEvent(({ type }) => {
     if (type === 'pause') {
       paused = true;
@@ -91,7 +89,7 @@ export function watchAppUpdate() {
   return {
     dispose() {
       disposed = true;
-      offStatus();
+      offConnection();
       offNative();
       WebSocketManager.unsubscribe(action, onRelease);
       document.removeEventListener('visibilitychange', onVisibility);

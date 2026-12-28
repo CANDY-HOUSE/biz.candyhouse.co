@@ -20,7 +20,7 @@ import { currentAppToken, isGuestAppSession } from '@/services/appSession';
 import { rememberBleSnapshotRows } from '@/services/bleSnapshot';
 import { biz3utils } from '@/utils/biz3utils';
 import { qrMode } from '@/constants/qrType';
-import WebSocketManager, { WS_STATUS } from '@/websocket/WebSocketManager.ts';
+import WebSocketManager from '@/websocket/WebSocketManager.ts';
 import {
   appRouteInfo,
   appTabPaths,
@@ -64,14 +64,12 @@ export default function AppHomeRuntime() {
     if (!account) return;
     const refresh = () => appPromotion.refresh(account).catch(() => {});
     refresh();
-    const offStatus = WebSocketManager.onStatusChange((status) => {
-      if (status === WS_STATUS.CONNECTED) refresh();
-    });
+    const offConnection = WebSocketManager.onConnectionIdChange(refresh);
     const offNative = onNativeEvent(({ type }) => {
       if (type === 'resume' || type === 'push') refresh();
     });
     return () => {
-      offStatus();
+      offConnection();
       offNative();
       appPromotion.clear();
     };
@@ -153,8 +151,8 @@ export default function AppHomeRuntime() {
       const ctx = current.current.context;
       if (ctx.gAuth.loginState !== gConfig.loginState.login) return;
       try {
-        const token = await currentAppToken();
-        WebSocketManager.connect(token);
+        await currentAppToken();
+        WebSocketManager.connect();
         ctx.gManageDevice.getCompanyDevices();
         if (!isGuestAppSession() && ctx.gStripe.customerInfo.isAnonymous === false) {
           ctx.gManageEmployee.getEmployees();

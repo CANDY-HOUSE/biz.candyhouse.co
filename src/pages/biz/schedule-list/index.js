@@ -16,7 +16,7 @@ import CircularProgress from '@mui/material/CircularProgress';
 import { useCallback, useContext, useEffect } from 'react';
 import { ACTION_TYPES } from '@constants/messageConstants';
 import { useWebSocket } from '@hooks/useWebSocket.ts';
-import WebSocketManager, { WS_STATUS } from '@/websocket/WebSocketManager.ts';
+import WebSocketManager from '@/websocket/WebSocketManager.ts';
 import { useOperationFailed } from '@/hooks/useFailureToast';
 import { formatDateTime } from '@/utils/dateTime';
 
@@ -120,13 +120,10 @@ const ScheduleList = () => {
   }, [getScheduleList, getScheduleHistory]);
 
   useEffect(() => {
-    // 订阅时立即收到当前状态。断线期间可能错过推送，恢复后重新拉取。
     // 進頁時未連線也發一次：連不上會以離線或逾時收場並顯示原因，不會一直轉圈。
-    let entered = false;
-    return WebSocketManager.onStatusChange((status) => {
-      if (status === WS_STATUS.CONNECTED || !entered) refresh();
-      entered = true;
-    });
+    // 断线期间可能错过推送，换了连接后重新拉取。
+    refresh();
+    return WebSocketManager.onConnectionIdChange(refresh);
   }, [refresh]);
 
   // 创建、取消只推送单项变更。收到 AI 回复时同步列表，补上订阅登记前错过的变化。

@@ -8,7 +8,6 @@ import {
   retireAppSession,
   initialAppToken,
   tokenSubject,
-  isTokenFresh,
   isSessionGone,
   isSessionRejected,
 } from '@/services/appSession';
@@ -54,23 +53,24 @@ export const useAuthState = () => {
   const temporaryFailure = useRef(null);
 
   useEffect(() => {
+    // 連線每次建立前都來要當下的憑證；拿不到回空字串，原因在這裡處理（登出、或告訴使用者）
     const checkAuthStatus = async () => {
       const revision = appSessionRevision();
       try {
         const jwtToken = await currentAppToken();
-        if (revision !== appSessionRevision()) return;
+        if (revision !== appSessionRevision()) return '';
         temporaryFailure.current = null;
         setLoginState(gConfig.loginState.login);
         console.log('会话有效');
-        WebSocketManager.connect(jwtToken);
+        return jwtToken;
       } catch (error) {
-        if (revision !== appSessionRevision()) return;
+        if (revision !== appSessionRevision()) return '';
         console.log('会话无效', error);
         // App 沒登入時是訪客；被 Cognito 拒絕由下面的 tokenRefresh_failure 登出
-        if (isAppHome) return;
+        if (isAppHome) return '';
         if (isSessionGone(error)) {
           // 本來就沒登入：沒有東西要登出，也不清本機資料（App 裡蓋在上面的頁面和 App 共用同一份）
-          if (signedOut.current && !isSessionRejected(error)) return;
+          if (signedOut.current && !isSessionRejected(error)) return '';
           // 登入不在了：登出並清掉本機殘留。更新憑證時被拒絕的，下面已經先登出，走不到這裡
           if (isSessionRejected(error))
             reportFailure('api/useAuthState.checkAuthStatus', error, i18n.t('appHome.loginRequired'));
@@ -80,16 +80,8 @@ export const useAuthState = () => {
           temporaryFailure.current = failureReason(error);
           reportFailure('api/useAuthState.checkAuthStatus', error);
         }
+        return '';
       }
-    };
-    const handleConnectionFailure = async (currentToken) => {
-      console.log('【Auth】WebSocket 重试多次失败，检查 token 有效期');
-      if (isTokenFresh(currentToken)) {
-        console.log('【Auth】憑證還在有效期內，繼續退避重連');
-        return;
-      }
-      console.log('【Auth】憑證已到期或快到期，重新取得');
-      await checkAuthStatus();
     };
     const authListener = ({ payload }) => {
       const { event, data } = payload;
@@ -143,8 +135,8 @@ export const useAuthState = () => {
       () => (isAppHome ? window.location.replace(`${PATHS.root}?appHome=1`) : window.location.reload()),
       () => account.current
     );
-    checkAuthStatus();
-    WebSocketManager.setConnectionFailureCallback(handleConnectionFailure);
+    WebSocketManager.setTokenProvider(checkAuthStatus);
+    WebSocketManager.connect();
     return () => {
       stopWatching();
       Hub.remove('auth', authListener);
@@ -224,9 +216,9 @@ export const useAuthState = () => {
     saveAppearance();
   };
 
-  const autoLogin = (jwtToken) => {
+  const autoLogin = () => {
     setLoginState(gConfig.loginState.login);
-    WebSocketManager.connect(jwtToken);
+    WebSocketManager.connect();
   };
 
   const handleChallenge = async ({ pagePwd, cb }) => {
@@ -248,7 +240,7 @@ export const useAuthState = () => {
       keepRestoreKey();
     }
     account.current = session.getIdToken().payload.sub;
-    autoLogin(session.getIdToken().getJwtToken());
+    autoLogin();
     syncLink(true);
     setIsClearData(false);
     setTimeout(() => {

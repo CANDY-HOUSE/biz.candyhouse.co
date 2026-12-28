@@ -87,8 +87,8 @@ const AppContent = () => {
     return (
       <AppOfflineDevices
         retry={async () => {
-          const token = await currentAppToken();
-          gAuth.autoLogin(token);
+          await currentAppToken();
+          gAuth.autoLogin();
           gStripe.getCustomerInfo('ch_CandyhouseMobile');
           if (gStripe.customerInfo.companyID) gManageDevice.getCompanyDevices();
         }}

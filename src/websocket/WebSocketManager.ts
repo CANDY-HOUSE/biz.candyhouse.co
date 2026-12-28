@@ -5,6 +5,7 @@ import i18n from '@/i18n';
 import { appUpdateEnabled } from '@/services/appBuildVersion';
 import { reportFailure } from '@/services/operationFailure';
 import { tokenSubject } from '@/services/appSession';
+import { appKeepsBackgroundConnection } from '@/services/appBridge';
 import { unwrapLive } from './liveEnvelope';
 
 // 聊天會夾帶短效交接碼，收發及佇列都只記錄操作與關聯編號。
@@ -29,6 +30,9 @@ const VIEW_ONLY_READS = [
 const DEVICE_COMMANDS = [ACTION_TYPES.BIZ3_OPERATE_IOT, ACTION_TYPES.BIZ3_TRIGGER_LOCKER];
 // 裝置 ID 在訊息裡有時去掉連字號、有時小寫（指令的 topic）：比對前都去掉連字號、轉小寫。
 const compact = (text: string) => text.replace(/-/g, '').toLowerCase();
+// 這個頁面可以自己維持連線：頁面看得見，或 App 讓沒有顯示的頁面也維持連線。
+// 不行的時候（背景分頁、不維持背景連線的 App 在背景）不自己連線、不自己探測、不通知新連線；有請求在等才連。
+const holdsConnection = () => document.visibilityState === 'visible' || appKeepsBackgroundConnection;
 
 export enum WS_STATUS {
   DISCONNECTED = 0, // 未连接
@@ -64,8 +68,15 @@ class WebSocketManager {
   private authenticatedToken: string = '';
   private accountListeners = new Set<() => void>();
   private connectionId: string = '';
-  private connectionFailureCallback: ((_token: string) => Promise<void>) | null = null;
-  private readonly MAX_RETRIES_BEFORE_TOKEN_CHECK = 3;
+  /** 已經通知過的那條連線；和 connectionId 不同，就是還沒通知的新連線。 */
+  private announcedId: string = '';
+  /** 第一條連線之前就有請求被拒絕、被放棄，或連線斷過：各處的第一次讀取沒有全部送到，第一條連線也要通知。 */
+  private missed = false;
+  /** 每次建連都向它要當下的憑證；拿不到（沒登入、暫時換不到）回空字串，原因由它自己報。 */
+  private tokenProvider: (() => Promise<string>) | null = null;
+  private opening: Promise<void> | null = null;
+  private connectAsked = 0;
+  private closedCount = 0;
   private viewOnlyDevice = '';
   private currentStatus: WS_STATUS = WS_STATUS.DISCONNECTED;
   private statusListeners: Set<(_status: WS_STATUS) => void> = new Set();
@@ -77,18 +88,22 @@ class WebSocketManager {
   private constructor() {
     window.addEventListener('offline', () => {
       console.log('【WS】网络断开');
+      // 網路沒了，這條連線也當成沒了：留著的話，之後的請求會送進一條沒有回覆的連線。
+      this.dropSocket();
       this.updateStatus(WS_STATUS.DISCONNECTED);
     });
 
     window.addEventListener('online', () => {
       console.log('【WS】网络恢复');
-      this.wakeUpConnection();
+      this.maintain();
     });
 
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') {
         console.log('【WS】页面可见，检查连接状态');
-        this.wakeUpConnection();
+        this.lastTickTime = Date.now();
+        this.announce();
+        this.maintain();
       } else {
         this.lastActiveTime = Date.now();
       }
@@ -97,14 +112,11 @@ class WebSocketManager {
     this.startSleepDetector();
 
     this.subscribe(ACTION_TYPES.BIZ3_KEEP_ALIVE, (response: any) => {
-      const newConnectionId = response.connectionId;
-      const isRealChange = this.connectionId !== '' && this.connectionId !== newConnectionId;
-      if (isRealChange) {
-        this.updateConnectionId(newConnectionId);
-      } else if (this.connectionId === '') {
-        this.connectionId = newConnectionId;
-      }
+      this.connectionId = response.connectionId;
+      // 頁面載入後的第一條連線不算新連線：各處剛讀過，請求都排在佇列裡跟著送出了。
+      if (!this.missed) this.announcedId ||= this.connectionId;
       console.log('【WS】当前连接ID:', this.connectionId);
+      this.announce();
       this.clearPongTimeout();
       this.updateStatus(WS_STATUS.CONNECTED);
     });
@@ -140,10 +152,11 @@ class WebSocketManager {
     this.socketLostListeners.forEach((listener) => listener(signedOut));
   }
 
-  private updateConnectionId(newConnectionId: string) {
-    this.connectionId = newConnectionId;
-    console.log('【WS】连接ID已更新:', newConnectionId);
-    this.connectionIdListeners.forEach((listener) => listener(newConnectionId));
+  /** 新連線遇上可以自己維持連線的頁面才通知：常駐讀取等「換了連線要重讀」的事只在這時做，每條連線一次。已經沒了、不能用的連線不通知。 */
+  private announce() {
+    if (!holdsConnection() || !this.usable() || !this.connectionId || this.connectionId === this.announcedId) return;
+    this.announcedId = this.connectionId;
+    this.connectionIdListeners.forEach((listener) => listener(this.connectionId));
   }
 
   public onConnectionIdChange(callback: (_connectionId: string) => void) {
@@ -172,127 +185,100 @@ class WebSocketManager {
     if (previous !== this.getAccountSubject()) this.accountListeners.forEach((notify) => notify());
   }
 
-  public wakeUpConnection() {
-    if (this.ws?.readyState === WebSocket.CONNECTING) return;
-    this.updateStatus(WS_STATUS.CONNECTING);
-    const idleTime = Date.now() - this.lastActiveTime;
-    if (!this.ws || this.ws.readyState !== WebSocket.OPEN || idleTime > this.maxIdleTimeInterval) {
-      console.log(`【WS】检测到长时间不活跃(${Math.floor(idleTime / 1000)}秒)或连接断开，尝试重连`);
-      this.reconnect();
-    } else {
-      console.log('【WS】唤醒检查：状态为OPEN，发送主动探测包验证链路有效性');
-      this.triggerHeartbeatCheck();
-    }
-  }
-
   private startSleepDetector() {
     if (this.sleepDetectorTimer) clearInterval(this.sleepDetectorTimer);
     this.lastTickTime = Date.now();
     this.sleepDetectorTimer = setInterval(() => {
       const now = Date.now();
       if (now - this.lastTickTime > this.SLEEP_THRESHOLD) {
-        console.log(`【WS】检测到系统从休眠中唤醒 (停顿了 ${now - this.lastTickTime}ms)`);
-        this.wakeUpConnection();
+        console.log(`【WS】计时器停顿了 ${now - this.lastTickTime}ms`);
+        this.maintain();
       }
       this.lastTickTime = now;
     }, this.SLEEP_CHECK_INTERVAL);
   }
 
-  public connect(token: string) {
-    if (!token) {
-      console.error('【WS】无效的 token');
+  public setTokenProvider(provider: () => Promise<string>) {
+    this.tokenProvider = provider;
+  }
+
+  /** 連線還能用：開著，而且沒有閒置到可能已經被對端收掉。 */
+  private usable() {
+    return this.ws?.readyState === WebSocket.OPEN && Date.now() - this.lastActiveTime <= this.maxIdleTimeInterval;
+  }
+
+  /** 有人在等連線：頁面可以自己維持連線，或這個帳號有請求在排隊。 */
+  private awaited() {
+    const owner = this.getAccountSubject();
+    return holdsConnection() || this.messageQueue.some((item) => !item.owner || item.owner === owner);
+  }
+
+  /** 頁面自己發起的（計時器、網路恢復、退避重試、變成看得見）都走這裡：沒有人在等就不做。 */
+  private maintain() {
+    if (this.awaited()) this.connect();
+  }
+
+  /** 要一條能用的連線：登入、App 回到前景、有請求要送時呼叫，頁面看不見也照做。同時多次呼叫只建一條。 */
+  public connect() {
+    this.connectAsked++;
+    this.opening ??= this.open().finally(() => (this.opening = null));
+  }
+
+  private async open() {
+    // 等憑證期間又有人要連線，而這次沒拿到憑證（例如剛換了帳號）：替後來的人再問一次。
+    for (let asked = 0; asked !== this.connectAsked; ) {
+      asked = this.connectAsked;
+      if (!this.tokenProvider) return;
+      if (!this.checkNetworkStatus()) {
+        this.missed = true;
+        return;
+      }
+      const closed = this.closedCount;
+      const token = await this.tokenProvider();
+      if (!token || closed !== this.closedCount) continue;
+      const sameAccount = !!this.authenticatedToken && tokenSubject(token) === this.getAccountSubject();
+      if (sameAccount && this.ws?.readyState === WebSocket.CONNECTING) return;
+      if (sameAccount && this.usable()) {
+        this.updateStatus(WS_STATUS.CONNECTING);
+        this.triggerHeartbeatCheck();
+      } else {
+        this.initWebSocket(token);
+      }
       return;
     }
-    if (this.authenticatedToken === token && this.ws?.readyState === WebSocket.CONNECTING) return;
-    if (this.authenticatedToken === token && this.ws?.readyState === WebSocket.OPEN) {
-      this.wakeUpConnection();
-      return;
-    }
-    if (this.ws) {
-      this.closeConnection();
-    }
-    this.setAuthenticatedToken(token);
-    this.retryCount = 0;
-    this.initWebSocket(token);
+    this.scheduleReconnect();
   }
 
   /** @param discardQueue 登出时传 true，丢弃断线期间排队未发的消息 */
   public closeConnection(discardQueue = false) {
     if (discardQueue) this.messageQueue = [];
-    this.clearAllTimers();
-    if (this.ws) {
-      this.ws.onclose = null;
-      this.ws.onerror = null;
-      if (this.ws.readyState === WebSocket.OPEN || this.ws.readyState === WebSocket.CONNECTING) {
-        this.ws.close();
-      }
-      this.socketLost(discardQueue);
-    }
-    this.ws = null;
+    this.closedCount++;
+    this.dropSocket(discardQueue);
     this.setAuthenticatedToken('');
     this.updateStatus(WS_STATUS.DISCONNECTED);
   }
 
-  public setConnectionFailureCallback(callback: (_token: string) => Promise<void>) {
-    this.connectionFailureCallback = callback;
-  }
-
-  private reconnect() {
-    if (!this.authenticatedToken) return;
-    if (!this.checkNetworkStatus()) {
-      console.log('【WS】当前无网络，取消主动重连，等待网络恢复');
-      return;
-    }
-    if (this.ws && this.ws.readyState === WebSocket.CONNECTING) {
-      console.log('【WS】正在连接中，忽略重复的重连请求');
-      return;
-    }
-    console.log('【WS】主动执行重连...');
+  private dropSocket(signedOut = false) {
     this.clearAllTimers();
-    if (this.ws) {
-      this.ws.onclose = null;
-      this.ws.onerror = null;
-      this.ws.close();
-      this.ws = null;
-      this.socketLost();
-    }
-    this.retryCount = 0;
-    this.initWebSocket(this.authenticatedToken);
+    if (!this.ws) return;
+    this.ws.onclose = null;
+    this.ws.onerror = null;
+    this.ws.close();
+    this.ws = null;
+    // 連線編號屬於這條連線
+    this.connectionId = '';
+    this.missed = true;
+    this.socketLost(signedOut);
   }
 
-  // 被动退避重连 (用于异常断开)
-  private async handleReconnect() {
-    if (!this.authenticatedToken) {
-      console.log('【WS】无 token，不进行重连');
-      return;
-    }
-    if (!this.checkNetworkStatus()) {
-      console.log('【WS】当前无网络，暂停退避重连机制，等待网络恢复');
-      return;
-    }
-    if (this.reconnectTimer) {
-      console.log('【WS】已有重连任务在等待，忽略重复退避');
-      return;
-    }
-    if (this.ws && this.ws.readyState === WebSocket.CONNECTING) {
-      return;
-    }
-    let delay = this.minReconnectionDelay * Math.pow(1.5, this.retryCount);
-    delay = Math.min(delay, this.maxReconnectionDelay);
-    this.reconnectTimer = setTimeout(async () => {
+  // 退避重试（连接异常断开、或没拿到凭证）。没有账号（登录页）不重试；到时间没有人在等（页面不能自己维持连接、也没有请求在排队）就不连。
+  private scheduleReconnect() {
+    if (!this.authenticatedToken || !this.checkNetworkStatus() || this.reconnectTimer) return;
+    const delay = Math.min(this.minReconnectionDelay * Math.pow(1.5, this.retryCount), this.maxReconnectionDelay);
+    this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = null;
-      console.log(`【WS】尝试重连... (次数:${this.retryCount + 1}) 延迟:${Math.floor(delay)}ms`);
       this.retryCount++;
-      // 重試多次還連不上就問憑證是不是到期了，之後每次重試前都問：憑證暫時換不到時，網路一回來就能換到
-      if (this.retryCount >= this.MAX_RETRIES_BEFORE_TOKEN_CHECK && this.connectionFailureCallback) {
-        console.log('【WS】重试多次失败，检查 token');
-        const token = this.authenticatedToken;
-        const socket = this.ws;
-        await this.connectionFailureCallback(token);
-        // 等待期間連線已被別人接手（換了憑證重連、主動重連、或已登出）：這次重試作廢
-        if (token !== this.authenticatedToken || socket !== this.ws) return;
-      }
-      this.initWebSocket(this.authenticatedToken);
+      this.maintain();
     }, delay);
   }
 
@@ -301,25 +287,21 @@ class WebSocketManager {
   }
 
   private initWebSocket(token: string) {
-    if (!token) return;
+    this.setAuthenticatedToken(token);
+    this.dropSocket();
+    this.updateStatus(WS_STATUS.CONNECTING);
     try {
-      this.updateStatus(WS_STATUS.CONNECTING);
       const releaseSubscription = appUpdateEnabled
         ? `&appReleaseOrigin=${encodeURIComponent(window.location.origin)}`
         : '';
-      const wsUrl = `${envConfig.getConfigAwsUrl()}?token=${encodeURIComponent(token)}&lang=${i18n.language}${releaseSubscription}`;
-      if (!wsUrl) throw new Error('WebSocket URL未配置');
-      if (this.ws) {
-        this.ws.onclose = null;
-        this.ws.close();
-        this.socketLost();
-      }
-      this.ws = new WebSocket(wsUrl);
-      if (this.connectionTimeoutTimer) clearTimeout(this.connectionTimeoutTimer);
+      const socket = new WebSocket(
+        `${envConfig.getConfigAwsUrl()}?token=${encodeURIComponent(token)}&lang=${i18n.language}${releaseSubscription}`
+      );
+      this.ws = socket;
       this.connectionTimeoutTimer = setTimeout(() => {
-        if (this.ws && this.ws.readyState !== WebSocket.OPEN) {
+        if (socket.readyState !== WebSocket.OPEN) {
           console.log('【WS】连接超时未就绪，主动关闭并重连');
-          this.ws.close();
+          socket.close();
         }
       }, this.connectionTimeout);
       this.setupWebSocketHandlers();
@@ -327,7 +309,7 @@ class WebSocketManager {
       // 不打 message：建连地址带着令牌。
       console.error('【WS】WebSocket初始化失败', error?.name, error?.status ?? '');
       this.updateStatus(WS_STATUS.DISCONNECTED);
-      this.handleReconnect();
+      this.scheduleReconnect();
     }
   }
 
@@ -368,11 +350,10 @@ class WebSocketManager {
     };
     socket.onclose = (event) => {
       if (socket !== this.ws) return;
-      this.updateStatus(WS_STATUS.DISCONNECTED);
-      this.socketLost();
       console.log('【WS】WebSocket连接关闭', event.code, new Date().toLocaleString());
-      this.clearAllTimers();
-      this.handleReconnect();
+      this.dropSocket();
+      this.updateStatus(WS_STATUS.DISCONNECTED);
+      this.scheduleReconnect();
     };
     socket.onerror = () => {
       if (socket !== this.ws) return;
@@ -383,10 +364,12 @@ class WebSocketManager {
   // ---- 心跳防假死机制 ----
   private triggerHeartbeatCheck() {
     this.clearPongTimeout();
-    this.sendMessage({ action: ACTION_TYPES.BIZ3_KEEP_ALIVE }).catch(() => {});
+    this.transmit({ action: ACTION_TYPES.BIZ3_KEEP_ALIVE });
     this.pongTimeoutTimer = setTimeout(() => {
-      console.log('【WS】心跳超时未响应，判定假死，尝试重连');
-      this.reconnect();
+      console.log('【WS】心跳超时未响应，判定假死');
+      this.dropSocket();
+      this.updateStatus(WS_STATUS.DISCONNECTED);
+      this.maintain();
     }, 3000);
   }
 
@@ -476,38 +459,44 @@ class WebSocketManager {
   }
 
   /**
-   * 发不出去就 reject，不悄悄丢掉。断线重连期间默认先排队（allowQueue），连上后按顺序补发。
+   * 发不出去就 reject，不悄悄丢掉。连接不能用时发起连接；默认先排队（allowQueue），连上后按顺序补发。
    * 排队时内容完全相同的消息只留一条；keepDuplicates 为 true（每条都有自己的回调在等）时一条都不合并。
    */
   async sendMessage(message: any, allowQueue = true, keepDuplicates = false) {
     if (this.viewOnlyRefuses(message)) {
       throw Object.assign(new Error(`${message.action} ${message.op ?? ''}`.trim()), { code: 'view_only' });
     }
-    if (!this.checkNetworkStatus() || (!allowQueue && this.ws?.readyState !== WebSocket.OPEN)) {
+    // 不排隊的指令（開關鎖）只要連線開著就送：閒置多久都不先換連線，換連線會讓這一次失敗。
+    const usable = allowQueue ? this.usable() : this.ws?.readyState === WebSocket.OPEN;
+    if (!usable) this.connect();
+    if (!this.checkNetworkStatus() || (!allowQueue && !usable)) {
+      this.missed = true;
       throw new Error('Connection unavailable. Please try again after reconnecting.');
     }
-    if (this.ws?.readyState !== WebSocket.OPEN) {
-      const text = JSON.stringify(message);
-      const owner = tokenSubject(this.authenticatedToken);
-      if (
-        keepDuplicates ||
-        !this.messageQueue.some((item) => item.owner === owner && JSON.stringify(item.message) === text)
-      )
-        this.messageQueue.push({ owner, message });
-      console.log('【WS】WebSocket未连接，消息已加入队列', message.action, message.op);
+    if (usable) {
+      this.transmit(message);
       return;
     }
-    this.transmit(message);
+    const text = JSON.stringify(message);
+    const owner = tokenSubject(this.authenticatedToken);
+    if (
+      keepDuplicates ||
+      !this.messageQueue.some((item) => item.owner === owner && JSON.stringify(item.message) === text)
+    )
+      this.messageQueue.push({ owner, message });
+    console.log('【WS】WebSocket未连接，消息已加入队列', message.action, message.op);
   }
 
   /** 把还在排队的消息撤掉：请求已经按超时报了失败，就不能在重连后再补发。 */
   public dropQueued(message: any) {
-    this.messageQueue = this.messageQueue.filter((item) => item.message !== message);
+    const kept = this.messageQueue.filter((item) => item.message !== message);
+    this.missed ||= kept.length !== this.messageQueue.length;
+    this.messageQueue = kept;
   }
 
   /** 还在排队，而且连上后会发出；其他账号排队的会被丢弃，不算。 */
   public isQueued(message: any) {
-    const owner = tokenSubject(this.authenticatedToken);
+    const owner = this.getAccountSubject();
     return this.messageQueue.some((item) => item.message === message && (!item.owner || item.owner === owner));
   }
 

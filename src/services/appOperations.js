@@ -1,11 +1,11 @@
-import WebSocketManager, { WS_STATUS } from '@/websocket/WebSocketManager.ts';
+import WebSocketManager from '@/websocket/WebSocketManager.ts';
 import { appRequestContext } from './appSession';
 
 const action = 'biz3AppOperations';
 let sequence = 0;
 const localError = (message, code) => Object.assign(new Error(message), { code, local: true });
 
-function send(message, isCurrent, queue = false) {
+function send(message, isCurrent) {
   const requestId = `app_${Date.now()}_${++sequence}`;
   const outgoing = { action, requestId, ...message };
   return new Promise((resolve, reject) => {
@@ -33,20 +33,23 @@ function send(message, isCurrent, queue = false) {
       else finish(null, message.data);
     };
     WebSocketManager.subscribe(action, receive);
-    if (!queue) offLost = WebSocketManager.onSocketLost(() => finish(localError('Connection changed', 'offline')));
+    // A request still waiting in the queue goes out on the next socket; one already sent gets no reply.
+    offLost = WebSocketManager.onSocketLost(() => {
+      if (!WebSocketManager.isQueued(outgoing)) finish(localError('Connection changed', 'offline'));
+    });
     timer = setTimeout(() => finish(localError('App operation timed out', 'timeout')), 28000);
-    WebSocketManager.sendMessage(outgoing, queue).catch((error) => finish(localError(error.message, 'offline')));
+    WebSocketManager.sendMessage(outgoing).catch((error) => finish(localError(error.message, 'offline')));
   });
 }
 
-// Use the existing socket; never queue a BLE handshake or replay it under another account.
+// With no usable socket the request opens one and waits in the queue, at most until its own timeout (the
+// shells give up at 30 s); the queue never replays it under another account.
 export async function appOperation(op, body, { account, guestIdentityId, language, deviceUUID } = {}) {
   // The legacy backend accepts language-region, without the Android script subtag.
   const locale = language ? new Intl.Locale(language.replace(/_/g, '-')) : null;
   const region = locale?.region || (locale?.script === 'Hant' ? 'TW' : locale?.script === 'Hans' ? 'CN' : '');
   const requestLanguage = locale ? `${locale.language}${region ? `-${region}` : ''}` : undefined;
   const session = await appRequestContext(account);
-  if (WebSocketManager.getStatus() !== WS_STATUS.CONNECTED) throw localError('Connection unavailable', 'offline');
   return send(
     {
       op,
@@ -61,7 +64,7 @@ export async function appOperation(op, body, { account, guestIdentityId, languag
   );
 }
 
-// Requests from the signed-in web page run under the socket's own user and may wait for it to connect.
+// Requests from the signed-in web page run under the socket's own user.
 export function webOperation(op, body, deviceUUID) {
-  return send({ op, body, deviceUUID }, () => true, true);
+  return send({ op, body, deviceUUID }, () => true);
 }

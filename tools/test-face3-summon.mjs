@@ -31,8 +31,7 @@ async function setupSummon(t, initial = null) {
   const { useFace3AiSession } = loadAssistant('@/components/vision/useFace3AiSession', {
     '@/websocket/WebSocketManager.ts': {
       __esModule: true,
-      default: { onStatusChange: () => () => {}, onConnectionIdChange: () => () => {} },
-      WS_STATUS: { CONNECTED: 'connected' },
+      default: { onConnectionIdChange: () => () => {} },
     },
     '@/utils/biz3utils': { biz3utils: { generateUUID: () => 'request-1' } },
   });

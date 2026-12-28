@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import WebSocketManager, { WS_STATUS } from '@/websocket/WebSocketManager.ts';
+import WebSocketManager from '@/websocket/WebSocketManager.ts';
 import { biz3utils } from '@/utils/biz3utils';
 
 /* 状态由云端推送（op:'aiSessionState'）：status 请求同时订阅该设备，之后阶段变化直接推过来。
@@ -96,11 +96,6 @@ export function useFace3AiSession({ accountId, deviceIds: devices, request, onSe
     subscribeRef.current = subscribe;
     subscribe();
 
-    let lastStatus = null;
-    const offStatus = WebSocketManager.onStatusChange((status) => {
-      if (status === WS_STATUS.CONNECTED && lastStatus !== null && lastStatus !== WS_STATUS.CONNECTED) subscribe();
-      lastStatus = status;
-    });
     const offConnectionId = WebSocketManager.onConnectionIdChange(() => subscribe());
     const onVisible = () => {
       if (document.visibilityState === 'visible') subscribe();
@@ -112,7 +107,6 @@ export function useFace3AiSession({ accountId, deviceIds: devices, request, onSe
     });
     return () => {
       controller.abort();
-      offStatus();
       offConnectionId();
       document.removeEventListener('visibilitychange', onVisible);
       offPush();
