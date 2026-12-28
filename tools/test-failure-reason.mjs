@@ -46,6 +46,11 @@ test('沒有對應句子的原因碼顯示操作失敗，原因碼與原文照�
 test('沒有原因碼的回覆顯示操作失敗加狀態碼與原文', () => {
   assert.equal(failureMessage(t, { code: 500, message: 'boom' }), 'lockSettings.failed (500 boom)');
   assert.equal(failureMessage(t, { success: false }), 'lockSettings.failed');
+  // 下游當掉時轉送者給的原因碼是空字串：括號內照樣是原文
+  assert.equal(
+    failureMessage(t, { reason: '', message: 'TypeError: crashed' }, undefined, { name: 'Door' }),
+    'lockSettings.failed<Door> (TypeError: crashed)'
+  );
 });
 
 test('本機原因只認本機的回覆；雲端回覆裡同名的 code 不算', () => {

@@ -460,7 +460,7 @@ export default function AppHomeRuntime() {
       if (carrying || !sameAccount()) return;
       carrying = true;
       try {
-        const { carried, rejected, failed } = await carryInstallationKeys({
+        const { carried, rejected, failed, error } = await carryInstallationKeys({
           account,
           deviceKey: async (deviceUUID) => (await requestNative('deviceKey', { deviceUUID })).data,
           upload: (batch, source) => appOperation('uploadKeys', batch, { account, guestIdentityId: source }),
@@ -470,6 +470,7 @@ export default function AppHomeRuntime() {
         [...rejected, ...failed].forEach(({ item, error }) =>
           tell(item.deviceUUID, error, { name: item.deviceName || '' })
         );
+        if (error) tell('', error);
       } catch (error) {
         tell('', error);
       } finally {

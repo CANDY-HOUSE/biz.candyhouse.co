@@ -114,17 +114,16 @@ test('這一次沒做成（failed）：留在帳本，下次再送，原因碼�
   assert.deepEqual(left(devices), []);
 });
 
-test('回覆漏報了某一把：整批拋出帶事實的錯誤，帳本一把也不動', async (t) => {
+test('回覆漏報了某一把：帶事實的錯誤放在回傳的 error，帳本一把也不動', async (t) => {
   const devices = ledger(t, held(3));
-  await assert.rejects(
-    devices.carryInstallationKeys({
-      account: 'account',
-      deviceKey,
-      upload: async () => ({ uploaded: ['DEVICE-1'], rejected: [{ deviceUUID: 'DEVICE-2', ...mismatch }], failed: [] }),
-      isCurrent: () => true,
-    }),
-    { message: 'uploadKeys reply does not report DEVICE-3' }
-  );
+  const outcome = await devices.carryInstallationKeys({
+    account: 'account',
+    deviceKey,
+    upload: async () => ({ uploaded: ['DEVICE-1'], rejected: [{ deviceUUID: 'DEVICE-2', ...mismatch }], failed: [] }),
+    isCurrent: () => true,
+  });
+  assert.equal(outcome.error.message, 'uploadKeys reply does not report DEVICE-3');
+  assert.deepEqual({ ...outcome, error: undefined }, { carried: 0, rejected: [], failed: [], error: undefined });
   assert.deepEqual(left(devices), ['device-1', 'device-2', 'device-3']);
 });
 
@@ -151,21 +150,44 @@ test('一把鑰匙向原生取不到時只有那一把沒做成（留在帳本�
   assert.deepEqual(left(devices), ['device-2']);
 });
 
-test('整批請求失敗時原樣拋出，帳本一把也不少', async (t) => {
+test('整批請求失敗時錯誤原樣放在回傳的 error，帳本一把也不少', async (t) => {
   const devices = ledger(t, held(2));
   const offline = Object.assign(new Error('Connection unavailable'), { code: 'offline', local: true });
-  await assert.rejects(
-    devices.carryInstallationKeys({
-      account: 'account',
-      deviceKey,
-      upload: async () => {
-        throw offline;
-      },
-      isCurrent: () => true,
-    }),
-    offline
-  );
+  const outcome = await devices.carryInstallationKeys({
+    account: 'account',
+    deviceKey,
+    upload: async () => {
+      throw offline;
+    },
+    isCurrent: () => true,
+  });
+  assert.equal(outcome.error, offline);
+  assert.equal(outcome.carried, 0);
   assert.deepEqual(left(devices), ['device-1', 'device-2']);
+});
+
+test('後面一批失敗：前面幾批已經生效的 carried、rejected 照樣交回，後面那一批的錯誤原樣帶出、留在帳本', async (t) => {
+  const devices = ledger(t, held(21));
+  const refused = Object.assign(new Error('TypeError: crashed'), { code: 502, reason: '' });
+  let uploads = 0;
+  const outcome = await devices.carryInstallationKeys({
+    account: 'account',
+    deviceKey,
+    upload: async (keys) => {
+      if (++uploads === 2) throw refused;
+      return {
+        uploaded: keys.slice(1).map((key) => key.deviceUUID.toUpperCase()),
+        rejected: [{ deviceUUID: 'DEVICE-1', ...mismatch }],
+        failed: [],
+      };
+    },
+    isCurrent: () => true,
+  });
+  assert.equal(outcome.carried, 19);
+  assert.deepEqual(outcome.rejected, [{ item: held(1)[0], error: mismatch }]);
+  assert.equal(outcome.error, refused);
+  assert.deepEqual([outcome.error.code, outcome.error.reason, outcome.error.message], [502, '', 'TypeError: crashed']);
+  assert.deepEqual(left(devices), ['device-21']);
 });
 
 test('超過 20 把分批上傳，不同來源身份各自上傳，帳號自己的列不送', async (t) => {

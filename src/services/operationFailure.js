@@ -1,8 +1,10 @@
 // Failures are shown, not hidden: the toast carries whatever the failing layer said (backend code, native
 // reason, exception text), so the real problem is visible to users, support and us. Nothing is filtered here.
 const ERROR_TOAST_MS = 4000;
-let notifications = 0;
 let reporter = null;
+// 共用的回覆處理正在等頁面自己提示的失敗回覆，每一筆一個標記。
+const awaitingPage = new Set();
+let standardReport = false;
 
 export function logOperationFailure(scope = 'unknown', reason = 'operationFailed') {
   console.warn('[Biz operation failed]', { scope, reason });
@@ -11,7 +13,7 @@ export function logOperationFailure(scope = 'unknown', reason = 'operationFailed
 // The app-wide setSnackbarValue. An error notification is logged and shown like any other, only longer.
 export function createSnackbarNotifier(showSnackbar) {
   return (notification) => {
-    if (notification?.open) notifications++;
+    if (notification?.open && !standardReport) awaitingPage.forEach((mark) => (mark.told = true));
     if (notification?.severity === 'error' && notification.open) {
       logOperationFailure(notification.logScope, notification.logReason || notification.msg);
       showSnackbar({ duration: ERROR_TOAST_MS, ...notification });
@@ -26,10 +28,6 @@ export function notifyOperationFailure(notify, logScope, msg) {
   notify({ open: true, severity: 'error', logScope, msg });
 }
 
-// How many toasts have been opened so far: a shared reply handler compares it before and after the page's own
-// callback to tell whether the page already reported the failure.
-export const notificationCount = () => notifications;
-
 // Failures met outside a page (a reply nobody reported, an exception thrown while handling a reply) are toasted
 // through the app-wide notifier, which GlobalContextProvider installs here.
 export const setFailureReporter = (report) => {
@@ -39,6 +37,25 @@ export const setFailureReporter = (report) => {
 export function reportFailure(logScope, error, msg) {
   if (error instanceof Error) console.error(error);
   reporter?.(logScope, error, msg);
+}
+
+// 共用的回覆處理（hooks/useCallbacks、hooks/useOperateIoT）收到一筆失敗的回覆：run 執行頁面的 callback，
+// 頁面沒有自己提示的話按標準格式提示。標記是這一筆自己的：別筆回覆在這裡補的標準提示不算這一筆提示過。
+export function reportUnlessTold(run, logScope, reply, msg) {
+  const mark = { told: false };
+  awaitingPage.add(mark);
+  run();
+  // 等這一輪結束再看：callback 包成 Promise 時，頁面的 catch 要到微任務裡才提示。
+  setTimeout(() => {
+    awaitingPage.delete(mark);
+    if (mark.told) return;
+    standardReport = true;
+    try {
+      reportFailure(logScope, reply, msg);
+    } finally {
+      standardReport = false;
+    }
+  });
 }
 
 // A request that got no backend reply (could not be sent, timed out, lacked what it needs) is handed back as a

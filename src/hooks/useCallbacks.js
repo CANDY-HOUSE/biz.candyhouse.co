@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import WebSocketManager from '@/websocket/WebSocketManager.ts';
-import { localFailure, notificationCount, reportFailure } from '@/services/operationFailure';
+import { localFailure, reportFailure, reportUnlessTold } from '@/services/operationFailure';
 import { createStandingReads, settle } from '@/services/replySettle';
 
 const REPLY_TIMEOUT_MS = 30000;
@@ -118,19 +118,18 @@ export const useCallbacks = () => {
     (reply, logScope, msg) => {
       if (reply.local && !own.current.has(reply.request)) return false;
       const { entry, failed } = settle(pending.current, reply);
-      const shown = notificationCount();
       clearTimeout(entry?.timer);
       const callback = entry ? entry.callback : standing.callback(reply);
-      try {
-        callback?.(reply);
-      } catch (error) {
-        reportFailure(logScope, error);
-      }
-      // 等这一轮结束再看：callback 包成 Promise 时，页面的 catch 要到微任务里才提示。
+      const run = () => {
+        try {
+          callback?.(reply);
+        } catch (error) {
+          reportFailure(logScope, error);
+        }
+      };
       if (failed && !quiet.has(reply.local ? reply.request : entry?.message))
-        setTimeout(() => {
-          if (notificationCount() === shown) reportFailure(logScope, reply, msg);
-        });
+        reportUnlessTold(run, logScope, reply, msg);
+      else run();
       return !!entry;
     },
     [standing]
