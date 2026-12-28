@@ -151,6 +151,8 @@ export const useStripeInfo = (gAuth) => {
         if (!message.success) return;
         switch (message.op) {
           case 'getDevApiInfo':
+            // 雲端推送（別處換了金鑰、改了 Webhook、用量變了）：換組織之前那一筆的不收
+            if (stalePush(message)) break;
             const { apiKeyValue, apiKeyId, usedCount, webhook } = message.data;
             setApiKey({ apiKeyValue, apiKeyId, usedCount, webhook: webhook || null });
             break;
@@ -186,7 +188,7 @@ export const useStripeInfo = (gAuth) => {
         }
       }
     },
-    [cardList, getCardList, settleReply]
+    [cardList, getCardList, settleReply, stalePush]
   );
 
   const handleCompaniesResponse = useCallback(
@@ -354,9 +356,11 @@ export const useStripeInfo = (gAuth) => {
         if (cb) refuse(msgData, cb, customerId ? 'no_email' : 'no_company');
         return;
       }
-      request(msgData, cb);
+      // 只讀不換金鑰的是常駐讀取：資料變了雲端重跑並推來新內容
+      if (isUpdate) request(msgData, cb);
+      else read(msgData, cb);
     },
-    [priorityCompanyId, customerInfo.employeeEmail, request, refuse]
+    [priorityCompanyId, customerInfo.employeeEmail, request, read, refuse]
   );
 
   // 编辑 webhook URL（仅オーナー），url 为空即删除配置
