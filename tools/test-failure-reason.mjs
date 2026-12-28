@@ -6,7 +6,8 @@ import { loadAssistant } from './load-assistant.mjs';
 const { failureMessage, failureReason, hasReasonSentence, isCloudVerdict } = loadAssistant(
   'src/services/operationFailure.js'
 );
-const t = (key, values) => key + (values?.name ? `<${values.name}>` : '');
+// 假的 t：呼叫端給了名稱才印出來；failureMessage 自己填的「這台裝置」（appHome.thisDevice）不印
+const t = (key, values) => key + (values?.name && values.name !== 'appHome.thisDevice' ? `<${values.name}>` : '');
 const sentences = {
   NO_GATEWAY: 'lockSettings.noGateway',
   GUEST_KEY_BLUETOOTH_ONLY: 'lockSettings.connectBluetooth',
@@ -61,6 +62,26 @@ test('句子裡的變數（裝置名稱）交給翻譯', () => {
     failureMessage(t, { reason: 'KEY_MISMATCH' }, undefined, { name: 'Door' }),
     'appHome.keyTransferMismatch<Door> (KEY_MISMATCH)'
   );
+});
+
+test('呼叫端沒給裝置名稱時，句子用「這台裝置」：真的 i18next 四語都不出現字面的 {{name}}', async () => {
+  const { default: i18next } = await import('i18next');
+  for (const language of ['ja', 'en', 'zh-CN', 'zh-TW']) {
+    const { appHome } = JSON.parse(readFileSync(new URL(`../src/i18n/${language}/appHome.json`, import.meta.url)));
+    const i18n = i18next.createInstance();
+    await i18n.init({
+      lng: language,
+      resources: { [language]: { translation: { appHome } } },
+      interpolation: { escapeValue: false },
+    });
+    for (const reason of Object.keys(sentences).filter((code) => sentences[code].startsWith('appHome.')))
+      for (const values of [undefined, {}, { name: '' }]) {
+        const text = failureMessage(i18n.t, { code: 404, reason }, undefined, values);
+        assert.doesNotMatch(text, /\{\{|「」|""/, `${language} ${reason} ${text}`);
+      }
+    assert.match(failureMessage(i18n.t, { reason: 'KEY_MISMATCH' }, undefined, { name: 'Door' }), /Door/);
+    assert.match(failureMessage(i18n.t, { reason: 'KEY_MISMATCH' }), new RegExp(appHome.thisDevice));
+  }
 });
 
 test('failureReason 依序串起狀態碼、原因碼、原文', () => {

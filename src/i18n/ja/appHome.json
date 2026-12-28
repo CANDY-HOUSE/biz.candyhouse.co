@@ -26,6 +26,7 @@
     "guestKeyExpired": "「{{name}}」のゲスト鍵は有効期限が切れています",
     "guestKeyUnverified": "「{{name}}」のゲスト鍵を確認できないため、接続できません",
     "keyTransferMismatch": "「{{name}}」の鍵がクラウドの記録と一致しないため、アカウントに引き継げません",
+    "thisDevice": "このデバイス",
     "registrationIncomplete": "デバイスの登録が完了していません。もう一度お試しください",
     "permissionDenied": "権限が許可されていません",
     "searchDevices": "デバイスを検索",

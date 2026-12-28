@@ -26,6 +26,7 @@
     "guestKeyExpired": "The guest key for \"{{name}}\" has expired",
     "guestKeyUnverified": "The guest key for \"{{name}}\" could not be verified, so it cannot connect for now.",
     "keyTransferMismatch": "The key for \"{{name}}\" does not match the cloud record, so it cannot be carried into your account",
+    "thisDevice": "this device",
     "registrationIncomplete": "Device registration is not complete. Please try again.",
     "permissionDenied": "Permission not granted",
     "searchDevices": "Search devices",

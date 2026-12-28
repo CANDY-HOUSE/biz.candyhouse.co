@@ -26,6 +26,7 @@
     "guestKeyExpired": "「{{name}}」的訪客鑰匙已過期",
     "guestKeyUnverified": "「{{name}}」的訪客鑰匙未能通過驗證，暫時無法連線",
     "keyTransferMismatch": "「{{name}}」的鑰匙與雲端紀錄不一致，無法帶進帳號",
+    "thisDevice": "這台裝置",
     "registrationIncomplete": "裝置註冊尚未完成，請再試一次",
     "permissionDenied": "權限未被允許",
     "searchDevices": "搜尋裝置",

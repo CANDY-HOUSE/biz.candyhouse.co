@@ -78,7 +78,8 @@ const LOCAL_SENTENCES = {
 };
 
 // 雲端回覆的 reason（大寫蛇形原因碼）對到句子；沒有列在這裡的原因碼顯示「操作失敗」，括號內照樣帶出原因碼與原文。
-// 原因碼只在這一張表對到句子。句子裡有 {{name}} 的是關於某一台裝置的，由知道是哪一台的呼叫端經 values 給名稱。
+// 原因碼只在這一張表對到句子。句子裡有 {{name}} 的是關於某一台裝置的：知道是哪一台的呼叫端經 values 給名稱，
+// 不知道的（全域回報者）由 failureMessage 填上「這台裝置」，畫面不會出現字面的 {{name}}。
 const REASON_SENTENCES = {
   NO_GATEWAY: 'lockSettings.noGateway',
   GUEST_KEY_BLUETOOTH_ONLY: 'lockSettings.connectBluetooth',
@@ -105,7 +106,7 @@ export const failureMessage = (t, error, msg, values) =>
         error?.name === 'NotAllowedError'
           ? 'appHome.permissionDenied'
           : (error?.local && LOCAL_SENTENCES[error.code]) || REASON_SENTENCES[error?.reason] || 'lockSettings.failed',
-        values
+        { ...values, name: values?.name || t('appHome.thisDevice') }
       ),
     failureReason(error)
   );

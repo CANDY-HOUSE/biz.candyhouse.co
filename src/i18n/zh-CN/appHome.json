@@ -26,6 +26,7 @@
     "guestKeyExpired": "「{{name}}」的访客钥匙已过期",
     "guestKeyUnverified": "「{{name}}」的访客钥匙未能通过验证，暂时无法连接",
     "keyTransferMismatch": "「{{name}}」的钥匙与云端记录不一致，无法带进账号",
+    "thisDevice": "这台设备",
     "registrationIncomplete": "设备注册尚未完成，请再试一次",
     "permissionDenied": "权限未被允许",
     "searchDevices": "搜索设备",
