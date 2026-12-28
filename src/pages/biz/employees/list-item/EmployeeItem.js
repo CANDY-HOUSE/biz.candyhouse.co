@@ -91,7 +91,7 @@ const EmployeeItem = () => {
       });
   }, [gManageDevice.companyDevices, rawEmployeeKeys, gStripe.customerInfo]);
 
-  const fetchEmployeeDeviceKeys = () => {
+  const fetchEmployeeDeviceKeys = () =>
     gManageGroup.getEmployeeDeviceKeys(uid, (res) => {
       if (res.success) {
         let nresult = res.data.map((item) => {
@@ -106,13 +106,12 @@ const EmployeeItem = () => {
         setRawEmployeeKeys(nresult);
       }
     });
-  };
 
   useEffect(() => {
     if (isAppHome) {
       gManageDevice.getCompanyDevices();
     }
-    fetchEmployeeDeviceKeys();
+    return fetchEmployeeDeviceKeys();
   }, [gStripe.customerInfo.companyID]);
 
   const employeeCards = useMemo(() => {

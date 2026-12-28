@@ -39,8 +39,8 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
       ),
     []
   );
-  // 兩份清單、單一裝置的詳情都用 read（常駐讀取）：鑰匙、組織的裝置、名稱或排序變了，雲端重跑原請求把新回包推過來（帶 liveRequest），
-  // 和自己發的請求的回包走同一段處理。
+  // 讀取一律用 read（常駐讀取；兩份清單、單一裝置的詳情、裝置地圖的座標、出廠資訊）：資料變了，雲端重跑原請求把新回包推過來（帶 liveRequest），
+  // 和自己發的請求的回包走同一段處理。notifyList 例外，見 getDevicesNotifyStatus。
   const { request, read, stalePush, refuse, settleReply } = useCallbacks();
   // 分頁送來的清單：第 1 頁是誰送的（自己發的請求，或雲端推送的重跑）
   const firstPages = useRef(new Map());
@@ -304,15 +304,16 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
     [gStripe.customerInfo.companyID, request, refuse]
   );
 
-  // 裝置地圖的座標：後端只回目前空間的裝置裡已有座標的那些。進地圖頁時讀一次；
+  // 裝置地圖的座標：後端只回目前空間的裝置裡已有座標的那些。進地圖頁時讀；之後座標變了（別的連線在地圖上放了位置、
+  // 手機送指令時上傳了位置），雲端把新的整份推過來，交給同一個 setLocationsReply。回傳 release，離開地圖頁時呼叫。
   // 讀取失敗留在 locationsFailed，不當成「沒有座標」。已經讀到過的，重讀期間照舊顯示。
   const getDeviceLocations = useCallback(() => {
     const companyID = gStripe.customerInfo.companyID;
     const message = { action: ACTION_TYPES.BIZ3_MANAGE_DEVICE, op: 'getLocations', companyID };
     setLocations((current) => (current.loaded ? current : NO_LOCATIONS));
     if (!companyID) return refuse(message, setLocationsReply, 'no_company');
-    request(message, setLocationsReply);
-  }, [gStripe.customerInfo.companyID, request, refuse, setLocationsReply]);
+    return read(message, setLocationsReply);
+  }, [gStripe.customerInfo.companyID, read, refuse, setLocationsReply]);
 
   // 使用者在裝置地圖上把一台裝置放到新位置；沒給座標就是把位置拿掉。能改的裝置和讀得到的（getLocations）同一條規則：
   // 目前空間的裝置（組織空間是組織成員）。後端存好，手上的座標跟著換（原本沒有座標的就多一筆），不重讀；
@@ -442,6 +443,7 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
         op: 'notifyList',
       };
       if (!companyID) return refuse(messageData, cb, 'no_company');
+      // 只問一次：每台的通知狀態是雲端當場向推播服務問來的，不在資料表裡，資料變了雲端也無從重跑（雲端對這個 op 不留訂閱）。
       request(messageData, cb);
     },
     [gStripe.customerInfo.companyID, request, refuse]
@@ -490,6 +492,7 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
     [read]
   );
 
+  // 回傳 release，畫面卸載或換了裝置時呼叫。
   const getFactoryInfo = useCallback(
     (deviceUUID, cb) => {
       const messageData = {
@@ -498,9 +501,9 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
         op: 'getFactoryInfo',
       };
       if (!deviceUUID) return refuse(messageData, cb, 'no_device');
-      request(messageData, cb);
+      return read(messageData, cb);
     },
-    [request, refuse]
+    [read, refuse]
   );
 
   return {

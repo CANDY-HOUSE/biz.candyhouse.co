@@ -37,23 +37,17 @@ const FactoryInfoDetail = () => {
   const [searchParams] = useSettingsSearchParams();
   const deviceUUID = searchParams.get('deviceUUID');
 
-  const [rows, setRows] = useState(null);
-  const [failed, setFailed] = useState(false);
+  // 畫面照最後收到的那一個回包顯示（常駐讀取，見 hooks/useCallbacks 的 read）：第一次失敗之後，重送成功的回包會再來
+  const [reply, setReply] = useState(null);
+  const failed = reply?.success === false;
+  const rows = reply && flattenFactoryInfo(reply.data);
 
   const load = () => {
-    setFailed(false);
-    gManageDevice.getFactoryInfo(deviceUUID, (res) => {
-      if (res?.success === false) {
-        setFailed(true);
-        return;
-      }
-      setRows(flattenFactoryInfo(res?.data));
-    });
+    setReply(null);
+    return gManageDevice.getFactoryInfo(deviceUUID, setReply);
   };
 
-  useEffect(() => {
-    load();
-  }, [deviceUUID]);
+  useEffect(load, [deviceUUID]);
 
   return (
     <Box sx={{ ...settingsPageSx, pt: 0 }}>
@@ -61,7 +55,7 @@ const FactoryInfoDetail = () => {
 
       {failed ? (
         <Box sx={{ display: 'flex', justifyContent: 'center', p: 3 }}>
-          <Button onClick={load}>{t('bizui.common.retry')}</Button>
+          <Button onClick={() => load()}>{t('bizui.common.retry')}</Button>
         </Box>
       ) : !rows ? (
         <DeferredLoading />

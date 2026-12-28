@@ -9,7 +9,7 @@ const useManageGroup = (gStripe) => {
   const init = { count: 0, Items: [] };
   const [deviceGroups, setDeviceGroups] = useState(init);
   const [deviceGroupsLoaded, setDeviceGroupsLoaded] = useState(false);
-  // getGroups、getBindUserGroup、getDeviceEmployeeKeys 用 read（常駐讀取）：資料變了雲端推來的回包由 settleReply 交給同一個 callback。
+  // 讀取一律用 read（常駐讀取；getGroups、getBindUserGroup、getDeviceEmployeeKeys、一位成員持有的鑰匙）：資料變了雲端推來的回包由 settleReply 交給同一個 callback。
   const { request, read, refuse, settleReply } = useCallbacks();
 
   const getDeviceGroups = useCallback(() => {
@@ -136,6 +136,7 @@ const useManageGroup = (gStripe) => {
     [gStripe.customerInfo.companyID, request, refuse]
   );
 
+  // 回傳 release，畫面卸載時呼叫。
   const getEmployeeDeviceKeys = useCallback(
     (subUUID, cb) => {
       const messageData = {
@@ -143,9 +144,9 @@ const useManageGroup = (gStripe) => {
         subUUID,
         op: 'get',
       };
-      request(messageData, cb);
+      return read(messageData, cb);
     },
-    [request]
+    [read]
   );
 
   const removeEmployeeDeviceKey = useCallback(

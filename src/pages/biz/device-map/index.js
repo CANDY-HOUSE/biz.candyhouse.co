@@ -442,7 +442,7 @@ function DeviceMapContent({ devices, locations, setDeviceLocation }) {
   );
 }
 
-// 個人空間和公司空間共用的裝置地圖（位置可以改：長按標記或卡片裡的一列，拖到新的地方；點標記出現的卡片就是裝置清單的卡片，可以直接操作裝置，再點卡片就在地圖上開那一台的詳情和設定）：裝置就是清單已經讀到的那一份，座標進頁時讀一次，用 deviceUUID 對上。
+// 個人空間和公司空間共用的裝置地圖（位置可以改：長按標記或卡片裡的一列，拖到新的地方；點標記出現的卡片就是裝置清單的卡片，可以直接操作裝置，再點卡片就在地圖上開那一台的詳情和設定）：裝置就是清單已經讀到的那一份，座標進頁時讀（常駐讀取，之後變了雲端會推過來），用 deviceUUID 對上。
 export default function DeviceMap() {
   const { t } = useTranslation();
   const { gManageDevice } = useContext(GlobalStateContext);
@@ -455,9 +455,7 @@ export default function DeviceMap() {
     getDeviceLocations,
     setDeviceLocation,
   } = gManageDevice;
-  useEffect(() => {
-    getDeviceLocations();
-  }, [getDeviceLocations]);
+  useEffect(() => getDeviceLocations(), [getDeviceLocations]);
 
   if (locationsLoaded && companyDevices.length > 0)
     return (

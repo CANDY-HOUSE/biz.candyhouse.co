@@ -256,6 +256,8 @@ export const useManageEmployee = (gAuth, gStripe) => {
   }
   const currentUserProfile = profile.scope === profileScope ? profile.data : {};
 
+  // 帶登入紀錄的那一種是常駐讀取（登入紀錄在資料表裡，多了一筆雲端會推過來），回傳 release，畫面卸載時呼叫。
+  // excludeLogins 的只問一次：名字、信箱在帳號服務裡，不在資料表裡，變了雲端無從重跑（雲端對它不留訂閱）。
   const getCurrentUserInfo = useCallback(
     (cb, excludeLogins = false) => {
       const revision = orderScope.current.revision;
@@ -266,7 +268,7 @@ export const useManageEmployee = (gAuth, gStripe) => {
         op: 'currentInfo',
         ...(excludeLogins ? { excludeLogins: true } : {}),
       };
-      request(msgData, (response) => {
+      return (excludeLogins ? request : read)(msgData, (response) => {
         if (revision !== orderScope.current.revision || session !== appSessionRevision()) return;
         if (response.success && response.data && version === profileVersion.current) {
           const { name, email } = response.data;
@@ -275,7 +277,7 @@ export const useManageEmployee = (gAuth, gStripe) => {
         cb?.(response);
       });
     },
-    [request]
+    [request, read]
   );
 
   const updateCurrentUserName = useCallback(

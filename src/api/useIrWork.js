@@ -52,8 +52,14 @@ const useIrWork = () => {
   );
   useWebSocket(ACTION_TYPES.BIZ3_IR_REMOTE, handle);
   const standing = useCallback(
-    (op, fields, apply, signal) =>
-      read({ action: ACTION_TYPES.BIZ3_IR_REMOTE, op, ...fields }, untilAborted(apply, signal, `api/useIrWork.${op}`)),
+    (op, fields, apply, signal) => {
+      // signal 中止（元件卸載、重新讀取）就不再記這一筆：之後的推送不收、換了連線不重送
+      const release = read(
+        { action: ACTION_TYPES.BIZ3_IR_REMOTE, op, ...fields },
+        untilAborted(apply, signal, `api/useIrWork.${op}`)
+      );
+      signal?.addEventListener('abort', release, { once: true });
+    },
     [read]
   );
 

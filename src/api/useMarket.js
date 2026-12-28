@@ -52,8 +52,14 @@ const useMarket = () => {
   );
   useWebSocket(ACTION_TYPES.BIZ3_MANAGE_PAYMENT, handle);
   const standing = useCallback(
-    (op, apply, signal) =>
-      read({ action: ACTION_TYPES.BIZ3_MANAGE_PAYMENT, op }, untilAborted(apply, signal, `api/useMarket.${op}`)),
+    (op, apply, signal) => {
+      // signal 中止（元件卸載、重新讀取）就不再記這一筆：之後的推送不收、換了連線不重送
+      const release = read(
+        { action: ACTION_TYPES.BIZ3_MANAGE_PAYMENT, op },
+        untilAborted(apply, signal, `api/useMarket.${op}`)
+      );
+      signal?.addEventListener('abort', release, { once: true });
+    },
     [read]
   );
 

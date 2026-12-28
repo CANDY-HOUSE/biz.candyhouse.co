@@ -29,10 +29,18 @@ export const untilAborted = (apply, signal, logScope) => (reply) => {
  * （success: false、local: true，code 为 offline / timeout / no_company 等），三者走同一条路回到 settleReply。
  *
  * request(message, callback)：发送；发不出去（code 是 WebSocketManager 给的原因，没有就是 offline）、带 callback 而 30 秒内没有回包，都合成失败回包。
- * read(message, callback)：常駐讀取。內容固定的讀取請求用它發：和 request 一樣發送、一樣回到 callback；之後資料變了，
- *   雲端重跑同一個請求推過來的回包（services/replySettle 的 createStandingReads）也由 settleReply 交給同一個 callback
- *   （reply.liveRequest 有值的就是推送）。推送不結算等待中的請求、不提示失敗；讀取失敗的、換了組織或群組之前那一筆的不收。
+ * read(message, callback)：常駐讀取。雲端記成訂閱、資料變了會重跑的讀取用它發（雲端只答一次的讀取用 request）：和 request 一樣發送、
+ *   一樣回到 callback；之後資料變了，雲端重跑同一個請求推過來的回包（services/replySettle 的 createStandingReads）也由 settleReply
+ *   交給同一個 callback（reply.liveRequest 有值的就是推送）。推送不結算等待中的請求、不提示失敗；讀取失敗的、換了組織或群組之前那一筆的不收。
+ *   callback 收到的順序：先是畫面自己這一次讀取的回包（成功或失敗），之後每一個都是整份新資料（推送、換了連線後重送的回包）。
+ *   畫面照最後收到的那一個回包顯示就對。雲端答過（成功或失敗）的讀取，重送沒送達（又斷線、逾時）不交給任何人，下一條連線再送：
+ *   雲端最後給的那一個回包不會被本地的失敗蓋掉。雲端還沒答過的，重送沒送達照樣合成失敗回包（背景請求，不提示），畫面不會一直等。
+ *   重送後雲端回的失敗（例如權限被拿掉）是回包，照常交出去。
  *   callback 可以不給：回包只由該 action 的訊息處理收時，用 stalePush 判斷推送收不收。
+ *   回傳 release()：畫面不看了（元件卸載、換了對象）就呼叫，之後的推送不收、換了連線不重送。元件給的 callback 一定要還；
+ *   雲端沒有退訂，那邊的訂閱留到連線結束。
+ *   用 request 發的請求，雲端的回包標了 live: true（雲端把這個請求記成了訂閱）也自動成為常駐讀取，推送交給同一個 callback：
+ *   read 多做的只有一件事，回包到之前連線就沒了的那一筆也重送（只讀資料的請求重送才安全，這一點雲端回包之前無從得知）。
  *   雲端的訂閱記在連線上：換了連線，沒有送達新連線的常駐讀取（連線沒了之前送的、本地失敗的）在這裡各重送一次（背景請求），
  *   各 hook 不用自己重讀。
  * stalePush(reply, op)：這個推送的回包該丟（見 createStandingReads 的 stale）。分頁送的清單，每一頁用原請求的 op 問。
@@ -54,13 +62,23 @@ export const useCallbacks = () => {
     []
   );
 
+  // 不再需要結果的請求（換帳號）：撤掉計時器與 callback，還沒送出的也不送。
+  const cancel = useCallback((message) => {
+    const index = pending.current.findIndex((entry) => entry.message === message);
+    if (index !== -1) clearTimeout(pending.current.splice(index, 1)[0].timer);
+    WebSocketManager.dropQueued(message);
+  }, []);
+
   // 本地失敗的請求沒有送達這條連線：是常駐讀取的話記成要重送，下一條連線補送。
+  // 雲端答過的常駐讀取，畫面照雲端最後給的那一個回包顯示：這一次沒送達就整筆撤銷，不合成失敗回包。
+  // 還沒答過的（畫面什麼都沒收到）和其他請求一樣合成失敗回包。
   const fail = useCallback(
     (message, code) => {
       standing.lost((sent) => sent === message);
-      queueMicrotask(() => WebSocketManager.deliverLocal(localFailure(message, code)));
+      if (standing.answered(message)) cancel(message);
+      else queueMicrotask(() => WebSocketManager.deliverLocal(localFailure(message, code)));
     },
-    [standing]
+    [standing, cancel]
   );
 
   // 连接断了，已经发出去的请求不会再有回包：当场按 offline 结算，不留到下一条同名请求的回包来时被错配。
@@ -89,6 +107,7 @@ export const useCallbacks = () => {
   const request = useCallback(
     (message, callback, { allowQueue = true, timeoutMs = REPLY_TIMEOUT_MS } = {}) => {
       own.current.add(message);
+      standing.asked(message);
       const tracked = typeof callback === 'function';
       if (background) quiet.add(message);
       if (tracked || background) {
@@ -102,13 +121,14 @@ export const useCallbacks = () => {
         fail(message, error.code ?? 'offline')
       );
     },
-    [fail]
+    [fail, standing]
   );
 
   const read = useCallback(
     (message, callback) => {
-      standing.sent(message, callback);
       request(message, callback);
+      standing.sent(message, callback);
+      return () => standing.drop(message);
     },
     [standing, request]
   );
@@ -132,7 +152,9 @@ export const useCallbacks = () => {
       if (reply.local && !own.current.has(reply.request)) return false;
       const { entry, failed } = settle(pending.current, reply);
       clearTimeout(entry?.timer);
+      if (entry && reply.live === true) standing.sent(entry.message, entry.callback);
       const callback = entry ? entry.callback : standing.callback(reply);
+      standing.answer(reply, entry?.message);
       const run = () => {
         try {
           callback?.(reply);
@@ -147,13 +169,6 @@ export const useCallbacks = () => {
     },
     [standing]
   );
-
-  // 不再需要結果的請求（換帳號）：撤掉計時器與 callback，還沒送出的也不送。
-  const cancel = useCallback((message) => {
-    const index = pending.current.findIndex((entry) => entry.message === message);
-    if (index !== -1) clearTimeout(pending.current.splice(index, 1)[0].timer);
-    WebSocketManager.dropQueued(message);
-  }, []);
 
   return { request, read, stalePush: standing.stale, refuse, cancel, settleReply };
 };

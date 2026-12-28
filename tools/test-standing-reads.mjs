@@ -240,6 +240,210 @@ test('useCallbacks 的 read：30 秒沒有回包的常駐讀取，下一條連�
   assert.deepEqual(socket.sent, [read0, read0]);
 });
 
+const callbacks = (t) => {
+  const mounted = mount(t, 'src/hooks/useCallbacks.js', {}, (module) => module.useCallbacks());
+  const api = mounted.render();
+  mounted.socket.receive.zzFixture = (res) => api.settleReply(res, 'fixture');
+  return { ...mounted, ...api, receive: (res) => mounted.socket.receive.zzFixture(res) };
+};
+
+test('已經讀到資料的常駐讀取，重送沒送達（又斷線、逾時）：callback 不收失敗、不提示，下一條連線再送', async (t) => {
+  const { socket, toasts, read: send, receive, reconnect, settled } = callbacks(t);
+  const got = [];
+  send(read0, (res) => got.push(res.code ?? res.data));
+  receive(reply({ success: true, data: 'list' }));
+  socket.online = false;
+  reconnect();
+  await turn();
+  socket.online = true;
+  reconnect();
+  settled();
+  await turn();
+  assert.deepEqual(got, ['list']);
+  reconnect();
+  receive(reply({ success: true, data: 'new' }));
+  settled();
+  await turn();
+  assert.deepEqual(got, ['list', 'new']);
+  assert.deepEqual(socket.sent, [read0, read0, read0]);
+  assert.deepEqual(toasts, []);
+});
+
+test('雲端還沒答過的常駐讀取（第一次就送不出去）：重送又沒送達照樣交失敗（不再提示），之後重送成功的回包交給同一個 callback', async (t) => {
+  const { socket, toasts, read: send, receive, reconnect, settled } = callbacks(t);
+  const got = [];
+  socket.online = false;
+  send(read0, (res) => got.push(res.code ?? res.data));
+  await turn();
+  reconnect();
+  await turn();
+  assert.deepEqual(got, ['offline', 'offline']);
+  socket.online = true;
+  reconnect();
+  receive(reply({ success: true, data: 'list' }));
+  settled();
+  await turn();
+  assert.deepEqual(got, ['offline', 'offline', 'list']);
+  assert.deepEqual(toasts, [['fixture', 'offline']]);
+});
+
+test('雲端還沒答過的常駐讀取（回包到之前連線沒了）：重送逾時要交失敗，不讓畫面一直等；下一條連線再送', async (t) => {
+  const { socket, toasts, read: send, receive, reconnect, settled } = callbacks(t);
+  const got = [];
+  send(read0, (res) => got.push(res.code ?? res.data));
+  socket.lost.forEach((listener) => listener(false));
+  await turn();
+  assert.deepEqual(got, ['offline']);
+  socket.connected.forEach((listener) => listener());
+  settled();
+  await turn();
+  assert.deepEqual(got, ['offline', 'timeout']);
+  reconnect();
+  receive(reply({ success: true, data: 'list' }));
+  assert.deepEqual(got, ['offline', 'timeout', 'list']);
+  assert.deepEqual(socket.sent, [read0, read0, read0]);
+  settled();
+  assert.deepEqual(toasts, [['fixture', 'offline']]);
+});
+
+test('被下一筆取代的常駐讀取：它的重送逾時不交給畫面；現在這一筆還沒答過，逾時只回報一次', async (t) => {
+  const { socket, read: send, settleReply, reconnect, settled } = callbacks(t);
+  const got = [];
+  const done = (res) => got.push(res.code ?? res.data);
+  socket.receive.zzFixture = (res) => settleReply(res, 'fixture');
+  const first = read('c1');
+  const second = read('c2');
+  send(first, done);
+  socket.receive.zzFixture(reply({ success: true, data: 'c1' }));
+  reconnect();
+  send(second, done);
+  settled();
+  await turn();
+  assert.deepEqual(got, ['c1', 'timeout']);
+});
+
+test('沒帶 callback 的常駐讀取，雲端還沒答過：重送逾時的失敗交給該 action 的訊息處理；答過之後的重送逾時不交', async (t) => {
+  const { socket, toasts, read: send, settleReply, reconnect, settled } = callbacks(t);
+  const got = [];
+  socket.receive.zzFixture = (res) => {
+    settleReply(res, 'fixture');
+    got.push(res.code ?? res.data);
+  };
+  send(read0);
+  reconnect();
+  await turn();
+  assert.deepEqual(got, []);
+  settled();
+  await turn();
+  assert.deepEqual(got, ['timeout']);
+  reconnect();
+  socket.receive.zzFixture(reply({ success: true, data: 'list' }));
+  reconnect();
+  settled();
+  await turn();
+  assert.deepEqual(got, ['timeout', 'list']);
+  reconnect();
+  assert.deepEqual(socket.sent, [read0, read0, read0, read0, read0]);
+  assert.deepEqual(toasts, []);
+  settled();
+});
+
+test('重送的請求雲端回了失敗：是回包，照常交給 callback；之後重送沒送達，畫面留著雲端給的失敗', async (t) => {
+  const { socket, toasts, read: send, receive, reconnect, settled } = callbacks(t);
+  const got = [];
+  send(read0, (res) => got.push(res.code ?? res.data));
+  receive(reply({ success: true, data: 'list' }));
+  reconnect();
+  receive(reply({ success: false, code: 403 }));
+  assert.deepEqual(got, ['list', 403]);
+  reconnect();
+  settled();
+  await turn();
+  assert.deepEqual(got, ['list', 403]);
+  reconnect();
+  assert.equal(socket.sent.length, 4);
+  assert.deepEqual(toasts, []);
+  settled();
+});
+
+test('只有推送答過的常駐讀取也算答過；同一種讀取換了內容再讀，新的還沒答過，舊的畫面已經不看', () => {
+  const reads = createStandingReads();
+  const first = read('c1');
+  reads.sent(first);
+  reads.answer(reply({ success: true, requestId: 7 }));
+  reads.answer(pushed(read('c0'), reply({ data: [1] })));
+  reads.answer(pushed(first, reply({ success: false })));
+  reads.answer({ ...reply({ success: false }), local: true, request: first });
+  assert.equal(reads.answered(first), false);
+  reads.answer(pushed(first, reply({ data: [1] })));
+  assert.equal(reads.answered(first), true);
+  reads.sent(first);
+  assert.equal(reads.answered(first), true);
+  const next = read('c1');
+  reads.sent(next);
+  assert.equal(reads.answered(next), false);
+  assert.equal(reads.answered(first), true);
+  assert.equal(reads.answered(read('c9')), false);
+});
+
+test('useCallbacks 的 read 回傳 release：之後的推送不收、換了連線不重送', (t) => {
+  const { socket, read, stalePush, receive, reconnect, settled } = callbacks(t);
+  const got = [];
+  const release = read(read0, (res) => got.push(res.data));
+  receive(reply({ success: true, data: 'list' }));
+  receive(live(read0, { success: true, data: 'pushed' }));
+  release();
+  receive(live(read0, { success: true, data: 'after release' }));
+  assert.equal(stalePush(live(read0, { success: true })), true);
+  reconnect();
+  assert.deepEqual(got, ['list', 'pushed']);
+  assert.deepEqual(socket.sent, [read0]);
+  settled();
+});
+
+test('release：同一個畫面重讀過（內容相同）一樣放掉；已經換成別的內容的那一筆不動', (t) => {
+  const { read: send, receive, settled } = callbacks(t);
+  const got = [];
+  const release = send(read('c1'), () => got.push('first'));
+  send(read('c1'), (res) => got.push(res.data));
+  release();
+  receive(live(read('c1'), { success: true, data: 'reread' }));
+  const releaseOld = send(read('c1'), () => {});
+  send(read('c2'), (res) => got.push(res.data));
+  releaseOld();
+  receive(live(read('c2'), { success: true, data: 'c2' }));
+  assert.deepEqual(got, ['c2']);
+  settled();
+});
+
+test('用 request 發的請求：回包標了 live 就成為常駐讀取，推送交給同一個 callback、換了連線重送；沒標的不收推送、不重送', (t) => {
+  const { socket, request, receive, reconnect, settled } = callbacks(t);
+  const got = [];
+  const once = { action: 'zzFixture', op: 'getRoles' };
+  request(read0, (res) => got.push(res.data));
+  request(once, (res) => got.push(res.data));
+  receive(reply({ success: true, live: true, data: 'list' }));
+  receive({ action: 'zzFixture', op: 'getRoles', success: true, data: 'roles' });
+  receive(live(read0, { success: true, data: 'pushed' }));
+  receive(live(once, { success: true, data: 'not standing' }));
+  reconnect();
+  assert.deepEqual(got, ['list', 'roles', 'pushed']);
+  assert.deepEqual(socket.sent, [read0, once, read0]);
+  settled();
+});
+
+test('回包標了 live 的請求比現在這一筆早送出（回包晚到）：不取代現在這一筆', (t) => {
+  const { request, read: send, receive, settled } = callbacks(t);
+  const got = [];
+  request({ ...read('c1'), requestId: 1 }, () => got.push('early'));
+  send(read('c2'), (res) => got.push(res.data));
+  receive(reply({ success: true, data: 'c2' }));
+  receive(reply({ success: true, live: true, requestId: 1 }));
+  receive(live(read('c2'), { success: true, data: 'c2 pushed' }));
+  assert.deepEqual(got, ['c2', 'early', 'c2 pushed']);
+  settled();
+});
+
 // utils/eventRecordingRequests 只有帶編號的 request；常駐讀取不在這一層
 test('eventRecordingRequests 沒有 read；request 帶編號，回包照編號對，不帶編號的回包與推送不收', async () => {
   const sent = [];
@@ -276,8 +480,8 @@ test('useMarket 的常駐讀取：不帶編號，回包與推送都交給 apply�
   settled();
 });
 
-test('useMarket：signal 中止後回包與推送都不再交給 apply；帶編號的請求照編號對', async (t) => {
-  const { socket, render, settled } = market(t);
+test('useMarket：signal 中止後回包與推送都不再交給 apply、換了連線不重送；帶編號的請求照編號對', async (t) => {
+  const { socket, render, reconnect, settled } = market(t);
   const api = render();
   const controller = new AbortController();
   const got = [];
@@ -296,6 +500,10 @@ test('useMarket：signal 中止後回包與推送都不再交給 apply；帶編�
   });
   assert.equal((await seller).data, 'seller');
   assert.deepEqual(got, []);
+  // 中止的那一筆不再記：換了連線不重送
+  const sentBefore = socket.sent.length;
+  reconnect();
+  assert.equal(socket.sent.length, sentBefore);
   settled();
 });
 

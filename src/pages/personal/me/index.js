@@ -45,11 +45,10 @@ const Me = () => {
   const qrCodeURL = biz3utils.generateUserQRCodeBySubUUID(gStripe.customerInfo.subUUID);
   const { t } = useTranslation();
 
-  const fetchCurrentUserInfo = async () => {
+  const fetchCurrentUserInfo = () =>
     gManageEmployee.getCurrentUserInfo((res) => {
       if (res.success) setCurrentUserInfo(res.data);
     });
-  };
 
   const getLoginValue = (login, key) => {
     const found = (login || []).find((item) => item && key in item);
@@ -87,11 +86,11 @@ const Me = () => {
   );
 
   useEffect(() => {
-    fetchCurrentUserInfo();
     biz3utils.writeQrcode(qrCodeURL, (ins) => {
       const url = ins.toDataURL(10, 0);
       setDataURL(url);
     });
+    return fetchCurrentUserInfo();
   }, []);
 
   useEffect(() => {
