@@ -537,7 +537,7 @@ test('開著但閒置過久的連線：不排隊的指令照樣當場送出，�
 // ---- App 的雲端請求（原生藍牙層的歷史、電量、訪客鑰匙簽名都走這裡） ----
 function setupOperations(t, options) {
   const env = setup(t, options);
-  const { appOperation } = loadAssistant('src/services/appOperations', {
+  const { appOperation, uploadBattery } = loadAssistant('src/services/appOperations', {
     '@/websocket/WebSocketManager.ts': env.module,
     '@/services/appSession': {
       appRequestContext: async () => ({ subject: 'alice', identityId: 'install-1', isCurrent: () => true }),
@@ -547,6 +547,14 @@ function setupOperations(t, options) {
   env.operate = (op) => {
     const outcome = {};
     appOperation(op, {}).then(
+      (data) => (outcome.data = data),
+      (error) => (outcome.error = error)
+    );
+    return outcome;
+  };
+  env.battery = (payload, deviceUUID = 'LOCK-1', batteryKind) => {
+    const outcome = {};
+    uploadBattery({ payload }, deviceUUID, batteryKind).then(
       (data) => (outcome.data = data),
       (error) => (outcome.error = error)
     );
@@ -637,4 +645,86 @@ test('App 雲端請求：排隊 28 秒還沒連上就以 timeout 收場，之後
   assert.equal(outcome.error.code, 'timeout');
   env.last.open('B');
   assert.deepEqual(env.operations(), []);
+});
+
+test('電量上傳：和這台裝置上一次上傳的值一樣就不送也不建連，交回上一次的結果；值變了或換一台裝置照常上傳', async (t) => {
+  const env = setupOperations(t, { visible: false });
+  await env.start('A');
+  const first = env.battery('a402');
+  await settle();
+  const [sent] = env.operations();
+  assert.deepEqual([sent.op, sent.body, sent.deviceUUID], ['battery', { payload: 'a402' }, 'LOCK-1']);
+  // 回覆還沒到時同一個值又來：等同一筆結果
+  const waiting = env.battery('a402');
+  env.last.reply({
+    action: 'biz3AppOperations',
+    requestId: sent.requestId,
+    success: true,
+    data: { batteryPercentage: 80 },
+  });
+  await settle();
+  assert.deepEqual([first, waiting], [{ data: { batteryPercentage: 80 } }, { data: { batteryPercentage: 80 } }]);
+  // 連線沒了以後同一個值再來：不建連、不送
+  env.last.close();
+  const same = env.battery('a402');
+  await settle();
+  assert.equal(env.sockets.length, 1);
+  assert.deepEqual(same, { data: { batteryPercentage: 80 } });
+  env.battery('a302');
+  env.battery('a402', 'LOCK-2');
+  await settle();
+  assert.equal(env.sockets.length, 2);
+  env.last.open('B');
+  assert.deepEqual(
+    env.operations().map((message) => [message.body.payload, message.deviceUUID]),
+    [
+      ['a302', 'LOCK-1'],
+      ['a402', 'LOCK-2'],
+    ]
+  );
+});
+
+test('電量上傳：電池種類變了、或雲端沒算出百分比，同一個值照常再上傳', async (t) => {
+  const env = setupOperations(t);
+  await env.start('A');
+  const reply = (data) => {
+    const sent = env.operations().at(-1);
+    env.last.reply({ action: 'biz3AppOperations', requestId: sent.requestId, success: true, data });
+  };
+  env.battery('a402', 'LOCK-1', false);
+  await settle();
+  reply({ batteryPercentage: 100 });
+  await settle();
+  const switched = env.battery('a402', 'LOCK-1', true);
+  await settle();
+  assert.equal(env.operations().length, 2);
+  reply({ batteryPercentage: null });
+  await settle();
+  assert.deepEqual(switched, { data: { batteryPercentage: null } });
+  env.battery('a402', 'LOCK-1', true);
+  await settle();
+  assert.equal(env.operations().length, 3);
+});
+
+test('電量上傳：失敗的不算上傳過，同一個值下一次照常上傳', async (t) => {
+  const env = setupOperations(t, { visible: false });
+  await env.start('A');
+  const failed = env.battery('a402');
+  await settle();
+  env.offline();
+  await settle();
+  assert.equal(failed.error.code, 'offline');
+  env.online();
+  const again = env.battery('a402');
+  await settle();
+  env.last.open('B');
+  const sent = env.operations().at(-1);
+  env.last.reply({
+    action: 'biz3AppOperations',
+    requestId: sent.requestId,
+    success: true,
+    data: { batteryPercentage: 80 },
+  });
+  await settle();
+  assert.deepEqual(again, { data: { batteryPercentage: 80 } });
 });

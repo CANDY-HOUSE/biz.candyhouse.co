@@ -64,6 +64,23 @@ export async function appOperation(op, body, { account, guestIdentityId, languag
   );
 }
 
+// 電量和這台裝置上一次上傳的一樣就不再上傳，交回上一次的結果。
+// batteryKind：電池種類（充電電池與否）。雲端依種類用不同曲線算百分比，種類變了同一個電量也要重新上傳。
+// 上傳失敗、或雲端沒算出百分比的不記，下一次照常上傳。
+const batteryUploads = new Map();
+export function uploadBattery(body, deviceUUID, batteryKind) {
+  const value = `${body.payload}|${batteryKind}`;
+  const last = batteryUploads.get(deviceUUID);
+  if (last?.value === value) return last.result;
+  const result = appOperation('battery', body, { deviceUUID });
+  batteryUploads.set(deviceUUID, { value, result });
+  const forget = () => {
+    if (batteryUploads.get(deviceUUID)?.result === result) batteryUploads.delete(deviceUUID);
+  };
+  result.then((data) => typeof data?.batteryPercentage === 'number' || forget(), forget);
+  return result;
+}
+
 // Requests from the signed-in web page run under the socket's own user.
 export function webOperation(op, body, deviceUUID) {
   return send({ op, body, deviceUUID }, () => true);

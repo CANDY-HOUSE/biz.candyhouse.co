@@ -1,7 +1,7 @@
 import { isBotModel, isScriptBotModel } from '@/services/botScripts';
 import { appPromotion } from '@/services/appPromotion';
 import { receiveAssistantLink } from '@/services/assistantHandoff';
-import { appOperation } from '@/services/appOperations';
+import { appOperation, uploadBattery } from '@/services/appOperations';
 import { isPeripheralModel } from '@/services/peripheralSettings';
 import usePeripheralSettings from '@/hooks/usePeripheralSettings';
 import { setEnvId } from '@/utils/envIdentity';
@@ -256,7 +256,16 @@ export default function AppHomeRuntime() {
           fail('unsupported_op');
           return;
         }
-        appOperation(data.op, data.body, { deviceUUID: data.deviceUUID })
+        (data.op === 'battery'
+          ? uploadBattery(
+              data.body,
+              data.deviceUUID,
+              current.current.context.gManageDevice.companyDevices.find(
+                (device) => device.deviceUUID?.toUpperCase() === data.deviceUUID?.toUpperCase()
+              )?.stateInfo?.isRechargeBattery
+            )
+          : appOperation(data.op, data.body, { deviceUUID: data.deviceUUID })
+        )
           .then((result) => notifyNative('cloudResponse', { requestId: data.requestId, success: true, data: result }))
           .catch((error) => {
             fail(error);
