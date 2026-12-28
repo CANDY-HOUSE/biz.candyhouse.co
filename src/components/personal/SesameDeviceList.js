@@ -314,13 +314,11 @@ const SortableItemComponent = ({
                     ? appOnly()
                     : native?.bleConnected
                       ? runNative(scriptIndex)
-                      : gIot
-                          .sendCommandToWM2({
-                            device_id: device.deviceUUID,
-                            sescretKey: device.secretKey,
-                            cmd: 170 + scriptIndex,
-                          })
-                          .catch(reportError)
+                      : gIot.sendCommandToWM2({
+                          device_id: device.deviceUUID,
+                          sescretKey: device.secretKey,
+                          cmd: 170 + scriptIndex,
+                        })
                 }
               />
             )}

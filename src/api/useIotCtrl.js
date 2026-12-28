@@ -44,8 +44,9 @@ export const useIotCtrl = (gAuth, gStripe, gManageDevice) => {
 
   useWebSocket(ACTION_TYPES.BIZ3_TRIGGER_LOCKER, handleTriggerResponse);
 
-  // 雲端回了才算數：回成功才 resolve，回失敗（或連不上、等不到回覆）就帶著原因 reject。
-  // 指令不排隊：連不上就當場失敗，不在重連後補發一條過時的指令。
+  // 送出後就返回 { settled }，按鈕不用等雲端就能再按。
+  // settled 是雲端的結果：回成功才 resolve，回失敗（或連不上、等不到回覆）帶著原因 reject；要知道結果的呼叫者（捷徑）等它。
+  // 沒人等的失敗由 settleReply 自己提示。指令不排隊：連不上就當場失敗，不在重連後補發一條過時的指令。
   const sendCommandToWM2 = useCallback(
     async ({ device_id, cmd = 88, sescretKey }) => {
       const auth = await lockCommandAuth(sescretKey);
@@ -59,9 +60,11 @@ export const useIotCtrl = (gAuth, gStripe, gManageDevice) => {
         device_id,
       };
       reportCommandLocation(device_id, 'iot');
-      await new Promise((resolve, reject) =>
+      const settled = new Promise((resolve, reject) =>
         request(msgData, (reply) => (reply.success === false ? reject(reply) : resolve()), { allowQueue: false })
       );
+      settled.catch(() => {});
+      return { settled };
     },
     [gStripe.customerInfo.subUUID, request]
   );

@@ -246,6 +246,7 @@ export default function AppHomeRuntime() {
                       ? 83
                       : 88,
             })
+            .then(({ settled }) => settled)
             .then(() => notifyNative('cloudResponse', { requestId: data.requestId, success: true }))
             .catch(fail);
           return;
