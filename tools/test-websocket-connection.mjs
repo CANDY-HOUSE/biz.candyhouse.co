@@ -280,6 +280,18 @@ test('拿不到憑證：不建連；沒有帳號不重試；有帳號時看得�
   assert.equal(env.sockets.length, 1);
 });
 
+test('憑證來源還沒設定時有人要連線：設定後緊接著再要一次，照樣建連', async (t) => {
+  const env = setup(t);
+  const provider = async () => env.token;
+  env.manager.setTokenProvider(null);
+  // 頁面載入時，子元件的請求比登入狀態的元件早一步要連線
+  env.manager.connect();
+  env.manager.setTokenProvider(provider);
+  env.manager.connect();
+  await settle();
+  assert.equal(env.sockets.length, 1);
+});
+
 test('等憑證的時候登出：之後不建連', async (t) => {
   const env = setup(t);
   let give;

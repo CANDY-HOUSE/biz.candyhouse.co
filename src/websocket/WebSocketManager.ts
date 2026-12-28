@@ -73,7 +73,8 @@ class WebSocketManager {
   private missed = false;
   /** 每次建連都向它要當下的憑證；拿不到（沒登入、暫時換不到）回空字串，原因由它自己報。 */
   private tokenProvider: (() => Promise<string>) | null = null;
-  private opening: Promise<void> | null = null;
+  private opening = false;
+  private connectSeen = 0;
   private connectAsked = 0;
   private closedCount = 0;
   private viewOnlyDevice = '';
@@ -220,13 +221,22 @@ class WebSocketManager {
   /** 要一條能用的連線：登入、App 回到前景、有請求要送時呼叫，頁面看不見也照做。同時多次呼叫只建一條。 */
   public connect() {
     this.connectAsked++;
-    this.opening ??= this.open().finally(() => (this.opening = null));
+    if (this.opening) return;
+    this.opening = true;
+    this.serve();
+  }
+
+  /** 一次只有一輪在建連；這一輪結束前後才來的要求（connectSeen 沒跟上 connectAsked）再跑一輪，不會沒人處理。 */
+  private async serve() {
+    do await this.open();
+    while (this.connectSeen !== this.connectAsked);
+    this.opening = false;
   }
 
   private async open() {
     // 等憑證期間又有人要連線，而這次沒拿到憑證（例如剛換了帳號）：替後來的人再問一次。
-    for (let asked = 0; asked !== this.connectAsked; ) {
-      asked = this.connectAsked;
+    while (this.connectSeen !== this.connectAsked) {
+      this.connectSeen = this.connectAsked;
       if (!this.tokenProvider) return;
       if (!this.checkNetworkStatus()) {
         this.missed = true;
@@ -235,6 +245,8 @@ class WebSocketManager {
       const closed = this.closedCount;
       const token = await this.tokenProvider();
       if (!token || closed !== this.closedCount) continue;
+      // 等憑證期間來的要求，這一條連線一起算
+      this.connectSeen = this.connectAsked;
       const sameAccount = !!this.authenticatedToken && tokenSubject(token) === this.getAccountSubject();
       if (sameAccount && this.ws?.readyState === WebSocket.CONNECTING) return;
       if (sameAccount && this.usable()) {
