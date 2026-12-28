@@ -15,7 +15,8 @@ import { failureMessage, failureReason, notifyOperationFailure } from '@/service
 import { useFailureToast, useOperationFailed } from '@/hooks/useFailureToast';
 import { useCloudChange } from '@/api/useCloudChanges';
 import { ios } from '@/theme/appHomeStyle';
-import { pickText, sortByName } from './welcomeVidText';
+import { pickText } from '@/utils/localText';
+import { sortByName } from './welcomeVidText';
 
 /**
  * Face3 設定頁「AI 管家」分組裡的「形象」一行（分組由 PeripheralDeviceSetting 給）：AI 管家在門鈴螢幕上的樣子，

@@ -5,7 +5,7 @@ import KeyboardArrowRightIcon from '@mui/icons-material/KeyboardArrowRight';
 import { useTranslation } from 'react-i18next';
 import PageHeader from '@/components/PageHeader';
 import { emptyNoteSx, groupCardSx } from '@/components/SettingsGroup';
-import { pickText } from '@/components/vision/welcomeVidText';
+import { pickText } from '@/utils/localText';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import useIrWork from '@/api/useIrWork';
 import useMarket from '@/api/useMarket';

@@ -1,7 +1,7 @@
 import { useContext, useMemo } from 'react';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { gConfig } from '@constants/gConfig';
-import { textLang } from '@/components/vision/welcomeVidText';
+import { textLang } from '@/utils/localText';
 import { IR_TYPE } from '@/pages/personal/devices/wifi-module/ir/utils/irTypes';
 
 export const IR_WORK_TYPE = 'irLibrary';

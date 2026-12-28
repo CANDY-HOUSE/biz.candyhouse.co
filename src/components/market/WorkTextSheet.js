@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Box } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { Sheet, SheetField, SheetNote, sheetCardSx } from '@/components/Sheet';
-import { pickText } from '@/components/vision/welcomeVidText';
+import { pickText } from '@/utils/localText';
 import { useOperationFailed } from '@/hooks/useFailureToast';
 import { workLang } from './irLibrary';
 

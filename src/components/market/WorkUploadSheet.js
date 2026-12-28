@@ -3,7 +3,7 @@ import { Box, ButtonBase, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { Sheet, SheetField, SheetNote, sheetCardSx } from '@/components/Sheet';
-import { textLang } from '@/components/vision/welcomeVidText';
+import { textLang } from '@/utils/localText';
 import { useOperationFailed } from '@/hooks/useFailureToast';
 import { ios } from '@/theme/appHomeStyle';
 

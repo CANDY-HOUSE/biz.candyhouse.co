@@ -19,6 +19,7 @@ import { useWebSocket } from '@hooks/useWebSocket.ts';
 import WebSocketManager from '@/websocket/WebSocketManager.ts';
 import { useOperationFailed } from '@/hooks/useFailureToast';
 import { formatDateTime } from '@/utils/dateTime';
+import { pickText } from '@/utils/localText';
 
 const formatActionText = (action = '') => {
   const raw = String(action).trim();
@@ -45,7 +46,8 @@ const noteSx = { mt: '2px', fontSize: 13, color: ios.secondaryLabel, overflowWra
 
 // 一筆任務：圖示、設備名、動作與時間，notes 是其下的說明行，children 是行尾的操作。開放中的任務與履歷共用。
 function ScheduleRow({ item, notes, children }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const timeText = pickText(item.displayTimes, i18n.language);
   const action = String(item.action || '')
     .trim()
     .toLowerCase()
@@ -74,7 +76,7 @@ function ScheduleRow({ item, notes, children }) {
         <Typography sx={{ fontSize: 16, color: ios.label }}>{item.deviceName}</Typography>
         <Typography sx={{ mt: '2px', fontSize: 14, color: ios.secondaryLabel }}>
           {actionText}
-          {item.displayTime ? ` · ${item.displayTime}` : ''}
+          {timeText ? ` · ${timeText}` : ''}
         </Typography>
         {detail && (
           <Typography
