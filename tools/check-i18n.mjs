@@ -5,6 +5,8 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+// 白名单按「/」写，Windows 取到的是「\」：统一成「/」再比
+const relativePath = (file) => path.relative(root, file).split(path.sep).join('/');
 const i18nDir = path.join(root, 'src/i18n');
 const languages = ['ja', 'en', 'zh-CN', 'zh-TW'];
 
@@ -78,7 +80,7 @@ files.forEach((file) => {
   for (const match of text.matchAll(/\bt\(\s*['"]([\w.-]+)['"]/g)) {
     const key = match[1];
     if (!(key in base) && !Object.keys(base).some((k) => k.startsWith(`${key}.`)) && !(`${key}_one` in base)) {
-      errors.push(`${path.relative(root, file)}: unknown key ${key}`);
+      errors.push(`${relativePath(file)}: unknown key ${key}`);
     }
   }
 });
@@ -136,7 +138,7 @@ const allowedSnippets = [
 ];
 const cjk = /[\u3040-\u30ff\u4e00-\u9fff]/;
 files.forEach((file) => {
-  const relative = path.relative(root, file);
+  const relative = relativePath(file);
   if (dataFiles.includes(relative)) return;
   let inBlock = false;
   fs.readFileSync(file, 'utf8')

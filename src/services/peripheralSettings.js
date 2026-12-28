@@ -150,7 +150,7 @@ export const credentialCountKey = { card: 'cards_num', passcode: 'keyboards_num'
 export const credentialLimit = { card: 1000, passcode: 100 };
 // A passcode occupies 16 bytes on the device: 16 digits.
 export const passcodeMaxLength = 16;
-// 设备里一条名字的栏位是 20 字节，固件不检查长度，超出会写到栏位之外：按整字截到放得下为止
+// 旧版 APP 的 credentialAdd 只收文字名：设备里的栏位是 20 字节，固件不检查长度，按整字截到放得下为止
 export function credentialName(name) {
   const encoder = new TextEncoder();
   let size = 0;
@@ -162,22 +162,32 @@ export function credentialName(name) {
   }
   return kept;
 }
-/** `{"nfc_cards": [{name, id}]}` or `{"passcodes": [{account, password}]}`; names keep their first 20 bytes. */
+/**
+ * `{"nfc_cards": [{name, id}]}` or `{"passcodes": [{account, password}]}`.
+ * 写进设备的名字一律是 UUID（开锁历史只认它），文字名在 `names` 里，由调用方存到云端。
+ */
 export function credentialImport(kind, text) {
   const json = JSON.parse(text);
   const rows = kind === 'card' ? json.nfc_cards : json.passcodes;
   if (!Array.isArray(rows)) throw new Error(`No value for ${kind === 'card' ? 'nfc_cards' : 'passcodes'}`);
   const bytes = [];
+  const names = [];
   rows.forEach((row) => {
     const name = kind === 'card' ? row?.name : row?.account;
     const value = kind === 'card' ? row?.id : row?.password;
     if (typeof name !== 'string' || typeof value !== 'string') throw new Error('Invalid entry');
     const valueBytes = kind === 'card' ? cardBytes(value) : passcodeBytes(value);
-    const nameBytes = new TextEncoder().encode(credentialName(name));
+    const nameUUID = crypto.randomUUID();
+    const nameBytes = nameUUID
+      .replace(/-/g, '')
+      .match(/../g)
+      .map((pair) => parseInt(pair, 16));
     bytes.push(valueBytes.length, ...valueBytes, nameBytes.length, ...nameBytes);
+    // 没有名字的不用存；云端一个名字最多 256 字
+    if (name) names.push({ credentialId: toHex(valueBytes).toUpperCase(), nameUUID, name: name.slice(0, 256) });
   });
   if (!bytes.length) throw new Error('Empty list');
   // The device protocol carries the total size in a signed 16-bit field.
   if (bytes.length > 32767) throw new Error('Too many entries');
-  return { data: toHex(bytes), count: rows.length };
+  return { data: toHex(bytes), count: rows.length, names };
 }

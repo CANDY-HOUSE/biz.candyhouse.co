@@ -298,7 +298,7 @@ export default function AppCredentials() {
         setSelected(null);
       }
     });
-  const putName = (item, nameUUID, value) => {
+  const saveName = (item, nameUUID, value) => {
     const fields = {
       card: ['cardNameUUID', 'cardID'],
       fingerprint: ['fingerPrintNameUUID', 'fingerPrintID'],
@@ -307,20 +307,19 @@ export default function AppCredentials() {
       palm: ['palmNameUUID', 'palmID'],
     };
     const [nameKey, idKey] = fields[kind];
-    return enqueue(() =>
-      appOperation(
-        'biometrics',
-        {
-          op: `${credentialPrefix(kind)}_putname`,
-          [nameKey]: nameUUID,
-          [idKey]: item.credentialId,
-          name: value,
-          ...(kind === 'card' ? { cardType: item.type } : { type: item.type }),
-        },
-        { deviceUUID: id, account }
-      )
+    return appOperation(
+      'biometrics',
+      {
+        op: `${credentialPrefix(kind)}_putname`,
+        [nameKey]: nameUUID,
+        [idKey]: item.credentialId,
+        name: value,
+        ...(kind === 'card' ? { cardType: item.type } : { type: item.type }),
+      },
+      { deviceUUID: id, account }
     );
   };
+  const putName = (...args) => enqueue(() => saveName(...args));
   const remove = () =>
     act(async () => {
       if (viaHub) {
@@ -378,7 +377,11 @@ export default function AppCredentials() {
           .then((added) => putName({ credentialId: value, type: 0 }, added.nameUUID, nameValue))
           .finally(() => alive.current && setReload((n) => n + 1));
       } else {
-        await request('credentialAdd', { value, name: credentialName(nameValue) });
+        // 设备只存名字 UUID，文字名存云端。先存名字：设备一报回这一条，清单同步时就读得到它。
+        const nameUUID = crypto.randomUUID();
+        await putName({ credentialId: value, type: 0 }, nameUUID, nameValue);
+        // name 只给还不认 nameUUID 的旧版 APP 用
+        await request('credentialAdd', { value, nameUUID, name: credentialName(nameValue) });
       }
       if (alive.current) setManual(false);
     });
@@ -407,7 +410,21 @@ export default function AppCredentials() {
       notify(t('lockSettings.connectBluetooth'));
       return;
     }
-    request('credentialImport', { data: payload.data }).catch((importError) => importFailed(importError));
+    toggle(async () => {
+      try {
+        // 导入会换掉设备里整份清单：名字全部存好了才动设备，每次同时存 8 个
+        for (let i = 0; i < payload.names.length && alive.current; i += 8) {
+          await Promise.all(
+            payload.names
+              .slice(i, i + 8)
+              .map(({ credentialId, nameUUID, name }) => saveName({ credentialId, type: 0 }, nameUUID, name))
+          );
+        }
+        if (alive.current) await request('credentialImport', { data: payload.data });
+      } catch (importError) {
+        importFailed(importError);
+      }
+    });
   };
   // 「+ / ×」自己的操作在等设备：圈转在这颗按钮上
   const [toggling, setToggling] = useState(false);
