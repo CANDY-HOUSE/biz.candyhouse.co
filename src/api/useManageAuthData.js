@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useWebSocket } from '@hooks/useWebSocket.ts';
 import { ACTION_TYPES } from '@constants/messageConstants';
-import { inBackground, useCallbacks } from '../hooks/useCallbacks.js';
-import WebSocketManager from '@/websocket/WebSocketManager.ts';
+import { useCallbacks } from '../hooks/useCallbacks.js';
 import { iotRequest, localError, registerIotCallback, REPLY_TIMEOUT } from '@hooks/useIotCallbackRegistry';
 import { cloudCallback } from '@/services/cloudCallback';
 import { biz3utils } from '@/utils/biz3utils.js';
@@ -74,6 +73,16 @@ const AuthDataOpType = {
   getOtps: 'getOtps',
   renameOtp: 'renameOtp',
 };
+const listRequest = (op, deviceUUIDs) => ({
+  action: ACTION_TYPES.BIZ3_MANAGE_AC_AUTHDATA,
+  obj: { devices: deviceUUIDs.join(',') },
+  op,
+});
+// 分頁送來的清單，每一頁是哪個請求的
+const PAGE_REQUEST = {
+  [PubedCardLinkedDeviceIDs]: AuthDataOpType.getCards,
+  [PubedPasscodeLinkedDeviceIDs]: AuthDataOpType.getPasscodes,
+};
 export const useManageAuthData = (gManageDevice, gStripe) => {
   // 这台设备挂在哪台 Hub 下（不知道的排在同一队）
   const devicesNow = useRef();
@@ -91,11 +100,11 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
   // 每台设备的清单的第 1 页是谁送的（见 handleDeviceCardData）
   const firstPages = useRef(new Map());
   const { sendCmd } = useOperateIoT();
-  const { request, read, refuse, settleReply } = useCallbacks();
-  // 整份清单读过没有（有了成功的回包），按 op 记。
+  const { request, read, stalePush, refuse, settleReply } = useCallbacks();
+  // 整份清单读过没有（整份清单那一笔请求自己有了成功的回包），按 op 记。
   const [cardsRead, setCardsRead] = useState(false);
   const [passcodesRead, setPasscodesRead] = useState(false);
-  // 整份清单的请求发了没有，按 op 记：true 已发出、'read' 已读到；失败了回到没发。
+  // 整份清單現在的那一筆請求，按 op 記；沒發過、失敗了是空的。
   // 发之前就要同步记下，所以放 ref 不放 state：state 要等下一次渲染才变，同一轮里再调一次（两个页面同时挂上、
   // 开发模式下 effect 连跑两次）看到的还是「没发」，同一个请求就发出去两次。
   const wholeList = useRef({});
@@ -125,35 +134,34 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
     setPasscodesRead(false);
   }, [gStripe.customerInfo.companyID]);
 
-  const getAuthenticationData = useCallback(({ op, devices = [] }) => {
-    if (!devices.length) {
-      return;
-    }
-    let deviceIds = devices.map((item) => item.deviceUUID).join(',');
-    let message = {
-      action: ACTION_TYPES.BIZ3_MANAGE_AC_AUTHDATA,
-      obj: {
-        devices: deviceIds,
-      },
-      op,
-    };
-    // 带回调才会计时：30 秒没有回包按失败处理。
-    request(message, () => {});
-  }, []);
+  // 整份清單是常駐讀取（hooks/useCallbacks 的 read）：資料變了雲端推來、換了連線重送，都由 useCallbacks 做。
+  // 「讀過沒有」只看這一筆請求自己的回包。
+  const readWholeList = useCallback(
+    (op) => {
+      const devices = gManageDevice.filteredAccessControlDevices;
+      if (!devices.length) return;
+      const message = listRequest(
+        op,
+        devices.map((item) => item.deviceUUID)
+      );
+      wholeList.current[op] = message;
+      read(message, (reply) => {
+        if (wholeList.current[op] !== message) return;
+        if (!reply.success) wholeList.current[op] = null;
+        else (op === AuthDataOpType.getCards ? setCardsRead : setPasscodesRead)(true);
+      });
+    },
+    [gManageDevice.filteredAccessControlDevices, read]
+  );
 
   // 给了 deviceIds：重读这几台的。没给：读整份清单，发过（没失败）就不再发。
   const fetchList = useCallback(
     (op, deviceIds) => {
-      if (deviceIds.length > 0) {
-        getAuthenticationData({ op, devices: deviceIds.map((deviceUUID) => ({ deviceUUID })) });
-        return;
-      }
-      const devices = gManageDevice.filteredAccessControlDevices;
-      if (wholeList.current[op] || !devices.length) return;
-      wholeList.current[op] = true;
-      getAuthenticationData({ op, devices });
+      // 带回调才会计时：30 秒没有回包按失败处理。
+      if (deviceIds.length > 0) request(listRequest(op, deviceIds), () => {});
+      else if (!wholeList.current[op]) readWholeList(op);
     },
-    [gManageDevice.filteredAccessControlDevices, getAuthenticationData]
+    [request, readWholeList]
   );
   const fetchNfcCards = useCallback((deviceIds = []) => fetchList(AuthDataOpType.getCards, deviceIds), [fetchList]);
   const fetchPasscodes = useCallback(
@@ -161,24 +169,15 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
     [fetchList]
   );
 
-  // 读过的整份清单，照现在的认证机器重读。
-  const rereadLists = useCallback(() => {
-    const devices = readersNow.current;
-    if (cardsRead) getAuthenticationData({ op: AuthDataOpType.getCards, devices });
-    if (passcodesRead) getAuthenticationData({ op: AuthDataOpType.getPasscodes, devices });
-  }, [cardsRead, passcodesRead, getAuthenticationData]);
-
   useEffect(() => {
     // 数量变化时，清理对应数据
     if (isAppHome) {
       return;
     }
     refreshAuthData();
-    rereadLists();
+    // 發過的整份清單，照現在的認證機器再讀：請求內容變了
+    Object.keys(wholeList.current).forEach((op) => wholeList.current[op] && readWholeList(op));
   }, [accessControlDevicesCount]);
-
-  // 云端的订阅记在连接上：换了连接重读一次，推送才会继续来。不是使用者下的操作，失败不提示。
-  useEffect(() => WebSocketManager.onConnectionIdChange(() => inBackground(rereadLists)), [rereadLists]);
 
   // source：这一页是谁送的。自己发的请求的回包是空字符串，云端推送的是原请求（liveRequest）。
   const handleDeviceCardData = useCallback((data, op, source = '') => {
@@ -258,25 +257,13 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
         `api/useManageAuthData.${message.op}`,
         reply.code === 'device_timeout' ? i18n.t('admin.authData.checkHubConnection') : undefined
       );
-      if (!reply.success) {
-        // 整份清单没读到就不算发过：下次进页面再读。
-        if (wholeList.current[message.op] === true) wholeList.current[message.op] = false;
-        return;
-      }
+      if (!reply.success) return;
       switch (message.op) {
-        case AuthDataOpType.getPasscodes:
-          wholeList.current[message.op] = 'read';
-          setPasscodesRead(true);
-          break;
-        case AuthDataOpType.getCards:
-          wholeList.current[message.op] = 'read';
-          setCardsRead(true);
-          break;
         case PubedCardLinkedDeviceIDs:
-          handleDeviceCardData(message.data, PubedCardLinkedDeviceIDs, message.liveRequest);
-          break;
         case PubedPasscodeLinkedDeviceIDs:
-          handleDeviceCardData(message.data, PubedPasscodeLinkedDeviceIDs, message.liveRequest);
+          // 雲端推送的頁：不是現在這一筆整份清單的不收（換了認證機器之前那一筆的）
+          if (stalePush(message, PAGE_REQUEST[message.op])) break;
+          handleDeviceCardData(message.data, message.op, message.liveRequest);
           break;
         case 'updateCardName':
         case 'updatePasscodeName':
@@ -357,7 +344,7 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
           break;
       }
     },
-    [handleDeviceCardData, settleReply]
+    [handleDeviceCardData, settleReply, stalePush]
   );
 
   const findCardsByCardID = useCallback(

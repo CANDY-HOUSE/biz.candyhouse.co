@@ -2,6 +2,7 @@ import { ACTION_TYPES } from '@constants/messageConstants';
 import { sendMessage, useWebSocket } from '@hooks/useWebSocket.ts';
 import { useCallback, useEffect, useRef } from 'react';
 import { createEventRecordingRequests } from '../utils/eventRecordingRequests';
+import { untilAborted, useCallbacks } from '../hooks/useCallbacks.js';
 
 /**
  * 擴展市場的購買（雲端函數 Hub3WebSocketAPI_biz3ManagePayment 的 market 部分）。按賬號買，只對已登錄的賬號開放，買家由雲端從連接取。
@@ -14,7 +15,7 @@ import { createEventRecordingRequests } from '../utils/eventRecordingRequests';
  *                        seller（給買家看的賣家：作者的賬號郵箱）
  * op:marketPriceSet      定價：{ itemId, type, priceJpy }（0 = 免費）→ { itemId, priceJpy }；官方商品只有運營賬號能改，
  *                        用戶作品只有作者能改（要收費得先開通收款，否則回 seller_not_ready），其他人回 no_permission
- * marketOrderList、marketSalesList 是常駐讀取（eventRecordingRequests 的 read）：回包與之後資料變了雲端推來的回包都交給 apply。
+ * marketOrderList、marketSalesList 是常駐讀取（hooks/useCallbacks 的 read，不帶編號）：回包與之後資料變了雲端推來的回包都交給 apply。
  *
  * op:marketOrderList     購買記錄：{ items: [{ itemId, type, amountJpy, paidAt, status: paid / refunded, official }] }，新的在前
  * op:marketSellerStatus  我的收款賬戶：{ seller: null | { chargesEnabled, payoutsEnabled, detailsSubmitted, requirementsDue } }
@@ -40,7 +41,21 @@ const useMarket = () => {
     );
   }
   useEffect(() => () => requests.current.dispose(), []);
-  useWebSocket(ACTION_TYPES.BIZ3_MANAGE_PAYMENT, requests.current.handle);
+  const { read, settleReply } = useCallbacks();
+  // 帶編號的回包照編號對；不帶編號的是常駐讀取的回包與推送
+  const handle = useCallback(
+    (message) => {
+      if (message.requestId != null) requests.current.handle(message);
+      else if (isMarketOp(message.op)) settleReply(message, `api/useMarket.${message.op}`);
+    },
+    [settleReply]
+  );
+  useWebSocket(ACTION_TYPES.BIZ3_MANAGE_PAYMENT, handle);
+  const standing = useCallback(
+    (op, apply, signal) =>
+      read({ action: ACTION_TYPES.BIZ3_MANAGE_PAYMENT, op }, untilAborted(apply, signal, `api/useMarket.${op}`)),
+    [read]
+  );
 
   const createOrder = useCallback(
     (itemId, signal) => requests.current.request('marketOrderCreate', { itemId }, signal),
@@ -53,10 +68,10 @@ const useMarket = () => {
     []
   );
 
-  const listOrders = useCallback((apply, signal) => requests.current.read('marketOrderList', {}, apply, signal), []);
+  const listOrders = useCallback((apply, signal) => standing('marketOrderList', apply, signal), [standing]);
   const getSeller = useCallback((signal) => requests.current.request('marketSellerStatus', {}, signal), []);
   const onboardSeller = useCallback((returnUrl) => requests.current.request('marketSellerOnboard', { returnUrl }), []);
-  const listSales = useCallback((apply, signal) => requests.current.read('marketSalesList', {}, apply, signal), []);
+  const listSales = useCallback((apply, signal) => standing('marketSalesList', apply, signal), [standing]);
   const refundSale = useCallback((saleId) => requests.current.request('marketRefund', { saleId }), []);
   const refundOfficialSale = useCallback(
     (saleId, buyerId, itemId) => requests.current.request('marketRefund', { saleId, buyerId, itemId }),

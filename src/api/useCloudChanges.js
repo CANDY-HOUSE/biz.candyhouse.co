@@ -3,12 +3,13 @@ import { useWebSocket } from '@hooks/useWebSocket.ts';
 import { ACTION_TYPES } from '@constants/messageConstants.js';
 import { inBackground } from '@hooks/useCallbacks.js';
 
-/* 雲端「資料變了」的唯一接收處。
-   任何功能在雲端存檔成功後，雲端只發一種訊息：action 'biz3Changed'，data 為 { kind, scope, id, payload }
+/* 雲端「資料變了、請重讀」通知的接收處。只剩這幾種還用它：companies（api/useStripeInfo）、schedules（api/useManageSchedule）、
+   Face3 的四種（components/vision）。新功能不接這裡：內容固定的讀取用 hooks/useCallbacks 的 read（常駐讀取），
+   資料變了雲端重跑原請求、把新回包直接推過來。
+   訊息只有一種：action 'biz3Changed'，data 為 { kind, scope, id, payload }
    （hub3_report_op_result 的 publishChange）。scope 是 device / user / organization，id 是對應的那一個。
    這裡不帶資料內容：收到後由用到這類資料的地方自己重讀。
-   用法：useCloudChange(kind, id, reload)。掛著的時候才收，所以只會重讀已經在用的資料；
-   整個 APP 都掛著的資料層（src/api）自己判斷：清單還沒讀過就不讀，裝置的通知只認清單裡有的裝置。
+   用法：useCloudChange(kind, id, reload)。掛著的時候才收，所以只會重讀已經在用的資料。
    reload 裡發出的請求是背景請求，失敗不提示。 */
 const listeners = new Set();
 export const sameId = (a, b) => String(a ?? '').toLowerCase() === String(b ?? '').toLowerCase();

@@ -2,9 +2,12 @@ import { ACTION_TYPES } from '@constants/messageConstants';
 import { sendMessage, useWebSocket } from '@hooks/useWebSocket.ts';
 import { useCallback, useEffect, useRef } from 'react';
 import { createEventRecordingRequests } from '../utils/eventRecordingRequests';
+import { untilAborted, useCallbacks } from '../hooks/useCallbacks.js';
 
 /* 发布时云端同步做文字审核，比别的请求慢 */
 const TIMEOUT_MS = 30000;
+/* 這個 action 與遙控器（useRemoteCtrl）共用：不帶編號的回包裡，這幾個 op 是這裡的常駐讀取 */
+const STANDING_READS = ['irWorkList', 'irShop', 'irItems'];
 
 /**
  * 扩展功能里的红外码库（云端函数 Hub3WebSocketAPI_biz3IRRemote 的 irWork 部分）。只对已登录的账号开放。
@@ -21,7 +24,7 @@ const TIMEOUT_MS = 30000;
  * op:irItems        按 id 取几件：{ ids } → { items: [item] }
  * op:irWorkInstall  装到一台 Hub 3 上：{ workId, hub3DeviceId, lang } → { remote }（与遥控器列表的一项相同）
  *
- * irWorkList、irShop 的第一頁（不帶 cursor）、irItems 是常駐讀取（eventRecordingRequests 的 read）：
+ * irWorkList、irShop 的第一頁（不帶 cursor）、irItems 是常駐讀取（hooks/useCallbacks 的 read，不帶編號）：
  * 回包與之後資料變了雲端推來的回包都交給 apply。irShop 後面各頁只問一次。
  *
  * work: { workId, lang, name, desc, category, keys, createdAt, listed, priceJpy, sold }
@@ -38,22 +41,33 @@ const useIrWork = () => {
     );
   }
   useEffect(() => () => requests.current.dispose(), []);
-  useWebSocket(ACTION_TYPES.BIZ3_IR_REMOTE, requests.current.handle);
+  const { read, settleReply } = useCallbacks();
+  // 帶編號的回包照編號對；不帶編號的是常駐讀取的回包與推送
+  const handle = useCallback(
+    (message) => {
+      if (message.requestId != null) requests.current.handle(message);
+      else if (STANDING_READS.includes(message.op)) settleReply(message, `api/useIrWork.${message.op}`);
+    },
+    [settleReply]
+  );
+  useWebSocket(ACTION_TYPES.BIZ3_IR_REMOTE, handle);
+  const standing = useCallback(
+    (op, fields, apply, signal) =>
+      read({ action: ACTION_TYPES.BIZ3_IR_REMOTE, op, ...fields }, untilAborted(apply, signal, `api/useIrWork.${op}`)),
+    [read]
+  );
 
   const createIrWork = useCallback((fields) => requests.current.request('irWorkCreate', fields), []);
-  const listIrWorks = useCallback((apply, signal) => requests.current.read('irWorkList', {}, apply, signal), []);
+  const listIrWorks = useCallback((apply, signal) => standing('irWorkList', {}, apply, signal), [standing]);
   const editIrWork = useCallback((workId, fields) => requests.current.request('irWorkEdit', { workId, ...fields }), []);
   const deleteIrWork = useCallback((workId) => requests.current.request('irWorkDelete', { workId }), []);
   const shelfIrWork = useCallback((workId, listed) => requests.current.request('irWorkShelf', { workId, listed }), []);
-  const listIrShop = useCallback(
-    (limit, apply, signal) => requests.current.read('irShop', { limit }, apply, signal),
-    []
-  );
+  const listIrShop = useCallback((limit, apply, signal) => standing('irShop', { limit }, apply, signal), [standing]);
   const listIrShopMore = useCallback(
     (cursor, limit, signal) => requests.current.request('irShop', { cursor, limit }, signal),
     []
   );
-  const getIrItems = useCallback((ids, apply, signal) => requests.current.read('irItems', { ids }, apply, signal), []);
+  const getIrItems = useCallback((ids, apply, signal) => standing('irItems', { ids }, apply, signal), [standing]);
   const installIrWork = useCallback(
     (workId, hub3DeviceId, lang) => requests.current.request('irWorkInstall', { workId, hub3DeviceId, lang }),
     []

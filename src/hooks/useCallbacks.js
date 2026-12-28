@@ -18,6 +18,13 @@ export const inBackground = (run) => {
   }
 };
 
+/* 元件給的 apply 接成 read 的 callback（元件層的常駐讀取：api/useMarket、api/useIrWork）：
+   signal 中止後（元件卸載、重新讀取）不再交；apply 拋出的例外（async 的也算）照 settleReply 的方式回報。 */
+export const untilAborted = (apply, signal, logScope) => (reply) => {
+  if (signal?.aborted) return;
+  (async () => apply(reply))().catch((error) => reportFailure(logScope, error));
+};
+
 /* 接口层（src/api）发请求、收回包的统一出口。任何请求都有结果：成功、云端回的失败，或本地合成的失败回包
  * （success: false、local: true，code 为 offline / timeout / no_company 等），三者走同一条路回到 settleReply。
  *
@@ -26,7 +33,8 @@ export const inBackground = (run) => {
  *   雲端重跑同一個請求推過來的回包（services/replySettle 的 createStandingReads）也由 settleReply 交給同一個 callback
  *   （reply.liveRequest 有值的就是推送）。推送不結算等待中的請求、不提示失敗；讀取失敗的、換了組織或群組之前那一筆的不收。
  *   callback 可以不給：回包只由該 action 的訊息處理收時，用 stalePush 判斷推送收不收。
- *   雲端的訂閱記在連線上：換了連線，送過的常駐讀取在這裡各重送一次（背景請求），各 hook 不用自己重讀。
+ *   雲端的訂閱記在連線上：換了連線，沒有送達新連線的常駐讀取（連線沒了之前送的、本地失敗的）在這裡各重送一次（背景請求），
+ *   各 hook 不用自己重讀。
  * stalePush(reply, op)：這個推送的回包該丟（見 createStandingReads 的 stale）。分頁送的清單，每一頁用原請求的 op 問。
  * refuse(message, callback, code)：条件不够、根本不发的请求，同样合成失败回包，不让页面一直等。
  * cancel(message)：不再需要結果的請求整筆撤銷，之後不會有回包。
@@ -46,9 +54,14 @@ export const useCallbacks = () => {
     []
   );
 
-  const fail = useCallback((message, code) => {
-    queueMicrotask(() => WebSocketManager.deliverLocal(localFailure(message, code)));
-  }, []);
+  // 本地失敗的請求沒有送達這條連線：是常駐讀取的話記成要重送，下一條連線補送。
+  const fail = useCallback(
+    (message, code) => {
+      standing.lost((sent) => sent === message);
+      queueMicrotask(() => WebSocketManager.deliverLocal(localFailure(message, code)));
+    },
+    [standing]
+  );
 
   // 连接断了，已经发出去的请求不会再有回包：当场按 offline 结算，不留到下一条同名请求的回包来时被错配。
   // 登出時是自己關的連線，不是連不上：沒人再等這些結果，整批撤銷，不報失敗。
@@ -61,7 +74,7 @@ export const useCallbacks = () => {
           standing.clear();
           return;
         }
-        standing.lost((message) => WebSocketManager.isQueued(message));
+        standing.lost((message) => !WebSocketManager.isQueued(message));
         pending.current
           .filter((entry) => entry.timer && !WebSocketManager.isQueued(entry.message))
           .forEach((entry) => {

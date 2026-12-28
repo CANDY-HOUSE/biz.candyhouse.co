@@ -3,7 +3,9 @@ import test from 'node:test';
 import { createStandingReads } from '../src/services/replySettle.js';
 import { unwrapLive } from '../src/websocket/liveEnvelope.js';
 import { createEventRecordingRequests } from '../src/utils/eventRecordingRequests.js';
+import { loadAssistant } from './load-assistant.mjs';
 
+const read0 = { action: 'zzFixture', cid: 'c0', op: 'getGroups' };
 const read = (cid) => ({ action: 'zzFixture', cid, op: 'getGroups' });
 const pushed = (request, reply) =>
   unwrapLive(new Map(), { action: 'biz3Live', request: JSON.stringify(request), run: 1, reply });
@@ -74,7 +76,7 @@ test('連線沒了：記下的讀取換了連線後各重送一次；還在排�
   const callback = () => {};
   reads.sent(groups, callback);
   reads.sent(roles);
-  reads.lost((message) => message === roles);
+  reads.lost((message) => message !== roles);
   reads.sent(keys);
   const resent = [];
   const send = (message, cb) => {
@@ -97,84 +99,327 @@ test('登出：記下的讀取作廢，不重送，推送不收', () => {
   assert.equal(reads.stale(pushed(read('c1'), reply({ data: [1] }))), true);
 });
 
-// utils/eventRecordingRequests 的 read：不帶編號、內容固定，回包與推送交給同一個 apply
-const requests = () => {
+test('斷線期間同樣內容再送一次、本地失敗：仍記成要重送', () => {
+  const reads = createStandingReads();
+  const callback = () => {};
+  reads.sent(read('c1'), callback);
+  reads.lost(() => true);
+  const again = read('c1');
+  reads.sent(again, callback);
+  const resent = [];
+  reads.resend((message) => resent.push(message));
+  assert.deepEqual(resent, []);
+  reads.lost((message) => message === again);
+  reads.resend((message) => resent.push(message));
+  assert.deepEqual(resent, [again]);
+});
+
+test('本地失敗只記那一筆請求：別的讀取、同樣內容後送的那一筆不受影響', () => {
+  const reads = createStandingReads();
+  const failed = read('c1');
+  const roles = { action: 'zzFixture', op: 'getRoles' };
+  reads.sent(failed);
+  reads.sent(roles);
+  const later = read('c1');
+  reads.sent(later);
+  reads.lost((message) => message === failed);
+  reads.resend(() => assert.fail('resent'));
+});
+
+// 真的 hook 接上假的 React（state、ref、effect 都留著，render 可以重跑）與假的連線
+function mount(t, filename, mocks, call) {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  t.mock.method(console, 'log', () => {});
+  t.mock.method(console, 'warn', () => {});
+  let slots = [];
+  let index = 0;
+  let effects = [];
+  const slot = (make) => (slots[index] ??= make()) && slots[index++];
+  const changed = (a, b) => !a || !b || a.length !== b.length || a.some((value, at) => !Object.is(value, b[at]));
+  const react = {
+    useState(initial) {
+      const state = slot(() => ({ value: typeof initial === 'function' ? initial() : initial }));
+      return [state.value, (next) => (state.value = typeof next === 'function' ? next(state.value) : next)];
+    },
+    useRef: (current) => slot(() => ({ current })),
+    useMemo(make, deps) {
+      const memo = slot(() => ({}));
+      if (changed(memo.deps, deps)) Object.assign(memo, { value: make(), deps });
+      return memo.value;
+    },
+    useCallback: (run, deps) => react.useMemo(() => run, deps),
+    useEffect(run, deps) {
+      const effect = slot(() => ({}));
+      if (changed(effect.deps, deps)) effects.push(() => Object.assign(effect, { deps, cleanup: run() }));
+    },
+  };
+  const socket = { sent: [], lost: [], connected: [], online: true, receive: {} };
+  const manager = {
+    async sendMessage(message) {
+      if (!socket.online) throw new Error('Connection unavailable');
+      socket.sent.push(message);
+    },
+    deliverLocal: (reply) => socket.receive[reply.action]?.(reply),
+    onSocketLost: (listener) => socket.lost.push(listener),
+    onConnectionIdChange: (listener) => socket.connected.push(listener),
+    isQueued: () => false,
+    dropQueued() {},
+  };
+  const toasts = [];
+  const failure = loadAssistant('src/services/operationFailure.js');
+  failure.setFailureReporter((scope, error) => toasts.push([scope, error.code ?? error.message]));
+  const module = loadAssistant(filename, {
+    react,
+    'src/services/operationFailure': failure,
+    'src/websocket/WebSocketManager.ts': { __esModule: true, default: manager },
+    'src/hooks/useWebSocket.ts': {
+      useWebSocket: (action, handler) => (socket.receive[action] = handler),
+      sendMessage: (message) => manager.sendMessage(message),
+    },
+    ...mocks,
+  });
+  const render = () => {
+    index = 0;
+    const result = call(module);
+    effects.splice(0).forEach((run) => run());
+    return result;
+  };
+  // 換一條連線：先通知連線沒了，再通知新的連線
+  const reconnect = () => {
+    socket.lost.forEach((listener) => listener(false));
+    socket.connected.forEach((listener) => listener());
+  };
+  return { socket, toasts, render, reconnect, settled: () => t.mock.timers.runAll() };
+}
+const turn = () => new Promise((resolve) => setImmediate(resolve));
+const live = (request, replyFields) => pushed(request, { action: request.action, op: request.op, ...replyFields });
+
+test('useCallbacks 的 read：離線時送不出去的常駐讀取，連上後重送一次', async (t) => {
+  const { socket, render, settled } = mount(t, 'src/hooks/useCallbacks.js', {}, (module) => module.useCallbacks());
+  const { read, settleReply } = render();
+  socket.receive.zzFixture = (reply) => settleReply(reply, 'fixture');
+  const got = [];
+  socket.online = false;
+  read(read0, (res) => got.push(res.code ?? res.data));
+  await turn();
+  socket.online = true;
+  socket.connected.forEach((listener) => listener());
+  assert.deepEqual(socket.sent, [read0]);
+  settleReply(reply({ success: true, data: 'list' }), 'fixture');
+  assert.deepEqual(got, ['offline', 'list']);
+  // 送達了：再換通知也不重送
+  socket.connected.forEach((listener) => listener());
+  assert.equal(socket.sent.length, 1);
+  settled();
+});
+
+test('useCallbacks 的 read：斷線期間重送也失敗的，下一條連線再送', async (t) => {
+  const { socket, render, reconnect, settled } = mount(t, 'src/hooks/useCallbacks.js', {}, (module) =>
+    module.useCallbacks()
+  );
+  const { read, settleReply } = render();
+  socket.receive.zzFixture = (reply) => settleReply(reply, 'fixture');
+  read(read0, () => {});
+  settleReply(reply({ success: true }), 'fixture');
+  socket.online = false;
+  reconnect();
+  await turn();
+  assert.equal(socket.sent.length, 1);
+  socket.online = true;
+  socket.connected.forEach((listener) => listener());
+  assert.deepEqual(socket.sent, [read0, read0]);
+  settled();
+});
+
+test('useCallbacks 的 read：30 秒沒有回包的常駐讀取，下一條連線重送', (t) => {
+  const { socket, render, settled } = mount(t, 'src/hooks/useCallbacks.js', {}, (module) => module.useCallbacks());
+  const { read } = render();
+  read(read0, () => {});
+  settled();
+  socket.connected.forEach((listener) => listener());
+  assert.deepEqual(socket.sent, [read0, read0]);
+});
+
+// utils/eventRecordingRequests 只有帶編號的 request；常駐讀取不在這一層
+test('eventRecordingRequests 沒有 read；request 帶編號，回包照編號對，不帶編號的回包與推送不收', async () => {
   const sent = [];
   const api = createEventRecordingRequests(async (message) => sent.push(message), 'zzFixture', 1000);
-  return { api, sent };
-};
-const turn = () => new Promise((resolve) => setImmediate(resolve));
-
-test('read 送出的請求內容固定、不帶編號；request 帶編號', () => {
-  const { api, sent } = requests();
-  api.read('list', { limit: 20, cursor: undefined }, () => {});
-  api.read('list', { limit: 20, cursor: undefined }, () => {});
-  api.request('list', { cursor: 'c' });
-  assert.equal(JSON.stringify(sent[0]), '{"action":"zzFixture","op":"list","limit":20}');
-  assert.equal(JSON.stringify(sent[1]), JSON.stringify(sent[0]));
-  assert.equal(typeof sent[2].requestId, 'number');
-  api.dispose();
-});
-
-test('read 的回包與之後的推送都交給 apply；推送不結算等待中的請求', async () => {
-  const { api, sent } = requests();
-  const got = [];
-  api.read('list', {}, (res) => got.push(res.data));
-  api.handle(pushed(sent[0], { action: 'zzFixture', op: 'list', success: true, data: 'pushed early' }));
-  api.handle({ action: 'zzFixture', op: 'list', success: true, data: 'own' });
-  await turn();
-  api.handle(pushed(sent[0], { action: 'zzFixture', op: 'list', success: true, data: 'pushed' }));
-  api.handle(pushed(sent[0], { action: 'zzFixture', op: 'list', success: false }));
-  api.handle(pushed({ ...sent[0], limit: 1 }, { action: 'zzFixture', op: 'list', success: true, data: 'stale' }));
-  await turn();
-  assert.deepEqual(got, ['pushed early', 'own', 'pushed']);
-});
-
-test('不帶編號的回包只對 read 的請求，先發的先對；帶編號的照編號', async () => {
-  const { api, sent } = requests();
-  const got = [];
-  api.read('items', { ids: [1] }, (res) => got.push(['first', res.data]));
-  api.read('items', { ids: [2] }, (res) => got.push(['second', res.data]));
+  assert.equal(api.read, undefined);
   const numbered = api.request('items', { ids: [3] });
-  api.handle({ action: 'zzFixture', op: 'items', success: true, data: 'a' });
-  api.handle({ action: 'zzFixture', op: 'items', success: true, data: 'b' });
-  api.handle({ action: 'zzFixture', op: 'items', success: true, data: 'c', requestId: sent[2].requestId });
+  assert.equal(typeof sent[0].requestId, 'number');
   api.handle({ action: 'zzFixture', op: 'items', success: true, data: 'nobody waits' });
+  api.handle(pushed({ action: 'zzFixture', op: 'items' }, { action: 'zzFixture', op: 'items', data: 'pushed' }));
+  api.handle({ action: 'zzFixture', op: 'items', success: true, data: 'c', requestId: sent[0].requestId });
   assert.equal((await numbered).data, 'c');
-  assert.deepEqual(got, [
-    ['first', 'a'],
-    ['second', 'b'],
-  ]);
 });
 
-test('signal 中止後，回包與推送都不再交給 apply', async () => {
-  const { api, sent } = requests();
+// 市集與紅外線作品的常駐讀取走 useCallbacks 的 read
+const market = (t) => mount(t, 'src/api/useMarket.js', {}, (module) => module.default());
+const PAYMENT = 'biz3ManagePayment';
+
+test('useMarket 的常駐讀取：不帶編號，回包與推送都交給 apply；換了連線重送，推送繼續收', async (t) => {
+  const { socket, render, reconnect, settled } = market(t);
+  const got = [];
+  render().listSales((res) => got.push(res.data));
+  assert.equal(JSON.stringify(socket.sent[0]), `{"action":"${PAYMENT}","op":"marketSalesList"}`);
+  const receive = socket.receive[PAYMENT];
+  receive({ action: PAYMENT, op: 'marketSalesList', success: true, data: 'own' });
+  receive(live(socket.sent[0], { success: true, data: 'pushed' }));
+  receive(live(socket.sent[0], { success: false }));
+  reconnect();
+  assert.equal(socket.sent.length, 2);
+  assert.equal(socket.sent[1], socket.sent[0]);
+  receive({ action: PAYMENT, op: 'marketSalesList', success: true, data: 'again' });
+  receive(live(socket.sent[0], { success: true, data: 'pushed after reconnect' }));
+  await turn();
+  assert.deepEqual(got, ['own', 'pushed', 'again', 'pushed after reconnect']);
+  settled();
+});
+
+test('useMarket：signal 中止後回包與推送都不再交給 apply；帶編號的請求照編號對', async (t) => {
+  const { socket, render, settled } = market(t);
+  const api = render();
   const controller = new AbortController();
   const got = [];
-  api.read('list', {}, (res) => got.push(res), controller.signal);
+  api.listOrders((res) => got.push(res), controller.signal);
+  const seller = api.getSeller();
   controller.abort();
-  api.handle(pushed(sent[0], { action: 'zzFixture', op: 'list', success: true, data: 1 }));
-  await turn();
+  const receive = socket.receive[PAYMENT];
+  receive({ action: PAYMENT, op: 'marketOrderList', success: true, data: 1 });
+  receive(live(socket.sent[0], { success: true, data: 2 }));
+  receive({
+    action: PAYMENT,
+    op: 'marketSellerStatus',
+    success: true,
+    data: 'seller',
+    requestId: socket.sent[1].requestId,
+  });
+  assert.equal((await seller).data, 'seller');
   assert.deepEqual(got, []);
+  settled();
 });
 
-test('apply 拋出的例外不往外丟', async () => {
-  const { api, sent } = requests();
-  const error = console.error;
-  const logged = [];
-  console.error = (...args) => logged.push(args);
-  try {
-    api.read('list', {}, () => {
-      throw new Error('apply failed');
-    });
-    api.handle(pushed(sent[0], { action: 'zzFixture', op: 'list', success: true }));
-    api.dispose();
-    await turn();
-  } finally {
-    console.error = error;
-  }
-  assert.deepEqual(
-    logged.map(([logError]) => logError.message),
-    ['apply failed', 'apply failed']
+test('useMarket：apply 拋出的例外（async 的也算）不往外丟，照樣回報', async (t) => {
+  const { socket, toasts, render, settled } = market(t);
+  t.mock.method(console, 'error', () => {});
+  render().listOrders(async () => {
+    throw new Error('apply failed');
+  });
+  socket.receive[PAYMENT]({ action: PAYMENT, op: 'marketOrderList', success: true });
+  await turn();
+  assert.deepEqual(toasts, [['api/useMarket.marketOrderList', 'apply failed']]);
+  settled();
+});
+
+test('useIrWork 的常駐讀取：換了連線重送；同一個 op 帶編號的翻頁不受影響', async (t) => {
+  const { socket, toasts, render, reconnect, settled } = mount(t, 'src/api/useIrWork.js', {}, (module) =>
+    module.default()
   );
+  const IR = 'biz3IRRemote';
+  const api = render();
+  const got = [];
+  api.listIrShop(20, (res) => got.push(res.data));
+  const more = api.listIrShopMore('c', 20);
+  assert.equal(JSON.stringify(socket.sent[0]), `{"action":"${IR}","op":"irShop","limit":20}`);
+  const receive = socket.receive[IR];
+  receive({ action: IR, op: 'irShop', success: true, data: 'page 2', requestId: socket.sent[1].requestId });
+  receive({ action: IR, op: 'irShop', success: true, data: 'page 1' });
+  assert.equal((await more).data, 'page 2');
+  reconnect();
+  assert.equal(socket.sent[2], socket.sent[0]);
+  receive(live(socket.sent[0], { success: true, data: 'pushed' }));
+  // 別的 hook（遙控器）不帶編號的回包不是這裡的
+  receive({ action: IR, op: 'getRemoteList', success: false, code: 500 });
+  await turn();
+  assert.deepEqual(got, ['page 1', 'pushed']);
+  settled();
+  assert.deepEqual(toasts, []);
+});
+
+// IC 卡／暗証番号的整份清單：useCallbacks 的 read；「讀過沒有」只看整份清單那一筆請求自己的回包
+function authData(t) {
+  const AUTH = 'biz3ManageAccessCtlAuthData';
+  const world = {
+    gManageDevice: { companyDevices: [], devicesLoaded: true, filteredAccessControlDevices: [] },
+    gStripe: { customerInfo: { companyID: 'c1' } },
+  };
+  const readers = (...ids) =>
+    (world.gManageDevice.filteredAccessControlDevices = ids.map((deviceUUID) => ({ deviceUUID })));
+  const mounted = mount(
+    t,
+    'src/api/useManageAuthData.js',
+    {
+      'src/hooks/useOperateIoT': { __esModule: true, default: () => ({ sendCmd() {} }) },
+      'src/hooks/useIotCallbackRegistry': { registerIotCallback() {} },
+      'src/services/cloudCallback': {},
+      'src/services/peripheralSettings': {},
+      'src/constants/gConfig': { gConfig: { sesameTouchProAuthType: {}, cmdCode: {} } },
+      'lodash/debounce': (run) => run,
+    },
+    (module) => module.useManageAuthData(world.gManageDevice, world.gStripe)
+  );
+  const receive = (fields) => mounted.socket.receive[AUTH]({ action: AUTH, success: true, ...fields });
+  const whole = (op) => mounted.socket.sent.filter((message) => message.op === op && message.obj.devices.includes(','));
+  return { ...mounted, world, readers, receive, whole };
+}
+
+test('單台重讀成功不算整份清單讀過：之後進卡片頁仍讀整份清單', (t) => {
+  const { socket, render, readers, receive, whole, settled } = authData(t);
+  readers('A', 'B');
+  render().fetchNfcCards(['A']);
+  assert.equal(socket.sent[0].obj.devices, 'A');
+  receive({ op: 'getCards' });
+  assert.equal(render().cardsRead, false);
+  render().fetchNfcCards();
+  assert.equal(whole('getCards').length, 1);
+  assert.equal(whole('getCards')[0].obj.devices, 'A,B');
+  // 發過了：兩個頁面同時掛上也只送一次
+  render().fetchNfcCards();
+  assert.equal(whole('getCards').length, 1);
+  receive({ op: 'getCards' });
+  assert.equal(render().cardsRead, true);
+  assert.equal(render().passcodesRead, false);
+  settled();
+});
+
+test('整份清單讀取失敗：不算讀過，下次進頁面再讀', (t) => {
+  const { render, readers, receive, whole, settled } = authData(t);
+  readers('A', 'B');
+  render().fetchPasscodes();
+  receive({ op: 'getPasscodes', success: false, code: 500 });
+  assert.equal(render().passcodesRead, false);
+  render().fetchPasscodes();
+  assert.equal(whole('getPasscodes').length, 2);
+  settled();
+});
+
+test('整份清單：換了連線由 useCallbacks 重送一次；認證機器數量變了照新的再讀，先前那一筆的推送不收', (t) => {
+  const { socket, render, reconnect, readers, receive, whole, settled } = authData(t);
+  readers('A', 'B');
+  render().fetchNfcCards();
+  receive({ op: 'getCards' });
+  const first = whole('getCards')[0];
+  reconnect();
+  assert.deepEqual(whole('getCards'), [first, first]);
+  receive({ op: 'getCards' });
+  const page = (deviceUUID, cardID) => ({
+    op: 'pubCardLinkedIDs',
+    success: true,
+    data: { deviceUUID, page: 1, list: [{ cardID }] },
+  });
+  socket.receive[first.action](live(first, page('A', 'pushed')));
+  assert.deepEqual(
+    render().nfcCards.map((card) => card.cardID),
+    ['pushed']
+  );
+  readers('A', 'B', 'C');
+  render();
+  assert.equal(whole('getCards').at(-1).obj.devices, 'A,B,C');
+  socket.receive[first.action](live(first, page('A', 'stale')));
+  socket.receive[first.action](live(whole('getCards').at(-1), page('B', 'current')));
+  assert.deepEqual(
+    render().nfcCards.map((card) => card.cardID),
+    ['pushed', 'current']
+  );
+  settled();
 });
