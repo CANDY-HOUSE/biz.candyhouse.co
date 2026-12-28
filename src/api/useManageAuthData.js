@@ -91,7 +91,7 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
   // 每台设备的清单的第 1 页是谁送的（见 handleDeviceCardData）
   const firstPages = useRef(new Map());
   const { sendCmd } = useOperateIoT();
-  const { request, refuse, settleReply } = useCallbacks();
+  const { request, read, refuse, settleReply } = useCallbacks();
   // 整份清单读过没有（有了成功的回包），按 op 记。
   const [cardsRead, setCardsRead] = useState(false);
   const [passcodesRead, setPasscodesRead] = useState(false);
@@ -980,15 +980,23 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
         return index === -1 ? null : otpWaiting.current.splice(index, 1)[0];
       };
       otpWaiting.current.push({ message, isMine, cb });
-      request(message, (response) => {
+      // 清單第一頁是常駐讀取：號碼被用掉、別處簽發、改名之後，雲端重跑這一筆、把新的第一頁推過來。
+      const standing = op === AuthDataOpType.getOtps && (obj.lastKey ?? null) === null;
+      (standing ? read : request)(message, (response) => {
+        // 推送只會交給內容相同的那一筆讀取，所以就是這一筆的
+        if (response.liveRequest) {
+          cb?.(response);
+          return;
+        }
         // 本地合成的失败（发不出去、超时）认请求本身；它的回包已被别的请求交走时，失败归同一 op 里等得最久的。
         const waiter = response.local
           ? claim((it) => it.message === response.request) || claim((it) => it.message.op === op)
           : claim((it) => it.message.op === op && it.isMine(response));
-        waiter?.cb?.(response);
+        // 換了連線後重送的常駐讀取沒有人在等：回包是這一筆的、而且成功才交給它（背景重送的失敗不提示）
+        (waiter ?? (standing && response.code === 200 && isMine(response) ? { cb } : null))?.cb?.(response);
       });
     },
-    [gStripe.customerInfo.companyID, request, refuse]
+    [gStripe.customerInfo.companyID, request, read, refuse]
   );
 
   // 签发下一个 OTP：label 名称（≤64 字符，可空）。一次一个。
@@ -999,6 +1007,7 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
   );
 
   // 签发记录，按编号从大到小分页。回包 data: { deviceUUID, items: [{ count, passcode, label, status }], lastKey }，lastKey 为 null 表示没有更多。
+  // 第一頁（lastKey 為 null）之後資料變了，cb 會再收到雲端推來的新第一頁（response.liveRequest 有值）。
   const getOtps = useCallback(
     ({ deviceUUID, limit = 50, lastKey = null }, cb) =>
       sendOtpRequest(AuthDataOpType.getOtps, { deviceUUID, limit, lastKey }, cb),

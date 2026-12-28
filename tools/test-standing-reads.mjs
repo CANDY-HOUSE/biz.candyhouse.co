@@ -18,6 +18,16 @@ test('推送的回包交給最後送出的那一筆的 callback', () => {
   assert.equal(reads.callback(push), callback);
 });
 
+test('同樣內容再送一次（第一頁又讀一次）：之後的推送交給後送的那個 callback；別的 op 的請求不影響', () => {
+  const reads = createStandingReads();
+  const first = () => {};
+  const again = () => {};
+  reads.sent(read('c1'), first);
+  reads.sent(read('c1'), again);
+  reads.sent({ action: 'zzFixture', op: 'getRoles' }, () => {});
+  assert.equal(reads.callback(pushed(read('c1'), reply({ data: [1] }))), again);
+});
+
 test('同一個 action + op 換了內容：先前那一筆的推送不收', () => {
   const reads = createStandingReads();
   reads.sent(read('c1'), () => {});
