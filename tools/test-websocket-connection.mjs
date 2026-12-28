@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { ACTION_TYPES, WS_HEARTBEAT_INTERVAL_MS } from '../src/constants/messageConstants.js';
 import { loadAssistant } from './load-assistant.mjs';
@@ -10,8 +9,7 @@ const tokenSubject = (token) => String(token ?? '').split('.')[0];
 // 等憑證來源的 Promise 和它後面接的事都跑完；setImmediate 排在所有微任務之後
 const settle = () => new Promise(setImmediate);
 
-// keepsBackgroundConnection：App 讓沒有顯示的頁面也維持連線（appBridge 的 appShells）；瀏覽器沒有 App，是 false
-function setup(t, { visible = true, onLine = true, keepsBackgroundConnection = false } = {}) {
+function setup(t, { visible = true, onLine = true } = {}) {
   let clock = 1_700_000_000_000;
   t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
   t.mock.method(Date, 'now', () => clock);
@@ -70,7 +68,6 @@ function setup(t, { visible = true, onLine = true, keepsBackgroundConnection = f
     '@/services/appBuildVersion': { appUpdateEnabled: false },
     '@/services/operationFailure': { reportFailure() {} },
     '@/services/appSession': { tokenSubject },
-    '@/services/appBridge': { appKeepsBackgroundConnection: keepsBackgroundConnection },
   });
   const manager = module.default;
   const env = {
@@ -515,45 +512,6 @@ test('第一條連線還沒回編號就沒了：下一條連線通知', async (t
   assert.deepEqual(env.announced, ['B']);
 });
 
-// ---- App 讓沒有顯示的頁面也維持連線：頁面看不見時和看得見時一樣 ----
-const kept = { keepsBackgroundConnection: true };
-
-test('維持背景連線、看不見：斷線後自己退避重連，每次都帶當下的憑證；新連線當場通知', async (t) => {
-  const env = setup(t, kept);
-  await env.start('A');
-  await env.show(false);
-  env.token = 'alice.2';
-  env.last.close();
-  assert.equal(env.sockets.length, 1);
-  env.advance(1000);
-  await settle();
-  assert.equal(env.sockets.length, 2);
-  assert.equal(env.last.token, 'alice.2');
-  // 這一次沒連上：繼續退避
-  env.last.close();
-  env.advance(1500);
-  await settle();
-  assert.equal(env.sockets.length, 3);
-  env.last.open('B');
-  assert.deepEqual(env.announced, ['B']);
-  // 變成看得見時不再通知同一條
-  await env.show(true);
-  assert.deepEqual(env.announced, ['B']);
-});
-
-test('維持背景連線、看不見：自己重連之後，不排隊的指令第一次就送出', async (t) => {
-  const env = setup(t, kept);
-  await env.start('A');
-  await env.show(false);
-  env.last.close();
-  env.advance(1000);
-  await settle();
-  env.last.open('B');
-  await env.manager.sendMessage({ action: 'command' }, false);
-  assert.deepEqual(env.last.actions(), [KEEP_ALIVE, 'command']);
-  assert.equal(env.sockets.length, 2);
-});
-
 test('開著但閒置過久的連線：不排隊的指令照樣當場送出，不換連線', async (t) => {
   const env = setup(t, { visible: false });
   await env.start('A');
@@ -562,86 +520,6 @@ test('開著但閒置過久的連線：不排隊的指令照樣當場送出，�
   await settle();
   assert.equal(env.sockets.length, 1);
   assert.deepEqual(env.sockets[0].actions(), [KEEP_ALIVE, 'command']);
-});
-
-test('維持背景連線、從不顯示的頁面：第一條連線不通知；之後每條新連線都通知', async (t) => {
-  const env = setup(t, { ...kept, visible: false });
-  await env.start('A');
-  assert.deepEqual(env.announced, []);
-  env.last.close();
-  env.advance(1000);
-  await settle();
-  env.last.open('B');
-  env.last.close();
-  env.advance(1000);
-  await settle();
-  env.last.open('C');
-  assert.deepEqual(env.announced, ['B', 'C']);
-});
-
-test('維持背景連線、看不見、連線開著：計時器停頓後探測；沒有回覆就換一條', async (t) => {
-  const env = setup(t, kept);
-  await env.start('A');
-  await env.show(false);
-  await env.stall(10000);
-  assert.deepEqual(env.last.actions(), [KEEP_ALIVE, KEEP_ALIVE]);
-  assert.equal(env.sockets.length, 1);
-  env.advance(3000);
-  await settle();
-  assert.equal(env.sockets.length, 2);
-});
-
-test('維持背景連線、看不見：五分鐘心跳沒有回覆就換一條', async (t) => {
-  const env = setup(t, kept);
-  await env.start('A');
-  await env.show(false);
-  env.advance(WS_HEARTBEAT_INTERVAL_MS);
-  assert.deepEqual(env.last.actions(), [KEEP_ALIVE, KEEP_ALIVE]);
-  env.advance(3000);
-  await settle();
-  assert.equal(env.sockets.length, 2);
-});
-
-test('維持背景連線、看不見：網路斷開又恢復，自己建一條新連線並通知一次', async (t) => {
-  const env = setup(t, kept);
-  await env.start('A');
-  await env.show(false);
-  env.offline();
-  await env.online();
-  assert.equal(env.sockets.length, 2);
-  env.last.open('B');
-  assert.deepEqual(env.announced, ['B']);
-});
-
-test('維持背景連線、看不見、沒有連線：計時器停頓就建連', async (t) => {
-  const env = setup(t, kept);
-  await env.start('A');
-  await env.show(false);
-  env.offline();
-  // 網路回來了但沒有 online 事件：下一次計時器停頓補上
-  await env.stall(10000);
-  assert.equal(env.sockets.length, 1);
-  globalThis.navigator.onLine = true;
-  await env.stall(10000);
-  assert.equal(env.sockets.length, 2);
-});
-
-test('哪個 App 維持背景連線寫在 appShells：一個有、一個沒有，瀏覽器沒有', (t) => {
-  const before = ['window', 'navigator'].map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]);
-  t.after(() => {
-    for (const [name, descriptor] of before)
-      descriptor ? Object.defineProperty(globalThis, name, descriptor) : delete globalThis[name];
-  });
-  const keeps = (userAgent) => {
-    Object.defineProperty(globalThis, 'window', { value: new EventTarget(), configurable: true, writable: true });
-    Object.defineProperty(globalThis, 'navigator', { value: { userAgent }, configurable: true, writable: true });
-    return loadAssistant('src/services/appBridge').appKeepsBackgroundConnection;
-  };
-  // App 的標記只寫在 appBridge.js：從那裡讀出來
-  const source = readFileSync(new URL('../src/services/appBridge.js', import.meta.url), 'utf8');
-  const markers = [...source.matchAll(/marker: '([^']+)'/g)].map((match) => match[1]);
-  assert.deepEqual(markers.map((marker) => keeps(`Mozilla/5.0 Mobile ${marker}`)).sort(), [false, true]);
-  assert.equal(keeps('Mozilla/5.0 (Macintosh) Chrome/120 Safari/537.36'), false);
 });
 
 // ---- App 的雲端請求（原生藍牙層的歷史、電量、訪客鑰匙簽名都走這裡） ----

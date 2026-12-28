@@ -5,7 +5,6 @@ import i18n from '@/i18n';
 import { appUpdateEnabled } from '@/services/appBuildVersion';
 import { reportFailure } from '@/services/operationFailure';
 import { tokenSubject } from '@/services/appSession';
-import { appKeepsBackgroundConnection } from '@/services/appBridge';
 import { unwrapLive } from './liveEnvelope';
 
 // 聊天會夾帶短效交接碼，收發及佇列都只記錄操作與關聯編號。
@@ -30,9 +29,9 @@ const VIEW_ONLY_READS = [
 const DEVICE_COMMANDS = [ACTION_TYPES.BIZ3_OPERATE_IOT, ACTION_TYPES.BIZ3_TRIGGER_LOCKER];
 // 裝置 ID 在訊息裡有時去掉連字號、有時小寫（指令的 topic）：比對前都去掉連字號、轉小寫。
 const compact = (text: string) => text.replace(/-/g, '').toLowerCase();
-// 這個頁面可以自己維持連線：頁面看得見，或 App 讓沒有顯示的頁面也維持連線。
-// 不行的時候（背景分頁、不維持背景連線的 App 在背景）不自己連線、不自己探測、不通知新連線；有請求在等才連。
-const holdsConnection = () => document.visibilityState === 'visible' || appKeepsBackgroundConnection;
+// 這個頁面可以自己維持連線：頁面看得見。
+// 看不見的時候（背景分頁、App 在背景）不自己連線、不自己探測、不通知新連線；有請求在等才連。
+const holdsConnection = () => document.visibilityState === 'visible';
 
 export enum WS_STATUS {
   DISCONNECTED = 0, // 未连接

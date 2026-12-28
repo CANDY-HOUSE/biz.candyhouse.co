@@ -7,8 +7,6 @@ const appShells = [
     iotHistoryPrefix: '0010',
     distributesApk: true,
     alwaysLocationOption: 'lockExtras.allowAllTheTime',
-    // 頁面沒有顯示時（App 在背景、從不顯示的背景頁面）連線照樣由頁面自己維持：背景的開關鎖指令、鑰匙同步靠它。
-    keepsBackgroundConnection: true,
   },
   { marker: 'SesameiOS/1', platform: 'ios', transport: 'scriptHandler', iotHistoryPrefix: '0011' },
 ];
@@ -17,7 +15,6 @@ export const isAppShell = Boolean(appShell);
 export const appPlatform = appShell?.platform;
 export const appIotHistoryPrefix = appShell?.iotHistoryPrefix;
 export const appDistributesApk = appShell?.distributesApk === true;
-export const appKeepsBackgroundConnection = appShell?.keepsBackgroundConnection === true;
 export const appAlwaysLocationOption = appShell?.alwaysLocationOption ?? 'lockExtras.always';
 const SCRIPT_HANDLER = 'sesameNative';
 let send;
