@@ -54,8 +54,8 @@ function ScheduleRow({ item, notes, children }) {
     .replace(/[\s-]+/g, '_');
   const { Icon, color, bg } = actionIcons[action] || actionIcons.upgrade_firmware;
   const actionText = actionIcons[action] ? t(`bizui.schedule.action.${action}`) : formatActionText(item.action);
-  // 红外任务的 detail 写明遥控器与按键 / 空调设置（服务端生成，英文）；其他动作的 detail 只是「动作 + 设备名」，与上两行重复
-  const detail = action.startsWith('ir_') ? item.detail : '';
+  // 紅外線任務的說明寫明遙控器與按鍵 / 冷氣設定（伺服器依語言各給一句）；其他動作的說明與上兩行重複
+  const detail = action.startsWith('ir_') ? pickText(item.details, i18n.language) : '';
   return (
     <PcRow sx={{ minHeight: 64 }}>
       <Box
