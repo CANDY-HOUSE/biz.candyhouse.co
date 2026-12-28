@@ -11,7 +11,7 @@ import { useWebSocket } from '@hooks/useWebSocket.ts';
 import { useCallbacks } from '../hooks/useCallbacks.js';
 import { personalSpace } from './useStripeInfo';
 import { sameId, useCloudChange } from './useCloudChanges.js';
-import WebSocketManager, { WS_STATUS } from '@/websocket/WebSocketManager.ts';
+import WebSocketManager from '@/websocket/WebSocketManager.ts';
 import { fromFirstPageSource } from '@/websocket/liveEnvelope.js';
 import { productTypeOf, setLocationDevices } from '@/services/deviceLocation';
 import i18n from '@/i18n';
@@ -127,17 +127,6 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
   );
 
   useWebSocket(ACTION_TYPES.BIZ3_MANAGE_DEVICE, handleManageDeviceResponse);
-
-  useEffect(() => {
-    if (!isAppHome) return;
-    return WebSocketManager.onStatusChange((status) => {
-      if (status === WS_STATUS.DISCONNECTED) {
-        setCompanyDevices((devices) =>
-          devices.map((device) => ({ ...device, stateInfo: { ...device.stateInfo, wm2State: false } }))
-        );
-      }
-    });
-  }, []);
 
   useEffect(() => {
     const lost = () => {
