@@ -3,13 +3,12 @@ import { lockCommandAuth, signCommand } from '@/services/commandSign';
 import { useWebSocket } from '@hooks/useWebSocket.ts';
 import { ACTION_TYPES } from '@constants/messageConstants.js';
 import { biz3utils } from '@/utils/biz3utils.js';
-import WebSocketManager from '../websocket/WebSocketManager.ts';
+import { useCallbacks } from '@hooks/useCallbacks.js';
 import { appIotHistoryPrefix } from '@/services/appBridge';
 import { Buffer } from 'buffer';
 import { gConfig } from '@constants/gConfig.js';
 import useOperateIoT from '@/hooks/useOperateIoT';
 import { getEnvId } from '@/utils/envIdentity.js';
-import { reportFailure } from '@/services/operationFailure';
 import { reportCommandLocation } from '@/services/deviceLocation';
 
 // APP 内 IoT 开关锁的历史标签类型（APP 用户 WIFI 类型，历史记录显示 wifi icon），由宿主决定；PC 不设，沿用 BIZ 类型
@@ -24,6 +23,7 @@ const iotHistoryTag = (subUUID) =>
 
 export const useIotCtrl = (gAuth, gStripe, gManageDevice) => {
   const { sendCmd } = useOperateIoT();
+  const { request, settleReply } = useCallbacks();
 
   const handleTriggerResponse = useCallback(
     (message) => {
@@ -31,34 +31,39 @@ export const useIotCtrl = (gAuth, gStripe, gManageDevice) => {
         case ACTION_TYPES.BIZ3_TRIGGER_LOCKER:
           if (message.op === PubedDeviceStateChange) {
             gManageDevice.updateDeviceState(message.data);
-          } else if (message.success === false) {
-            reportFailure('api/useIotCtrl.triggerLocker', message);
+          } else {
+            settleReply(message, 'api/useIotCtrl.triggerLocker');
           }
           break;
         default:
           break;
       }
     },
-    [gAuth]
+    [gAuth, settleReply]
   );
 
   useWebSocket(ACTION_TYPES.BIZ3_TRIGGER_LOCKER, handleTriggerResponse);
 
+  // 雲端回了才算數：回成功才 resolve，回失敗（或連不上、等不到回覆）就帶著原因 reject。
+  // 指令不排隊：連不上就當場失敗，不在重連後補發一條過時的指令。
   const sendCommandToWM2 = useCallback(
     async ({ device_id, cmd = 88, sescretKey }) => {
       const auth = await lockCommandAuth(sescretKey);
       const history = iotHistoryTag(gStripe.customerInfo.subUUID);
       const msgData = {
         action: ACTION_TYPES.BIZ3_TRIGGER_LOCKER,
+        requestId: biz3utils.generateUUID(),
         cmd,
         ...auth,
         history,
         device_id,
       };
       reportCommandLocation(device_id, 'iot');
-      await WebSocketManager.sendMessage(msgData, false);
+      await new Promise((resolve, reject) =>
+        request(msgData, (reply) => (reply.success === false ? reject(reply) : resolve()), { allowQueue: false })
+      );
     },
-    [gStripe.customerInfo.subUUID]
+    [gStripe.customerInfo.subUUID, request]
   );
 
   const handleSesameItemOperation = useCallback((iotPayload, payloadArray) => {
