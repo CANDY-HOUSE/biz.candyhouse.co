@@ -37,7 +37,7 @@ function setup({ app = true, personal = false, devices = [lock], autoMount = tru
     employeeEmail: 'team@candyhouse.co',
   };
   const state = {
-    gStripe: { customerInfo, priorityCompany: { companyID: 'SPACE' }, isOwner: true },
+    gStripe: { customerInfo, priorityCompany: { companyID: 'SPACE' }, isOwner: true, canRename: true },
     gManageDevice: { devicesLoaded: true, companyDevices: devices, filteredSsmDevices: devices },
     gManageEmployee: {
       employees: { Items: [{ employeeName: 'A&B', employeeEmail: 'a@example.org', subUUID: 'usr' }] },
@@ -446,6 +446,7 @@ test('角色、平台、機型和空間篩選在請求與執行兩端均有效',
   assert.ok(!before.ui.settings.includes('autoLock') && !before.ui.settings.includes('sensorInterval'));
   state.gStripe.customerInfo.access = [pageNames.historys];
   state.gStripe.isOwner = false;
+  state.gStripe.canRename = false;
   assert.deepEqual(await before.apply({ target: 'membersRole' }), fact('cancelled', 'membersRole'));
   assert.ok(!turn().ui.pages.includes('subscriptionPlan'));
   assert.ok(!turn().ui.pages.includes('companyName'));

@@ -73,6 +73,8 @@ export const useStripeInfo = (gAuth) => {
   const isOwner = useMemo(() => {
     return priorityCompany?.tag && priorityCompany.tag[0] === 'オーナー';
   }, [priorityCompany]);
+  // 組織名稱：オーナー或マネージャー可以改（雲端同一條規則）
+  const canRename = isOwner || priorityCompany?.tag?.[0] === 'マネージャー';
 
   const getCompanies = useCallback(() => {
     if (isAppHome) {
@@ -457,6 +459,7 @@ export const useStripeInfo = (gAuth) => {
     apiKey,
 
     isOwner,
+    canRename,
     addCompany,
     deleteCompany,
     companies,

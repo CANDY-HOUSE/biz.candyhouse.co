@@ -188,7 +188,7 @@ export default function Settings() {
             style={{ fontSize: '16px', color: ios.secondaryLabel }}
             initialValue={gStripe.priorityCompany.name}
             onSave={
-              gStripe.isOwner &&
+              gStripe.canRename &&
               ((newValue, callback) => {
                 if (!newValue || !callback) {
                   return;

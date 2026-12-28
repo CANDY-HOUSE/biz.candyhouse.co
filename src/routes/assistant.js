@@ -32,7 +32,7 @@ function generalAllowed(target, { gStripe, gManageEmployee }) {
     case 'language':
       return !isAppHome;
     case 'companyName':
-      return !!gStripe.isOwner && gStripe.priorityCompany?.companyID === info.companyID;
+      return !!gStripe.canRename && gStripe.priorityCompany?.companyID === info.companyID;
     case 'subscriptionPlan':
     case 'paymentMethods':
       return !!gStripe.isOwner && !gStripe.priorityCompany?.isRootUser;
