@@ -218,7 +218,7 @@ test('每次建連都帶憑證來源當下給的憑證，每條連線只問一�
   assert.equal(env.asked, 2);
 });
 
-test('同一個帳號換了新憑證：連線留著，不探測；換了帳號：換一條連線並通知', async (t) => {
+test('同一個帳號換了新憑證：連線留著，只探測；換了帳號：換一條連線並通知', async (t) => {
   const env = setup(t);
   await env.start();
   let accounts = 0;
@@ -226,7 +226,7 @@ test('同一個帳號換了新憑證：連線留著，不探測；換了帳號�
   env.token = 'alice.2';
   await env.connect();
   assert.equal(env.sockets.length, 1);
-  assert.deepEqual(env.last.actions(), [KEEP_ALIVE]);
+  assert.deepEqual(env.last.actions(), [KEEP_ALIVE, KEEP_ALIVE]);
   assert.equal(accounts, 0);
   env.token = 'bob.1';
   const lost = [];
@@ -376,104 +376,15 @@ test('開著但閒置過久的連線當成沒有：送出請求就換一條，�
   assert.deepEqual(env.last.actions(), [KEEP_ALIVE, 'request']);
 });
 
-test('看得見、連線剛收到過訊息：一再要連線、計時器一再停頓都不探測，狀態一直是已連線', async (t) => {
+test('看得見、連線開著：計時器停頓後探測；沒有回覆就換一條', async (t) => {
   const env = setup(t);
   await env.start('A');
-  const statuses = [];
-  env.manager.onStatusChange((status) => statuses.push(status));
-  for (let round = 0; round < 5; round++) {
-    await env.connect();
-    await env.show(false);
-    await env.show(true);
-    await env.stall(10000);
-  }
-  assert.deepEqual(env.last.actions(), [KEEP_ALIVE]);
-  assert.deepEqual(statuses, [env.module.WS_STATUS.CONNECTED]);
-  assert.equal(env.sockets.length, 1);
-});
-
-test('看得見、連線開著：停了很久才回來只探測一次；有回覆就照用，之後再要連線不探測', async (t) => {
-  const env = setup(t);
-  await env.start('A');
-  await env.stall(120000);
-  assert.deepEqual(env.last.actions(), [KEEP_ALIVE, KEEP_ALIVE]);
-  assert.equal(env.manager.getStatus(), env.module.WS_STATUS.CONNECTING);
-  // 回覆還沒到：再要連線、頁面再變成看得見都不重送
-  await env.connect();
-  await env.show(false);
-  await env.show(true);
-  assert.deepEqual(env.last.actions(), [KEEP_ALIVE, KEEP_ALIVE]);
-  env.last.reply({ action: KEEP_ALIVE, connectionId: 'A' });
-  assert.equal(env.manager.getStatus(), env.module.WS_STATUS.CONNECTED);
-  await env.connect();
-  env.advance(3000);
-  await settle();
+  await env.stall(10000);
   assert.deepEqual(env.last.actions(), [KEEP_ALIVE, KEEP_ALIVE]);
   assert.equal(env.sockets.length, 1);
-});
-
-test('看得見、連線開著：停了很久才回來只探測一次；三秒沒有回覆就換一條', async (t) => {
-  const env = setup(t);
-  await env.start('A');
-  const lost = [];
-  env.manager.onSocketLost(() => lost.push('lost'));
-  await env.stall(120000);
-  assert.deepEqual(env.last.actions(), [KEEP_ALIVE, KEEP_ALIVE]);
-  env.advance(2000);
-  // 等回覆的途中再要連線：不重送，也不把逾時往後延
-  await env.connect();
-  assert.deepEqual(lost, []);
-  assert.equal(env.sockets.length, 1);
-  env.advance(1000);
-  await settle();
-  assert.deepEqual(lost, ['lost']);
-  assert.equal(env.sockets.length, 2);
-  assert.deepEqual(env.sockets[0].actions(), [KEEP_ALIVE, KEEP_ALIVE]);
-});
-
-test('靜了五十秒後離開二十秒才回來：從最後一次收到訊息算起滿一分鐘，回來就探測；三秒沒有回覆就換一條', async (t) => {
-  const env = setup(t);
-  await env.start('A');
-  env.advance(50000);
-  await env.show(false);
-  env.advance(20000);
-  await env.show(true);
-  assert.deepEqual(env.last.actions(), [KEEP_ALIVE, KEEP_ALIVE]);
-  assert.equal(env.manager.getStatus(), env.module.WS_STATUS.CONNECTING);
   env.advance(3000);
   await settle();
   assert.equal(env.sockets.length, 2);
-});
-
-test('連線靜了超過一分鐘、有人要連線：當場離開已連線，不等憑證；拿不到憑證時收到任何雲端訊息就回到已連線', async (t) => {
-  const env = setup(t);
-  await env.start('A');
-  const seen = [];
-  env.manager.onStatusChange((status) => seen.push(status));
-  const { CONNECTED, CONNECTING } = env.module.WS_STATUS;
-  env.advance(61000);
-  env.token = '';
-  env.manager.connect();
-  assert.deepEqual(seen, [CONNECTED, CONNECTING]);
-  await settle();
-  assert.deepEqual(env.last.actions(), [KEEP_ALIVE]);
-  env.last.reply({ action: 'anything' });
-  assert.deepEqual(seen, [CONNECTED, CONNECTING, CONNECTED]);
-  assert.equal(env.sockets.length, 1);
-});
-
-test('看得見、計時器一再停頓十秒（頁面被節流）：每次探測都有回覆，一分鐘最多探測一次', async (t) => {
-  const env = setup(t);
-  await env.start('A');
-  // 每輪十二秒，共五分鐘；計時器只走了五十秒，五分鐘心跳還沒到
-  for (let round = 0; round < 25; round++) {
-    await env.stall(10000);
-    if (env.manager.getStatus() === env.module.WS_STATUS.CONNECTING)
-      env.last.reply({ action: KEEP_ALIVE, connectionId: 'A' });
-  }
-  // 第 6、12、18、24 輪：離上一次收到訊息滿七十二秒
-  assert.equal(env.last.actions().length - 1, 4);
-  assert.equal(env.sockets.length, 1);
 });
 
 test('看不見、有請求在排隊：這一次沒連上（關閉、五秒連不上）就退避再連，連上後補發；之後不再自己連', async (t) => {

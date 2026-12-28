@@ -91,10 +91,9 @@ export default function useBizAiAssistant(account, code) {
   const prepareUi = useAssistantActions(scope, store);
   useEffect(() => {
     if (!code || !scope) return;
-    // 一次性交接碼在「已連線而且頁面看得見」時兌換；兩個條件各自變動時都重新判斷，哪一個後成立都兌換得到。
-    const redeem = async () => {
-      if (document.hidden || WebSocketManager.getStatus() !== WS_STATUS.CONNECTED) return;
-      if (!scope.current() || !takeAssistantLink(code)) return;
+    return WebSocketManager.onStatusChange(async (status) => {
+      // 背景的連線狀態可能已過時。回前景後由 WebSocketManager 探測或重連，再兌換一次性交接碼。
+      if (document.hidden || status !== WS_STATUS.CONNECTED || !scope.current() || !takeAssistantLink(code)) return;
       const sessionId = biz3utils.generateUUID();
       const { ui, apply, isCurrent, feedback } = prepareUi(undefined, sessionId);
       const word = (fact, language) =>
@@ -132,13 +131,7 @@ export default function useBizAiAssistant(account, code) {
           row?.text
         );
       }
-    };
-    document.addEventListener('visibilitychange', redeem);
-    const stopStatus = WebSocketManager.onStatusChange(redeem);
-    return () => {
-      document.removeEventListener('visibilitychange', redeem);
-      stopStatus();
-    };
+    });
   }, [code, scope, prepareUi, lang]);
 
   const transport = useMemo(

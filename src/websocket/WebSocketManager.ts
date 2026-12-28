@@ -55,7 +55,6 @@ class WebSocketManager {
   // 心跳与活跃检测
   private heartbeatTimer: any = null;
   private pongTimeoutTimer: any = null;
-  /** 這條連線最後一次從雲端收到東西（連上、收到訊息）的時間：連線還活著的唯一證據，頁面自己的動作不算。 */
   private lastActiveTime: number = Date.now();
   private maxIdleTimeInterval: number = 1.5 * WS_HEARTBEAT_INTERVAL_MS;
 
@@ -63,8 +62,6 @@ class WebSocketManager {
   private sleepDetectorTimer: any = null;
   private readonly SLEEP_CHECK_INTERVAL = 2000;
   private readonly SLEEP_THRESHOLD = 5000;
-  // 連線靜了超過這麼久，有人要連線時才探測它還在不在；這段時間內收到過訊息的連線照用，不探測。
-  private readonly QUIET_THRESHOLD = 60000;
   // 断线期间的待发消息。owner 记排队时的账号，换账号后不能替新账号补发。
   private messageQueue: { owner: string; message: any }[] = [];
   private authenticatedToken: string = '';
@@ -107,6 +104,8 @@ class WebSocketManager {
         this.lastTickTime = Date.now();
         this.announce();
         this.maintain();
+      } else {
+        this.lastActiveTime = Date.now();
       }
     });
 
@@ -119,6 +118,7 @@ class WebSocketManager {
       console.log('【WS】当前连接ID:', this.connectionId);
       this.announce();
       this.clearPongTimeout();
+      this.updateStatus(WS_STATUS.CONNECTED);
     });
   }
 
@@ -218,21 +218,9 @@ class WebSocketManager {
     if (this.awaited()) this.connect();
   }
 
-  /**
-   * 狀態是「已連線」＝這條連線開著，而且雲端在 QUIET_THRESHOLD 內給過訊息。
-   * 有人要連線而這句話不成立時，當場（任何等待之前）離開「已連線」；只有連上或收到雲端訊息才回去。
-   * 讀狀態的各處因此不用知道探測、換連線。
-   */
-  private doubt() {
-    const confirmed =
-      this.ws?.readyState === WebSocket.OPEN && Date.now() - this.lastActiveTime <= this.QUIET_THRESHOLD;
-    if (this.currentStatus === WS_STATUS.CONNECTED && !confirmed) this.updateStatus(WS_STATUS.CONNECTING);
-  }
-
   /** 要一條能用的連線：登入、App 回到前景、有請求要送時呼叫，頁面看不見也照做。同時多次呼叫只建一條。 */
   public connect() {
     this.connectAsked++;
-    this.doubt();
     if (this.opening) return;
     this.opening = true;
     this.serve();
@@ -261,11 +249,12 @@ class WebSocketManager {
       this.connectSeen = this.connectAsked;
       const sameAccount = !!this.authenticatedToken && tokenSubject(token) === this.getAccountSubject();
       if (sameAccount && this.ws?.readyState === WebSocket.CONNECTING) return;
-      // 等憑證期間可能又靜過了門檻
-      this.doubt();
-      if (!sameAccount || !this.usable()) this.initWebSocket(token);
-      // 還沒確認的連線送一次探測；已經在等回覆就不再送：重送會把逾時往後延。
-      else if (!this.pongTimeoutTimer && this.currentStatus !== WS_STATUS.CONNECTED) this.triggerHeartbeatCheck();
+      if (sameAccount && this.usable()) {
+        this.updateStatus(WS_STATUS.CONNECTING);
+        this.triggerHeartbeatCheck();
+      } else {
+        this.initWebSocket(token);
+      }
       return;
     }
     this.scheduleReconnect();
@@ -341,7 +330,6 @@ class WebSocketManager {
     if (!socket) return;
     socket.onopen = (_event) => {
       if (socket !== this.ws) return;
-      this.lastActiveTime = Date.now();
       this.updateStatus(WS_STATUS.CONNECTED);
       console.log('【WS】WebSocket连接成功', new Date().toLocaleString());
       if (this.connectionTimeoutTimer) {
@@ -349,6 +337,7 @@ class WebSocketManager {
         this.connectionTimeoutTimer = null;
       }
       this.retryCount = 0;
+      this.lastActiveTime = Date.now();
       this.startHeartbeat();
       this.processMessageQueue();
     };
@@ -368,7 +357,6 @@ class WebSocketManager {
       if (message.action !== 'biz3AppOperations' && message.op !== 'eventRecPlay')
         console.log(`【WS 收到消息⬇${new Date().toLocaleString()}】`, message.action, logMessage(message));
       this.lastActiveTime = Date.now();
-      this.updateStatus(WS_STATUS.CONNECTED);
       this.notifySubscribers(message);
     };
     socket.onclose = (event) => {
