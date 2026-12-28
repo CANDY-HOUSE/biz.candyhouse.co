@@ -2,7 +2,6 @@ import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Box, ButtonBase, CircularProgress, Collapse, IconButton, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
-import { useCloudChange } from '@/api/useCloudChanges';
 import { hairline, ios } from '@/theme/appHomeStyle';
 import SettingsGroup from '@/components/SettingsGroup';
 import DisclosureChevron from '@/components/DisclosureChevron';
@@ -202,12 +201,11 @@ function OtpName({ item, deviceUUID, onRenamed }) {
 export default function OtpPanel({ deviceUUID, sx }) {
   const { t } = useTranslation();
   const { gManageAuthData, setSnackbarValue } = useContext(GlobalStateContext);
-  /* 一条线同一时间只认最后发出的那个请求，前一个的回包会被丢掉。所以取列表、推送触发的重新取列表、签发各用一条：
-     不然签发还在等回包时点「加载更多」（或切换语言引起重新取列表），签发的回包被丢掉，刷新按钮就一直转圈。
-     「加载更多」也自己一條：第一頁那條線還要一直收雲端推來的新第一頁，不能被它頂掉。 */
+  /* 一条线同一时间只认最后发出的那个请求，前一个的回包会被丢掉。所以列表第一页、后面的各页、签发各用一条：
+     不然签发还在等回包时点「加载更多」（或切换语言引起重新取列表），签发的回包被丢掉，刷新按钮就一直转圈；
+     第一頁那條線還要一直收雲端推來的新第一頁，不能被「加载更多」頂掉。 */
   const request = useOtpRequest();
   const moreRequest = useOtpRequest();
-  const quietRequest = useOtpRequest();
   const issueRequest = useOtpRequest();
   const [items, setItems] = useState([]);
   const [lastKey, setLastKey] = useState(null);
@@ -253,25 +251,23 @@ export default function OtpPanel({ deviceUUID, sx }) {
   /* 进页面时一个都没有：自动签发第一个。每台设备只自动一次，失败了由用户点重试 */
   const autoIssued = useRef(null);
   const stopMore = useRef(null);
-  /* quiet：服务端推来「有变化」时的重新取列表，不清空、不转圈，取到了直接换上 */
-  /* 雲端直接推來的新第一頁（response.liveRequest 有值）也一樣直接換上；兩種都到時內容相同，換兩次畫面不變 */
+  /* 狀態同步：號碼被用掉、別處簽發了新號碼（含第三方 WebAPI）、改名之後，雲端把新的第一頁推到第一頁的這個 callback
+     （response.liveRequest 有值）：不清空、不轉圈，直接換上 */
   const load = useCallback(
-    (from = null, quiet = false) => {
+    (from = null) => {
       if (!deviceUUID) return undefined;
-      if (!quiet) {
-        setLoading(true);
-        setError(false);
-        if (from === null) {
-          setItems([]);
-          setLastKey(null);
-        }
+      setLoading(true);
+      setError(false);
+      if (from === null) {
+        setItems([]);
+        setLastKey(null);
       }
-      const stop = (quiet ? quietRequest : from === null ? request : moreRequest)(
+      const stop = (from === null ? request : moreRequest)(
         (cb) => getOtps({ deviceUUID, limit: PAGE_SIZE, lastKey: from }, cb),
         (response) => {
-          if (!quiet && !response.liveRequest) setLoading(false);
+          if (!response.liveRequest) setLoading(false);
           if (response.code !== 200) {
-            if (!quiet) fail('load', response);
+            fail('load', response);
             return;
           }
           const page = Array.isArray(response.data?.items) ? response.data.items : [];
@@ -292,7 +288,7 @@ export default function OtpPanel({ deviceUUID, sx }) {
       if (from !== null) stopMore.current = stop;
       return stop;
     },
-    [deviceUUID, fail, getOtps, issue, moreRequest, quietRequest, request]
+    [deviceUUID, fail, getOtps, issue, moreRequest, request]
   );
 
   /* 換了裝置：上一台還在路上的「加載更多」也作廢，不然它的回包會接到新裝置的清單後面 */
@@ -303,9 +299,6 @@ export default function OtpPanel({ deviceUUID, sx }) {
       stopMore.current?.();
     };
   }, [load]);
-
-  /* 状态同步：号码被用掉、别处签发了新号码（含第三方 WebAPI）、改名、设备重新注册，云端都会通知 */
-  useCloudChange('otp', deviceUUID, () => load(null, true));
 
   const [current, ...past] = items;
   const busy = loading || issuing;
