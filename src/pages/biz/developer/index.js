@@ -46,7 +46,7 @@ export default function Developer() {
 
   useEffect(() => {
     getApiInfo(false);
-  }, [gStripe.customerInfo.companyID]);
+  }, [gStripe.priorityCompany.companyID]);
 
   const CustomWidthTooltip = styled(({ className, ...props }) => (
     <Tooltip {...props} classes={{ popper: className }} />

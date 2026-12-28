@@ -18,10 +18,12 @@ const INIT_CUSTOMER = {
   access: [],
   tag: [],
 };
+const NO_API_KEY = { apiKeyValue: '', apiKeyId: '', usedCount: 0 };
+
 export const useStripeInfo = (gAuth) => {
   const [isPending, setIsPending] = useState(!isAppHome);
   const [customerInfo, setCustomerInfo] = useState(INIT_CUSTOMER);
-  const [apiKey, setApiKey] = useState({ apiKeyValue: '', apiKeyId: '', usedCount: 0 });
+  const [apiKey, setApiKey] = useState(NO_API_KEY);
   const [cardList, setCardList] = useState([]);
   const [quotas, setQuotasInfo] = useState({});
   const [companies, setCompanies] = useState([]);
@@ -49,16 +51,18 @@ export const useStripeInfo = (gAuth) => {
         subscriptionId: target?.feeLevel?.subscriptionId,
       };
     }
-    if (companies.length === 0) return {};
-    const rootUser = companies.find((company) => !company.isSesameApp && company.feeLevel?.isRootUser === true);
+    // 个人空间代用的组织只从自己是オーナー或マネージャー的里面选，别人的组织不把 API キー和方案带进个人空间
+    const managed = companies.filter(
+      (company) =>
+        !company.isSesameApp && [company.tag].flat().some((tag) => tag === 'オーナー' || tag === 'マネージャー')
+    );
+    const rootUser = managed.find((company) => company.feeLevel?.isRootUser === true);
     if (rootUser)
       return {
         ...rootUser,
         ...rootUser.feeLevel,
       };
-    const maxLevelUser = companies
-      .filter((c) => !c.isSesameApp)
-      .reduce((max, c) => (!max || c.feeLevel?.level > max.feeLevel?.level ? c : max), null);
+    const maxLevelUser = managed.reduce((max, c) => (!max || c.feeLevel?.level > max.feeLevel?.level ? c : max), null);
     if (!maxLevelUser) return {};
     return {
       ...maxLevelUser,
@@ -69,6 +73,8 @@ export const useStripeInfo = (gAuth) => {
   const priorityCompanyId = useMemo(() => {
     return priorityCompany?.companyID ?? null;
   }, [priorityCompany]);
+  // 换了组织就清掉上一个组织的密钥，新的由开发者页读取
+  useEffect(() => setApiKey(NO_API_KEY), [priorityCompanyId]);
 
   const isOwner = useMemo(() => {
     return priorityCompany?.tag && priorityCompany.tag[0] === 'オーナー';
