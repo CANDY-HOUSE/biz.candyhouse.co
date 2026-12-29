@@ -702,7 +702,7 @@ test('整份清單：換了連線由 useCallbacks 重送一次；認證機器數
   settled();
 });
 
-// Hub3 Pro 診斷事件：真的 useManageGroup 接上真的 usePagedLog（pages/biz/devices/hub3-pro-log-common）
+// Hub3 Pro 診斷事件：真的 useManageGroup 接上真的 useHub3ProLog（pages/biz/devices/hub3-pro-log-common，裡面是 hooks/usePagedLog）
 function diagLog(t) {
   const DIAG = 'biz3GetHub3ProDiag';
   const gStripe = { customerInfo: { companyID: 'c1' } };
@@ -718,7 +718,7 @@ function diagLog(t) {
     },
     (module, load) => {
       group = module.default(gStripe);
-      return load('src/pages/biz/devices/hub3-pro-log-common.js').usePagedLog(query);
+      return load('src/pages/biz/devices/hub3-pro-log-common.js').useHub3ProLog(query);
     }
   );
   const page = (items, lastKey) => ({ action: DIAG, op: 'get', success: true, data: { items, lastKey } });

@@ -1,5 +1,5 @@
 import ActionMenu, { ActionMenuItem } from './ActionMenu';
-import React, { useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useContext, useMemo, useState } from 'react';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { CircularProgress, Backdrop, Box } from '@mui/material';
 import { gUtils } from '@/utils/gUtils';
@@ -13,6 +13,7 @@ import { isAppHome } from '@/services/deviceService';
 import { useTranslation } from 'react-i18next';
 import { PATHS } from '@/routes/manifest';
 import { hub3HistoryTargetLabel } from '@/utils/hub3HistoryTarget';
+import { useDeviceHistory } from '@/hooks/useDeviceHistory';
 
 export default function DeviceHistory({ deviceUUID, toolbar = false }) {
   const { i18n } = useTranslation();
@@ -27,38 +28,14 @@ export default function DeviceHistory({ deviceUUID, toolbar = false }) {
 function HistoryRows({ deviceUUID, keyLevel, toolbar }) {
   const { gManageGroup, gManageDevice } = useContext(GlobalStateContext);
   const navigate = useNavigate();
-  const [deviceHistory, setDeviceHistory] = useState([]);
-  const [timestamp, setTimestamp] = useState(undefined);
-  const [isLoading, setIsLoading] = useState(false);
+  const targets = useMemo(() => (deviceUUID ? [{ deviceUUID }] : []), [deviceUUID]);
+  const { items: deviceHistory, loaded, hasMore, loadMore, hide } = useDeviceHistory(targets);
+  // 只在第一頁還沒到時置中轉圈，往下接沿用清單頂端的觸發
+  const isLoading = Boolean(deviceUUID) && !loaded;
   const [isDownloading, setIsDownloading] = useState(false);
   const noToolBar = isAppHome || !toolbar;
   const [menuState, setMenuState] = useState({ open: false, item: null });
   const { t } = useTranslation();
-
-  const loadHistory = (lastKey = null, cb) => {
-    // 只在首屏加载时居中转圈，加载更多沿用列表顶部的触发
-    if (!lastKey) {
-      setIsLoading(true);
-    }
-    gManageGroup.getDeviceHistory([{ deviceUUID, lastKey }], (resp) => {
-      if (!lastKey) {
-        setIsLoading(false);
-      }
-      if (!resp.success) {
-        cb && cb(null, true);
-        return;
-      }
-      const res = resp.data || [];
-      setDeviceHistory((prev) => [...prev, ...res]);
-      if (res.length > 0) {
-        const newLastKey = res[res.length - 1]?.timestamp;
-        setTimestamp(newLastKey);
-        cb && cb(newLastKey);
-      } else {
-        cb && cb(null);
-      }
-    });
-  };
 
   const downloadDeviceHistory = async (isCsv) => {
     if (deviceHistory.length < 1 || isDownloading) {
@@ -109,12 +86,6 @@ function HistoryRows({ deviceUUID, keyLevel, toolbar }) {
     }
   };
 
-  useEffect(() => {
-    if (deviceUUID) {
-      loadHistory(null);
-    }
-  }, [deviceUUID]);
-
   const disableInteraction = useMemo(() => {
     return parseInt(keyLevel) === 2;
   }, [keyLevel]);
@@ -145,9 +116,9 @@ function HistoryRows({ deviceUUID, keyLevel, toolbar }) {
       handleCloseMenu();
       return;
     }
-    const { device_id: deviceUUID, timestamp } = menuState.item;
-    gManageGroup.makeInvisibleHistory({ deviceUUID, timestamp }, (res) => {
-      res.success && setDeviceHistory((prev) => prev.filter((item) => item.timestamp !== menuState.item.timestamp));
+    const item = menuState.item;
+    gManageGroup.makeInvisibleHistory({ deviceUUID: item.device_id, timestamp: item.timestamp }, (res) => {
+      res.success && hide(item);
     });
     handleCloseMenu();
   }, [menuState]);
@@ -157,9 +128,8 @@ function HistoryRows({ deviceUUID, keyLevel, toolbar }) {
       inset
       histories={deviceHistory}
       loading={isLoading}
-      onLoadMore={(cb) => {
-        loadHistory(timestamp, cb);
-      }}
+      hasMore={hasMore}
+      onLoadMore={loadMore}
       onItemLongPress={handleItemLongPress}
       onItemClick={handleItemClick}
     />
@@ -179,9 +149,8 @@ function HistoryRows({ deviceUUID, keyLevel, toolbar }) {
           <MobileDeviceHistory
             histories={deviceHistory}
             loading={isLoading}
-            onLoadMore={(cb) => {
-              loadHistory(timestamp, cb);
-            }}
+            hasMore={hasMore}
+            onLoadMore={loadMore}
             onItemLongPress={handleItemLongPress}
             onItemClick={handleItemClick}
           />

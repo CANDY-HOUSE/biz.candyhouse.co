@@ -8,6 +8,7 @@ import { ios, hairline } from '@/theme/appHomeStyle';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { gUtils } from '@/utils/gUtils';
 import { hub3HistoryTargetLabel } from '@/utils/hub3HistoryTarget';
+import { scrollTopAfter } from '@/utils/historyScroll';
 
 // Rows scroll under the sticky date; these corners keep the card's top rounded to match its bottom.
 const corner = (at) => ({
@@ -27,6 +28,7 @@ const stuckCornersSx = {
 const MobileDeviceHistory = ({
   histories,
   loading = false,
+  hasMore = false,
   onLoadMore,
   onItemLongPress,
   onItemClick,
@@ -36,7 +38,6 @@ const MobileDeviceHistory = ({
   const [isInitialLoad, setIsInitialLoad] = useState(true);
   const scrollRef = useRef(null);
   const containerRef = useRef(null);
-  const [hasMore, setHasMore] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
   const loadMoreTriggerRef = useRef(null);
   // After a failed page the trigger is still in view: wait until it has left before loading again.
@@ -79,7 +80,9 @@ const MobileDeviceHistory = ({
     }));
   };
 
+  // 清單換內容前的捲動位置與最新一筆（最新的在最下面）：上面接了舊紀錄、下面多了新紀錄各捲到哪裡見 scrollTopAfter
   const prevScrollInfo = useRef({ height: 0, top: 0 });
+  const newest = useRef(null);
   useEffect(() => {
     if (histories && histories.length > 0) {
       const grouped = groupHistoriesByDate(histories);
@@ -87,8 +90,12 @@ const MobileDeviceHistory = ({
         prevScrollInfo.current = {
           height: scrollRef.current.scrollHeight,
           top: scrollRef.current.scrollTop,
+          client: scrollRef.current.clientHeight,
+          newest: newest.current,
         };
       }
+      const last = grouped[grouped.length - 1].items.at(-1);
+      newest.current = `${last.device_id}:${last.timestamp}`;
       setGroupedHistories(grouped);
     } else {
       setGroupedHistories([]);
@@ -101,10 +108,12 @@ const MobileDeviceHistory = ({
         scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
         setIsInitialLoad(false); // 使用 setState
       } else {
-        const heightDiff = scrollRef.current.scrollHeight - prevScrollInfo.current.height;
-        if (heightDiff > 0) {
-          scrollRef.current.scrollTop = prevScrollInfo.current.top + heightDiff - rowHeight * 0.5;
-        }
+        const top = scrollTopAfter(
+          prevScrollInfo.current,
+          { height: scrollRef.current.scrollHeight, newest: newest.current },
+          rowHeight
+        );
+        if (top !== null) scrollRef.current.scrollTop = top;
       }
     }
   }, [groupedHistories, isInitialLoad]);
@@ -121,10 +130,9 @@ const MobileDeviceHistory = ({
         if (!loadFailed.current && !isLoading && hasMore) {
           setIsLoading(true);
           if (onLoadMore) {
-            onLoadMore((lastKey, failed) => {
+            onLoadMore((failed) => {
               setTimeout(() => {
                 loadFailed.current = !!failed;
-                if (!failed) setHasMore(!!lastKey);
                 setIsLoading(false);
               }, 100);
             });

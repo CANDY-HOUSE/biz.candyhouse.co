@@ -5,7 +5,7 @@ import { Box, Divider, List, ListItem, ToggleButton, ToggleButtonGroup, Typograp
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
-import { LogBootInfo, LogEmpty, LogFooter, LogTime, PAGE_SIZE, usePagedLog } from './hub3-pro-log-common';
+import { LogBootInfo, LogEmpty, LogFooter, LogTime, PAGE_SIZE, useHub3ProLog } from './hub3-pro-log-common';
 
 const FILTER_TYPES = ['all', 'reset', 'ota_fail', 'connect'];
 const TYPE_COLORS = { reset: 'warning.main', ota_fail: 'error.main', connect: 'info.main' };
@@ -79,7 +79,7 @@ const Hub3ProDiagDetail = () => {
       getHub3ProDiag({ deviceUUID, limit: PAGE_SIZE, type: filter === 'all' ? undefined : filter, lastKey }, cb),
     [deviceUUID, filter, getHub3ProDiag]
   );
-  const { items, lastKey, loading, error, load } = usePagedLog(query);
+  const { items, lastKey, loading, error, load } = useHub3ProLog(query);
 
   useEffect(() => {
     if (deviceUUID) load(null);

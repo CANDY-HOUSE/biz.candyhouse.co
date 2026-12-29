@@ -1,0 +1,41 @@
+import { useCallback, useContext, useEffect, useState } from 'react';
+import { GlobalStateContext } from '@context/GlobalContextProvider';
+import { usePagedLog } from './usePagedLog';
+
+/* 履歷的回包 → 分頁清單的一頁 { items, lastKey }，lastKey 是每台裝置往下接的位置 { 裝置: 時間 }。
+   單台的 data 是陣列，沒說後面還有沒有：這一頁有紀錄就從最後一筆往下接；全部裝置的是 { items, deviceLastKeys, hasMore }。 */
+const pageOf = (data, [{ deviceUUID }]) => {
+  if (!Array.isArray(data)) return { items: data?.items, lastKey: data?.hasMore ? data.deviceLastKeys : null };
+  return { items: data, lastKey: data.length ? { [deviceUUID]: data[data.length - 1].timestamp } : null };
+};
+
+/* 履歷清單（單台履歷畫面、全部裝置的履歷頁共用）。targets：要看的裝置，單台 [{ deviceUUID }]、全部裝置 [{ deviceId }, …]。
+   第一頁是常駐讀取：別處開關鎖多了一筆、紀錄被隱藏、卡片改了名，雲端把新的第一頁推過來，已經往下接的舊紀錄留著（hooks/usePagedLog）。
+   回傳 { items, loaded, hasMore, loadMore, hide }：loaded 是第一頁答過了；loadMore(done) 往下接一頁舊紀錄，done(failed)；
+   hide(item) 把一筆從畫面拿掉。 */
+export function useDeviceHistory(targets) {
+  const { watchDeviceHistory, getDeviceHistory } = useContext(GlobalStateContext).gManageGroup;
+  const [loaded, setLoaded] = useState(false);
+  const text = JSON.stringify(targets);
+
+  const query = useCallback(
+    (lastKey, cb) => {
+      const list = JSON.parse(text);
+      const got = (resp) => {
+        setLoaded(true);
+        cb(resp.success ? { ...resp, data: pageOf(resp.data, list) } : resp);
+      };
+      if (!lastKey) return watchDeviceHistory(list, got);
+      const from = (target) => ({ ...target, lastKey: lastKey[target.deviceUUID ?? target.deviceId] || null });
+      return getDeviceHistory(list.map(from), got);
+    },
+    [text, watchDeviceHistory, getDeviceHistory]
+  );
+  const { items, lastKey, load, remove } = usePagedLog(query);
+
+  useEffect(() => {
+    if (text !== '[]') load(null);
+  }, [text, load]);
+
+  return { items, loaded, hasMore: Boolean(lastKey), loadMore: (done) => load(lastKey, done), hide: remove };
+}

@@ -9,7 +9,7 @@ const useManageGroup = (gStripe) => {
   const init = { count: 0, Items: [] };
   const [deviceGroups, setDeviceGroups] = useState(init);
   const [deviceGroupsLoaded, setDeviceGroupsLoaded] = useState(false);
-  // 讀取一律用 read（常駐讀取；getGroups、getBindUserGroup、getDeviceEmployeeKeys、一位成員持有的鑰匙）：資料變了雲端推來的回包由 settleReply 交給同一個 callback。
+  // 讀取一律用 read（常駐讀取；getGroups、getBindUserGroup、getDeviceEmployeeKeys、一位成員持有的鑰匙、履歷的第一頁）：資料變了雲端推來的回包由 settleReply 交給同一個 callback。
   const { request, read, refuse, settleReply } = useCallbacks();
 
   const getDeviceGroups = useCallback(() => {
@@ -287,6 +287,24 @@ const useManageGroup = (gStripe) => {
 
   useWebSocket(ACTION_TYPES.BIZ3_GET_DEVICEHISTORY, handleDeviceResponse);
 
+  // 履歷的第一頁（list 裡沒有 lastKey）：常駐讀取，回傳 release。別處開關鎖多了一筆紀錄，雲端重跑這一筆、把新的第一頁推給同一個 cb。
+  const watchDeviceHistory = useCallback(
+    (list, cb) => {
+      const companyID = gStripe.customerInfo.companyID;
+      const msgData = {
+        action: ACTION_TYPES.BIZ3_GET_DEVICEHISTORY,
+        companyID,
+        list,
+        lang: i18n.language,
+        op: 'getHistory',
+      };
+      if (!companyID) return refuse(msgData, cb, 'no_company');
+      return read(msgData, cb);
+    },
+    [gStripe.customerInfo.companyID, read, refuse]
+  );
+
+  // 往下接的舊紀錄（list 裡帶 lastKey）、匯出的各頁：雲端只答一次
   const getDeviceHistory = useCallback(
     (list, cb, pageSize = null) => {
       const companyID = gStripe.customerInfo.companyID;
@@ -394,6 +412,7 @@ const useManageGroup = (gStripe) => {
     removeDeviceInGroup,
     addDeviceInGroup,
     getDeviceEmployeeKeys,
+    watchDeviceHistory,
     getDeviceHistory,
     getEmployeeDeviceKeys,
     removeEmployeeDeviceKey,

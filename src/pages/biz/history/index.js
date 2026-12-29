@@ -1,4 +1,4 @@
-import React, { useCallback, useContext, useEffect, useState } from 'react';
+import React, { useCallback, useContext, useMemo, useState } from 'react';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { useTranslation } from 'react-i18next';
 import { Box } from '@mui/material';
@@ -10,6 +10,7 @@ import { biz3utils } from '@/utils/biz3utils';
 import { Buffer } from 'buffer';
 import CmDropdownSelect from '@components/biz/device/CmDropdownSelect';
 import MobileDeviceHistory from '@components/MobileDeviceHistory';
+import { useDeviceHistory } from '@/hooks/useDeviceHistory';
 
 export default function HistoryList() {
   const { i18n } = useTranslation();
@@ -31,63 +32,22 @@ const HistoryRows = ({ devices, selectedDeviceId, selectDevice }) => {
   const { gManageGroup, gManageDevice } = useContext(GlobalStateContext);
   const navigate = useNavigate();
   const { t } = useTranslation();
-  const [deviceHistory, setDeviceHistory] = useState([]);
-  const [lastKeys, setLastKeys] = useState(undefined);
-  const [loaded, setLoaded] = useState(false); // the selected device's first page has arrived
-
-  // 加载单个设备历史记录
-  const loadHistory = useCallback(
-    (deviceUUID, lastKey = null, cb) => {
-      gManageGroup.getDeviceHistory([{ deviceUUID, lastKey }], (resp) => {
-        setLoaded(true);
-        if (!resp.success) {
-          cb && cb(null, true);
-          return;
-        }
-        const res = resp.data || [];
-        res.map((item) => {
-          const deviceName = devices.find((d) => d.deviceUUID === item.device_id)?.deviceName;
-          item.deviceName = deviceName;
-          return item;
-        });
-        setDeviceHistory((prev) => [...prev, ...res]);
-        setLastKeys({ [deviceUUID]: res[res.length - 1]?.timestamp });
-        cb && cb(res[res.length - 1]?.timestamp);
-      });
-    },
-    [gManageGroup]
+  // 選了一台就看那一台，否則看全部裝置
+  const targets = useMemo(
+    () =>
+      selectedDeviceId === '0'
+        ? devices.map((device) => ({ deviceId: device.deviceUUID }))
+        : [{ deviceUUID: selectedDeviceId }],
+    [selectedDeviceId, devices]
   );
-
-  const loadAllDevicesHistory = (lastKeys = {}, cb) => {
-    const deviceList = devices.map((device) => ({
-      deviceId: device.deviceUUID,
-      lastKey: lastKeys[device.deviceUUID] || null,
-    }));
-    gManageGroup.getDeviceHistory(deviceList, (result) => {
-      setLoaded(true);
-      if (!result.success) {
-        cb && cb(false, true);
-        return;
-      }
-      if (result.success && result.data) {
-        const { items, deviceLastKeys, hasMore } = result.data || {};
-        items.map((item) => {
-          const deviceName = devices.find((d) => d.deviceUUID === item.device_id)?.deviceName;
-          item.deviceName = deviceName;
-          return item;
-        });
-        setDeviceHistory((prev) => [...prev, ...items]);
-        setLastKeys(deviceLastKeys);
-        cb && cb(hasMore);
-      }
-    });
-  };
-
-  useEffect(() => {
-    if (!devices.length) return;
-    if (selectedDeviceId === '0') loadAllDevicesHistory();
-    else loadHistory(selectedDeviceId);
-  }, [selectedDeviceId, devices.length]);
+  // loaded: the first page has arrived
+  const { items, loaded, hasMore, loadMore } = useDeviceHistory(targets);
+  // devices 每次裝置狀態更新都是新陣列：名稱沒變就不重排整份清單
+  const names = JSON.stringify(devices.map((device) => [device.deviceUUID, device.deviceName]));
+  const deviceHistory = useMemo(() => {
+    const nameOf = new Map(JSON.parse(names));
+    return items.map((item) => ({ ...item, deviceName: nameOf.get(item.device_id) }));
+  }, [items, names]);
 
   const handleItemClick = useCallback(
     (item) => {
@@ -125,13 +85,8 @@ const HistoryRows = ({ devices, selectedDeviceId, selectDevice }) => {
         ) : (
           <MobileDeviceHistory
             histories={deviceHistory}
-            onLoadMore={(cb) => {
-              if (selectedDeviceId === '0') {
-                loadAllDevicesHistory(lastKeys, cb);
-              } else {
-                loadHistory(selectedDeviceId, lastKeys[selectedDeviceId], cb);
-              }
-            }}
+            hasMore={hasMore}
+            onLoadMore={loadMore}
             onItemClick={handleItemClick}
           />
         )}
