@@ -942,7 +942,8 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
 
   // 一次性按键密码（OTP）：签发与签发记录都只走云端，不经过蓝牙或 Hub。
   // 回包的 reqContext 是请求的 obj 原样回传；同一 op 的回包按发出的先后交回来，未必就是这一次请求的
-  // （别的设备或别的分页的回包先到），所以等着的请求各自按 reqContext 认领属于自己的那条。
+  // （别的设备或别的笔数的回包先到），所以等着的请求各自按 reqContext 认领属于自己的那条。
+  // 回傳 release()（清單這種常駐讀取才有）：畫面不看這一筆了就呼叫。
   const otpWaiting = useRef([]);
   const sendOtpRequest = useCallback(
     (op, obj, cb) => {
@@ -950,7 +951,7 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
       const message = { action: ACTION_TYPES.BIZ3_MANAGE_AC_AUTHDATA, op, obj: { companyID, ...obj } };
       if (!companyID || !obj.deviceUUID) {
         refuse(message, cb, companyID ? 'no_device' : 'no_company');
-        return;
+        return undefined;
       }
       const sameDevice = (value) => String(value || '').toUpperCase() === obj.deviceUUID.toUpperCase();
       const isMine = (response) => {
@@ -959,7 +960,7 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
         return (
           sameDevice(req.deviceUUID) &&
           req.companyID === companyID &&
-          (op !== AuthDataOpType.getOtps || (req.lastKey ?? null) === (obj.lastKey ?? null))
+          (op !== AuthDataOpType.getOtps || req.limit === obj.limit)
         );
       };
       const claim = (match) => {
@@ -967,9 +968,9 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
         return index === -1 ? null : otpWaiting.current.splice(index, 1)[0];
       };
       otpWaiting.current.push({ message, isMine, cb });
-      // 清單第一頁是常駐讀取：號碼被用掉、別處簽發、改名之後，雲端重跑這一筆、把新的第一頁推過來。
-      const standing = op === AuthDataOpType.getOtps && (obj.lastKey ?? null) === null;
-      (standing ? read : request)(message, (response) => {
+      // 清單是常駐讀取：號碼被用掉、別處簽發、改名之後，雲端重跑這一筆、把整份新清單推過來。
+      const standing = op === AuthDataOpType.getOtps;
+      return (standing ? read : request)(message, (response) => {
         // 推送只會交給內容相同的那一筆讀取，所以就是這一筆的
         if (response.liveRequest) {
           cb?.(response);
@@ -993,11 +994,11 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
     [sendOtpRequest]
   );
 
-  // 签发记录，按编号从大到小分页。回包 data: { deviceUUID, items: [{ count, passcode, label, status }], lastKey }，lastKey 为 null 表示没有更多。
-  // 第一頁（lastKey 為 null）之後資料變了，cb 會再收到雲端推來的新第一頁（response.liveRequest 有值）。
+  // 签发记录：最新的 limit 条，编号从大到小。回包 data: { deviceUUID, items: [{ count, passcode, label, status }], lastKey }，lastKey 为 null 表示没有更早的。
+  // 常駐讀取：之後資料變了，cb 會再收到雲端推來的整份新清單（response.liveRequest 有值）。要看更早的，用更大的 limit 再讀；
+  // 回傳 release()，不看這一筆了就呼叫。
   const getOtps = useCallback(
-    ({ deviceUUID, limit = 50, lastKey = null }, cb) =>
-      sendOtpRequest(AuthDataOpType.getOtps, { deviceUUID, limit, lastKey }, cb),
+    ({ deviceUUID, limit = 50 }, cb) => sendOtpRequest(AuthDataOpType.getOtps, { deviceUUID, limit }, cb),
     [sendOtpRequest]
   );
 

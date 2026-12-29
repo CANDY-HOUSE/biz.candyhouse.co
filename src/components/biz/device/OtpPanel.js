@@ -148,16 +148,18 @@ const codeSx = {
 };
 
 // 发一次请求，组件已换设备时丢弃回包。没有回包由接口层按超时回一条失败（code: timeout），这里不另计时
-// 同一筆請求之後可能再收到回包（清單第一頁的雲端推送）：只要這條線上沒有更新的請求，就照樣交給 onDone
+// 同一筆請求之後可能再收到回包（清單的雲端推送）：只要這條線上沒有更新的請求，就照樣交給 onDone
+// 回傳的函式：這一筆不要了（send 回傳的 release 也一併呼叫，常駐讀取之後的推送不收、換了連線不重送）
 const useOtpRequest = () => {
   const token = useRef(0);
   useEffect(() => () => token.current++, []);
   return useCallback((send, onDone) => {
     const mine = ++token.current;
-    send((response) => {
+    const release = send((response) => {
       if (mine === token.current) onDone(response);
     });
     return () => {
+      release?.();
       if (mine === token.current) token.current++;
     };
   }, []);
@@ -201,14 +203,15 @@ function OtpName({ item, deviceUUID, onRenamed }) {
 export default function OtpPanel({ deviceUUID, sx }) {
   const { t } = useTranslation();
   const { gManageAuthData, setSnackbarValue } = useContext(GlobalStateContext);
-  /* 一条线同一时间只认最后发出的那个请求，前一个的回包会被丢掉。所以列表第一页、后面的各页、签发各用一条：
-     不然签发还在等回包时点「加载更多」（或切换语言引起重新取列表），签发的回包被丢掉，刷新按钮就一直转圈；
-     第一頁那條線還要一直收雲端推來的新第一頁，不能被「加载更多」頂掉。 */
+  /* 一条线同一时间只认最后发出的那个请求，前一个的回包会被丢掉。所以列表、签发各用一条：
+     不然签发还在等回包时点「加载更多」（或切换语言引起重新取列表），签发的回包被丢掉，刷新按钮就一直转圈。 */
   const request = useOtpRequest();
-  const moreRequest = useOtpRequest();
   const issueRequest = useOtpRequest();
   const [items, setItems] = useState([]);
-  const [lastKey, setLastKey] = useState(null);
+  /* 清單讀幾筆：「加載更多」就是加大這個數字，重讀同一份常駐讀取。換了裝置回到一頁 */
+  const [shown, setShown] = useState({ deviceUUID, limit: PAGE_SIZE });
+  const limit = shown.deviceUUID === deviceUUID ? shown.limit : PAGE_SIZE;
+  const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
   const [issuing, setIssuing] = useState(false);
   const [error, setError] = useState(false);
@@ -250,55 +253,51 @@ export default function OtpPanel({ deviceUUID, sx }) {
 
   /* 进页面时一个都没有：自动签发第一个。每台设备只自动一次，失败了由用户点重试 */
   const autoIssued = useRef(null);
-  const stopMore = useRef(null);
-  /* 狀態同步：號碼被用掉、別處簽發了新號碼（含第三方 WebAPI）、改名之後，雲端把新的第一頁推到第一頁的這個 callback
-     （response.liveRequest 有值）：不清空、不轉圈，直接換上 */
-  const load = useCallback(
-    (from = null) => {
-      if (!deviceUUID) return undefined;
-      setLoading(true);
-      setError(false);
-      if (from === null) {
-        setItems([]);
-        setLastKey(null);
-      }
-      const stop = (from === null ? request : moreRequest)(
-        (cb) => getOtps({ deviceUUID, limit: PAGE_SIZE, lastKey: from }, cb),
-        (response) => {
-          if (!response.liveRequest) setLoading(false);
-          if (response.code !== 200) {
-            fail('load', response);
-            return;
-          }
-          const page = Array.isArray(response.data?.items) ? response.data.items : [];
-          setItems((old) => {
-            const merged = from === null ? page : [...old, ...page];
-            const seen = new Set();
-            return merged
-              .filter((item) => !seen.has(item.count) && seen.add(item.count))
-              .sort((a, b) => b.count - a.count);
-          });
-          setLastKey(response.data?.lastKey ?? null);
-          if (from === null && page.length === 0 && autoIssued.current !== deviceUUID) {
-            autoIssued.current = deviceUUID;
-            issue();
-          }
+  /* 狀態同步：號碼被用掉、別處簽發了新號碼（含第三方 WebAPI）、改名之後，雲端把整份新清單推到這個 callback
+     （response.liveRequest 有值）：不清空、不轉圈，直接換上。每一個回包都是整份清單，照最後收到的顯示 */
+  const load = useCallback(() => {
+    if (!deviceUUID) return undefined;
+    setLoading(true);
+    setError(false);
+    return request(
+      (cb) => getOtps({ deviceUUID, limit }, cb),
+      (response) => {
+        if (!response.liveRequest) setLoading(false);
+        if (response.code !== 200) {
+          fail('load', response);
+          return;
         }
-      );
-      if (from !== null) stopMore.current = stop;
-      return stop;
-    },
-    [deviceUUID, fail, getOtps, issue, moreRequest, request]
-  );
+        const list = Array.isArray(response.data?.items) ? response.data.items : [];
+        setItems(list);
+        /* 雲端給的筆數有上限：要的筆數沒給滿就是到頂了，不再給「加載更多」 */
+        setHasMore((response.data?.lastKey ?? null) !== null && list.length >= limit);
+        if (list.length === 0 && autoIssued.current !== deviceUUID) {
+          autoIssued.current = deviceUUID;
+          issue();
+        }
+      }
+    );
+  }, [deviceUUID, fail, getOtps, issue, limit, request]);
 
-  /* 換了裝置：上一台還在路上的「加載更多」也作廢，不然它的回包會接到新裝置的清單後面 */
+  /* 換了裝置：上一台的清單先清掉 */
   useEffect(() => {
-    const stop = load(null);
-    return () => {
-      stop?.();
-      stopMore.current?.();
-    };
+    setItems([]);
+    setHasMore(false);
+  }, [deviceUUID]);
+
+  /* 換了裝置、加大了筆數：放掉原來那一筆常駐讀取，讀新的；畫面上原來的清單留到新的回來 */
+  const stopLoad = useRef(null);
+  const reload = useCallback(() => {
+    stopLoad.current?.();
+    stopLoad.current = load();
   }, [load]);
+  useEffect(() => {
+    reload();
+    return () => {
+      stopLoad.current?.();
+      stopLoad.current = null;
+    };
+  }, [reload]);
 
   const [current, ...past] = items;
   const busy = loading || issuing;
@@ -337,10 +336,7 @@ export default function OtpPanel({ deviceUUID, sx }) {
               </IconButton>
             </>
           ) : error ? (
-            <ButtonBase
-              onClick={() => load(null)}
-              sx={{ flex: 1, justifyContent: 'flex-start', fontSize: 17, color: ios.tint }}
-            >
+            <ButtonBase onClick={reload} sx={{ flex: 1, justifyContent: 'flex-start', fontSize: 17, color: ios.tint }}>
               {t('bizui.common.retry')}
             </ButtonBase>
           ) : (
@@ -370,7 +366,7 @@ export default function OtpPanel({ deviceUUID, sx }) {
               </Box>
               <Box component="span" sx={{ color: ios.secondaryLabel }}>
                 {past.length}
-                {lastKey !== null && '+'}
+                {hasMore && '+'}
               </Box>
               <DisclosureChevron open={pastOpen} sx={{ mr: '-6px' }} />
             </ButtonBase>
@@ -397,10 +393,10 @@ export default function OtpPanel({ deviceUUID, sx }) {
                   <CopyButton passcode={item.passcode} size="small" />
                 </Box>
               ))}
-              {lastKey !== null && (
+              {hasMore && (
                 <ButtonBase
                   disabled={loading}
-                  onClick={() => load(lastKey)}
+                  onClick={() => setShown({ deviceUUID, limit: limit + PAGE_SIZE })}
                   sx={{ width: '100%', minHeight: 48, borderTop: hairline, fontSize: 17, color: ios.tint }}
                 >
                   {loading ? <CircularProgress size={20} color="inherit" /> : t('otp.loadMore')}
