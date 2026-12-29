@@ -1,6 +1,10 @@
 // 這台 APP 在未登入時（安裝身份）持有的裝置帳本。只存搬移用的資料，藍牙密鑰留在原生的金鑰儲存區。
 const storageKey = 'appGuestDevices';
 export const guestDevices = () => JSON.parse(localStorage.getItem(storageKey) || '[]');
+// 雲端上次確認這個未登入的安裝沒有裝置
+const emptyKey = 'appGuestEmpty';
+export const guestHadNoDevices = () => localStorage.getItem(emptyKey) === '1';
+export const forgetGuestEmpty = () => localStorage.removeItem(emptyKey);
 const save = (items) => localStorage.setItem(storageKey, JSON.stringify(items));
 const row = (subUUID, { deviceUUID, deviceName, keyLevel, orderKey }) => ({
   subUUID,
@@ -17,6 +21,8 @@ export function rememberGuestDevices(subUUID, devices) {
     ...guestDevices().filter((item) => item.subUUID !== subUUID),
     ...devices.filter((device) => device.subUUID === subUUID).map((device) => row(subUUID, device)),
   ]);
+  if (devices.length) forgetGuestEmpty();
+  else localStorage.setItem(emptyKey, '1');
 }
 
 export function rememberGuestDevice(subUUID, device) {

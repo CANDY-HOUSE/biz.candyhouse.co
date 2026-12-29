@@ -7,6 +7,7 @@ import { themeFor } from '@/theme/theme';
 import { useAppearance } from '@/theme/appearance';
 import SesameDeviceList, { DevicesEmpty } from './personal/SesameDeviceList';
 import { deviceService } from '@/services/deviceService';
+import { guestHadNoDevices } from '@/services/guestDevices';
 import useSearch from '@/hooks/useSearch';
 import { failureReason, reportFailure } from '@/services/operationFailure';
 
@@ -88,8 +89,9 @@ export default function AppOfflineDevices({ retry, connecting }) {
         {devices?.length ? (
           <SesameDeviceList devices={visibleDevices} callSearch={setQuery} localOnly />
         ) : (
-          // No local key to show: a spinner while the cloud list can still arrive, the hint when it cannot.
-          <DevicesEmpty loading={navigator.onLine} />
+          // No local key to show: a spinner while the cloud list can still arrive, the hint when it cannot
+          // or when this guest had no device last time.
+          <DevicesEmpty loading={navigator.onLine && !(devices && guestHadNoDevices())} />
         )}
       </Box>
     </ThemeProvider>

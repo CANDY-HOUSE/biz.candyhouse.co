@@ -8,7 +8,11 @@ function ledger(t, rows) {
   const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
   Object.defineProperty(globalThis, 'localStorage', {
     configurable: true,
-    value: { getItem: (key) => store.get(key) ?? null, setItem: (key, value) => store.set(key, value) },
+    value: {
+      getItem: (key) => store.get(key) ?? null,
+      setItem: (key, value) => store.set(key, value),
+      removeItem: (key) => store.delete(key),
+    },
   });
   t.after(() =>
     original ? Object.defineProperty(globalThis, 'localStorage', original) : delete globalThis.localStorage
@@ -276,4 +280,18 @@ test('未登入時以雲端清單取代同一身份的列，其他身份的列�
       ['installation', 'device-3', 'New'],
     ]
   );
+});
+
+test('雲端確認未登入的安裝沒有裝置後才記得，有了裝置或登入就作廢', (t) => {
+  const devices = ledger(t, []);
+  assert.equal(devices.guestHadNoDevices(), false);
+  devices.rememberGuestDevices(undefined, []);
+  assert.equal(devices.guestHadNoDevices(), false);
+  devices.rememberGuestDevices('installation', []);
+  assert.equal(devices.guestHadNoDevices(), true);
+  devices.rememberGuestDevices('installation', held(1));
+  assert.equal(devices.guestHadNoDevices(), false);
+  devices.rememberGuestDevices('installation', []);
+  devices.forgetGuestEmpty();
+  assert.equal(devices.guestHadNoDevices(), false);
 });

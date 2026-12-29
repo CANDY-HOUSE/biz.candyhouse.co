@@ -17,10 +17,8 @@ import AppOfflineDevices, { AppOfflineStateContext } from './AppOfflineDevices';
 import { PageLoading } from './deferredComponent';
 import GSnackbar from './SnackBar';
 
-const signInFirst = async () => {
-  await linkSignIn();
-  await restoreSignIn();
-};
+// APP 裡商城的登入由 watchLink 在背景查，不擋首頁
+const signInFirst = isAppShell ? restoreSignIn : linkSignIn;
 
 export default function AppBootstrap({ children }) {
   const location = useLocation();

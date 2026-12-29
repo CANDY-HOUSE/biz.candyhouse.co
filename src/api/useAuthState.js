@@ -1,4 +1,4 @@
-import { preserveGuestDevices } from '@/services/guestDevices';
+import { forgetGuestEmpty, preserveGuestDevices } from '@/services/guestDevices';
 import { preserveRemovedDevices } from '@/services/removedDevices';
 import {
   adoptUserSession,
@@ -235,6 +235,7 @@ export const useAuthState = () => {
       cb && cb(Object.assign(new Error(''), { wrongCode: true }));
       return;
     }
+    forgetGuestEmpty();
     if (isAppHome) {
       await adoptUserSession();
       keepRestoreKey();

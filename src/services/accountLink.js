@@ -124,11 +124,15 @@ export function watchLink(onSignedOut, onSignedIn, account) {
       checking = false;
     }
   };
+  // Android 沒開畫面時在背景跑的頁面不查：登入後的跳轉會讓它變成一般首頁
+  const background = new URLSearchParams(window.location.search).get('background') === '1';
   window.addEventListener('focus', check);
   document.addEventListener('visibilitychange', check);
   // iOS 盖在上面的商城页关闭时，页面收不到 focus
   const unsubscribe = onNativeEvent(({ type }) => type === 'webPageClosed' && check());
-  sync();
+  // 瀏覽器進入前已查過商城有沒有登入，APP 的訪客在這裡才查
+  if (isAppHome && !background && !account()) check();
+  else sync();
   return () => {
     unsubscribe();
     window.removeEventListener('focus', check);

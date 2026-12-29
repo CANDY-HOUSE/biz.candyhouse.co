@@ -4,6 +4,7 @@ import { Buffer } from 'buffer';
 import i18n, { normalizeLanguage } from '../i18n';
 import { envConfig } from '../env_config';
 import { isAppShell, requestNative } from './appBridge';
+import { forgetGuestEmpty } from './guestDevices';
 import { reportFailure } from './operationFailure';
 
 let nativeState;
@@ -176,6 +177,7 @@ export async function ticketSignIn(username, ticket) {
   const user = await Auth.signIn(username);
   const { signInUserSession } = await Auth.sendCustomChallengeAnswer(user, ticket, { signIn: 'ticket' });
   if (!signInUserSession) throw new Error('ticket sign-in returned no session');
+  forgetGuestEmpty();
 }
 
 // 登入只結束原會話；未登入時持有的鑰匙由 AppHomeRuntime 在登入後帶進帳號（carryInstallationKeys）。
