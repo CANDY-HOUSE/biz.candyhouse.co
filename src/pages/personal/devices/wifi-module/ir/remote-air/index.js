@@ -28,7 +28,7 @@ import KeyTile from '../components/KeyTile.js';
 import RemoteHeaderActions from '../components/RemoteHeaderActions.js';
 import RemoteFooter from '../components/RemoteFooter.js';
 import KeyHints from '../components/KeyHints.js';
-import { KEY_KIND, mergeRemoteKeys, mapKeyIds } from '../utils/remoteKeys.js';
+import { KEY_KIND, mergeRemoteKeys } from '../utils/remoteKeys.js';
 import { PATHS } from '@/routes/manifest';
 import { useOperationFailed } from '@/hooks/useFailureToast';
 
@@ -298,10 +298,9 @@ const RemoteAir = () => {
     savedUuid,
     panelItems: airControlItems,
     api: remoteCtrl,
-    // 全量写入后：本地顺序里的面板 id 换成 keyUUID，同步本地遥控器列表（keysStored、转换后的顺序）
+    // 全量写入后：同步本地遥控器列表（keysStored、转换后的顺序）
     onStored: (data) => {
       if (Array.isArray(data?.keyOrder) && data.keyOrder.length > 0) remote.keyOrder = data.keyOrder;
-      remapIds(data?.idMap);
       updateLocalRemoteList(hub3DeviceId, { ...remote, keysStored: true });
     },
   });
@@ -310,7 +309,6 @@ const RemoteAir = () => {
       mergeRemoteKeys(airControlItems, remoteKeys.rows, remoteKeys.stored, t('pages.ir.remote.mobileDefaultKeyName')),
     [airControlItems, remoteKeys.rows, remoteKeys.stored, t]
   );
-  const defaultKeyIds = useMemo(() => allItems.map((item) => item.id), [allItems]);
 
   // 右上角「+」學習新按鍵：遙控器儲存後才顯示
   const canLearn = hasRemoteSave;
@@ -324,32 +322,18 @@ const RemoteAir = () => {
     onError: showError,
   });
 
-  const { orderedIds, handleReorder, keepForReturn, removeKey, remapIds, replaceOrder, takeOrderForSave } = useKeyOrder(
-    {
-      remote,
-      savedUuid: hasRemoteSave ? remote.uuid : '',
-      defaultIds: defaultKeyIds,
-      persist: (uuid, keyOrder, cb) => setRemoteKeyOrder(hub3DeviceId, uuid, keyOrder, cb),
-      onPersisted: (keyOrder) => updateLocalRemoteList(hub3DeviceId, { ...remote, keyOrder }),
-    }
-  );
+  const { orderedIds, handleReorder, keepForReturn, removeKey, takeOrderForSave } = useKeyOrder({
+    remote,
+    savedUuid: hasRemoteSave ? remote.uuid : '',
+    items: allItems,
+    keys: remoteKeys,
+    persist: (uuid, keyOrder, cb) => setRemoteKeyOrder(hub3DeviceId, uuid, keyOrder, cb),
+    onPersisted: (keyOrder) => updateLocalRemoteList(hub3DeviceId, { ...remote, keyOrder }),
+  });
   const orderedItems = useMemo(
     () => orderedIds.map((id) => allItems.find((item) => item.id === id)).filter(Boolean),
     [orderedIds, allItems]
   );
-
-  // 拖拽：第一次拖时先把按键全量写入后台（已全量存储时不做），顺序照常由 ir_device_key_order 保存
-  const onReorder = (ids) => {
-    if (hasRemoteSave && !remoteKeys.stored) {
-      // 先在页面上换成拖完的顺序；全量写入时后台把这份顺序一起换成 keyUUID，写完再按新的 id 写一次（防止写入排在别的操作后面）
-      replaceOrder(ids, false);
-      remoteKeys.ensureStored((ok, data) => {
-        if (ok && data?.idMap) replaceOrder(mapKeyIds(ids, data.idMap), true);
-      }, ids);
-      return;
-    }
-    handleReorder(ids);
-  };
 
   // 已全量存储的遥控器在按键取回之前没有预置按键可显示：先按整个面板显示主控卡片和功能块，避免进页面时内容空白再出现
   const keysLoading = hasRemoteSave && remoteKeys.stored && !remoteKeys.loaded;
@@ -380,13 +364,13 @@ const RemoteAir = () => {
   const onTileReorder = (ids) => {
     const tileIds = new Set(ids);
     let next = 0;
-    onReorder(orderedIds.map((id) => (tileIds.has(id) ? ids[next++] : id)));
+    handleReorder(orderedIds.map((id) => (tileIds.has(id) ? ids[next++] : id)));
   };
 
   // 网格里只排下方这些按键：主控卡片和功能块的按键保持原有顺序放在前面
   const onGridReorder = (ids) => {
     const gridIds = new Set(ids);
-    onReorder([...orderedIds.filter((id) => !gridIds.has(id)), ...ids]);
+    handleReorder([...orderedIds.filter((id) => !gridIds.has(id)), ...ids]);
   };
 
   // 按键的「…」菜单：编辑名称（组合控件置灰）、删除

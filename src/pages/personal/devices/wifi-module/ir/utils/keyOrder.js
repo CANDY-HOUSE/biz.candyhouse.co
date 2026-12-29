@@ -11,13 +11,22 @@ const DRAFT_MAX_AGE_MS = 10 * 60 * 1000;
 
 // 把已保存的顺序合并进面板默认顺序：
 // 已知 id 按保存的顺序在前；面板里有、保存里没有的（面板新增了按钮）按默认顺序追加；保存里有、面板里没有的忽略。
-export const mergeKeyOrder = (defaultIds, savedOrder) => {
-  if (!Array.isArray(savedOrder) || savedOrder.length === 0) return [...defaultIds];
+// items 是要顯示的按鍵（預設順序，mergeRemoteKeys 合併出來的），回傳排好的按鍵 id。
+// 順序裡的 id 認按鍵 id，也認面板 id（presetId）：全量寫入把按鍵 id 從面板 id 換成 keyUUID 的那一刻，
+// 自己手上還沒寫到雲端的順序（拖的時候是面板 id）照樣對得上，不會退回預設順序。
+export const mergeKeyOrder = (items, savedOrder) => {
+  const defaultIds = items.map((item) => item.id);
+  if (!Array.isArray(savedOrder) || savedOrder.length === 0) return defaultIds;
   const known = new Set(defaultIds);
+  const byPanelId = new Map();
+  items.forEach((item) => {
+    if (item.presetId && !byPanelId.has(item.presetId)) byPanelId.set(item.presetId, item.id);
+  });
   const seen = new Set();
   const merged = [];
-  savedOrder.forEach((id) => {
-    if (known.has(id) && !seen.has(id)) {
+  savedOrder.forEach((saved) => {
+    const id = known.has(saved) ? saved : byPanelId.get(saved);
+    if (id && !seen.has(id)) {
       seen.add(id);
       merged.push(id);
     }

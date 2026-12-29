@@ -1,4 +1,4 @@
-import { useState, useCallback, useContext, useRef } from 'react';
+import { useState, useCallback, useContext } from 'react';
 import { ACTION_TYPES } from '@constants/messageConstants';
 import { useWebSocket } from '@hooks/useWebSocket.ts';
 import { useCallbacks } from '../hooks/useCallbacks.js';
@@ -19,7 +19,6 @@ const IR_OPS = {
   deleteIRRemote: 'deleteIRRemote',
   duplicateIRRemote: 'duplicateIRRemote',
   setRemoteKeyOrder: 'setRemoteKeyOrder',
-  getRemoteKeyOrder: 'getRemoteKeyOrder',
   getRemoteKeys: 'getRemoteKeys',
   renameRemoteKey: 'renameRemoteKey',
   deleteRemoteKey: 'deleteRemoteKey',
@@ -74,19 +73,17 @@ export const useRemoteCtrl = (gAuth, gStripe, setSnackbarValue) => {
 
   let defaultPageSize = 200;
 
-  const { request, refuse, settleReply } = useCallbacks();
-  // 这个 hook 同时挂在多个页面 / 组件上，云端回包每个实例都会收到：按 op 记下自己还在等的请求数，
-  // 只有发出请求的那个实例结算、提示，别的实例不重复弹。
-  const awaiting = useRef({});
+  const { request, read, refuse, cancel, awaits, settleReply } = useCallbacks();
 
+  // 这个 hook 同时挂在多个页面 / 组件上，云端回包每个实例都会收到：只有还在等这个回包的那个实例结算、提示，别的实例不重复弹。
+  // 雲端推送的回包（帶 liveRequest）沒有誰在等：交給 settleReply，由它交給這個實例的常駐讀取（按鍵連同按鍵順序）的 callback，別的實例不收。
   const handleRemoteResponse = (message) => {
     if (message.action !== ACTION_TYPES.BIZ3_IR_REMOTE) return;
     const pushed = message.op === IR_OPS.subscribeIRModeRsp || message.op === IR_OPS.subscribeIRDataRsp;
     if (!pushed) {
-      if (!message.local && !awaiting.current[message.op]) return;
+      if (!message.local && !message.liveRequest && !awaits(message)) return;
       const sentence = !message.local && FAILURE_SENTENCES[message.op];
       if (!settleReply(message, `api/useRemoteCtrl.${message.op}`, sentence ? t(sentence) : undefined)) return;
-      awaiting.current[message.op]--;
     }
     // 静默请求（getRemoteListVersion）只交给回调处理，不动列表和加载状态
     if (message.reqContext?.silent || message.request?.silent) return;
@@ -165,12 +162,6 @@ export const useRemoteCtrl = (gAuth, gStripe, setSnackbarValue) => {
           console.log('remote key order saved successfully:', message.data);
         } else {
           console.error('remote key order save failed:', message.message);
-        }
-        break;
-
-      case IR_OPS.getRemoteKeyOrder:
-        if (!message.success) {
-          console.error('remote key order get failed:', message.message);
         }
         break;
 
@@ -375,17 +366,22 @@ export const useRemoteCtrl = (gAuth, gStripe, setSnackbarValue) => {
 
   useWebSocket(ACTION_TYPES.BIZ3_IR_REMOTE, handleRemoteResponse);
 
-  // 发送消息给 Hub3WebSocket。每个请求都登记回调（没有就给空的）：等不到回包时一样按超时报失败，awaiting 也才对得上。
-  const handleSendMessage = (message, cb) => {
-    awaiting.current[message.op] = (awaiting.current[message.op] || 0) + 1;
-    request(message, typeof cb === 'function' ? cb : noReplyHandler);
+  // 发送消息给 Hub3WebSocket。每个请求都登记回调（没有就给空的）：等不到回包时一样按超时报失败。
+  const handleSendMessage = (message, cb) => request(message, typeof cb === 'function' ? cb : noReplyHandler);
+
+  // 常駐讀取（hooks/useCallbacks 的 read）：回包與之後資料變了雲端推來的回包都交給 cb。
+  // 回傳 release()，畫面不看了（離開、換了遙控器）就呼叫：之後的推送不收，還沒回來的那一筆回包也不交。
+  const handleReadMessage = (message, cb) => {
+    const release = read(message, cb);
+    return () => {
+      release();
+      cancel(message);
+    };
   };
 
   // 条件不够、不发的请求：同样给调用方一条失败回包
-  const handleRefuseMessage = (message, cb, code) => {
-    awaiting.current[message.op] = (awaiting.current[message.op] || 0) + 1;
+  const handleRefuseMessage = (message, cb, code) =>
     refuse(message, typeof cb === 'function' ? cb : noReplyHandler, code);
-  };
 
   /**
    * 获取遥控器列表
@@ -693,28 +689,6 @@ export const useRemoteCtrl = (gAuth, gStripe, setSnackbarValue) => {
     [handleSendMessage, gStripe.customerInfo.companyID]
   );
 
-  /**
-   * 取遥控器的按键排序（自学习页进入时和按键列表一起取，保证两者是同一时间的）
-   * @param {string} hub3DeviceId - Hub 设备ID
-   * @param {string} uuid - 遥控器 uuid
-   * @param {function} cb - 回调函数，response.data = { uuid, keyOrder }，没有记录时 keyOrder 为 []
-   */
-  const getRemoteKeyOrder = useCallback(
-    (hub3DeviceId, uuid, cb) => {
-      const companyID = gStripe.customerInfo.companyID;
-      const message = {
-        action: ACTION_TYPES.BIZ3_IR_REMOTE,
-        op: IR_OPS.getRemoteKeyOrder,
-        deviceId: hub3DeviceId,
-        uuid: uuid,
-        companyID: companyID,
-      };
-
-      handleSendMessage(message, cb);
-    },
-    [handleSendMessage, gStripe.customerInfo.companyID]
-  );
-
   // 按键（预置按键与学习按键）的查询、改名、删除，后台是 ir_device_key。
   // 预置按键 = 面板里写死的按键（id 如 power），学习按键 = 学到的码（id 是 keyUUID）。
   const sendKeyMessage = useCallback(
@@ -731,12 +705,24 @@ export const useRemoteCtrl = (gAuth, gStripe, setSnackbarValue) => {
   );
 
   /**
-   * 取遥控器的按键（全量存储后一键一行；还没全量存储时只有学习按键）
-   * @param {function} cb - response.data = { uuid, keysStored, keys: [...] }
+   * 遙控器的按鍵與按鍵順序（常駐讀取；全量存储后一键一行；还没全量存储时只有学习按键）：回包與之後按鍵、順序變了雲端推來的回包都交給 cb
+   * @param {function} cb - response.data = { uuid, keysStored, keys: [...], keyOrder: [...] }，keyOrder 用的 id 與這一份按鍵同一套
+   *                        （已全量存储是 keyUUID，還沒有是面板 id），沒有記錄時是 []
+   * @returns {function} release()：畫面不看這台遙控器了就呼叫
    */
   const getRemoteKeys = useCallback(
-    (hub3DeviceId, uuid, cb) => sendKeyMessage(IR_OPS.getRemoteKeys, { deviceId: hub3DeviceId, uuid }, cb),
-    [sendKeyMessage]
+    (hub3DeviceId, uuid, cb) =>
+      handleReadMessage(
+        {
+          action: ACTION_TYPES.BIZ3_IR_REMOTE,
+          op: IR_OPS.getRemoteKeys,
+          deviceId: hub3DeviceId,
+          uuid,
+          companyID: gStripe.customerInfo.companyID,
+        },
+        cb
+      ),
+    [handleReadMessage, gStripe.customerInfo.companyID]
   );
 
   /**
@@ -1118,7 +1104,6 @@ export const useRemoteCtrl = (gAuth, gStripe, setSnackbarValue) => {
     deleteIRRemote,
     duplicateIRRemote,
     setRemoteKeyOrder,
-    getRemoteKeyOrder,
     getRemoteKeys,
     renameRemoteKey,
     deleteRemoteKey,

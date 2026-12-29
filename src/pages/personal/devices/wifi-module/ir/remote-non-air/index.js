@@ -23,7 +23,7 @@ import KeyTile from '../components/KeyTile.js';
 import RemoteHeaderActions from '../components/RemoteHeaderActions.js';
 import RemoteFooter from '../components/RemoteFooter.js';
 import KeyHints from '../components/KeyHints.js';
-import { KEY_KIND, mergeRemoteKeys, mapKeyIds } from '../utils/remoteKeys.js';
+import { KEY_KIND, mergeRemoteKeys } from '../utils/remoteKeys.js';
 import { getNonAirKeyId, isNonAirKeyAvailable, getNonAirPowerOnKeyId, getNonAirPowerOffKeyId } from './keyIds.js';
 import { PATHS } from '@/routes/manifest';
 import { useOperationFailed } from '@/hooks/useFailureToast';
@@ -128,10 +128,9 @@ const RemoteNonAir = () => {
     savedUuid,
     panelItems: deviceConfig,
     api: remoteCtrl,
-    // 全量写入后：本地顺序里的面板 id 换成 keyUUID，同步本地遥控器列表（keysStored、转换后的顺序）
+    // 全量写入后：同步本地遥控器列表（keysStored、转换后的顺序）
     onStored: (data) => {
       if (Array.isArray(data?.keyOrder) && data.keyOrder.length > 0) remote.keyOrder = data.keyOrder;
-      remapIds(data?.idMap);
       updateLocalRemoteList(hub3DeviceId, { ...remote, keysStored: true });
     },
   });
@@ -153,33 +152,18 @@ const RemoteNonAir = () => {
   });
 
   // 按键排序：默认顺序 = 面板顺序，学习按键在后；拖曳结果按按键 id 存（已保存的遥控器写后台，未保存的先存草稿）
-  const defaultKeyIds = useMemo(() => allItems.map((item) => item.id), [allItems]);
-  const { orderedIds, handleReorder, keepForReturn, removeKey, remapIds, replaceOrder, takeOrderForSave } = useKeyOrder(
-    {
-      remote,
-      savedUuid: hasRemoteSave ? remote.uuid : '',
-      defaultIds: defaultKeyIds,
-      persist: (uuid, keyOrder, cb) => setRemoteKeyOrder(hub3DeviceId, uuid, keyOrder, cb),
-      onPersisted: (keyOrder) => updateLocalRemoteList(hub3DeviceId, { ...remote, keyOrder }),
-    }
-  );
+  const { orderedIds, handleReorder, keepForReturn, removeKey, takeOrderForSave } = useKeyOrder({
+    remote,
+    savedUuid: hasRemoteSave ? remote.uuid : '',
+    items: allItems,
+    keys: remoteKeys,
+    persist: (uuid, keyOrder, cb) => setRemoteKeyOrder(hub3DeviceId, uuid, keyOrder, cb),
+    onPersisted: (keyOrder) => updateLocalRemoteList(hub3DeviceId, { ...remote, keyOrder }),
+  });
   const orderedItems = useMemo(
     () => orderedIds.map((id) => allItems.find((item) => item.id === id)).filter(Boolean),
     [orderedIds, allItems]
   );
-
-  // 拖拽：第一次拖时先把按键全量写入后台（已全量存储时不做），顺序照常由 ir_device_key_order 保存
-  const onReorder = (ids) => {
-    if (hasRemoteSave && !remoteKeys.stored) {
-      // 先在页面上换成拖完的顺序；全量写入时后台把这份顺序一起换成 keyUUID，写完再按新的 id 写一次（防止写入排在别的操作后面）
-      replaceOrder(ids, false);
-      remoteKeys.ensureStored((ok, data) => {
-        if (ok && data?.idMap) replaceOrder(mapKeyIds(ids, data.idMap), true);
-      }, ids);
-      return;
-    }
-    handleReorder(ids);
-  };
 
   // 按键的「…」菜单：编辑名称、删除（预置按键删掉这一行；学习按键连同学到的码一起删掉）
   const { openMenu, menuElement } = useKeyEditMenu({
@@ -481,7 +465,7 @@ const RemoteNonAir = () => {
         >
           <SortableKeyGrid
             items={orderedItems}
-            onReorder={onReorder}
+            onReorder={handleReorder}
             onLongPress={openMenu}
             trailing={canLearn ? <LearnKeyCell learning={isLearnMode} onClick={toggleLearnMode} /> : null}
             renderItem={(item) => (

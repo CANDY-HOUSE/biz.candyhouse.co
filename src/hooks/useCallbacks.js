@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import WebSocketManager from '@/websocket/WebSocketManager.ts';
 import { localFailure, reportFailure, reportUnlessTold } from '@/services/operationFailure';
-import { createStandingReads, settle } from '@/services/replySettle';
+import { createStandingReads, settle, waitsFor } from '@/services/replySettle';
 
 const REPLY_TIMEOUT_MS = 30000;
 
@@ -46,6 +46,8 @@ export const untilAborted = (apply, signal, logScope) => (reply) => {
  * stalePush(reply, op)：這個推送的回包該丟（見 createStandingReads 的 stale）。分頁送的清單，每一頁用原請求的 op 問。
  * refuse(message, callback, code)：条件不够、根本不发的请求，同样合成失败回包，不让页面一直等。
  * cancel(message)：不再需要結果的請求整筆撤銷，之後不會有回包。
+ * awaits(reply)：這個回包是不是這裡還在等的請求的（換了連線後重送的常駐讀取也算）。同一個 hook 掛在好幾個畫面上、
+ *   雲端回包每一份都收到時，用它認出是不是自己發的那一筆（api/useRemoteCtrl）。
  * settleReply(reply, logScope, msg)：收到回包时调用。按 action + op + requestId 匹配 callback。
  *   只有不带编号的请求才按发送顺序匹配；失败而 callback 没有自己提示的，按标准格式「句子 (code 原因)」提示，句子默认是
  *   通用的「操作失败」，要更具体就传 msg（已翻译）。返回是否有 callback 接了。
@@ -103,6 +105,8 @@ export const useCallbacks = () => {
       }),
     [fail, standing]
   );
+
+  const awaits = useCallback((reply) => pending.current.some(waitsFor(reply)), []);
 
   const request = useCallback(
     (message, callback, { allowQueue = true, timeoutMs = REPLY_TIMEOUT_MS } = {}) => {
@@ -170,5 +174,5 @@ export const useCallbacks = () => {
     [standing]
   );
 
-  return { request, read, stalePush: standing.stale, refuse, cancel, settleReply };
+  return { request, read, stalePush: standing.stale, refuse, cancel, awaits, settleReply };
 };

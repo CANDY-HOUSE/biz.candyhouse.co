@@ -22,9 +22,8 @@ const resolveKeyId = (item, data) => (item.kind === KEY_KIND.PRESET && data?.idM
  * @param {string}   p.savedUuid     已保存遥控器的 uuid；未保存传空串
  * @param {object[]} p.panelItems    面板预置按键（全量写入时用）；自学习页传 []
  * @param {object}   p.api           useRemoteCtrl 的 { getRemoteKeys, storeRemoteKeys, renameRemoteKey, deleteRemoteKey }
- * @param {function} p.onStored      (data) => void  全量写入成功后调用：data.idMap（面板 id → keyUUID）用来换掉本地顺序里的面板 id，
- *                                   data.keyOrder 是后台转换后的顺序；同时同步本地遥控器列表的 keysStored
- * @param {boolean}  p.autoLoad      已保存时是否自动从后台取（自学习页自己控制取的时机，传 false 再调 reload）
+ * @param {function} p.onStored      (data) => void  全量写入成功后调用：同步本地遥控器列表的 keysStored、data.keyOrder（后台转换后的顺序）
+ * @param {boolean}  p.autoLoad      已保存时是否自动从后台取（自学习页自己控制取的时机，传 false 再调 reload，reload 回傳的 release 由頁面呼叫）
  *
  * 全量写入的时机：保存遥控器（persistAfterSave）、第一次拖拽 / 增删改（ensureStored，已全量存储时什么都不做）。
  * 未保存的遥控器：只能改预置按键，先写草稿，保存时连同面板一起全量写入。
@@ -37,6 +36,8 @@ export const useRemoteKeys = ({ remote, hub3DeviceId, savedUuid, panelItems, api
   // 后台返回的「是否已全量存储」；还没取到时用遥控器自带的 keysStored
   const [storedFromServer, setStoredFromServer] = useState(null);
   const [loaded, setLoaded] = useState(false);
+  // 雲端的按鍵順序：和按鍵同一個回包來（用的 id 與那一份按鍵同一套），兩邊一起換；還沒收到回包是 undefined。hooks/useKeyOrder 用
+  const [keyOrder, setKeyOrder] = useState(undefined);
   const stored = !!savedUuid && (storedFromServer ?? isRemoteKeysStored(remote));
 
   useEffect(() => {
@@ -55,13 +56,16 @@ export const useRemoteKeys = ({ remote, hub3DeviceId, savedUuid, panelItems, api
   // 正在全量写入时，后来的请求排队等这一次的结果
   const storing = useRef(null);
 
+  // 按鍵（連同按鍵順序）是常駐讀取：回包與之後按鍵、順序變了雲端推來的回包都照樣換掉整份，照到的先後，最後到的那一個算數。
+  // 回傳 release()，不看這台遙控器了就呼叫。
   const reload = useCallback((cb) => {
     const { api: a, hub3DeviceId: hub, savedUuid: uuid } = latest.current;
-    if (!uuid || !hub) return;
-    a.getRemoteKeys(hub, uuid, (response) => {
+    if (!uuid || !hub) return undefined;
+    return a.getRemoteKeys(hub, uuid, (response) => {
       if (response.success) {
         setRows(response.data?.keys || []);
         setStoredFromServer(!!response.data?.keysStored);
+        setKeyOrder(response.data?.keyOrder || []);
       }
       setLoaded(true);
       cb?.(response);
@@ -69,8 +73,8 @@ export const useRemoteKeys = ({ remote, hub3DeviceId, savedUuid, panelItems, api
   }, []);
 
   useEffect(() => {
-    if (!autoLoad || !savedUuid || !hub3DeviceId || justSavedUuid.current === savedUuid) return;
-    reload();
+    if (!autoLoad || !savedUuid || !hub3DeviceId || justSavedUuid.current === savedUuid) return undefined;
+    return reload();
   }, [autoLoad, savedUuid, hub3DeviceId, reload]);
 
   // 全量写入：draftRows 是未保存时的草稿；keyOrder 是要一起转换写入的顺序（面板 id），不传就由后台转换线上已有的顺序。
@@ -97,6 +101,7 @@ export const useRemoteKeys = ({ remote, hub3DeviceId, savedUuid, panelItems, api
         const ids = new Set(keys.map((row) => row.keyUUID));
         setRows((prev) => [...keys, ...prev.filter((row) => !isPresetRow(row) && !ids.has(row.keyUUID))]);
         setStoredFromServer(true);
+        setKeyOrder(response.data?.keyOrder || []);
         notify?.(response.data);
       }
       waiting.forEach((cb) => cb?.(response.success, response.success ? response.data : null, response));
@@ -209,8 +214,8 @@ export const useRemoteKeys = ({ remote, hub3DeviceId, savedUuid, panelItems, api
     rows,
     stored,
     loaded,
+    keyOrder,
     reload,
-    setRows,
     ensureStored,
     renameKey,
     deleteKey,

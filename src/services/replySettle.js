@@ -3,14 +3,16 @@ const sameId = (message, reply) => (message.requestId ?? null) === (reply.reques
 /* 回包對上哪一筆等待中的請求、算不算要提示的失敗（hooks/useCallbacks 的 settleReply 用）。
    本地合成的失敗回包按請求物件對；雲端回包按 action + op + requestId 對，對上的那筆從 pending 取走。
    雲端主動推送的回包（帶 liveRequest，見 websocket/liveEnvelope）不是誰在等的結果：不對任何請求、不算失敗，
-   推送的資料交給常駐讀取的 callback（下面的 createStandingReads），或由各 op 自己的訊息處理收。 */
+   推送的資料交給常駐讀取的 callback（下面的 createStandingReads），或由各 op 自己的訊息處理收。
+   waitsFor(reply)(entry)：這一筆等待中的請求等的是不是這個回包。 */
+export const waitsFor = (reply) => (entry) =>
+  reply.local
+    ? entry.message === reply.request
+    : entry.message.action === reply.action && entry.message.op === reply.op && sameId(entry.message, reply);
+
 export function settle(pending, reply) {
   if (reply.liveRequest) return { entry: null, failed: false };
-  const index = pending.findIndex((entry) =>
-    reply.local
-      ? entry.message === reply.request
-      : entry.message.action === reply.action && entry.message.op === reply.op && sameId(entry.message, reply)
-  );
+  const index = pending.findIndex(waitsFor(reply));
   return { entry: index === -1 ? null : pending.splice(index, 1)[0], failed: reply.success === false };
 }
 

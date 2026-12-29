@@ -32,8 +32,7 @@ const RemoteLearn = () => {
 
   // 使用 useRemoteCtrl Hook
   const remoteCtrl = useRemoteCtrl(gAuth, gStripe, setSnackbarValue);
-  const { sendIR, addIRRemote, modifyIRRemote, updateLocalRemoteList, setRemoteKeyOrder, getRemoteKeyOrder } =
-    remoteCtrl;
+  const { sendIR, addIRRemote, modifyIRRemote, updateLocalRemoteList, setRemoteKeyOrder } = remoteCtrl;
 
   // 状态管理
   const [hub3DeviceId, setHub3DeviceId] = useState('');
@@ -49,9 +48,9 @@ const RemoteLearn = () => {
     [operationFailed, t]
   );
 
-  // 按键记录（自学习遥控器全是学习按键，本来就是全量的，没有面板），由 ir_device_key 读写；进入页面时和顺序一起取（handleRefresh）
+  // 按键记录（自学习遥控器全是学习按键，本来就是全量的，没有面板），由 ir_device_key 读写；进入页面时取（見下面的常駐讀取）
   const savedUuid = isRemoteSaved && remote?.uuid ? remote.uuid : '';
-  const { rows, setRows, renameKey, deleteKey, addLearnedRow } = useRemoteKeys({
+  const remoteKeys = useRemoteKeys({
     remote,
     hub3DeviceId,
     savedUuid,
@@ -59,6 +58,7 @@ const RemoteLearn = () => {
     api: remoteCtrl,
     autoLoad: false,
   });
+  const { rows, reload, renameKey, deleteKey, addLearnedRow } = remoteKeys;
   const irCodes = useMemo(() => mergeRemoteKeys([], rows, true, t('pages.ir.remote.mobileDefaultKeyName')), [rows, t]);
 
   // 学习模式：学到的按键追加到最后
@@ -72,14 +72,12 @@ const RemoteLearn = () => {
   });
 
   // 按键排序：按键 id 就是 keyUUID，默认顺序是后台返回的录入先后。
-  // 顺序和按键列表在同一次刷新里一起取（serverKeyOrder），不用首页列表里可能过期的那份。
-  const [serverKeyOrder, setServerKeyOrder] = useState(undefined);
-  const defaultKeyIds = useMemo(() => irCodes.map((item) => item.id), [irCodes]);
+  // 顺序和按键列表同一個回包來（見下面的常駐讀取），不用首页列表里可能过期的那份。
   const { orderedIds, handleReorder, removeKey } = useKeyOrder({
     remote,
-    savedUuid: isRemoteSaved && remote?.uuid ? remote.uuid : '',
-    defaultIds: defaultKeyIds,
-    serverOrder: serverKeyOrder,
+    savedUuid,
+    items: irCodes,
+    keys: remoteKeys,
     persist: (uuid, keyOrder, cb) => setRemoteKeyOrder(hub3DeviceId, uuid, keyOrder, cb),
     onPersisted: (keyOrder) => updateLocalRemoteList(hub3DeviceId, { ...remote, keyOrder }),
   });
@@ -214,47 +212,23 @@ const RemoteLearn = () => {
       }),
   });
 
-  // 重新加载数据
-  const handleRefresh = useCallback(() => {
+  // 按鍵（連同按鍵順序）是常駐讀取：回包到了才顯示（不會先照預設順序畫一次再跳），之後雲端推來就換。
+  // 換了遙控器、離開畫面就放掉（release），之後的推送不收。
+  const [attempt, setAttempt] = useState(0);
+  const handleRefresh = useCallback(() => setAttempt((count) => count + 1), []);
+  useEffect(() => {
+    if (!hub3DeviceId || !remote) return undefined;
     setIsLoading(true);
     setIsError(false);
-    console.log('reloading data...');
-
-    if (hub3DeviceId && remote) {
-      // 1. 保存遥控器（如果未保存）
-      if (!isRemoteSaved) {
-        saveRemoteToServer();
-        return;
-      }
-
-      // 2. 获取按键列表
-      remoteCtrl.getRemoteKeys(hub3DeviceId, remote.uuid, (response) => {
-        if (!response.success) {
-          setIsLoading(false);
-          console.error('failed to get IR code list:', response.message);
-          setIsError(true);
-          return;
-        }
-        const keys = response.data?.keys || [];
-        // 再取一次最新的按键顺序，两者一起显示，避免先按默认顺序显示再跳动；取不到就用列表里带的顺序
-        getRemoteKeyOrder(hub3DeviceId, remote.uuid, (orderResponse) => {
-          if (orderResponse.success) {
-            setServerKeyOrder(orderResponse.data?.keyOrder || []);
-          }
-          setRows(keys);
-          setIsLoading(false);
-        });
-      });
+    if (!isRemoteSaved) {
+      saveRemoteToServer();
+      return undefined;
     }
-  }, [hub3DeviceId, remote, saveRemoteToServer, remoteCtrl, getRemoteKeyOrder, setRows]);
-
-  // 初始化
-  useEffect(() => {
-    console.log('initializing data load...');
-    if (hub3DeviceId && remote) {
-      handleRefresh();
-    }
-  }, [hub3DeviceId, remote]);
+    return reload((response) => {
+      setIsLoading(false);
+      setIsError(!response.success);
+    });
+  }, [hub3DeviceId, remote, attempt]);
 
   // 处理修改
   const handleModify = (newValue, onComplete) => {
