@@ -1,5 +1,5 @@
 import { isAppShell } from './appBridge';
-import { appOperation, webOperation } from './appOperations';
+import { appOperation } from './appOperations';
 import { isPeripheralModel } from './peripheralSettings';
 import { failureReason, logOperationFailure } from './operationFailure';
 
@@ -64,35 +64,4 @@ export function rememberBleSnapshotRows(rows) {
         scripts: row.scripts.map(({ id, name }) => ({ id, name })),
       });
   });
-}
-
-const reads = new Map();
-export function loadBleSnapshot(deviceUUID) {
-  const key = deviceUUID.toUpperCase();
-  if (!reads.has(key))
-    reads.set(
-      key,
-      webOperation('bleSnapshotGet', {}, key).finally(() => reads.delete(key))
-    );
-  return reads.get(key);
-}
-
-const credentialKinds = {
-  card: 'nfc_card',
-  fingerprint: 'fingerprint',
-  passcode: 'passcode',
-  face: 'face',
-  palm: 'palm',
-};
-export const credentialTotal = (deviceUUID, kind) =>
-  webOperation('credentialList', { kind: credentialKinds[kind], page: 0 }, deviceUUID.toUpperCase()).then(
-    (data) => data.total
-  );
-export async function loadCredentials(deviceUUID, kind) {
-  const items = [];
-  for (let page = 0; ; page++) {
-    const data = await webOperation('credentialList', { kind: credentialKinds[kind], page }, deviceUUID.toUpperCase());
-    items.push(...data.items);
-    if (!data.items.length || items.length >= data.total) return items;
-  }
 }

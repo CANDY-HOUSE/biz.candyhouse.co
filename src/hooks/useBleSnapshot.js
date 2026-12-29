@@ -1,9 +1,8 @@
 import { useContext, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
-import { credentialTotal, loadBleSnapshot } from '@/services/bleSnapshot';
 import { isAppHome } from '@/services/deviceService';
-import { peripheralCapabilities } from '@/services/peripheralSettings';
+import { credentialPrefix, peripheralCapabilities } from '@/services/peripheralSettings';
 import { failureReason, logOperationFailure } from '@/services/operationFailure';
 
 // The cloud rejects signed-out users and logs guests, so the APP only asks for signed-in owners and managers.
@@ -16,44 +15,44 @@ export function useCloudReadable(deviceUUID) {
 }
 
 // Pass null to skip loading.
+// 這裡不發請求：只說現在看的是哪一台（api/useManageDevice 的 watchBleSnapshot），讀取由那邊一處發，讀到的從 bleSnapshots 拿。
+// 常駐讀取：App 上傳了新的設定，雲端把整份新的推過來，開著的畫面跟著變。
+// 還沒讀到是 null；這台之前讀到過的，重讀期間照舊顯示。
 export function useBleSnapshot(deviceUUID) {
-  const [snapshot, setSnapshot] = useState(null);
+  const { bleSnapshots, watchBleSnapshot } = useContext(GlobalStateContext).gManageDevice;
   const allowed = useCloudReadable(deviceUUID);
+  const id = deviceUUID && allowed ? deviceUUID.toUpperCase() : null;
   useEffect(() => {
-    setSnapshot(null);
-    if (!deviceUUID || !allowed) return;
-    let active = true;
-    loadBleSnapshot(deviceUUID)
-      .then((data) => {
-        if (active) setSnapshot(data || {});
-      })
-      .catch((error) => logOperationFailure('hooks/useBleSnapshot', failureReason(error)));
-    return () => {
-      active = false;
-    };
-  }, [deviceUUID, allowed]);
-  return snapshot;
+    if (id) watchBleSnapshot(id);
+  }, [id, watchBleSnapshot]);
+  return (id && bleSnapshots[id]) || null;
 }
 
 // Each kind is a number once loaded, null if the request failed.
+// 常駐讀取（api/useManageAuthData 的 getCredentialCounts）：這個機種有的各種憑證一筆請求問完；
+// 憑證在別處登記或刪除後，雲端把新的數量推過來。
 export function useCredentialCounts(deviceUUID, model) {
+  const { getCredentialCounts } = useContext(GlobalStateContext).gManageAuthData;
   const [counts, setCounts] = useState({});
   useEffect(() => {
     setCounts({});
-    if (!deviceUUID) return;
+    const kinds = peripheralCapabilities(model);
+    if (!deviceUUID || !kinds.length) return;
     let active = true;
-    peripheralCapabilities(model).forEach((kind) =>
-      credentialTotal(deviceUUID, kind)
-        .then((total) => active && setCounts((previous) => ({ ...previous, [kind]: total })))
-        .catch((error) => {
-          logOperationFailure('hooks/useBleSnapshot.credentialCounts', failureReason(error));
-          if (active) setCounts((previous) => ({ ...previous, [kind]: null }));
-        })
-    );
+    const release = getCredentialCounts(deviceUUID, kinds, (reply) => {
+      if (!active) return;
+      if (!reply.success) logOperationFailure('hooks/useBleSnapshot.credentialCounts', failureReason(reply));
+      setCounts(
+        Object.fromEntries(
+          kinds.map((kind) => [kind, reply.success ? reply.data.counts[credentialPrefix(kind)] : null])
+        )
+      );
+    });
     return () => {
       active = false;
+      release();
     };
-  }, [deviceUUID, model]);
+  }, [deviceUUID, model, getCredentialCounts]);
   return counts;
 }
 

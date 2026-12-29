@@ -8,12 +8,13 @@ import { gUtils } from '@/utils/gUtils';
 import { gConfig } from '@constants/gConfig';
 import { ACTION_TYPES } from '@constants/messageConstants';
 import { useWebSocket } from '@hooks/useWebSocket.ts';
-import { useCallbacks } from '../hooks/useCallbacks.js';
+import { inBackground, useCallbacks } from '../hooks/useCallbacks.js';
 import { personalSpace } from './useStripeInfo';
 import WebSocketManager, { WS_STATUS } from '@/websocket/WebSocketManager.ts';
 import { fromFirstPageSource } from '@/websocket/liveEnvelope.js';
 import { productTypeOf, setLocationDevices } from '@/services/deviceLocation';
 import i18n from '@/i18n';
+import { failureReason, logOperationFailure } from '@/services/operationFailure';
 
 const PubedCompanyDevice = 'PubedCompanyDevice';
 const PubedUserDevice = 'PubedUserDevice';
@@ -26,6 +27,10 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
   const [companyDevices, setCompanyDevices] = useState([]); //公司用户所有设备
   const [deviceStatus, setDeviceStatus] = useState(null); //单个设备详情
   const [locations, setLocations] = useState(NO_LOCATIONS);
+  // App 經藍牙讀到並上傳到雲端的設定：大寫的 deviceUUID → { settings, peripheral, bot, scripts }
+  const [bleSnapshots, setBleSnapshots] = useState({});
+  // 現在這一筆藍牙設定快照的讀取：{ deviceUUID（大寫）, failed（讀不到）, release }；還沒看過任何一台是 null
+  const bleSnapshotRead = useRef(null);
   // 送指令時上傳手機位置要用的裝置和使用者（services/deviceLocation）
   useEffect(() => {
     setLocationDevices(companyDevices, gStripe.customerInfo.subUUID);
@@ -159,6 +164,8 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
       setDevicesLoaded(false);
       setDeviceStatus(null);
       setLocations(NO_LOCATIONS);
+      setBleSnapshots({});
+      watchBleSnapshot(null);
     }
   }, [gAuth.loginState]);
 
@@ -506,6 +513,33 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
     [read, refuse]
   );
 
+  // App 經藍牙讀到並上傳的設定（鎖的設定、周邊的設定、Bot 的腳本），網頁與藍牙沒連上的 App 唯讀顯示。
+  // 雲端只給已登入、手上是這台裝置 owner / manager 鑰匙的人。常駐讀取：App 上傳了新的設定，雲端把整份新的推過來。
+  // 讀的只有這裡一處：畫面上的元件（hooks/useBleSnapshot）用 watchBleSnapshot 說現在看的是哪一台，自己不發請求；
+  // 同一個畫面上幾個元件看同一台，說的是同一個值，請求就只有一筆。讀到的放在 bleSnapshots，照回包自己帶的 deviceUUID 記。
+  // 元件卸載不放掉（別的元件可能還在看同一份）：看別台、登出時才放掉，之前那一台的推送就不再收。
+  // 這一台的讀取還在等回包、或讀到了：再說一次看這一台不另外送。讀不到的那一筆不算數：再說一次看這一台（設定畫面再打開）就重新讀。
+  // 不是使用者下的操作：讀不到只記錄，畫面照舊顯示「—」。
+  const watchBleSnapshot = useCallback(
+    (deviceUUID) => {
+      const now = bleSnapshotRead.current;
+      if (now?.deviceUUID === deviceUUID && !now.failed) return;
+      now?.release();
+      bleSnapshotRead.current = null;
+      if (!deviceUUID) return;
+      const next = { deviceUUID, failed: false };
+      bleSnapshotRead.current = next;
+      next.release = inBackground(() =>
+        read({ action: ACTION_TYPES.BIZ3_MANAGE_DEVICE, op: 'getBleSnapshot', obj: { deviceUUID } }, (reply) => {
+          next.failed = !reply.success;
+          if (reply.success) setBleSnapshots((all) => ({ ...all, [reply.data.deviceUUID]: reply.data }));
+          else logOperationFailure('api/useManageDevice.getBleSnapshot', failureReason(reply));
+        })
+      );
+    },
+    [read]
+  );
+
   return {
     companyDevices,
     devicesLoaded,
@@ -536,5 +570,7 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
     deviceStatus,
     getDeviceStatus,
     getFactoryInfo,
+    bleSnapshots,
+    watchBleSnapshot,
   };
 };

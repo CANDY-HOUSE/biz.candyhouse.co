@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useWebSocket } from '@hooks/useWebSocket.ts';
 import { ACTION_TYPES } from '@constants/messageConstants';
-import { useCallbacks } from '../hooks/useCallbacks.js';
+import { inBackground, useCallbacks } from '../hooks/useCallbacks.js';
 import { iotRequest, localError, registerIotCallback, REPLY_TIMEOUT } from '@hooks/useIotCallbackRegistry';
 import { cloudCallback } from '@/services/cloudCallback';
 import { biz3utils } from '@/utils/biz3utils.js';
@@ -10,7 +10,7 @@ import { gConfig } from '@constants/gConfig.js';
 import { Buffer } from 'buffer';
 import debounce from 'lodash/debounce';
 import i18n from '@/i18n';
-import { credentialCountKey, credentialLimit } from '@/services/peripheralSettings';
+import { credentialCountKey, credentialLimit, credentialPrefix } from '@/services/peripheralSettings';
 import { isAppHome } from '@/services/deviceService';
 import { sameId } from './useCloudChanges.js';
 import { fromFirstPageSource } from '@/websocket/liveEnvelope.js';
@@ -989,6 +989,34 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
     [gStripe.customerInfo.companyID, request, read, refuse]
   );
 
+  // 持有鑰匙的人（owner / manager）讀一台裝置的憑證，五種都有；雲端照 user_devices 核對。都是常駐讀取：
+  // 憑證或名稱變了（手機同步、在裝置上登記或刪除、改名），雲端重跑、把整份新的推過來，cb 再收到一次。
+  // 回傳 release()，畫面不看了就呼叫。不是使用者下的操作：失敗不在這裡提示，由畫面自己決定（藍牙連著時雲端那份讀不到不算失敗）。
+  const readDeviceCredentials = useCallback(
+    (op, obj, cb) => inBackground(() => read({ action: ACTION_TYPES.BIZ3_MANAGE_AC_AUTHDATA, op, obj }, cb)),
+    [read]
+  );
+  // 一種憑證的清單。回包 data: { items: [{ credentialId, name, type }] }，照登記的先後。
+  const getCredentials = useCallback(
+    (deviceUUID, kind, cb) =>
+      readDeviceCredentials(
+        'getCredentials',
+        { deviceUUID: deviceUUID.toUpperCase(), kind: credentialPrefix(kind) },
+        cb
+      ),
+    [readDeviceCredentials]
+  );
+  // 各種憑證的數量，一次問完。回包 data: { counts: { [credentialPrefix(kind)]: 筆數 } }。
+  const getCredentialCounts = useCallback(
+    (deviceUUID, kinds, cb) =>
+      readDeviceCredentials(
+        'getCredentialCounts',
+        { deviceUUID: deviceUUID.toUpperCase(), kinds: kinds.map(credentialPrefix) },
+        cb
+      ),
+    [readDeviceCredentials]
+  );
+
   // 签发下一个 OTP：label 名称（≤64 字符，可空）。一次一个。
   // 回包 data: { deviceUUID, items: [{ passcode, count, nameUUID }] }（items 固定一条）；code 403 无权限，404 找不到设备密钥。
   const issueOtp = useCallback(
@@ -1022,6 +1050,8 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
     nfcCards,
     findCardsByCardID,
     getCardsByStpDevice,
+    getCredentials,
+    getCredentialCounts,
     updateCardName,
     updateCardOwner,
     waitCardChange,

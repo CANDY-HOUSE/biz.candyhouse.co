@@ -6,13 +6,13 @@ import { createStandingReads, settle, waitsFor } from '@/services/replySettle';
 const REPLY_TIMEOUT_MS = 30000;
 
 /* 背景請求：不是使用者下的操作（雲端通知引起的重讀，api/useCloudChanges；換了連線後常駐讀取的重送），失敗時不提示。
-   inBackground(run) 執行 run 的當下發出的請求都算；沒帶 callback 的也記下來等回包，雲端回的失敗才對得上。 */
+   inBackground(run) 執行 run 的當下發出的請求都算；沒帶 callback 的也記下來等回包，雲端回的失敗才對得上。回傳 run 的回傳值（read 的 release）。 */
 let background = false;
 const quiet = new WeakSet();
 export const inBackground = (run) => {
   background = true;
   try {
-    run();
+    return run();
   } finally {
     background = false;
   }

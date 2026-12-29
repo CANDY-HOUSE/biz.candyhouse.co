@@ -156,12 +156,20 @@ function mount(t, filename, mocks, call) {
   let slots = [];
   let index = 0;
   let effects = [];
+  let rerender = false;
   const slot = (make) => (slots[index] ??= make()) && slots[index++];
   const changed = (a, b) => !a || !b || a.length !== b.length || a.some((value, at) => !Object.is(value, b[at]));
   const react = {
     useState(initial) {
       const state = slot(() => ({ value: typeof initial === 'function' ? initial() : initial }));
-      return [state.value, (next) => (state.value = typeof next === 'function' ? next(state.value) : next)];
+      return [
+        state.value,
+        (next) => {
+          const value = typeof next === 'function' ? next(state.value) : next;
+          if (!Object.is(value, state.value)) rerender = true;
+          state.value = value;
+        },
+      ];
     },
     useRef: (current) => slot(() => ({ current })),
     useMemo(make, deps) {
@@ -170,9 +178,14 @@ function mount(t, filename, mocks, call) {
       return memo.value;
     },
     useCallback: (run, deps) => react.useMemo(() => run, deps),
+    useContext: (context) => context.value,
     useEffect(run, deps) {
       const effect = slot(() => ({}));
-      if (changed(effect.deps, deps)) effects.push(() => Object.assign(effect, { deps, cleanup: run() }));
+      if (changed(effect.deps, deps))
+        effects.push(() => {
+          effect.cleanup?.();
+          Object.assign(effect, { deps, cleanup: run() });
+        });
     },
   };
   const socket = { sent: [], lost: [], connected: [], online: true, receive: {} };
@@ -184,6 +197,7 @@ function mount(t, filename, mocks, call) {
     deliverLocal: (reply) => socket.receive[reply.action]?.(reply),
     onSocketLost: (listener) => socket.lost.push(listener),
     onConnectionIdChange: (listener) => socket.connected.push(listener),
+    onAccountChange: () => () => {},
     isQueued: () => false,
     dropQueued() {},
   };
@@ -210,10 +224,15 @@ function mount(t, filename, mocks, call) {
       )
       .get(name);
   const module = load(filename);
+  // effect 裡換了 state 就再畫一次（真的 React 也是），畫到沒有 state 再變為止
   const render = () => {
-    index = 0;
-    const result = call(module, load);
-    effects.splice(0).forEach((run) => run());
+    let result;
+    do {
+      rerender = false;
+      index = 0;
+      result = call(module, load);
+      effects.splice(0).forEach((run) => run());
+    } while (rerender);
     return result;
   };
   // 換一條連線：先通知連線沒了，再通知新的連線
@@ -943,4 +962,210 @@ test('30 秒沒有回包的讀取交了逾時，再讀一次：照常送，回�
     ['first', 'timeout'],
     ['retry', 'list'],
   ]);
+});
+
+// 一台裝置的畫面：真的 useManageDevice、useManageAuthData 與 hooks/useBleSnapshot 接在同一條假的連線上
+const DEVICE = '11111111-1111-4111-8111-00000000000A';
+const OTHER = '11111111-1111-4111-8111-00000000000B';
+function deviceScreen(t) {
+  const MANAGE = 'biz3ManageDevice';
+  const AUTH = 'biz3ManageAccessCtlAuthData';
+  const GlobalStateContext = {};
+  const gAuth = { loginState: 'signedIn' };
+  const gStripe = { customerInfo: { companyID: 'c1', subUUID: 'u1' } };
+  // 畫面上的元件：snapshots 是各個 useBleSnapshot 看的裝置，counts 是 useCredentialCounts 看的裝置
+  const screen = { snapshots: [], counts: null };
+  const mounted = mount(
+    t,
+    'src/hooks/useBleSnapshot.js',
+    {
+      'src/context/GlobalContextProvider': { GlobalStateContext },
+      'src/hooks/useOperateIoT': { __esModule: true, default: () => ({ sendCmd() {} }) },
+      'src/hooks/useIotCallbackRegistry': { registerIotCallback() {} },
+      'src/services/cloudCallback': {},
+      'src/services/deviceLocation': { setLocationDevices() {} },
+      'src/api/useStripeInfo': {},
+      'src/utils/gUtils': { gUtils: {} },
+      'src/constants/gConfig': { gConfig: { loginState: {}, sesameTouchProAuthType: {}, cmdCode: {} } },
+      'lodash/debounce': (run) => run,
+    },
+    (module, load) => {
+      const gManageDevice = load('src/api/useManageDevice.js').useManageDevice(gAuth, gStripe, () => {});
+      const gManageAuthData = load('src/api/useManageAuthData.js').useManageAuthData(
+        { ...gManageDevice, filteredAccessControlDevices: [] },
+        gStripe
+      );
+      GlobalStateContext.value = { gManageDevice, gManageAuthData, gStripe };
+      return {
+        snapshots: screen.snapshots.map((deviceUUID) => module.useBleSnapshot(deviceUUID)),
+        counts: module.useCredentialCounts(screen.counts, 'sesame_face'),
+        gManageAuthData,
+      };
+    }
+  );
+  const sent = (op) => mounted.socket.sent.filter((message) => message.op === op);
+  // 雲端（live 層）的首次回包寫明答的是哪個請求；推送帶的是請求的原文
+  const answer = (message, fields) =>
+    mounted.socket.receive[message.action]({
+      action: message.action,
+      op: message.op,
+      success: true,
+      ...fields,
+      request: JSON.stringify(message),
+    });
+  const push = (message, fields) =>
+    mounted.socket.receive[message.action](
+      pushed(message, { action: message.action, op: message.op, success: true, ...fields })
+    );
+  return { ...mounted, MANAGE, AUTH, screen, sent, answer, push };
+}
+
+test('藍牙設定快照：四個元件看同一台，讀取由 useManageDevice 一處發、只有一筆，回包四個都讀到；App 上傳了新的設定，推送四個都換', (t) => {
+  const { MANAGE, screen, render, sent, answer, push, reconnect, settled, toasts } = deviceScreen(t);
+  screen.snapshots = Array(4).fill(DEVICE.toLowerCase());
+  assert.deepEqual(render().snapshots, Array(4).fill(null));
+  const message = { action: MANAGE, op: 'getBleSnapshot', obj: { deviceUUID: DEVICE } };
+  assert.deepEqual(sent('getBleSnapshot'), [message]);
+  answer(message, { data: { deviceUUID: DEVICE, settings: { bleTxPower: 4 }, scripts: {} } });
+  assert.deepEqual(
+    render().snapshots.map((snapshot) => snapshot.settings.bleTxPower),
+    [4, 4, 4, 4]
+  );
+  push(message, { data: { deviceUUID: DEVICE, settings: { bleTxPower: 8 }, scripts: {} } });
+  assert.deepEqual(
+    render().snapshots.map((snapshot) => snapshot.settings.bleTxPower),
+    [8, 8, 8, 8]
+  );
+  // 元件卸載、同一台再打開：不另外送，先前讀到的直接顯示，推送照樣收
+  screen.snapshots = [];
+  render();
+  screen.snapshots = [DEVICE];
+  assert.equal(render().snapshots[0].settings.bleTxPower, 8);
+  push(message, { data: { deviceUUID: DEVICE, settings: { bleTxPower: 2 }, scripts: {} } });
+  assert.equal(render().snapshots[0].settings.bleTxPower, 2);
+  assert.deepEqual(sent('getBleSnapshot'), [message]);
+  // 換了連線：重送一筆
+  reconnect();
+  assert.equal(sent('getBleSnapshot').length, 2);
+  settled();
+  assert.deepEqual(toasts, []);
+});
+
+test('藍牙設定快照：看別台時另送一筆，還沒讀到是 null；先前那一台的推送不收，回去看時先顯示上次讀到的', (t) => {
+  const { MANAGE, screen, render, sent, answer, push, settled } = deviceScreen(t);
+  const of = (deviceUUID) => ({ action: MANAGE, op: 'getBleSnapshot', obj: { deviceUUID } });
+  const data = (deviceUUID, bleTxPower) => ({ data: { deviceUUID, settings: { bleTxPower }, scripts: {} } });
+  screen.snapshots = [DEVICE, DEVICE];
+  render();
+  answer(of(DEVICE), data(DEVICE, 4));
+  screen.snapshots = [OTHER, OTHER];
+  assert.deepEqual(render().snapshots, [null, null]);
+  assert.deepEqual(sent('getBleSnapshot'), [of(DEVICE), of(OTHER)]);
+  push(of(DEVICE), data(DEVICE, 8));
+  answer(of(OTHER), data(OTHER, 0));
+  screen.snapshots = [DEVICE];
+  assert.equal(render().snapshots[0].settings.bleTxPower, 4);
+  // 上一筆答過了：回去看時照常再讀一次
+  assert.equal(sent('getBleSnapshot').length, 3);
+  settled();
+});
+
+test('藍牙設定快照讀不到：不提示，畫面照舊是 null', async (t) => {
+  const { MANAGE, screen, render, answer, settled, toasts } = deviceScreen(t);
+  screen.snapshots = [DEVICE, DEVICE];
+  render();
+  answer(
+    { action: MANAGE, op: 'getBleSnapshot', obj: { deviceUUID: DEVICE } },
+    { success: false, code: 403, message: 'Permission denied' }
+  );
+  await turn();
+  assert.deepEqual(render().snapshots, [null, null]);
+  settled();
+  assert.deepEqual(toasts, []);
+});
+
+test('藍牙設定快照第一次讀不到：同一台再看一次（設定畫面再打開）就重新讀一筆，讀到的顯示出來；讀到之後再看不另外送', async (t) => {
+  const { MANAGE, screen, render, sent, answer, push, settled, toasts } = deviceScreen(t);
+  const message = { action: MANAGE, op: 'getBleSnapshot', obj: { deviceUUID: DEVICE } };
+  const data = (bleTxPower) => ({ data: { deviceUUID: DEVICE, settings: { bleTxPower }, scripts: {} } });
+  screen.snapshots = [DEVICE];
+  render();
+  // 還在等回包：另一個元件也看這一台，不另外送
+  screen.snapshots = [DEVICE, DEVICE];
+  render();
+  assert.deepEqual(sent('getBleSnapshot'), [message]);
+  answer(message, { success: false, code: 403, message: 'Permission denied' });
+  await turn();
+  assert.deepEqual(render().snapshots, [null, null]);
+  assert.deepEqual(sent('getBleSnapshot'), [message]);
+  // 又一個元件看這一台：上一筆讀不到，重新讀
+  screen.snapshots = [DEVICE, DEVICE, DEVICE];
+  render();
+  assert.deepEqual(sent('getBleSnapshot'), [message, message]);
+  answer(message, data(4));
+  assert.deepEqual(
+    render().snapshots.map((snapshot) => snapshot.settings.bleTxPower),
+    [4, 4, 4]
+  );
+  // 讀到了：再多一個元件看不另外送，推送照樣收
+  screen.snapshots = Array(4).fill(DEVICE);
+  render();
+  assert.deepEqual(sent('getBleSnapshot'), [message, message]);
+  push(message, data(8));
+  assert.equal(render().snapshots[3].settings.bleTxPower, 8);
+  settled();
+  assert.deepEqual(toasts, []);
+});
+
+test('憑證數量：這個機種有的各種一筆 getCredentialCounts 問完；別處登記或刪除後推送換新的數量；換了裝置放掉', (t) => {
+  const { AUTH, screen, render, sent, answer, push, reconnect, settled } = deviceScreen(t);
+  const of = (deviceUUID) => ({
+    action: AUTH,
+    op: 'getCredentialCounts',
+    obj: { deviceUUID, kinds: ['nfc_card', 'fingerprint', 'face', 'palm'] },
+  });
+  screen.counts = DEVICE.toLowerCase();
+  assert.deepEqual(render().counts, {});
+  assert.deepEqual(sent('getCredentialCounts'), [of(DEVICE)]);
+  answer(of(DEVICE), { data: { counts: { nfc_card: 3, fingerprint: 2, face: 1, palm: 0 } } });
+  assert.deepEqual(render().counts, { card: 3, fingerprint: 2, face: 1, palm: 0 });
+  push(of(DEVICE), { data: { counts: { nfc_card: 3, fingerprint: 2, face: 2, palm: 0 } } });
+  assert.deepEqual(render().counts, { card: 3, fingerprint: 2, face: 2, palm: 0 });
+  screen.counts = OTHER;
+  render();
+  assert.deepEqual(render().counts, {});
+  push(of(DEVICE), { data: { counts: { nfc_card: 9, fingerprint: 9, face: 9, palm: 9 } } });
+  answer(of(OTHER), { success: false, code: 403, message: 'no permission' });
+  // 讀不到：各種都是 null（畫面顯示「—」）
+  assert.deepEqual(render().counts, { card: null, fingerprint: null, face: null, palm: null });
+  // 不看了：換了連線不重送
+  screen.counts = null;
+  render();
+  reconnect();
+  assert.deepEqual(sent('getCredentialCounts'), [of(DEVICE), of(OTHER)]);
+  settled();
+});
+
+test('憑證清單：getCredentials 是常駐讀取，請求不帶編號；換了種類、回包先後反過來，各自照原文對上；放掉的那一種推送不收', (t) => {
+  const { AUTH, render, sent, answer, push, settled, toasts } = deviceScreen(t);
+  const of = (kind) => ({ action: AUTH, op: 'getCredentials', obj: { deviceUUID: DEVICE, kind } });
+  const { getCredentials } = render().gManageAuthData;
+  const got = [];
+  const release = getCredentials(DEVICE.toLowerCase(), 'card', (reply) =>
+    got.push(['card', reply.data?.items ?? reply.code])
+  );
+  release();
+  getCredentials(DEVICE, 'face', (reply) => got.push(['face', reply.data?.items ?? reply.code]));
+  assert.deepEqual(sent('getCredentials'), [of('nfc_card'), of('face')]);
+  answer(of('face'), { data: { items: ['f1'] } });
+  answer(of('nfc_card'), { data: { items: ['c1'] } });
+  push(of('nfc_card'), { data: { items: ['c1', 'c2'] } });
+  push(of('face'), { data: { items: ['f1', 'f2'] } });
+  assert.deepEqual(got, [
+    ['face', ['f1']],
+    ['card', ['c1']],
+    ['face', ['f1', 'f2']],
+  ]);
+  settled();
+  assert.deepEqual(toasts, []);
 });

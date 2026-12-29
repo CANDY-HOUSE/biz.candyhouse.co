@@ -41,7 +41,6 @@ import {
 } from '@/services/peripheralSettings';
 import usePeripheralSettings from '@/hooks/usePeripheralSettings';
 import { useAppOnlyNotice, useCloudReadable } from '@/hooks/useBleSnapshot';
-import { loadCredentials } from '@/services/bleSnapshot';
 import BleStatusBar from './BleStatusBar';
 import AppPlusMenu from './AppPlusMenu';
 import DeviceLinkIcons from './DeviceLinkIcons';
@@ -154,24 +153,26 @@ export default function AppCredentials() {
   useEffect(() => {
     if (!cloudReadable || !supported || bleRead) return;
     let active = true;
-    loadCredentials(id, kind)
-      .then((list) => {
-        if (!active) return;
-        setNames(
-          Object.fromEntries(
-            list.filter((item) => item.name).map((item) => [item.credentialId.toUpperCase(), item.name])
-          )
-        );
-        setCloudItems(list);
-      })
-      .catch((e) => {
+    // 常駐讀取：雲端那份變了（裝置逐條回報、別處登記、改名或刪除），整份新的清單推過來，同一個 callback 再收到一次。
+    // reload（重試、經 Hub 操作之後）、deviceCount 變了、下面的補讀，都是改成常駐讀取之前就有的重讀，這裡沒有動。
+    const release = gManageAuthData.getCredentials(id, kind, (reply) => {
+      if (!active) return;
+      if (!reply.success) {
         // 蓝牙连着时清单以设备为准，云端这份读不到不算失败
-        if (active && cloudList) setError(e || true);
-      });
+        if (cloudList) setError(reply);
+        return;
+      }
+      const list = reply.data.items;
+      setNames(
+        Object.fromEntries(list.filter((item) => item.name).map((item) => [item.credentialId.toUpperCase(), item.name]))
+      );
+      setCloudItems(list);
+    });
     return () => {
       active = false;
+      release();
     };
-  }, [id, kind, supported, reload, cloudList, cloudReadable, bleRead, deviceCount]);
+  }, [id, kind, supported, reload, cloudList, cloudReadable, bleRead, deviceCount, gManageAuthData.getCredentials]);
   // 云端那份是设备逐条回报后才写的，比数量的回报晚一点：条数和设备报的对不上就隔 2 秒再读，
   // 设备每报一个新的数量最多读三次
   const catchUp = useRef({});
