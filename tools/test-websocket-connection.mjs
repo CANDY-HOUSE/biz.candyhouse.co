@@ -728,3 +728,63 @@ test('電量上傳：失敗的不算上傳過，同一個值下一次照常上�
   await settle();
   assert.deepEqual(again, { data: { batteryPercentage: 80 } });
 });
+
+// 雲端推送的信封（candyhouse-aws live layer）：裝不進一則訊息（上限 128KB）的切成幾片送來
+const liveRequest = JSON.stringify({ action: 'zzFixture', obj: { id: 'x1' }, op: 'get' });
+const members = Array.from({ length: 2000 }, (_, index) => ({
+  id: `member-${index}`,
+  name: `成員 "${index}" 😀`.repeat(8),
+}));
+const liveFrame = (run) =>
+  JSON.stringify({
+    action: 'biz3Live',
+    request: liveRequest,
+    run,
+    reply: { action: 'zzFixture', op: 'get', data: members },
+  });
+const livePieces = (frame, id, size = 100000) => {
+  const count = Math.ceil(frame.length / size);
+  return Array.from({ length: count }, (_, index) => ({
+    action: 'biz3LivePiece',
+    id,
+    index,
+    count,
+    text: frame.slice(index * size, (index + 1) * size),
+  }));
+};
+
+test('雲端推送：一則送來的信封和切成幾片送來的同一個信封，訂閱者收到的相同，各一次', async (t) => {
+  const env = setup(t);
+  await env.start('A');
+  const got = [];
+  env.manager.subscribe('zzFixture', (message) => got.push(message));
+  const frame = liveFrame(2);
+  assert.ok(Buffer.byteLength(frame) > 128 * 1024);
+  env.last.onmessage({ data: frame });
+  const pieces = livePieces(liveFrame(3), 'q.3.1');
+  assert.ok(pieces.length > 1);
+  for (const piece of pieces) {
+    assert.equal(got.length, 1);
+    env.last.reply(piece);
+  }
+  assert.equal(got.length, 2);
+  assert.deepEqual(got[1], got[0]);
+  assert.deepEqual(got[0], { action: 'zzFixture', op: 'get', data: members, liveRequest });
+});
+
+test('雲端推送：片收到一半連線沒了，新連線上接著來的片不接', async (t) => {
+  const env = setup(t);
+  await env.start('A');
+  const got = [];
+  env.manager.subscribe('zzFixture', (message) => got.push(message));
+  const pieces = livePieces(liveFrame(2), 'q.2.1');
+  env.last.reply(pieces[0]);
+  env.last.close();
+  env.advance(60_000);
+  await settle();
+  env.last.open('B');
+  for (const piece of pieces.slice(1)) env.last.reply(piece);
+  assert.equal(got.length, 0);
+  for (const piece of pieces) env.last.reply(piece);
+  assert.equal(got.length, 1);
+});

@@ -15,6 +15,7 @@ export const ACTION_TYPES = {
   BIZ3_OPERATE_IOT: 'biz3OperateIoT',
   BIZ3_CHANGED: 'biz3Changed',
   BIZ3_LIVE: 'biz3Live',
+  BIZ3_LIVE_PIECE: 'biz3LivePiece',
   BIZ3_TRIGGER_LOCKER: 'biz3TriggerLocker',
   BIZ3_INVOKE_WEBAPI: 'biz3InvokeWebAPIs',
   BIZ3_GET_BATTERY_RECORD: 'biz3GetDeviceBatteryRecord',
