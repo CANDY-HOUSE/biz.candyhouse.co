@@ -263,6 +263,7 @@ async function screen(t, deviceModel, target, { radar = 44, online = true } = {}
     'vision/Face3DeviceSettings',
     'vision/Face3UnlockClipSetting',
     'vision/Face3AiPromptSetting',
+    'vision/Face3VoiceSetting',
   ])
     mocks['@/components/' + name] = ignore;
   const { default: Screen } = loadAssistant(

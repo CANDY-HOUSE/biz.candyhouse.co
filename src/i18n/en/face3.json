@@ -114,7 +114,7 @@
     "speaker": "Play sound",
     "concierge": {
       "group": "AI Concierge",
-      "hint": "The AI that appears on the doorbell screen and attends to visitors. A new character applies the next time the doorbell starts up and goes online. Reception settings apply the next time the AI attends to a visitor."
+      "hint": "The AI that appears on the doorbell screen and attends to visitors. A new character applies the next time the doorbell starts up and goes online. The voice and reception settings apply the next time the AI attends to a visitor."
     },
     "unlockClip": {
       "title": "Character",
@@ -127,6 +127,27 @@
       "syncHint": "After you save, the doorbell updates the next time it starts up and goes online.",
       "saved": "Saved. The doorbell updates on its next startup",
       "workReady": "“{{name}}” passed review and is ready to use"
+    },
+    "voice": {
+      "title": "Voice",
+      "male": "Male voice",
+      "female": "Female voice",
+      "own": "My voice",
+      "unavailable": "Unavailable",
+      "notRecorded": "Tap to record",
+      "recordedAt": "Recorded {{time}}",
+      "record": "Record my voice",
+      "readAloud": "Read this aloud",
+      "script": "I agree to my voice being created from this recording and used by my doorbell to talk with visitors. One moment please, I’m coming.",
+      "recordNote": "You can write your own text. Find a quiet place, speak as you normally do and read it word for word to the end. Up to {{max}} seconds. The recording is only used to create the doorbell’s voice, and recording again replaces it.",
+      "start": "Start recording",
+      "stop": "Stop recording ({{seconds}} s)",
+      "again": "Record again",
+      "use": "Use",
+      "tooShort": "Too short. Read the whole text and record again",
+      "silent": "No sound was recorded. Check your microphone and record again",
+      "check": "Listen to it first, and only use it if it matches the text word for word. If you skipped or added words, the doorbell will say extra or wrong ones.",
+      "mismatch": "The text doesn’t match the recording or is too short. Check the text, then record again and read it word for word to the end"
     },
     "aiPrompt": {
       "title": "Reception settings",

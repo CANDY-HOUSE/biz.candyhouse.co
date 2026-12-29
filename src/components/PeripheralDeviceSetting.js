@@ -53,6 +53,7 @@ import AppVoiceShortcut from './AppVoiceShortcut';
 import Face3DeviceSettings from './vision/Face3DeviceSettings';
 import Face3UnlockClipSetting from './vision/Face3UnlockClipSetting';
 import Face3AiPromptSetting from './vision/Face3AiPromptSetting';
+import Face3VoiceSetting from './vision/Face3VoiceSetting';
 import { sesameDeviceModel } from '@/constants/sesameDeviceModel';
 import { appHostSupports } from '@/services/appSession';
 import { useAppOnlyNotice, useBleSnapshot } from '@/hooks/useBleSnapshot';
@@ -416,10 +417,11 @@ export default function PeripheralDeviceSetting({ showBack = true }) {
             })}
           </Typography>
         )}
-        {/* AI 管家：長相（形象）與做法（接待設定）是同一個東西的兩面，放同一組。Face3 一律顯示；能否修改由雲端按鑰匙級別判定 */}
+        {/* AI 管家：長相（形象）、聲音（音色）與做法（接待設定）說的是同一個東西，放同一組。Face3 一律顯示；能否修改由雲端按鑰匙級別判定 */}
         {face3Group && (
           <SettingsGroup header={t('face3.concierge.group')} footer={t('face3.concierge.hint')} cardSx={rowSeparatorSx}>
             <Face3UnlockClipSetting key={id} deviceUUID={id} />
+            <Face3VoiceSetting key={`voice-${id}`} deviceUUID={id} />
             <Face3AiPromptSetting key={`aiPrompt-${id}`} deviceUUID={id} />
           </SettingsGroup>
         )}

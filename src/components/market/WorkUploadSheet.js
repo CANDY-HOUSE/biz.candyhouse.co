@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { Sheet, SheetField, SheetNote, sheetCardSx } from '@/components/Sheet';
 import { textLang } from '@/utils/localText';
+import { postUpload } from '@/utils/postUpload';
 import { useOperationFailed } from '@/hooks/useFailureToast';
 import { ios } from '@/theme/appHomeStyle';
 
@@ -20,7 +21,6 @@ export const megabytes = (bytes) => `${Math.round(bytes / 1024 / 1024)}MB`;
 
 /**
  * 上传一件作品：登记拿到上传地址 → 把文件用表单传到 S3 → 告诉云端开始转码和审核。
- * S3 那边没有开跨域，表单用 no-cors 发，看不到它的回应：传没传上以云端提交时查到的为准。
  * official：运营上传官方动画。replaceId：换这件官方动画的画面，名称和简介不变，不用再填。
  */
 export default function WorkUploadSheet({ maxBytes, official, replaceId, onClose, onDone }) {
@@ -58,11 +58,8 @@ export default function WorkUploadSheet({ maxBytes, official, replaceId, onClose
       return;
     }
     const { work, upload: target } = created.data;
-    const form = new FormData();
-    Object.entries(target.fields).forEach(([key, value]) => form.append(key, value));
-    form.append('file', file);
     let sendError = null;
-    const sent = await fetch(target.url, { method: 'POST', mode: 'no-cors', body: form }).catch((error) => {
+    const sent = await postUpload(target, file).catch((error) => {
       sendError = error;
       return null;
     });

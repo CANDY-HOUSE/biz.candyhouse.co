@@ -78,7 +78,7 @@ const useFace3 = () => {
   /**
    * 这台设备的设置（Face3_qr，一台一份）：高级功能的开关和识别成功视频的选择。
    * 只有绑过这台设备的人能查；保存另要拥有者 / 管理员，访客回 no_permission。
-   * op:settingsGet 一次读全：{ canEdit, pro, aiReception, textChat, welcomeVid, welcomeVidOff, defaultVid, item }（item 为当前那个视频）。
+   * op:settingsGet 一次读全：{ canEdit, pro, aiReception, textChat, welcomeVid, welcomeVidOff, defaultVid, item, voice, voiceAt }（item 为当前那个视频）。
    * op:premiumSet 存高级功能的开关，传要改的那几项 { pro?, aiReception?, textChat? }；
    * op:welcomeVidSet 存视频的选择、关闭，传要改的那几项 { welcomeVid?, welcomeVidOff? }；门口 AI 的数字人用当前选的视频做形象。
    *
@@ -127,6 +127,25 @@ const useFace3 = () => {
         { deviceId: deviceUUID.toUpperCase(), instructions, greeting, editVersion },
         signal
       ),
+    []
+  );
+  /**
+   * 门铃说话的音色（Face3_qr 的 device/voice.mjs）：voice 是 male / female（自带的）或 own（自己录的一段），voiceAt 是录音的时刻，没有录音为 null。
+   * 现在的由 settingsGet 一起读到，下面除了 uploadFace3Voice 都回改完的 { voice, voiceAt }。
+   * 录音：uploadFace3Voice 拿 { at, upload }（S3 表单）→ postUpload 传 WAV → finishFace3Voice 带着 at 和录音里念的话 text，从此用这段，以前录的删掉；
+   * 文字和录音差太多的不收，message 是 text_mismatch。
+   */
+  const setFace3Voice = useCallback(
+    (deviceUUID, voice) => recordingRequests.current.request('voiceSet', { deviceId: deviceUUID.toUpperCase(), voice }),
+    []
+  );
+  const uploadFace3Voice = useCallback(
+    (deviceUUID) => recordingRequests.current.request('voiceUpload', { deviceId: deviceUUID.toUpperCase() }),
+    []
+  );
+  const finishFace3Voice = useCallback(
+    (deviceUUID, { at, text }) =>
+      recordingRequests.current.request('voiceDone', { deviceId: deviceUUID.toUpperCase(), at, text }),
     []
   );
   const listFace3WelcomeVids = useCallback(
@@ -359,6 +378,9 @@ const useFace3 = () => {
     setFace3WelcomeVid,
     getFace3AiPrompt,
     setFace3AiPrompt,
+    setFace3Voice,
+    uploadFace3Voice,
+    finishFace3Voice,
     wakeFace3Device,
     wakeFace3ForAi,
     requestAiSession,
