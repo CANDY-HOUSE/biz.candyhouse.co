@@ -943,8 +943,9 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
   );
 
   // 一次性按键密码（OTP）：签发与签发记录都只走云端，不经过蓝牙或 Hub。
-  // 回包的 reqContext 是请求的 obj 原样回传；同一 op 的回包按发出的先后交回来，未必就是这一次请求的
-  // （别的设备或别的笔数的回包先到），所以等着的请求各自按 reqContext 认领属于自己的那条。
+  // 回包的 reqContext 是請求的 obj 原樣回傳。回包寫明答的是哪個請求（reply.request）時，請求層已照請求原文交給這一筆
+  // （services/replySettle 的 answers）；沒寫的（例如標上之後超過一個訊框、雲端原樣送出的回包）同一 op 仍照送出的先後交回來，
+  // 未必就是這一次請求的，所以等著的請求各自按 reqContext 認領屬於自己的那條。
   // 回傳 release()（清單這種常駐讀取才有）：畫面不看這一筆了就呼叫。
   const otpWaiting = useRef([]);
   const sendOtpRequest = useCallback(

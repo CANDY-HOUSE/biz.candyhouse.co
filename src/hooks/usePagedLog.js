@@ -7,7 +7,7 @@ const text = JSON.stringify;
    找不到，或雲端說整份只有這一頁（lastKey 為空），就只留新的第一頁、從它往下接：畫面上比它舊的紀錄和它之間可能隔了沒讀過的，
    留著會是一個看不出來的洞；畫面上沒有比它舊的（例如第一頁裡一筆被隱藏、舊的遞補進來）就沒有洞，同樣是整份換成新的第一頁。
    新的第一頁是空的：沒有可以接的那一筆，也沒有新紀錄要放上去，畫面上已經讀到的原樣留著。 */
-export const withFirstPage = (shown, items, lastKey) => {
+const withFirstPage = (shown, items, lastKey) => {
   if (!items.length) return shown;
   const tail = text(items[items.length - 1]);
   const at = lastKey ? shown.items.findIndex((item) => text(item) === tail) : -1;
