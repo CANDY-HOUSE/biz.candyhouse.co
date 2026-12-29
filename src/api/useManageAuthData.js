@@ -135,21 +135,23 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
   }, [gStripe.customerInfo.companyID]);
 
   // 整份清單是常駐讀取（hooks/useCallbacks 的 read）：資料變了雲端推來、換了連線重送，都由 useCallbacks 做。
+  // 請求只送一筆；雲端把它拆成每台認證機器一份、各自訂閱，推送帶的是單台那一份的原文，所以把各份交給 read（parts）。
   // 「讀過沒有」只看這一筆請求自己的回包。
   const readWholeList = useCallback(
     (op) => {
-      const devices = gManageDevice.filteredAccessControlDevices;
-      if (!devices.length) return;
-      const message = listRequest(
-        op,
-        devices.map((item) => item.deviceUUID)
-      );
+      const ids = gManageDevice.filteredAccessControlDevices.map((item) => item.deviceUUID);
+      if (!ids.length) return;
+      const message = listRequest(op, ids);
       wholeList.current[op] = message;
-      read(message, (reply) => {
-        if (wholeList.current[op] !== message) return;
-        if (!reply.success) wholeList.current[op] = null;
-        else (op === AuthDataOpType.getCards ? setCardsRead : setPasscodesRead)(true);
-      });
+      read(
+        message,
+        (reply) => {
+          if (wholeList.current[op] !== message) return;
+          if (!reply.success) wholeList.current[op] = null;
+          else (op === AuthDataOpType.getCards ? setCardsRead : setPasscodesRead)(true);
+        },
+        ids.map((id) => listRequest(op, [id]))
+      );
     },
     [gManageDevice.filteredAccessControlDevices, read]
   );
@@ -261,7 +263,7 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
       switch (message.op) {
         case PubedCardLinkedDeviceIDs:
         case PubedPasscodeLinkedDeviceIDs:
-          // 雲端推送的頁：不是現在這一筆整份清單的不收（換了認證機器之前那一筆的）
+          // 雲端推送的頁：不是現在這一筆整份清單裡任何一台的不收（換了認證機器之後少掉的那一台的）
           if (stalePush(message, PAGE_REQUEST[message.op])) break;
           handleDeviceCardData(message.data, message.op, message.liveRequest);
           break;

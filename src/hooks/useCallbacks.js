@@ -29,7 +29,7 @@ export const untilAborted = (apply, signal, logScope) => (reply) => {
  * （success: false、local: true，code 为 offline / timeout / no_company 等），三者走同一条路回到 settleReply。
  *
  * request(message, callback)：发送；发不出去（code 是 WebSocketManager 给的原因，没有就是 offline）、带 callback 而 30 秒内没有回包，都合成失败回包。
- * read(message, callback)：常駐讀取。雲端記成訂閱、資料變了會重跑的讀取用它發（雲端只答一次的讀取用 request）：和 request 一樣發送、
+ * read(message, callback, parts)：常駐讀取。雲端記成訂閱、資料變了會重跑的讀取用它發（雲端只答一次的讀取用 request）：和 request 一樣發送、
  *   一樣回到 callback；之後資料變了，雲端重跑同一個請求推過來的回包（services/replySettle 的 createStandingReads）也由 settleReply
  *   交給同一個 callback（reply.liveRequest 有值的就是推送）。推送不結算等待中的請求、不提示失敗；讀取失敗的、換了組織或群組之前那一筆的不收。
  *   callback 收到的順序：先是畫面自己這一次讀取的回包（成功或失敗），之後每一個都是整份新資料（推送、換了連線後重送的回包）。
@@ -37,10 +37,10 @@ export const untilAborted = (apply, signal, logScope) => (reply) => {
  *   雲端最後給的那一個回包不會被本地的失敗蓋掉。雲端還沒答過的，重送沒送達照樣合成失敗回包（背景請求，不提示），畫面不會一直等。
  *   重送後雲端回的失敗（例如權限被拿掉）是回包，照常交出去。
  *   callback 可以不給：回包只由該 action 的訊息處理收時，用 stalePush 判斷推送收不收。
+ *   parts：雲端把這一筆請求拆成幾份、各份各自訂閱時（live 層的 part：清單裡每台裝置一份，哪一台變了只重跑、只推那一台），
+ *   給各份的請求。請求還是只送 message 這一筆；推送帶的是那一份的原文，是其中任何一份的都收。沒拆的不用給。
  *   回傳 release()：畫面不看了（元件卸載、換了對象）就呼叫，之後的推送不收、換了連線不重送。元件給的 callback 一定要還；
  *   雲端沒有退訂，那邊的訂閱留到連線結束。
- *   用 request 發的請求，雲端的回包標了 live: true（雲端把這個請求記成了訂閱）也自動成為常駐讀取，推送交給同一個 callback：
- *   read 多做的只有一件事，回包到之前連線就沒了的那一筆也重送（只讀資料的請求重送才安全，這一點雲端回包之前無從得知）。
  *   雲端的訂閱記在連線上：換了連線，沒有送達新連線的常駐讀取（連線沒了之前送的、本地失敗的）在這裡各重送一次（背景請求），
  *   各 hook 不用自己重讀。
  * stalePush(reply, op)：這個推送的回包該丟（見 createStandingReads 的 stale）。分頁送的清單，每一頁用原請求的 op 問。
@@ -48,8 +48,8 @@ export const untilAborted = (apply, signal, logScope) => (reply) => {
  * cancel(message)：不再需要結果的請求整筆撤銷，之後不會有回包。
  * awaits(reply)：這個回包是不是這裡還在等的請求的（換了連線後重送的常駐讀取也算）。同一個 hook 掛在好幾個畫面上、
  *   雲端回包每一份都收到時，用它認出是不是自己發的那一筆（api/useRemoteCtrl）。
- * settleReply(reply, logScope, msg)：收到回包时调用。按 action + op + requestId 匹配 callback。
- *   只有不带编号的请求才按发送顺序匹配；失败而 callback 没有自己提示的，按标准格式「句子 (code 原因)」提示，句子默认是
+ * settleReply(reply, logScope, msg)：收到回包时调用。回包寫明答的是哪個請求（reply.request，live 層包著的函式都有）就照請求原文
+ *   匹配 callback；沒寫的按 action + op + requestId，同樣的好幾筆按发送顺序。失败而 callback 没有自己提示的，按标准格式「句子 (code 原因)」提示，句子默认是
  *   通用的「操作失败」，要更具体就传 msg（已翻译）。返回是否有 callback 接了。
  *   對哪一筆、算不算失敗由 services/replySettle 決定：雲端主動推送的回包（帶 liveRequest）不碰 pending、不提示失敗。 */
 export const useCallbacks = () => {
@@ -111,7 +111,6 @@ export const useCallbacks = () => {
   const request = useCallback(
     (message, callback, { allowQueue = true, timeoutMs = REPLY_TIMEOUT_MS } = {}) => {
       own.current.add(message);
-      standing.asked(message);
       const tracked = typeof callback === 'function';
       if (background) quiet.add(message);
       if (tracked || background) {
@@ -125,13 +124,13 @@ export const useCallbacks = () => {
         fail(message, error.code ?? 'offline')
       );
     },
-    [fail, standing]
+    [fail]
   );
 
   const read = useCallback(
-    (message, callback) => {
+    (message, callback, parts) => {
       request(message, callback);
-      standing.sent(message, callback);
+      standing.sent(message, callback, parts);
       return () => standing.drop(message);
     },
     [standing, request]
@@ -156,7 +155,6 @@ export const useCallbacks = () => {
       if (reply.local && !own.current.has(reply.request)) return false;
       const { entry, failed } = settle(pending.current, reply);
       clearTimeout(entry?.timer);
-      if (entry && reply.live === true) standing.sent(entry.message, entry.callback);
       const callback = entry ? entry.callback : standing.callback(reply);
       standing.answer(reply, entry?.message);
       const run = () => {

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { createListRefresh } from '../src/services/listRefresh.js';
 import { createStandingReads } from '../src/services/replySettle.js';
 import { unwrapLive } from '../src/websocket/liveEnvelope.js';
 import { createEventRecordingRequests } from '../src/utils/eventRecordingRequests.js';
@@ -37,6 +38,27 @@ test('同一個 action + op 換了內容：先前那一筆的推送不收', () =
   const push = pushed(read('c1'), reply({ data: [1] }));
   assert.equal(reads.stale(push), true);
   assert.equal(reads.callback(push), undefined);
+});
+
+test('雲端拆成幾份的讀取（parts）：推送帶的是那一份的原文，任何一份的都交給這一筆的 callback；不在裡面的不收', () => {
+  const reads = createStandingReads();
+  const callback = () => {};
+  const whole = read('c1,c2');
+  reads.sent(whole, callback, [read('c1'), read('c2')]);
+  assert.equal(reads.callback(pushed(read('c1'), reply({ data: [1] }))), callback);
+  assert.equal(reads.callback(pushed(read('c2'), reply({ data: [2] }))), callback);
+  // 分頁送的那一份：每一頁用原請求的 op 問
+  assert.equal(reads.stale(pushed(read('c2'), { action: 'zzFixture', op: 'pubGroups' }), 'getGroups'), false);
+  // 整筆的原文雲端沒有訂閱（各份才有）；換了內容之後少掉的那一份也不收
+  assert.equal(reads.stale(pushed(whole, reply({ data: [] }))), true);
+  reads.sent(read('c2,c3'), callback, [read('c2'), read('c3')]);
+  assert.equal(reads.stale(pushed(read('c1'), reply({ data: [1] }))), true);
+  assert.equal(reads.callback(pushed(read('c2'), reply({ data: [2] }))), callback);
+  // 連線沒了重送的是整筆，各份照樣交回去
+  reads.lost(() => true);
+  const resent = [];
+  reads.resend((...args) => resent.push(args));
+  assert.deepEqual(resent, [[read('c2,c3'), callback, [read('c2'), read('c3')]]]);
 });
 
 test('沒送過的讀取，推送不收', () => {
@@ -168,19 +190,29 @@ function mount(t, filename, mocks, call) {
   const toasts = [];
   const failure = loadAssistant('src/services/operationFailure.js');
   failure.setFailureReporter((scope, error) => toasts.push([scope, error.code ?? error.message]));
-  const module = loadAssistant(filename, {
-    react,
-    'src/services/operationFailure': failure,
-    'src/websocket/WebSocketManager.ts': { __esModule: true, default: manager },
-    'src/hooks/useWebSocket.ts': {
-      useWebSocket: (action, handler) => (socket.receive[action] = handler),
-      sendMessage: (message) => manager.sendMessage(message),
-    },
-    ...mocks,
-  });
+  // 同一個畫面用到的另一個 hook 檔：接同一份假的 React 與連線
+  const loaded = new Map();
+  const load = (name) =>
+    loaded.get(name) ??
+    loaded
+      .set(
+        name,
+        loadAssistant(name, {
+          react,
+          'src/services/operationFailure': failure,
+          'src/websocket/WebSocketManager.ts': { __esModule: true, default: manager },
+          'src/hooks/useWebSocket.ts': {
+            useWebSocket: (action, handler) => (socket.receive[action] = handler),
+            sendMessage: (message) => manager.sendMessage(message),
+          },
+          ...mocks,
+        })
+      )
+      .get(name);
+  const module = load(filename);
   const render = () => {
     index = 0;
-    const result = call(module);
+    const result = call(module, load);
     effects.splice(0).forEach((run) => run());
     return result;
   };
@@ -416,31 +448,35 @@ test('release：同一個畫面重讀過（內容相同）一樣放掉；已經�
   settled();
 });
 
-test('用 request 發的請求：回包標了 live 就成為常駐讀取，推送交給同一個 callback、換了連線重送；沒標的不收推送、不重送', (t) => {
-  const { socket, request, receive, reconnect, settled } = callbacks(t);
+test('useCallbacks 的 read 給了 parts：只送整筆這一個請求；各份的推送都交給同一個 callback，換了連線重送整筆後照樣收', (t) => {
+  const { socket, read: send, stalePush, receive, reconnect, settled } = callbacks(t);
   const got = [];
-  const once = { action: 'zzFixture', op: 'getRoles' };
-  request(read0, (res) => got.push(res.data));
-  request(once, (res) => got.push(res.data));
-  receive(reply({ success: true, live: true, data: 'list' }));
-  receive({ action: 'zzFixture', op: 'getRoles', success: true, data: 'roles' });
-  receive(live(read0, { success: true, data: 'pushed' }));
-  receive(live(once, { success: true, data: 'not standing' }));
+  const whole = read('c1,c2');
+  const release = send(whole, (res) => got.push(res.data), [read('c1'), read('c2')]);
+  assert.deepEqual(socket.sent, [whole]);
+  receive(reply({ success: true, data: 'own' }));
+  receive(live(read('c1'), { success: true, data: 'c1' }));
+  receive(live(read('c2'), { success: true, data: 'c2' }));
+  receive(live(read('c3'), { success: true, data: 'c3' }));
   reconnect();
-  assert.deepEqual(got, ['list', 'roles', 'pushed']);
-  assert.deepEqual(socket.sent, [read0, once, read0]);
+  assert.deepEqual(socket.sent, [whole, whole]);
+  receive(reply({ success: true, data: 'again' }));
+  receive(live(read('c2'), { success: true, data: 'c2 again' }));
+  assert.deepEqual(got, ['own', 'c1', 'c2', 'again', 'c2 again']);
+  release();
+  assert.equal(stalePush(live(read('c2'), { success: true })), true);
   settled();
 });
 
-test('回包標了 live 的請求比現在這一筆早送出（回包晚到）：不取代現在這一筆', (t) => {
-  const { request, read: send, receive, settled } = callbacks(t);
+test('用 request 發的請求不是常駐讀取：推送不收、換了連線不重送', (t) => {
+  const { socket, request, receive, reconnect, settled } = callbacks(t);
   const got = [];
-  request({ ...read('c1'), requestId: 1 }, () => got.push('early'));
-  send(read('c2'), (res) => got.push(res.data));
-  receive(reply({ success: true, data: 'c2' }));
-  receive(reply({ success: true, live: true, requestId: 1 }));
-  receive(live(read('c2'), { success: true, data: 'c2 pushed' }));
-  assert.deepEqual(got, ['c2', 'early', 'c2 pushed']);
+  request(read0, (res) => got.push(res.data));
+  receive(reply({ success: true, data: 'list' }));
+  receive(live(read0, { success: true, data: 'pushed' }));
+  reconnect();
+  assert.deepEqual(got, ['list']);
+  assert.deepEqual(socket.sent, [read0]);
   settled();
 });
 
@@ -568,8 +604,52 @@ function authData(t) {
   );
   const receive = (fields) => mounted.socket.receive[AUTH]({ action: AUTH, success: true, ...fields });
   const whole = (op) => mounted.socket.sent.filter((message) => message.op === op && message.obj.devices.includes(','));
-  return { ...mounted, world, readers, receive, whole };
+  // 雲端把好幾台的請求拆成每台一份（handleGetCredentials 交給 live 層 part 的那一行），推送帶的是那一份的原文
+  const part = (sent, devices) => {
+    const message = JSON.parse(JSON.stringify(sent));
+    return JSON.stringify({ ...message, obj: { ...message.obj, devices } });
+  };
+  const push = (sent, devices, fields) =>
+    mounted.socket.receive[AUTH](
+      unwrapLive(new Map(), {
+        action: 'biz3Live',
+        request: part(sent, devices),
+        run: 1,
+        reply: { action: AUTH, success: true, ...fields },
+      })
+    );
+  const page = (deviceUUID, cardID) => ({ op: 'pubCardLinkedIDs', data: { deviceUUID, page: 1, list: [{ cardID }] } });
+  const cards = () => mounted.render().nfcCards.map((card) => card.cardID);
+  return { ...mounted, world, readers, receive, whole, push, page, cards };
 }
+
+test('兩台認證機器的清單：只送一個請求；雲端每台一份的推送（原文是單台的）都收，哪一台變了換哪一台', (t) => {
+  const { socket, render, readers, receive, push, page, cards, settled } = authData(t);
+  readers('A', 'B');
+  render().fetchNfcCards();
+  assert.deepEqual(
+    socket.sent.map((message) => JSON.stringify(message)),
+    ['{"action":"biz3ManageAccessCtlAuthData","obj":{"devices":"A,B"},"op":"getCards"}']
+  );
+  const [first] = socket.sent;
+  // 自己這一次請求的回包：各台的頁照原樣送來，最後是請求的回包
+  receive(page('A', 'a1'));
+  receive(page('B', 'b1'));
+  receive({ op: 'getCards', reqContext: first.obj });
+  assert.deepEqual([cards(), render().cardsRead], [['a1', 'b1'], true]);
+  // 別處改了 B：雲端只重跑、只推 B 那一份（頁，再來是那一份的回包）
+  push(first, 'B', page('B', 'b2'));
+  push(first, 'B', { op: 'getCards', reqContext: { devices: 'B' } });
+  assert.deepEqual(cards(), ['a1', 'b2']);
+  push(first, 'A', page('A', 'a2'));
+  assert.deepEqual(cards(), ['a2', 'b2']);
+  // 那一份讀取失敗的推送不收；不是這一筆清單裡的認證機器的也不收
+  push(first, 'A', { ...page('A', 'failed'), success: false });
+  push(first, 'C', page('A', 'not mine'));
+  assert.deepEqual(cards(), ['a2', 'b2']);
+  assert.equal(socket.sent.length, 1);
+  settled();
+});
 
 test('單台重讀成功不算整份清單讀過：之後進卡片頁仍讀整份清單', (t) => {
   const { socket, render, readers, receive, whole, settled } = authData(t);
@@ -601,8 +681,8 @@ test('整份清單讀取失敗：不算讀過，下次進頁面再讀', (t) => {
   settled();
 });
 
-test('整份清單：換了連線由 useCallbacks 重送一次；認證機器數量變了照新的再讀，先前那一筆的推送不收', (t) => {
-  const { socket, render, reconnect, readers, receive, whole, settled } = authData(t);
+test('整份清單：換了連線由 useCallbacks 重送一次；認證機器數量變了照新的再讀，少掉的那一台的推送不收', (t) => {
+  const { render, reconnect, readers, receive, whole, push, page, cards, settled } = authData(t);
   readers('A', 'B');
   render().fetchNfcCards();
   receive({ op: 'getCards' });
@@ -610,24 +690,257 @@ test('整份清單：換了連線由 useCallbacks 重送一次；認證機器數
   reconnect();
   assert.deepEqual(whole('getCards'), [first, first]);
   receive({ op: 'getCards' });
-  const page = (deviceUUID, cardID) => ({
-    op: 'pubCardLinkedIDs',
-    success: true,
-    data: { deviceUUID, page: 1, list: [{ cardID }] },
-  });
-  socket.receive[first.action](live(first, page('A', 'pushed')));
-  assert.deepEqual(
-    render().nfcCards.map((card) => card.cardID),
-    ['pushed']
-  );
-  readers('A', 'B', 'C');
+  push(first, 'A', page('A', 'pushed'));
+  assert.deepEqual(cards(), ['pushed']);
+  readers('B', 'C', 'D');
   render();
-  assert.equal(whole('getCards').at(-1).obj.devices, 'A,B,C');
-  socket.receive[first.action](live(first, page('A', 'stale')));
-  socket.receive[first.action](live(whole('getCards').at(-1), page('B', 'current')));
-  assert.deepEqual(
-    render().nfcCards.map((card) => card.cardID),
-    ['pushed', 'current']
-  );
+  assert.equal(whole('getCards').at(-1).obj.devices, 'B,C,D');
+  push(first, 'A', page('A', 'stale'));
+  push(first, 'B', page('B', 'b1'));
+  push(first, 'C', page('C', 'c1'));
+  assert.deepEqual(cards(), ['b1', 'c1']);
   settled();
+});
+
+// Hub3 Pro 診斷事件：真的 useManageGroup 接上真的 usePagedLog（pages/biz/devices/hub3-pro-log-common）
+function diagLog(t) {
+  const DIAG = 'biz3GetHub3ProDiag';
+  const gStripe = { customerInfo: { companyID: 'c1' } };
+  const toasts = [];
+  let group;
+  const query = (lastKey, cb) => group.getHub3ProDiag({ deviceUUID: 'D', limit: 2, lastKey }, cb);
+  const mounted = mount(
+    t,
+    'src/api/useManageGroup.js',
+    {
+      'src/hooks/useFailureToast': { useOperationFailed: () => (scope, res) => toasts.push([scope, res.code]) },
+      'react-i18next': { useTranslation: () => ({ t: (key) => key }) },
+    },
+    (module, load) => {
+      group = module.default(gStripe);
+      return load('src/pages/biz/devices/hub3-pro-log-common.js').usePagedLog(query);
+    }
+  );
+  const page = (items, lastKey) => ({ action: DIAG, op: 'get', success: true, data: { items, lastKey } });
+  const receive = (res) => mounted.socket.receive[DIAG](res);
+  const push = (items, lastKey) => receive(live(mounted.socket.sent[0], page(items, lastKey)));
+  const seqs = () => mounted.render().items.map((item) => item.seq);
+  return { ...mounted, toasts, page, receive, push, seqs };
+}
+const events = (...seqs) => seqs.map((seq) => ({ ts: 1000 + seq, seq, type: 'reset', data: {} }));
+
+test('分頁清單：往下接了舊紀錄之後，雲端推來的新第一頁照樣收，放最上面，舊紀錄與往下接的位置留著', (t) => {
+  const { socket, render, receive, page, push, seqs, reconnect, settled } = diagLog(t);
+  render().load(null);
+  assert.equal(
+    JSON.stringify(socket.sent[0]),
+    '{"action":"biz3GetHub3ProDiag","companyID":"c1","deviceUUID":"D","op":"get","limit":2}'
+  );
+  receive(page(events(5, 4), 'k4'));
+  render().load('k4');
+  assert.equal(socket.sent[1].lastKey, 'k4');
+  receive(page(events(3, 2), 'k2'));
+  assert.deepEqual(seqs(), [5, 4, 3, 2]);
+  push(events(6, 5), 'k5');
+  assert.deepEqual(seqs(), [6, 5, 4, 3, 2]);
+  assert.equal(render().lastKey, 'k2');
+  // 往下接的那一頁還沒回來時推來新的第一頁：仍在讀取中，回來的那一頁接在最後面
+  render().load('k2');
+  push(events(7, 6), 'k6');
+  assert.equal(render().loading, true);
+  receive(page(events(1), null));
+  assert.deepEqual(seqs(), [7, 6, 5, 4, 3, 2, 1]);
+  assert.deepEqual([render().loading, render().lastKey], [false, null]);
+  // 換了連線只重送第一頁；重讀回來的第一頁一樣接上
+  reconnect();
+  assert.deepEqual(socket.sent.slice(3), [socket.sent[0]]);
+  receive(page(events(8, 7), 'k7'));
+  assert.deepEqual(seqs(), [8, 7, 6, 5, 4, 3, 2, 1]);
+  settled();
+});
+
+test('分頁清單：新的第一頁和畫面上的接不起來、或整份只有這一頁，只留新的第一頁；從頭重讀後先前那一筆的回包不收', (t) => {
+  const { socket, toasts, render, receive, page, push, seqs, settled } = diagLog(t);
+  render().load(null);
+  receive(page(events(5, 4), 'k4'));
+  render().load('k4');
+  receive(page(events(3, 2), 'k2'));
+  push(events(9, 8), 'k8');
+  assert.deepEqual(seqs(), [9, 8]);
+  assert.equal(render().lastKey, 'k8');
+  render().load('k8');
+  receive(page(events(7, 6), 'k6'));
+  push(events(9), null);
+  assert.deepEqual(seqs(), [9]);
+  assert.equal(render().lastKey, null);
+  // 從頭重讀（同樣內容）：先前那一筆 release，往下接的那一頁晚到的回包不收
+  render().load('k6');
+  render().load(null);
+  assert.deepEqual(seqs(), []);
+  receive(page(events(4, 3), 'k3'));
+  assert.deepEqual(seqs(), []);
+  assert.equal(render().loading, true);
+  receive(page(events(10, 9), 'k9'));
+  assert.deepEqual(seqs(), [10, 9]);
+  push(events(11, 10), 'k10');
+  assert.deepEqual(seqs(), [11, 10, 9]);
+  assert.equal(render().lastKey, 'k9');
+  assert.equal(socket.sent.filter((message) => !message.lastKey).length, 2);
+  assert.deepEqual(toasts, []);
+  settled();
+});
+
+test('分頁清單：推來的第一頁是空的，畫面上已經讀到的紀錄與往下接的位置留著', (t) => {
+  const { render, receive, page, push, seqs, settled } = diagLog(t);
+  render().load(null);
+  receive(page(events(5, 4), 'k4'));
+  render().load('k4');
+  receive(page(events(3, 2), 'k2'));
+  push([], null);
+  assert.deepEqual(seqs(), [5, 4, 3, 2]);
+  assert.equal(render().lastKey, 'k2');
+  settled();
+});
+
+// 雲端（live 層）的首次回包寫明答的是哪個請求：request = 請求送出時的字串
+const named = (request, fields) => reply({ ...fields, request: JSON.stringify(request) });
+// 同一個畫面上的好幾個 useCallbacks（各有自己的 pending），共用同一條假的連線
+const several = (t, count) => {
+  const mounted = mount(t, 'src/hooks/useCallbacks.js', {}, (module) =>
+    Array.from({ length: count }, () => module.useCallbacks())
+  );
+  const hooks = mounted.render();
+  mounted.socket.receive.zzFixture = (res) => hooks.forEach((hook) => hook.settleReply(res, 'fixture'));
+  return { ...mounted, hooks, receive: (res) => mounted.socket.receive.zzFixture(res) };
+};
+
+test('同一個 op 的兩筆請求，第一筆的回包丟了：第二筆的回包照原文對上第二筆，不會交給第一筆', async (t) => {
+  const { request, receive, settled } = callbacks(t);
+  const got = [];
+  request(read('c1'), (res) => got.push(['c1', res.data ?? res.code]));
+  request(read('c2'), (res) => got.push(['c2', res.data ?? res.code]));
+  receive(named(read('c2'), { success: true, data: 'two' }));
+  assert.deepEqual(got, [['c2', 'two']]);
+  settled();
+  await turn();
+  assert.deepEqual(got, [
+    ['c2', 'two'],
+    ['c1', 'timeout'],
+  ]);
+});
+
+test('同一個 op 的兩筆請求，回包先後反過來：各自對上自己那一筆；分頁送的那一頁（op 不同）不算答了', (t) => {
+  const { request, receive, awaits, settled } = callbacks(t);
+  const got = [];
+  request(read('c1'), (res) => got.push(['c1', res.data]));
+  request(read('c2'), (res) => got.push(['c2', res.data]));
+  receive({ action: 'zzFixture', op: 'pubGroups', data: 'page', request: JSON.stringify(read('c2')) });
+  assert.deepEqual(got, []);
+  assert.equal(awaits(named(read('c3'), {})), false);
+  receive(named(read('c2'), { success: true, data: 'two' }));
+  receive(named(read('c1'), { success: true, data: 'one' }));
+  assert.deepEqual(got, [
+    ['c2', 'two'],
+    ['c1', 'one'],
+  ]);
+  settled();
+});
+
+test('沒寫明答的是哪個請求的回包（不在 live 層上的函式）：同一個 op 的照送出的先後對', (t) => {
+  const { request, receive, settled } = callbacks(t);
+  const got = [];
+  request(read('c1'), (res) => got.push(['c1', res.data]));
+  request(read('c2'), (res) => got.push(['c2', res.data]));
+  receive(reply({ success: true, data: 'first' }));
+  receive(reply({ success: true, data: 'second' }));
+  assert.deepEqual(got, [
+    ['c1', 'first'],
+    ['c2', 'second'],
+  ]);
+  settled();
+});
+
+test('換了連線重送常駐讀取，同時又發了同一個 op 的另一筆：兩個回包各自對上，重送的那一筆答的仍交給原來的 callback', (t) => {
+  const { socket, read: send, request, receive, reconnect, settled } = callbacks(t);
+  const got = [];
+  send(read('c1'), (res) => got.push(['c1', res.data ?? res.code]));
+  receive(named(read('c1'), { success: true, data: 'one' }));
+  reconnect();
+  request(read('c2'), (res) => got.push(['c2', res.data ?? res.code]));
+  assert.deepEqual(socket.sent, [read('c1'), read('c1'), read('c2')]);
+  // 後發的那一筆先答
+  receive(named(read('c2'), { success: true, data: 'two' }));
+  receive(named(read('c1'), { success: true, data: 'one again' }));
+  assert.deepEqual(got, [
+    ['c1', 'one'],
+    ['c2', 'two'],
+    ['c1', 'one again'],
+  ]);
+  settled();
+  assert.equal(got.length, 3);
+});
+
+test('同樣的讀取每一次都送一筆：沒帶 callback、回包丟了之後再讀的；同樣的兩筆各由一個回包結算', (t) => {
+  const { socket, read: send, receive, toasts, settled } = callbacks(t);
+  send(read('c1'));
+  send(read('c1'));
+  assert.equal(socket.sent.length, 2);
+  const got = [];
+  send(read('c1'), (res) => got.push(['first', res.data ?? res.code]));
+  send(read('c1'), (res) => got.push(['second', res.data ?? res.code]));
+  assert.equal(socket.sent.length, 4);
+  receive(named(read('c1'), { success: true, data: 1 }));
+  assert.deepEqual(got, [['first', 1]]);
+  receive(named(read('c1'), { success: true, data: 2 }));
+  settled();
+  assert.deepEqual(got, [
+    ['first', 1],
+    ['second', 2],
+  ]);
+  assert.deepEqual(toasts, []);
+});
+
+test('兩個元件讀同一份、都撤銷（cancel）之後再讀：照常各送一筆，各自收到回包', (t) => {
+  const { socket, hooks, receive, settled } = several(t, 2);
+  const got = [];
+  const first = hooks.map(() => read('c1'));
+  hooks.forEach((hook, at) => hook.read(first[at], () => got.push([at, 'cancelled'])));
+  hooks.forEach((hook, at) => hook.cancel(first[at]));
+  hooks.forEach((hook, at) => hook.read(read('c1'), (res) => got.push([at, res.data ?? res.code])));
+  assert.equal(socket.sent.length, 4);
+  receive(named(read('c1'), { success: true, data: 'list' }));
+  settled();
+  assert.deepEqual(got, [
+    [0, 'list'],
+    [1, 'list'],
+  ]);
+});
+
+test('listRefresh 接在 read 上：16 秒沒有回包，在途期間又要的那一次照常送出', (t) => {
+  const { socket, read: send } = callbacks(t);
+  const refresh = createListRefresh(send, () => false);
+  const list = { ...read0, companyID: 'c1' };
+  refresh.request({ ...list });
+  refresh.request({ ...list });
+  assert.equal(socket.sent.length, 1);
+  t.mock.timers.tick(16000);
+  assert.deepEqual(socket.sent, [list, list]);
+  assert.equal(refresh.pending(), true);
+});
+
+test('30 秒沒有回包的讀取交了逾時，再讀一次：照常送，回包交給後面這一次', async (t) => {
+  const { socket, read: send, receive, settled } = callbacks(t);
+  const got = [];
+  send(read('c1'), (res) => got.push(['first', res.data ?? res.code]));
+  settled();
+  await turn();
+  send(read('c1'), (res) => got.push(['retry', res.data ?? res.code]));
+  assert.equal(socket.sent.length, 2);
+  receive(named(read('c1'), { success: true, data: 'list' }));
+  settled();
+  await turn();
+  assert.deepEqual(got, [
+    ['first', 'timeout'],
+    ['retry', 'list'],
+  ]);
 });

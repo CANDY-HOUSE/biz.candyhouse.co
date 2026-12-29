@@ -342,6 +342,7 @@ const useManageGroup = (gStripe) => {
   useWebSocket(ACTION_TYPES.BIZ3_GET_HUB3_PRO_DIAG, handleHub3ProLogResponse);
 
   // 发送 Hub3 Pro 分页查询，省略未设置的可选参数
+  // 第一頁（沒有 lastKey）是常駐讀取，回傳 release；往下接的舊紀錄雲端只答一次，用 request
   const sendHub3ProLogQuery = useCallback(
     (action, { deviceUUID, ...optional }, cb) => {
       const companyID = gStripe.customerInfo.companyID;
@@ -350,9 +351,9 @@ const useManageGroup = (gStripe) => {
       Object.entries(optional).forEach(([key, value]) => {
         if (value) msgData[key] = value;
       });
-      request(msgData, cb);
+      return msgData.lastKey ? request(msgData, cb) : read(msgData, cb);
     },
-    [gStripe.customerInfo.companyID, request, refuse]
+    [gStripe.customerInfo.companyID, request, read, refuse]
   );
 
   // 查询 Hub3 Pro 设备诊断事件，按时间倒序分页；type 为空表示全部类型
