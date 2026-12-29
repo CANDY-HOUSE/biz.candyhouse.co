@@ -7,6 +7,7 @@ import SystemUpdateAltIcon from '@mui/icons-material/SystemUpdateAlt';
 import SettingsRemoteOutlinedIcon from '@mui/icons-material/SettingsRemoteOutlined';
 import AcUnitOutlinedIcon from '@mui/icons-material/AcUnitOutlined';
 import SmartToyOutlinedIcon from '@mui/icons-material/SmartToyOutlined';
+import BoltOutlinedIcon from '@mui/icons-material/BoltOutlined';
 import { useTranslation } from 'react-i18next';
 import { PcPage, PcRow, PcSection } from '@/components/PcGrouped';
 import { ios, hairline } from '@/theme/appHomeStyle';
@@ -42,6 +43,11 @@ const actionIcons = {
   ai_analysis_stop: { Icon: SmartToyOutlinedIcon, color: ios.secondaryLabel, bg: ios.fill },
 };
 
+// 事件規則：沒有固定動作，只有觸發設備與使用者的原句
+const ruleIcon = { Icon: BoltOutlinedIcon, color: ios.tint, bg: ios.tintFill };
+
+const detail = (...parts) => parts.filter(Boolean).join(' · ');
+
 const noteSx = { mt: '2px', fontSize: 13, color: ios.secondaryLabel, overflowWrap: 'anywhere' };
 
 // 一筆任務：圖示、設備名、動作與時間，notes 是其下的說明行，children 是行尾的操作。開放中的任務與履歷共用。
@@ -52,10 +58,15 @@ function ScheduleRow({ item, notes, children }) {
     .trim()
     .toLowerCase()
     .replace(/[\s-]+/g, '_');
-  const { Icon, color, bg } = actionIcons[action] || actionIcons.upgrade_firmware;
-  const actionText = actionIcons[action] ? t(`bizui.schedule.action.${action}`) : formatActionText(item.action);
+  const { Icon, color, bg } = action ? actionIcons[action] || actionIcons.upgrade_firmware : ruleIcon;
+  // 事件規則的第二行是使用者的原句（伺服器有依語言給就取該語言）
+  const actionText = !action
+    ? pickText(item.details, i18n.language) || item.detail
+    : actionIcons[action]
+      ? t(`bizui.schedule.action.${action}`)
+      : formatActionText(item.action);
   // 紅外線任務的說明寫明遙控器與按鍵 / 冷氣設定（伺服器依語言各給一句）；其他動作的說明與上兩行重複
-  const detail = action.startsWith('ir_') ? pickText(item.details, i18n.language) : '';
+  const irDetail = action.startsWith('ir_') ? pickText(item.details, i18n.language) : '';
   return (
     <PcRow sx={{ minHeight: 64 }}>
       <Box
@@ -74,11 +85,10 @@ function ScheduleRow({ item, notes, children }) {
       </Box>
       <Box sx={{ flex: 1, minWidth: 0, textAlign: 'left' }}>
         <Typography sx={{ fontSize: 16, color: ios.label }}>{item.deviceName}</Typography>
-        <Typography sx={{ mt: '2px', fontSize: 14, color: ios.secondaryLabel }}>
-          {actionText}
-          {timeText ? ` · ${timeText}` : ''}
+        <Typography sx={{ mt: '2px', fontSize: 14, color: ios.secondaryLabel, overflowWrap: 'anywhere' }}>
+          {detail(actionText, timeText)}
         </Typography>
-        {detail && (
+        {irDetail && (
           <Typography
             sx={{
               mt: '2px',
@@ -89,7 +99,7 @@ function ScheduleRow({ item, notes, children }) {
               whiteSpace: 'nowrap',
             }}
           >
-            {detail}
+            {irDetail}
           </Typography>
         )}
         {notes.filter(Boolean).map((note) => (
@@ -110,7 +120,6 @@ const ScheduleList = () => {
   const operationFailed = useOperationFailed();
   // 個人空間的任務都是帳號本人的，不顯示姓名。公司空間的姓名由伺服器從成員表帶回，沒有姓名的人已不是成員。
   const person = (who) => (gSchedule.company ? who?.name || t('bizui.schedule.formerMember') : '');
-  const detail = (...parts) => parts.filter(Boolean).join(' · ');
   const booked = (item, time) => {
     const text = detail(person(item.createdBy), time);
     return text && t('bizui.schedule.booked', { detail: text });
