@@ -98,16 +98,7 @@
       "executed": "執行：{{detail}}",
       "succeeded": "成功",
       "failed": "失敗",
-      "formerMember": "已退出的成員",
-      "action": {
-        "lock": "上鎖",
-        "unlock": "開鎖",
-        "upgrade_firmware": "升級韌體",
-        "ir_send": "遙控器按鍵",
-        "ir_ac_set": "冷氣設定",
-        "ai_analysis_start": "啟動 AI 接待",
-        "ai_analysis_stop": "停止 AI 接待"
-      }
+      "formerMember": "已退出的成員"
     }
   }
 }

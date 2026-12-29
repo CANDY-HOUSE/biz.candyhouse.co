@@ -98,16 +98,7 @@
       "executed": "実行：{{detail}}",
       "succeeded": "成功",
       "failed": "失敗",
-      "formerMember": "退出済みのメンバー",
-      "action": {
-        "lock": "施錠",
-        "unlock": "解錠",
-        "upgrade_firmware": "ファームウェア更新",
-        "ir_send": "リモコン操作",
-        "ir_ac_set": "エアコン設定",
-        "ai_analysis_start": "AI 応対を開始",
-        "ai_analysis_stop": "AI 応対を停止"
-      }
+      "formerMember": "退出済みのメンバー"
     }
   }
 }
