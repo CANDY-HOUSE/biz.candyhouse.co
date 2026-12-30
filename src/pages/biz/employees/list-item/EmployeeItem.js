@@ -19,6 +19,7 @@ import SettingsGroup, { settingsPageSx } from '@/components/SettingsGroup';
 import { ios } from '@/theme/appHomeStyle';
 import { appEvent } from '@/services/appNavigation';
 import { usePageBack } from '@/hooks/usePageBack';
+import { useCardList } from '@/hooks/useAuthLists';
 
 // UserBasicInfo draws bare label / value rows; in the card they get row padding and iOS text colors.
 const infoCardSx = {
@@ -37,22 +38,47 @@ const infoCardSx = {
   },
 };
 
+// 這位成員名下的卡片：有才顯示。顯示這一塊的組織才掛上，卡片清單也才被讀（hooks/useAuthLists）。
+const EmployeeCards = ({ uid }) => {
+  const { t } = useTranslation();
+  const { gManageDevice } = useContext(GlobalStateContext);
+  const cardList = useCardList();
+  const ref = useRef(null);
+  const employeeCards = useMemo(() => {
+    const uniqueCards = [];
+    const cardIDSet = new Set();
+    cardList.nfcCards.forEach((item) => {
+      if (!cardIDSet.has(item.cardID)) {
+        cardIDSet.add(item.cardID);
+        uniqueCards.push(item);
+      }
+    });
+    return uniqueCards.filter((item) => item.subUUID === uid);
+  }, [cardList.nfcCards, uid]);
+  if (!employeeCards.length) return null;
+  return (
+    <Box sx={{ mx: '16px' }}>
+      <DataTable
+        data={employeeCards}
+        loading={!cardList.cardsLoaded}
+        selectableRows={'none'}
+        isBind={false}
+        isDel={false}
+        text={t('contacts.cardList')}
+        columns={DataTableColumns.deviceItemCards({ gManageDevice, ref })}
+      />
+    </Box>
+  );
+};
+
 const EmployeeItem = () => {
   const { t } = useTranslation();
-  const {
-    gManageEmployee,
-    gStripe,
-    gManageGroup,
-    gManageDevice,
-    gManageAuthData,
-    setCustomModalOpen,
-    setModalContent,
-  } = useContext(GlobalStateContext);
+  const { gManageEmployee, gStripe, gManageGroup, gManageDevice, setCustomModalOpen, setModalContent } =
+    useContext(GlobalStateContext);
   const [rawEmployeeKeys, setRawEmployeeKeys] = useState([]);
   const [searchParams] = useSearchParams();
   const back = usePageBack();
   const panel = useContext(DetailPanelContext);
-  const ref = useRef(null);
   const uid = searchParams.get('uid') || '';
   const employeeEmail = searchParams.get('email') || '';
   const [data, setData] = useState({});
@@ -113,18 +139,6 @@ const EmployeeItem = () => {
     }
     return fetchEmployeeDeviceKeys();
   }, [gStripe.customerInfo.companyID]);
-
-  const employeeCards = useMemo(() => {
-    const uniqueCards = [];
-    const cardIDSet = new Set();
-    gManageAuthData.nfcCards.forEach((item) => {
-      if (!cardIDSet.has(item.cardID)) {
-        cardIDSet.add(item.cardID);
-        uniqueCards.push(item);
-      }
-    });
-    return uniqueCards.filter((item) => item.subUUID === uid);
-  }, [gManageAuthData.nfcCards]);
 
   const canSelectedDevices = useMemo(() => {
     if (employeeKeys.length < 1) {
@@ -283,19 +297,7 @@ const EmployeeItem = () => {
           });
         }}
       />
-      {!gStripe.customerInfo.isSesameApp && employeeCards.length > 0 && (
-        <Box sx={{ mx: '16px' }}>
-          <DataTable
-            data={employeeCards}
-            loading={!gManageAuthData.cardsLoaded}
-            selectableRows={'none'}
-            isBind={false}
-            isDel={false}
-            text={t('contacts.cardList')}
-            columns={DataTableColumns.deviceItemCards({ gManageDevice, ref })}
-          />
-        </Box>
-      )}
+      {!gStripe.customerInfo.isSesameApp && <EmployeeCards uid={uid} />}
     </Box>
   );
 };

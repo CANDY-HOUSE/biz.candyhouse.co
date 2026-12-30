@@ -11,6 +11,7 @@ import { Buffer } from 'buffer';
 import CardInfoDisplay, { DetailPage } from '@/components/biz/device/CardDeviceInfo';
 import { useSettingsBack, useSettingsSearchParams } from '@/components/settingsSubPage';
 import { useOperationFailed } from '@/hooks/useFailureToast';
+import { useCardList } from '@/hooks/useAuthLists';
 import { cloudCallback } from '@/services/cloudCallback';
 
 export default function CardDetails() {
@@ -23,12 +24,11 @@ export default function CardDetails() {
   const [isBindMember, setIsBindMember] = useState(false);
   const { sendCmd } = useOperateIoT();
   const operationFailed = useOperationFailed();
+  const cardList = useCardList();
 
   const cards = useMemo(() => {
-    return gManageAuthData
-      .findCardsByCardID(did.toUpperCase().replace(/-/g, ''))
-      .sort((a, b) => a.timestamp - b.timestamp);
-  }, [gManageAuthData.nfcCards, did]);
+    return cardList.findCardsByCardID(did.toUpperCase().replace(/-/g, '')).sort((a, b) => a.timestamp - b.timestamp);
+  }, [cardList.nfcCards, did]);
 
   const cardDetail = useMemo(() => {
     return {

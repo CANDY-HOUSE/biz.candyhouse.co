@@ -17,6 +17,7 @@ import { PATHS } from '@/routes/manifest';
 import { gUtils } from '@/utils/gUtils';
 import useSearch from '@/hooks/useSearch';
 import { useOperationFailed } from '@/hooks/useFailureToast';
+import { useCardList } from '@/hooks/useAuthLists';
 import { cloudCallback } from '@/services/cloudCallback';
 
 export default function Cards() {
@@ -34,12 +35,7 @@ export default function Cards() {
   const { sendCmd } = useOperateIoT();
   const { uploadCardBatch, uploadState } = useNfcCardUploader(sendCmd);
   const operationFailed = useOperationFailed();
-
-  useEffect(() => {
-    if (gManageDevice.filteredAccessControlDevices.length > 0) {
-      gManageAuthData.fetchNfcCards();
-    }
-  }, [gManageDevice.filteredAccessControlDevices.length]);
+  const cardList = useCardList();
 
   // 开关跟着设备回报的录入状态走：选中的读卡机里有一台在录入就是开
   const enrolling = touchList.some((item) => gManageAuthData.enrollOf('card', item.deviceUUID));
@@ -84,7 +80,7 @@ export default function Cards() {
 
   const uniqueCards = useMemo(() => {
     const uniqueCardsMap = new Map();
-    gManageAuthData.nfcCards.forEach((item) => {
+    cardList.nfcCards.forEach((item) => {
       const existingCard = uniqueCardsMap.get(item.cardID);
       if (!existingCard) {
         uniqueCardsMap.set(item.cardID, item);
@@ -95,7 +91,7 @@ export default function Cards() {
       }
     });
     return Array.from(uniqueCardsMap.values());
-  }, [gManageAuthData.nfcCards]);
+  }, [cardList.nfcCards]);
   const { rows: tbData, setQuery } = useSearch(uniqueCards, (item) => [
     item.name,
     gManageEmployee.findEmployeeById(item.subUUID)?.employeeName,
@@ -358,7 +354,7 @@ export default function Cards() {
       <DataTable
         wholePage
         data={tbData}
-        loading={!gManageAuthData.cardsLoaded}
+        loading={!cardList.cardsLoaded}
         callBind={bindOpenModalChoose}
         refreshTb={refreshTb}
         exportType="cards"

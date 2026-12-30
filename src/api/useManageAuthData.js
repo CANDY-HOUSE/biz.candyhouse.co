@@ -142,6 +142,8 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
       const ids = gManageDevice.filteredAccessControlDevices.map((item) => item.deviceUUID);
       if (!ids.length) return;
       const message = listRequest(op, ids);
+      // 同樣內容發過（沒失敗）就不再發：認證機器到齊的那一輪，畫面（hooks/useAuthLists）和下面的 effect 都會來要
+      if (wholeList.current[op]?.obj.devices === message.obj.devices) return;
       wholeList.current[op] = message;
       read(
         message,
@@ -156,12 +158,12 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
     [gManageDevice.filteredAccessControlDevices, read]
   );
 
-  // 给了 deviceIds：重读这几台的。没给：读整份清单，发过（没失败）就不再发。
+  // 给了 deviceIds：重读这几台的。没给：读整份清单（readWholeList）。
   const fetchList = useCallback(
     (op, deviceIds) => {
       // 带回调才会计时：30 秒没有回包按失败处理。
       if (deviceIds.length > 0) request(listRequest(op, deviceIds), () => {});
-      else if (!wholeList.current[op]) readWholeList(op);
+      else readWholeList(op);
     },
     [request, readWholeList]
   );

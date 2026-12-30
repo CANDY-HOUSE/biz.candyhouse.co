@@ -20,6 +20,7 @@ import OtpPanel, { supportsOtp } from '@/components/biz/device/OtpPanel';
 import { credentialLabels, hubReachable } from '@/services/peripheralSettings';
 import { SheetAction, SheetField, SheetLabel, sheetCardSx } from '@/components/Sheet';
 import { useOperationFailed } from '@/hooks/useFailureToast';
+import { usePasscodeList } from '@/hooks/useAuthLists';
 import { cloudCallback } from '@/services/cloudCallback';
 
 export default function Passwords() {
@@ -36,36 +37,31 @@ export default function Passwords() {
   const { uploadPasswordBatch, uploadState } = usePasscodeUploader(sendCmd);
   const [manualAdd, setManualAdd] = useState({ passwordID: '', name: '', loading: false });
   const operationFailed = useOperationFailed();
+  const passcodeList = usePasscodeList();
 
   const isManualAddReady = useMemo(() => {
     return manualAdd.passwordID && manualAdd.name;
   }, [manualAdd]);
 
-  useEffect(() => {
-    if (gManageDevice.filteredAccessControlDevices.length > 0) {
-      gManageAuthData.fetchPasscodes();
-    }
-  }, [gManageDevice.filteredAccessControlDevices.length]);
-
   const passwords = useMemo(() => {
-    return gManageAuthData.passcodes
+    return passcodeList.passcodes
       .filter((item) => item.deviceID === state.uuid)
       .sort((a, b) => b.timestamp - a.timestamp);
-  }, [gManageAuthData.passcodes, state.uuid]);
+  }, [passcodeList.passcodes, state.uuid]);
   const { rows: tableData, setQuery } = useSearch(passwords, (item) => [
     item.name,
     biz3utils.convertHexPairsToDecimal(item.passwordID),
   ]);
 
   useEffect(() => {
-    if (!gManageAuthData.passcodesRead) {
+    if (!passcodeList.passcodesRead) {
       return;
     }
     const device = gManageDevice.filteredAccessControlDevices.find((item) => item.deviceUUID === state.uuid);
     if (device && device.stateInfo?.keyboards_num !== passwords.length) {
       refreshPasswords();
     }
-  }, [gManageAuthData.passcodesRead]);
+  }, [passcodeList.passcodesRead]);
 
   const showError = () =>
     operationFailed('pages/biz/access-control/password/passwords.csv', undefined, t('csv.passcodes.invalid'));
@@ -318,7 +314,7 @@ export default function Passwords() {
       <DataTable
         credentialExport={{ type: 'passcodes' }}
         data={tableData}
-        loading={!gManageAuthData.passcodesLoaded}
+        loading={!passcodeList.passcodesLoaded}
         isBind={false}
         isBack={true}
         onBack={back}

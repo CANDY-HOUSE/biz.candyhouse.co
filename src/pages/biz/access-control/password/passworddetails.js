@@ -13,6 +13,7 @@ import { iotRequest } from '@hooks/useIotCallbackRegistry';
 import { gUtils } from '@/utils/gUtils';
 import { useSettingsBack, useSettingsSearchParams } from '@/components/settingsSubPage';
 import { useOperationFailed } from '@/hooks/useFailureToast';
+import { usePasscodeList } from '@/hooks/useAuthLists';
 import { cloudCallback } from '@/services/cloudCallback';
 import { hubReachable } from '@/services/peripheralSettings';
 
@@ -25,10 +26,11 @@ export default function PasswordDetails() {
   const { gManageDevice, setCustomModalOpen, setModalContent, gManageAuthData } = useContext(GlobalStateContext);
   const { sendCmd } = useOperateIoT();
   const operationFailed = useOperationFailed();
+  const passcodeList = usePasscodeList();
 
   const passcodes = useMemo(() => {
-    return gManageAuthData.findPasscodesByPasscodeID(did).sort((a, b) => a.timestamp - b.timestamp);
-  }, [gManageAuthData.passcodes, did]);
+    return passcodeList.findPasscodesByPasscodeID(did).sort((a, b) => a.timestamp - b.timestamp);
+  }, [passcodeList.passcodes, did]);
 
   const passcodeDetail = useMemo(() => {
     return {

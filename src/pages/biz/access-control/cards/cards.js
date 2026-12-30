@@ -19,6 +19,7 @@ import { useSettingsBack, useSettingsLocationState, useSettingsNavigate } from '
 import useSearch from '@/hooks/useSearch';
 import { credentialLabels, hubReachable } from '@/services/peripheralSettings';
 import { useOperationFailed } from '@/hooks/useFailureToast';
+import { useCardList } from '@/hooks/useAuthLists';
 import { cloudCallback } from '@/services/cloudCallback';
 
 export default function VCards() {
@@ -37,18 +38,11 @@ export default function VCards() {
   const { uploadCardBatch, uploadState } = useNfcCardUploader(sendCmd);
   const { isExporting, exportCards } = useStpDeviceCardsExport();
   const operationFailed = useOperationFailed();
-
-  useEffect(() => {
-    if (gManageDevice.filteredAccessControlDevices.length > 0) {
-      gManageAuthData.fetchNfcCards();
-    }
-  }, [gManageDevice.filteredAccessControlDevices.length]);
+  const cardList = useCardList();
 
   const nfcCards = useMemo(() => {
-    return gManageAuthData.nfcCards
-      .filter((item) => item.deviceID === state.uuid)
-      .sort((a, b) => b.timestamp - a.timestamp);
-  }, [gManageAuthData.nfcCards]);
+    return cardList.nfcCards.filter((item) => item.deviceID === state.uuid).sort((a, b) => b.timestamp - a.timestamp);
+  }, [cardList.nfcCards]);
   const { rows: tableData, setQuery } = useSearch(nfcCards, (item) => [
     item.name,
     gManageEmployee.findEmployeeById(item.subUUID)?.employeeName,
@@ -57,7 +51,7 @@ export default function VCards() {
   ]);
 
   useEffect(() => {
-    if (!gManageAuthData.cardsRead) {
+    if (!cardList.cardsRead) {
       return;
     }
     const device = gManageDevice.filteredAccessControlDevices.find((item) => item.deviceUUID === state.uuid);
@@ -67,7 +61,7 @@ export default function VCards() {
     if (device.stateInfo?.cards_num !== nfcCards.length) {
       refreshCards();
     }
-  }, [gManageAuthData.cardsRead]);
+  }, [cardList.cardsRead]);
 
   const showError = () => operationFailed('pages/biz/access-control/cards.csv', undefined, t('csv.cards.invalid'));
 
@@ -269,7 +263,7 @@ export default function VCards() {
         <DataTable
           credentialExport={{ type: 'cards', onExportAll: handleExportAllCards, isExporting }}
           data={tableData}
-          loading={!gManageAuthData.cardsLoaded}
+          loading={!cardList.cardsLoaded}
           isBind={false}
           isBack={true}
           onBack={back}
