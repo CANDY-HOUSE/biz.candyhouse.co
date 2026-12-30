@@ -67,6 +67,7 @@ Biz 负责浏览器和 Android / iOS Web APP 的 UI、业务逻辑、状态、�
 
 ## 验证
 
-- 运行 `yarn verify`（ESLint、Prettier、i18n、路由和 Node 测试）。既有例外见 `.eslintrc.js` 的 `overrides`，新文件不加豁免，不逐行关闭规则。
+- 测试写在 `qa/<业务>/<名称>.test.mjs`，自动进入 `yarn verify` 和按需测试，不用登记。共用的辅助放 `qa/support/`。`tools/` 只放提交时运行的 `check-*.mjs`，放错位置无法提交。
+- 运行 `yarn verify`（ESLint、Prettier、i18n、路由、测试位置和 Node 测试）。既有例外见 `.eslintrc.js` 的 `overrides`，新文件不加豁免，不逐行关闭规则。
 - 共用组件同时检查浏览器和 APP 布局。APP 预览（`/?appHome=1&fromType=app`）可辅助排查，无 Bridge。
 - 浅色、深色下逐页检查 `ja`、`en`、`zh-CN`、`zh-TW`，确认翻译、排版和长文案。BLE、扫码、NFC 等用真机验证。
