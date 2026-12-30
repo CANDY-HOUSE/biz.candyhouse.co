@@ -8,7 +8,6 @@ import { biz3utils } from '@/utils/biz3utils.js';
 import useOperateIoT from '@hooks/useOperateIoT.js';
 import { gConfig } from '@constants/gConfig.js';
 import { Buffer } from 'buffer';
-import debounce from 'lodash/debounce';
 import i18n from '@/i18n';
 import { credentialCountKey, credentialLimit, credentialPrefix } from '@/services/peripheralSettings';
 import { isAppHome } from '@/services/deviceService';
@@ -158,7 +157,9 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
     [gManageDevice.filteredAccessControlDevices, read]
   );
 
-  // 给了 deviceIds：重读这几台的。没给：读整份清单（readWholeList）。
+  // 給了 deviceIds：自己剛改完這幾台（刪除、改名），馬上重讀一次，不等雲端的推送（推送在資料變了之後至少隔 0.5 秒才來）。
+  // 這幾台是整份清單拆出的份，雲端本來就跟著。別處改的、裝置自己報的變化不在這裡重讀：由推送送來。
+  // 沒給：讀整份清單（readWholeList）。
   const fetchList = useCallback(
     (op, deviceIds) => {
       // 带回调才会计时：30 秒没有回包按失败处理。
@@ -576,52 +577,10 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
     [waitItemChange]
   );
 
-  const debouncedFetchNfcCards = debounce(
-    (deviceUUID) => {
-      fetchNfcCards([deviceUUID]);
-    },
-    1500,
-    {
-      leading: false, // 不在延迟开始前执行
-      trailing: true, // 在延迟结束后执行
-      maxWait: 3000, // 最大等待时间为3秒
-    }
-  );
-
-  const debouncedFetchPasscodes = debounce(
-    (deviceUUID) => {
-      fetchPasscodes([deviceUUID]);
-    },
-    1500,
-    {
-      leading: false, // 不在延迟开始前执行
-      trailing: true, // 在延迟结束后执行
-      maxWait: 3000, // 最大等待时间为3秒
-    }
-  );
-
-  registerIotCallback(gConfig.cmdCode.SSM_OS3_CARD_NOTIFY, (deviceUUID, data) => {
-    debouncedFetchNfcCards([data.stpUUID]);
-  });
-  registerIotCallback(gConfig.cmdCode.SSM_OS3_PASSCODE_NOTIFY, (deviceUUID, data) => {
-    debouncedFetchPasscodes([data.stpUUID]);
-  });
   registerIotCallback(gConfig.cmdCode.SSM2_ITEM_CODE_MECH_STATUS, (deviceUUID, data) => {
     // 云端转发「读状态」指令的回执也是这个 op，不带设备
     if (!deviceUUID) return;
     console.log('updateMechStatus', deviceUUID, data);
-    // 在 companyDevices 里找到对应的设备， 更新设备状态
-    // 创建新数组，避免直接修改原始数组
-    const target = gManageDevice.companyDevices.find((device) => device.deviceUUID === deviceUUID);
-    if (target) {
-      // 如果卡片数量发生变化，重新获取卡片列表
-      if (target.stateInfo?.cards_num !== data.cards_num) {
-        debouncedFetchNfcCards([deviceUUID]);
-      }
-      if (target.stateInfo?.keyboards_num !== data.keyboards_num) {
-        debouncedFetchPasscodes([deviceUUID]);
-      }
-    }
     gManageDevice.updateDeviceState({
       deviceUUID,
       stateInfo: {

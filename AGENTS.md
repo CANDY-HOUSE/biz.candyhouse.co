@@ -23,6 +23,7 @@ Biz 负责浏览器和 Android / iOS Web APP 的 UI、业务逻辑、状态、�
 
 - 业务代码不区分平台。平台差异集中在 `appBridge.js` 的 `appShells`。新增变量和注释用 APP 级命名，不写 Android / iOS，不顺手改已有标识符。
 - 页面路径用 `src/routes/manifest.js` 的 `PATHS`。新增路由在该文件登记，在 `routes.js` 映射组件。
+- 云端请求经 `hooks/useCallbacks.js`：读取用 `read()`（数据变了页面自己更新），写入用 `request()`。只读的请求用了 `request()`，连开发环境（`REACT_APP_BIZ_ENV=dev`）的页面收到回包时控制台报错并写明 op。
 - 界面文案走 i18n，四语同步维护 `src/i18n/<lang>/<命名空间>.json`，每个文件只放同名顶层命名空间。权限 ID、内置角色名等数据只在显示时翻译。
 - 蓝牙设置项只按机型能力决定是否显示，未连接或未读到值也保留。APP 蓝牙未连接时控件设为 `disabled`，由页顶 `BleStatusBar` 统一说明原因。
 - 沿用 `theme/appHomeStyle.js` 的 `ios` 和 `components/SettingsGroup.js` 的分组灰底、圆角卡片、列表和开关。排查页面时同步修正任务范围内的风格偏差。

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import WebSocketManager from '@/websocket/WebSocketManager.ts';
+import WebSocketManager, { readGuard } from '@/websocket/WebSocketManager.ts';
 import { localFailure, reportFailure, reportUnlessTold } from '@/services/operationFailure';
 import { createStandingReads, settle, waitsFor } from '@/services/replySettle';
 
@@ -43,6 +43,7 @@ export const untilAborted = (apply, signal, logScope) => (reply) => {
  *   雲端沒有退訂，那邊的訂閱留到連線結束。
  *   雲端的訂閱記在連線上：換了連線，沒有送達新連線的常駐讀取（連線沒了之前送的、本地失敗的）在這裡各重送一次（背景請求），
  *   各 hook 不用自己重讀。
+ *   唯讀的請求用 request 送了，開發環境收到回包時主控台會報錯、寫明是哪個 op（services/replySettle 的 createReadGuard）。
  * stalePush(reply, op)：這個推送的回包該丟（見 createStandingReads 的 stale）。分頁送的清單，每一頁用原請求的 op 問。
  * refuse(message, callback, code)：条件不够、根本不发的请求，同样合成失败回包，不让页面一直等。
  * cancel(message)：不再需要結果的請求整筆撤銷，之後不會有回包。
@@ -129,6 +130,7 @@ export const useCallbacks = () => {
 
   const read = useCallback(
     (message, callback, parts) => {
+      readGuard?.read(message, parts);
       request(message, callback);
       standing.sent(message, callback, parts);
       return () => standing.drop(message);
