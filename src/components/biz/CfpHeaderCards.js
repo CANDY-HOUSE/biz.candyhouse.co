@@ -18,6 +18,7 @@ const CfpheaderCards = ({
   isBindMm = true,
   csvData,
   isShowCsv = true,
+  csvTemplate = 'cards',
   tagTitle,
   id = 'cardID',
   csvLoading,
@@ -32,7 +33,12 @@ const CfpheaderCards = ({
     <>
       {isShowCsv && (
         <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
-          <CSVHandler hint={gUtils.authText.fontCfpCards.warningMsg} loading={csvLoading} setData={csvData} />
+          <CSVHandler
+            template={csvTemplate}
+            hint={gUtils.authText.fontCfpCards.warningMsg}
+            loading={csvLoading}
+            setData={csvData}
+          />
         </Box>
       )}
       {children}

@@ -361,8 +361,8 @@ export default function Cards() {
         loading={!gManageAuthData.cardsLoaded}
         callBind={bindOpenModalChoose}
         refreshTb={refreshTb}
+        exportType="cards"
         columns={DataTableColumns.cardColumns({
-          isMobile: gMediaType.isMobile,
           gManageEmployee: gManageEmployee,
           click: () => {},
           ref: ref,

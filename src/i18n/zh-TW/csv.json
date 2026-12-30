@@ -23,7 +23,6 @@
       "id": "ID",
       "user": "使用者",
       "authDevices": "認證裝置",
-      "fingerName": "指紋名稱",
       "passcodeName": "數字密碼名稱",
       "passcode": "數字密碼"
     },

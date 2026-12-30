@@ -289,7 +289,6 @@ const EmployeeItem = () => {
             data={employeeCards}
             loading={!gManageAuthData.cardsLoaded}
             selectableRows={'none'}
-            isCsv={false}
             isBind={false}
             isDel={false}
             text={t('contacts.cardList')}

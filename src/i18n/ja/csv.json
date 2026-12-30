@@ -23,7 +23,6 @@
       "id": "ID",
       "user": "ユーザー",
       "authDevices": "認証機器",
-      "fingerName": "指紋名",
       "passcodeName": "暗証番号名",
       "passcode": "暗証番号"
     },

@@ -22,25 +22,12 @@ const NameCell = ({ value }) =>
     </Box>
   );
 
-const cardColumns = ({ isMobile, gManageEmployee, _click, ref, listDevices }) => [
+const cardColumns = ({ gManageEmployee, _click, ref, listDevices }) => [
   {
     name: 'name',
     label: i18n.t('bizui.columns.cardName'),
     options: {
-      customBodyRender: (value, tableMeta, _updateValue) => {
-        const uuids = tableMeta.rowData[3];
-        const path = window.location.pathname;
-        if (uuids && uuids.length > 1 && path === '/cards') {
-          return (
-            <Typography variant="h5">
-              {`${value}`}
-              {!isMobile ? <br /> : <> </>}
-              <span style={{ color: 'inherit', opacity: '0.5' }}>...</span>
-            </Typography>
-          );
-        }
-        return <NameCell value={value} />;
-      },
+      customBodyRender: (value) => <NameCell value={value} />,
     },
   },
   {

@@ -54,6 +54,7 @@ const DeviceGroup = () => {
         isBack={false}
         rowHeight={'large'}
         isKey={true}
+        exportType="deviceGroups"
         callRowClick={(index) => {
           navigate({
             pathname: PATHS.doors.groupItem,

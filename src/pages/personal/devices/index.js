@@ -185,7 +185,7 @@ const Devices = ({ category = 'all' }) => {
               <SheetAction
                 onClick={() => {
                   addSheetRef.current.handleClose();
-                  gUtils.csvUtils.downloadLists(ssmDevices);
+                  gUtils.csvUtils.downloadLists(ssmDevices, 'devices');
                 }}
               >
                 {t('manage.devices.csvDownload')}
@@ -193,7 +193,7 @@ const Devices = ({ category = 'all' }) => {
               <SheetAction
                 onClick={() => {
                   addSheetRef.current.handleClose();
-                  gUtils.csvUtils.downloadLists(ssmDevices, false);
+                  gUtils.csvUtils.downloadLists(ssmDevices, 'devices', false);
                 }}
               >
                 {t('manage.devices.excelDownload')}

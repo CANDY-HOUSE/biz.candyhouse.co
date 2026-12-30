@@ -61,7 +61,6 @@ const EmployeeRoles = () => {
         data={companyRoles}
         loading={!gManageEmployee.tagsLoaded}
         selectableRows={'none'}
-        isCsv={false}
         isBind={false}
         isDel={false}
         rowHeight={'large'}

@@ -55,8 +55,7 @@ export default function DataTable({
   selectableRows = 'multiple',
   isKey = false,
   isDel = true,
-  isCsv = true,
-  onCsvClick = null,
+  exportType = null,
   credentialExport = null,
   isBind = true,
   isBack = false,
@@ -191,7 +190,8 @@ export default function DataTable({
   // 搜索不到不算：搜索框要留着改关键字。
   const nothing = !searching && !rows.length;
   // 导出的是列出来的这些，一条都没有就没有可导出的；「曾用过的全部」（onExportAll）不看当前列表，一直可以。
-  const canExport = isCsv && (rows.length > 0 || Boolean(credentialExport?.onExportAll));
+  const canExport =
+    Boolean(exportType || credentialExport) && (rows.length > 0 || Boolean(credentialExport?.onExportAll));
   // 「選択」：有行可选，或正在选（好退出）
   const showSelect = canSelect && (selecting || rows.length > 0);
   // 工具这一排里有东西才画（对选中行做的事都在「選択」之后）；还没读到时不画。
@@ -306,10 +306,7 @@ export default function DataTable({
                       <ExportMenu
                         options={['CSV', 'Excel'].map((label) => ({
                           label,
-                          onSelect: () =>
-                            onCsvClick
-                              ? onCsvClick(label === 'CSV')
-                              : gUtils.csvUtils.downloadLists(rows, label === 'CSV'),
+                          onSelect: () => gUtils.csvUtils.downloadLists(rows, exportType, label === 'CSV'),
                         }))}
                       />
                     )}

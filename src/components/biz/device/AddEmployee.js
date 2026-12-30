@@ -124,7 +124,7 @@ export default function AddEmployee({ tags, completionCallback }) {
       </Box>
       {!gMediaType.isMobile && (
         <Box sx={{ display: 'flex', justifyContent: 'center' }}>
-          <CSVHandler setData={pickFileRole} loading={busy} />
+          <CSVHandler template="members" setData={pickFileRole} loading={busy} />
         </Box>
       )}
     </>

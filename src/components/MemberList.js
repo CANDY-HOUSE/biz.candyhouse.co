@@ -55,6 +55,7 @@ const UserTable = ({ rows, onSearch }) => {
         isBind={false}
         isBack={false}
         columns={DataTableColumns.employeeList()}
+        exportType="members"
         callAdd={() => addSheetRef.current.handleOpen()}
         rowSelectable={(data) => data?.tag && data.tag[0] !== 'オーナー'}
         callRowClick={(index) =>

@@ -79,7 +79,7 @@ const uploadCsv = async (e, set, failed) => {
 };
 
 // The popup behind 「一括登録・更新」: the templates to fill in, then the file to send. hint: what sending replaces.
-function CsvUpload({ hint, setData }) {
+function CsvUpload({ template, hint, setData }) {
   const { t } = useTranslation();
   const operationFailed = useOperationFailed();
   const fileRef = useRef(null);
@@ -89,8 +89,12 @@ function CsvUpload({ hint, setData }) {
       <Box>
         <SheetLabel>{t('csv.upload.template')}</SheetLabel>
         <Box sx={sheetCardSx}>
-          <SheetAction onClick={() => gUtils.csvUtils.downloadExcelTemp()}>{t('csv.upload.forWindows')}</SheetAction>
-          <SheetAction onClick={() => gUtils.csvUtils.downloadCsv()}>{t('csv.upload.forMac')}</SheetAction>
+          <SheetAction onClick={() => gUtils.csvUtils.downloadTemplate(template, 'excel')}>
+            {t('csv.upload.forWindows')}
+          </SheetAction>
+          <SheetAction onClick={() => gUtils.csvUtils.downloadTemplate(template, 'csv')}>
+            {t('csv.upload.forMac')}
+          </SheetAction>
         </Box>
       </Box>
       <Box>
@@ -114,8 +118,8 @@ function CsvUpload({ hint, setData }) {
   );
 }
 
-// 「一括登録・更新」: opens the popup above. setData: called with the rows read from the chosen file.
-export default function CSVHandler({ hint, setData, loading = false }) {
+// 「一括登録・更新」: opens the popup above. template: 'members', 'cards' or 'passcodes'. setData: called with the rows read from the chosen file.
+export default function CSVHandler({ template, hint, setData, loading = false }) {
   const { setCustomModalOpen, setModalContent } = useContext(GlobalStateContext);
   const { t } = useTranslation();
   return (
@@ -126,7 +130,7 @@ export default function CSVHandler({ hint, setData, loading = false }) {
       sx={capsuleButtonSx}
       startIcon={<FileUploadIcon />}
       onClick={() => {
-        setModalContent(<CsvUpload hint={hint} setData={setData} />);
+        setModalContent(<CsvUpload template={template} hint={hint} setData={setData} />);
         setCustomModalOpen(true);
       }}
     >

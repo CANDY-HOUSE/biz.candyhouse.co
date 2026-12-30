@@ -222,6 +222,7 @@ export default function Passwords() {
         <CfpheaderCards
           reading={enrolling}
           isShowCsv={!gMediaType.isMobile}
+          csvTemplate="passcodes"
           csvLoading={uploadState !== 'Idle'}
           csvData={async (data) => {
             console.log('csv添加数据', data);

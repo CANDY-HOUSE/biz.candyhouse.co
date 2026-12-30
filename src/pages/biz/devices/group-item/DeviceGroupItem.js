@@ -131,6 +131,7 @@ const DeviceGroupItem = () => {
         isBack={false}
         text={t('manage.group.devices')}
         columns={DataTableColumns.ssmDevices({ datas: items, gIot: gIot })}
+        exportType="devices"
         callDelData={(items) => {
           const deviceItem = gManageGroup.deviceGroups.Items.find((item) => item.gid === gid);
           gManageGroup.removeDeviceInGroup(gid, deviceItem.uuids, items, (res) => {
@@ -142,7 +143,6 @@ const DeviceGroupItem = () => {
       />
       <DataTable
         isDel={false}
-        isCsv={false}
         data={members}
         loading={!bindGroupsLoaded || !gManageEmployee.employeeGroupsLoaded}
         isBind={false}

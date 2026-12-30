@@ -52,6 +52,7 @@ const EmployeeGroups = () => {
         isBack={false}
         rowHeight={'large'}
         columns={DataTableColumns.membersGroup()}
+        exportType="memberGroups"
         callRowClick={(index) => {
           navigate({
             pathname: PATHS.members.groupItem,

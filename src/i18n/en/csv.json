@@ -23,7 +23,6 @@
       "id": "ID",
       "user": "User",
       "authDevices": "Access readers",
-      "fingerName": "Fingerprint name",
       "passcodeName": "Passcode name",
       "passcode": "Passcode"
     },

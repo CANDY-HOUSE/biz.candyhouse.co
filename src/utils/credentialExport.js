@@ -1,7 +1,6 @@
 import { saveAs } from 'file-saver';
 import { gUtils } from './gUtils';
 import i18n from '@/i18n';
-import { PATHS } from '@/routes/manifest';
 
 // Use the raw cardID, not the UUID padded for display by formatCardID.
 export function buildCredentialJson(list, type) {
@@ -47,7 +46,6 @@ export function downloadCredentials(list, type, format, fileName = 'sesamebiz') 
     const json = JSON.stringify(buildCredentialJson(list, type), null, 2);
     saveAs(new Blob([json], { type: 'application/json;charset=utf-8' }), `${fileName}.json`);
   } else {
-    const tablePath = type === 'cards' ? PATHS.accessControl.cards : PATHS.accessControl.passwords;
-    gUtils.csvUtils.downloadLists(list, format === 'csv', fileName, tablePath);
+    gUtils.csvUtils.downloadLists(list, type, format === 'csv', fileName);
   }
 }

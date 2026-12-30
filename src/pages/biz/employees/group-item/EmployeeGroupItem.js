@@ -126,6 +126,7 @@ const EmployeeGroupItem = () => {
         isBack={false}
         text={t('manage.group.users')}
         columns={DataTableColumns.groupMember()}
+        exportType="members"
         callDelData={(items) => {
           const userItem = gManageEmployee.employeeGroups?.find((item) => item.gid === gid);
           gManageEmployee.removeEmployeeInGroup(gid, userItem.uuids, items, (res) => {
@@ -136,7 +137,6 @@ const EmployeeGroupItem = () => {
       />
       <DataTable
         isDel={false}
-        isCsv={false}
         data={members}
         loading={!bindGroupsLoaded || !gManageGroup.deviceGroupsLoaded}
         isBind={false}

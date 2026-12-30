@@ -23,7 +23,6 @@
       "id": "ID",
       "user": "用户",
       "authDevices": "认证设备",
-      "fingerName": "指纹名称",
       "passcodeName": "数字密码名称",
       "passcode": "数字密码"
     },

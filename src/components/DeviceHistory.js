@@ -11,7 +11,6 @@ import ExportMenu from './ExportMenu';
 import BlurOverlay from './BlurOverlay';
 import { isAppHome } from '@/services/deviceService';
 import { useTranslation } from 'react-i18next';
-import { PATHS } from '@/routes/manifest';
 import { hub3HistoryTargetLabel } from '@/utils/hub3HistoryTarget';
 import { useDeviceHistory } from '@/hooks/useDeviceHistory';
 
@@ -82,7 +81,7 @@ function HistoryRows({ deviceUUID, keyLevel, toolbar }) {
       const rows = gUtils.isHub3Pro(device?.deviceModel)
         ? allHistory.map((h) => ({ ...h, target: hub3HistoryTargetLabel(h.parameter) }))
         : allHistory;
-      gUtils.csvUtils.downloadLists(rows, isCsv, undefined, PATHS.doors.item);
+      gUtils.csvUtils.downloadLists(rows, 'history', isCsv);
     }
   };
 

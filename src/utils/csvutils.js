@@ -2,7 +2,6 @@ import { saveAs } from 'file-saver';
 import Papa from 'papaparse';
 import { gUtils } from './gUtils';
 import { Buffer } from 'buffer';
-import { PATHS } from '@/routes/manifest';
 import i18n, { languages } from '@/i18n';
 import { reportFailure } from '@/services/operationFailure';
 
@@ -22,6 +21,50 @@ const importFields = {
   passcodes: {
     passcodeName: 'csv.header.passcodeName',
     passcode: 'csv.header.passcode',
+  },
+};
+
+// Exported lists: field -> header key, in column order.
+const exportFields = {
+  members: {
+    employeeName: 'csv.header.userName',
+    employeeEmail: 'csv.header.email',
+    subUUID: 'csv.header.subUUID',
+    tag: 'csv.header.role',
+    department: 'csv.header.optionalDepartment',
+    phone: 'csv.header.optionalPhone',
+  },
+  memberGroups: {
+    name: 'csv.header.groupName',
+    gid: 'csv.header.uuid',
+    uuids: 'csv.header.linkedUsers',
+  },
+  devices: {
+    deviceName: 'csv.header.deviceName',
+    deviceModel: 'csv.header.model',
+    deviceUUID: 'csv.header.deviceUUID',
+    battery: 'csv.header.battery',
+  },
+  deviceGroups: {
+    name: 'csv.header.groupName',
+    gid: 'csv.header.uuid',
+    uuids: 'csv.header.linkedDevices',
+  },
+  history: {
+    type: 'csv.header.state',
+    timestamp: 'csv.header.time',
+    history_tag: 'csv.header.userName',
+    via: 'csv.header.via',
+  },
+  cards: {
+    name: 'csv.header.cardName',
+    cardID: 'csv.header.id',
+    subUUID: 'csv.header.user',
+    uuids: 'csv.header.authDevices',
+  },
+  passcodes: {
+    name: 'csv.header.passcodeName',
+    passwordID: 'csv.header.passcode',
   },
 };
 
@@ -149,21 +192,27 @@ function processDeviceHistoryItem(item) {
   return processedItem;
 }
 
-async function downloadTemplate(format) {
+// The values to export, taken from a row as the list holds it.
+function exportRow(row, type) {
+  switch (type) {
+    case 'devices':
+      return { ...row, battery: row.stateInfo?.batteryPercentage };
+    case 'history':
+      return processDeviceHistoryItem(row);
+    case 'cards':
+      // 有含'cus_'的數據不要顯示
+      return { ...row, uuids: row.uuids?.filter((uuid) => !uuid.startsWith('cus_')) };
+    case 'passcodes':
+      return { ...row, passwordID: gUtils.binaryToDecimal(row.passwordID) };
+    default:
+      return row;
+  }
+}
+
+// type: a key of importFields.
+async function downloadTemplate(type, format) {
   try {
-    let data = [];
-    const pathname = window.location.pathname;
-    if (pathname === PATHS.members.list) {
-      data = [templateRow(importFields.members)];
-    } else if (pathname === PATHS.accessControl.cards || pathname === PATHS.cards.index) {
-      data = [templateRow(importFields.cards)];
-    } else if (pathname === PATHS.accessControl.passwords) {
-      data = [templateRow(importFields.passcodes)];
-    } else {
-      console.log(`no setting pathname download${format}`);
-      reportFailure('utils/csvutils.downloadTemplate', `no template for ${pathname}`);
-      return;
-    }
+    const data = [templateRow(importFields[type])];
     if (format === 'csv') {
       const csv = Papa.unparse(data);
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
@@ -185,128 +234,24 @@ async function downloadTemplate(format) {
   }
 }
 
-function downloadCsv() {
-  downloadTemplate('csv');
-}
-
-function downloadExcelTemp() {
-  downloadTemplate('excel');
-}
-
-// pathname picks the columns; callers outside the list's own page name it.
-function downloadLists(list, isCsv = true, fileName = 'sesamebiz', pathname = window.location.pathname) {
+// type: a key of exportFields.
+function downloadLists(list, type, isCsv = true, fileName = 'sesamebiz') {
   console.log('hey下载数据', list);
 
-  // 定義各header
-  const headersUserGroup = {
-    name: 'csv.header.groupName',
-    gid: 'csv.header.uuid',
-    uuids: 'csv.header.linkedUsers',
-  };
-  const headersDeviceGroup = {
-    name: 'csv.header.groupName',
-    gid: 'csv.header.uuid',
-    uuids: 'csv.header.linkedDevices',
-  };
-  const headersDeviceHistory = {
-    type: 'csv.header.state',
-    timestamp: 'csv.header.time',
-    history_tag: 'csv.header.userName',
-    via: 'csv.header.via',
-  };
-  const headersUser = {
-    employeeName: 'csv.header.userName',
-    employeeEmail: 'csv.header.email',
-    subUUID: 'csv.header.subUUID',
-    tag: 'csv.header.role',
-    department: 'csv.header.optionalDepartment',
-    phone: 'csv.header.optionalPhone',
-  };
-  const headersDevice = {
-    deviceName: 'csv.header.deviceName',
-    deviceModel: 'csv.header.model',
-    deviceUUID: 'csv.header.deviceUUID',
-    battery: 'csv.header.battery',
-  };
-  const headersDevice2 = {
-    deviceName: 'csv.header.deviceName',
-    deviceModel: 'csv.header.model',
-    deviceUUID: 'csv.header.deviceUUID',
-    battery: 'csv.header.battery',
-  };
-  const headersCfpDevice = {
-    deviceName: 'csv.header.deviceName',
-    deviceModel: 'csv.header.model',
-    deviceUUID: 'csv.header.deviceUUID',
-    battery: 'csv.header.battery',
-  };
-  const headersCfpCards = {
-    name: 'csv.header.cardName',
-    cardID: 'csv.header.id',
-    subUUID: 'csv.header.user',
-    uuids: 'csv.header.authDevices',
-  };
-  const headersFingers = {
-    name: 'csv.header.fingerName',
-    fingerID: 'csv.header.id',
-    memberName: 'csv.header.user',
-  };
-  const headersPasswords = {
-    name: 'csv.header.passcodeName',
-    passwordID: 'csv.header.passcode',
-  };
-  console.log('pathname', pathname);
-  var isPw = false;
-  let newList = list.map((item) => {
-    let headers;
+  // 带 target 的（Hub3 Pro）在「操作方式」后多一列「操作对象」
+  const headers =
+    type === 'history' && list.some((row) => row.target !== undefined)
+      ? { ...exportFields.history, target: 'csv.header.target' }
+      : exportFields[type];
+  let newList = list.map((row) => {
+    const item = exportRow(row, type);
     let newItem = {};
-
-    if (pathname === PATHS.members.group) {
-      headers = headersUserGroup;
-    } else if (pathname === PATHS.doors.group) {
-      headers = headersDeviceGroup;
-    } else if (pathname === PATHS.members.list || pathname === PATHS.members.groupItem) {
-      headers = headersUser;
-    } else if (pathname === PATHS.doors.list) {
-      headers = headersDevice;
-      if (item.stateInfo?.batteryPercentage) {
-        item.battery = item.stateInfo?.batteryPercentage;
-      }
-    } else if (pathname === PATHS.doors.item || pathname === PATHS.accessControl.region) {
-      // 带 target 的（Hub3 Pro）在「操作方式」后多一列「操作对象」
-      headers = list.some((row) => row.target !== undefined)
-        ? { ...headersDeviceHistory, target: 'csv.header.target' }
-        : headersDeviceHistory;
-      item = processDeviceHistoryItem(item);
-    } else if (pathname === PATHS.doors.groupItem) {
-      headers = headersDevice2;
-    } else if (pathname === PATHS.accessControl.index) {
-      headers = headersCfpDevice;
-    } else if (pathname === PATHS.accessControl.cards || pathname === PATHS.cards.index) {
-      headers = headersCfpCards;
-      if (item.hasOwnProperty('uuids') && Array.isArray(item.uuids)) {
-        // 有含'cus_'的數據不要顯示
-        const filteredUuids = item.uuids.filter((uuid) => !uuid.startsWith('cus_'));
-        item.uuids = filteredUuids;
-      }
-    } else if (pathname === '/biz/access-control/fingers') {
-      headers = headersFingers;
-    } else if (pathname === PATHS.accessControl.passwords) {
-      isPw = true;
-      headers = headersPasswords;
-    } else {
-      console.log('no setting pathname downloadLists');
-    }
 
     // 根據標題建立新項目
     Object.keys(headers).forEach((key) => {
       const label = i18n.t(headers[key]);
       if (item.hasOwnProperty(key)) {
-        if (key === 'passwordID' && isPw) {
-          newItem[label] = gUtils.binaryToDecimal(item[key]);
-        } else {
-          newItem[label] = item[key];
-        }
+        newItem[label] = item[key];
       } else {
         newItem[label] = '';
       }
@@ -329,25 +274,18 @@ function downloadLists(list, isCsv = true, fileName = 'sesamebiz', pathname = wi
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
     saveAs(blob, `${fileName}.csv`);
   } else {
-    downloadExcel(newList, pathname, fileName).catch((error) => reportFailure('utils/csvutils.downloadExcel', error));
+    downloadExcel(newList, fileName).catch((error) => reportFailure('utils/csvutils.downloadExcel', error));
   }
   // 取得第一項的標題並當成CSV標題
 }
 
-const downloadExcel = async (data, pathname, fileName = 'sesamebiz') => {
-  let processedData = {};
-  if (pathname === PATHS.accessControl.cards || pathname === PATHS.cards.index) {
-    const authDevices = i18n.t('csv.header.authDevices');
-    processedData = data.map((item) => ({
-      ...item,
+// 一格放不下数组，多个值用逗号连成一段文字。
+const excelCell = (value) => (Array.isArray(value) ? value.join(', ') : value);
 
-      [authDevices]: Array.isArray(item[authDevices]) ? item[authDevices].join(', ') : item[authDevices],
-    }));
-  } else {
-    processedData = data.map((item) => ({
-      ...item,
-    }));
-  }
+const downloadExcel = async (data, fileName) => {
+  const processedData = data.map((item) =>
+    Object.fromEntries(Object.entries(item).map(([label, value]) => [label, excelCell(value)]))
+  );
 
   const XLSX = await import('xlsx');
   // 创建工作簿
@@ -363,9 +301,8 @@ const downloadExcel = async (data, pathname, fileName = 'sesamebiz') => {
   XLSX.writeFile(workbook, `${fileName}.xlsx`);
 };
 export const csvUtils = {
-  downloadCsv,
+  downloadTemplate,
   downloadLists,
-  downloadExcelTemp,
   importFields,
   normalizeCsvRows,
 };
