@@ -6,7 +6,6 @@ import { gConfig } from '@constants/gConfig';
 import { useCallbacks } from '../hooks/useCallbacks.js';
 import { gUtils } from '@/utils/gUtils.js';
 import { collectEnvInfo, ensureIdentifyId, isEnvReportEnabled } from '@/utils/envIdentity.js';
-import { useCloudChange } from './useCloudChanges.js';
 import { isMarketOp } from './useMarket.js';
 
 export const personalSpace = 'ch_CandyhouseMobile';
@@ -82,6 +81,7 @@ export const useStripeInfo = (gAuth) => {
   // 組織名稱：オーナー或マネージャー可以改（雲端同一條規則）
   const canRename = isOwner || priorityCompany?.tag?.[0] === 'マネージャー';
 
+  // 組織清單是常駐讀取：組織變了（建立、改名、刪除、被加入或移出），雲端重跑這一筆、把整份新清單推過來；換了連線由 read 重送。
   const getCompanies = useCallback(() => {
     if (isAppHome) {
       return;
@@ -90,12 +90,10 @@ export const useStripeInfo = (gAuth) => {
       action: ACTION_TYPES.BIZ3_MANAGE_COMPANY,
       op: 'get',
     };
-    request(message);
-  }, [request]);
-  // 雲端通知組織變了（建立、改名、刪除、被加入或移出）：重讀組織清單。
+    read(message);
+  }, [read]);
   const current = useRef(customerInfo);
   current.current = customerInfo;
-  useCloudChange('companies', null, () => getCompanies());
   // 登入資料正在讀（送出請求到該請求自己的回包之間，成功失敗都算回來了；雲端推送的回包不是誰在等的結果，不改它）。
   const reading = useRef(false);
 
@@ -203,6 +201,7 @@ export const useStripeInfo = (gAuth) => {
       settleReply(message, `api/useStripeInfo.${message.op}`);
       switch (message.op) {
         case 'get':
+          // 自己讀取的回覆與雲端推送的清單都是整份清單；讀取失敗的不收（畫面照舊顯示上一份）
           if (message.success) {
             setCompanies(message.data);
             // 目前組織顯示的名稱跟著清單（別處改了名）。
@@ -211,7 +210,7 @@ export const useStripeInfo = (gAuth) => {
               return name && name !== prev.name ? { ...prev, name } : prev;
             });
             // 當下所在的組織已不在清單裡（被刪除、被移出）：和自己刪除組織時一樣，回到個人空間。
-            // 自己重讀的回覆與雲端推送的清單都走這裡，登入資料回來之前可能來好幾份：正在讀登入資料（換組織途中、
+            // 自己讀取的回覆與雲端推送的清單都走這裡，登入資料回來之前可能來好幾份：正在讀登入資料（換組織途中、
             // 已經在要個人空間）就不判斷，等回來的那一份；讀失敗了，下一份清單再要一次。
             const { companyID, isSesameApp } = current.current;
             if (
