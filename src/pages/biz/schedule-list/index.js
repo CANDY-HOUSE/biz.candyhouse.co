@@ -10,9 +10,6 @@ import { emptyNoteSx } from '@/components/SettingsGroup';
 import { FailureRetry, PageLoading } from '@/components/deferredComponent';
 import CircularProgress from '@mui/material/CircularProgress';
 import { useCallback, useContext, useEffect } from 'react';
-import { ACTION_TYPES } from '@constants/messageConstants';
-import { useWebSocket } from '@hooks/useWebSocket.ts';
-import WebSocketManager from '@/websocket/WebSocketManager.ts';
 import { useOperationFailed } from '@/hooks/useFailureToast';
 import { formatDateTime } from '@/utils/dateTime';
 import { pickText } from '@/utils/localText';
@@ -75,21 +72,9 @@ const ScheduleList = () => {
     getScheduleHistory();
   }, [getScheduleList, getScheduleHistory]);
 
-  useEffect(() => {
-    // 進頁時未連線也發一次：連不上會以離線或逾時收場並顯示原因，不會一直轉圈。
-    // 断线期间可能错过推送，换了连接后重新拉取。
-    refresh();
-    return WebSocketManager.onConnectionIdChange(refresh);
-  }, [refresh]);
-
-  // 创建、取消只推送单项变更。收到 AI 回复时同步列表，补上订阅登记前错过的变化。
-  const refreshOnAiReply = useCallback(
-    (message) => {
-      if (message?.op === 'reply') refresh();
-    },
-    [refresh]
-  );
-  useWebSocket(ACTION_TYPES.BIZ3_AI_CHAT, refreshOnAiReply);
+  // 進頁時未連線也發一次：連不上會以離線或逾時收場並顯示原因，不會一直轉圈。
+  // 清單與履歷第一頁是常駐讀取：之後任務變了雲端推新的來，換了連線由請求層重送，這裡不用再讀。
+  useEffect(refresh, [refresh]);
 
   const handleCancelSchedule = (scheduleId) => {
     gSchedule.cancelSchedule(scheduleId, (res) => {

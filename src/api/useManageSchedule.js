@@ -2,16 +2,14 @@ import { ACTION_TYPES } from '@constants/messageConstants';
 import { useWebSocket } from '@hooks/useWebSocket.ts';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { biz3utils } from '@/utils/biz3utils';
-import WebSocketManager from '@/websocket/WebSocketManager.ts';
 import useAccountScope from '../hooks/useAccountScope';
 import { useCallbacks } from '../hooks/useCallbacks.js';
-import { useCloudChange } from './useCloudChanges.js';
 
 const EMPTY = { count: 0, Items: [] };
 
 const useManageSchedule = (gStripe) => {
   const scope = useAccountScope(gStripe.customerInfo.subUUID);
-  const { request, refuse, cancel, settleReply } = useCallbacks();
+  const { request, read, refuse, cancel, settleReply } = useCallbacks();
   // 清單放在 session 上，這個 state 只用來重畫：遲到的舊 session 只寫得到自己那一份。
   const [, redraw] = useState(null);
   // 個人空間列出本人的任務，公司空間列出成員在公司設備上的任務：換空間就是換一份清單。
@@ -22,128 +20,101 @@ const useManageSchedule = (gStripe) => {
       scope,
       companyID,
       company,
-      items: new Map(),
+      items: [],
       pending: new Set(),
-      changes: new Map(),
+      // 伺服器確認已取消的任務。
+      cancelled: new Set(),
       // 履歷：已結束的任務，新的在前。cursor 是下一頁的位置，沒有下一頁時為 null。
       // recent 是取消回覆帶回、索引還沒查到的幾筆：排在最前面，查到後交回 items。
       history: { items: [], recent: new Map(), cursor: null, loading: null },
+      // 放掉常駐讀取（清單、履歷第一頁）。
+      release: {},
     }),
     [scope, companyID, company]
   );
 
-  // 离线期间其他设备可能取消了任务。保留当前画面，但重连后的首次查询可以替换上条连接的新增项。
-  useEffect(() => {
-    return WebSocketManager.onSocketLost(() => {
-      for (const [id, item] of session.changes) {
-        if (!item) continue;
-        session.items.set(id, item);
-        session.changes.delete(id);
-      }
-    });
+  // 畫面照雲端最後給的那一份清單顯示。已確認取消的不再出現：清單讀的索引可能還沒跟上，遲到的舊清單不能讓它回來。
+  const publish = useCallback(() => {
+    if (session.scope && !session.scope.current()) return;
+    const Items = session.items
+      .filter((item) => !session.cancelled.has(item.scheduleId))
+      .map((item) => (session.pending.has(item.scheduleId) ? { ...item, isCancelling: true } : item));
+    session.schedules = { count: Items.length, Items };
+    redraw({});
   }, [session]);
 
-  // 变更只覆盖自己的 UUID。null 表示已取消，迟到的新增、旧索引和重复通知都不能让它再出现。
-  const publish = useCallback(
-    ({ added, removed } = {}) => {
-      if (session.scope && !session.scope.current()) return;
-      const { changes, pending } = session;
-      if (removed) changes.set(removed, null);
-      if (added?.scheduleId && !changes.has(added.scheduleId)) changes.set(added.scheduleId, added);
-
-      const visible = new Map(session.items);
-      for (const [id, item] of changes) {
-        if (!item) visible.delete(id);
-        // 索引查到后就交回完整列表。一次性任务到点后若仍查不到，也不能一直补回。
-        else if (visible.has(id) || (item.timingType !== 'recurring' && Date.parse(item.scheduledAtIso) <= Date.now()))
-          changes.delete(id);
-        else visible.set(id, item);
-      }
-      const Items = Array.from(visible.values(), (item) =>
-        pending.has(item.scheduleId) ? { ...item, isCancelling: true } : item
-      );
-      session.schedules = { count: Items.length, Items };
-      redraw({});
-    },
-    [session]
-  );
-
-  // 同一時間只有一筆查詢在途：期間再要求刷新就記下來，回包後重查。沒有被取代的舊請求，每個回包（含逾時、離線）都算數。
+  // 常駐讀取：之後任務變了（別處建立或取消、到點執行），雲端重跑這一筆，把整份新清單推給同一個 callback；換了連線由 useCallbacks 重送。
+  // 請求的內容固定，不帶 requestId：同一個畫面再讀一次，雲端仍是同一條訂閱。
   // 沒有網路時當場按 offline 結算；連線中則排隊，30 秒內連不上按逾時結算。畫面不會一直轉圈。
   // 帳號還沒確認（scope 為 null）時照樣發：身份由伺服器取自連線，這裡只在帳號確認後才採用資料，確認不了就顯示失敗原因。
   const getScheduleList = useCallback(() => {
     if (scope && !scope.current()) return;
-    if (session.loading) {
-      // 還在排隊等連線的請求送出時讀到的就是最新資料，不必再查一次。
-      if (!WebSocketManager.isQueued(session.loading)) session.again = true;
-      return;
-    }
-    session.loading = {
+    const message = {
       action: ACTION_TYPES.BIZ3_SCHEDULE,
       userId: scope?.account,
-      requestId: biz3utils.generateUUID(),
       companyID: session.companyID,
       op: 'getScheduleList',
     };
-    request(session.loading, (reply) => {
-      session.loading = null;
+    session.loading = message;
+    session.release.list = read(message, (reply) => {
+      if (!reply.liveRequest && session.loading === message) session.loading = null;
       if (scope && !scope.current()) return;
       // 連線有回覆但帳號未確認（例如其他分頁已登出）：資料不能採用，以 no_user 收場。
       if (!scope && reply.success) reply = { success: false, code: 'no_user' };
       const loaded = reply.success && Array.isArray(reply.data);
-      if (loaded) session.items = new Map(reply.data.map((item) => [item.scheduleId, item]));
+      if (loaded) session.items = reply.data;
       session.loaded ||= loaded;
       session.failed = loaded ? null : reply;
       publish();
-      if (session.again) {
-        session.again = false;
-        getScheduleList();
-      }
     });
     if (session.failed) publish();
-  }, [scope, session, request, publish]);
+  }, [scope, session, read, publish]);
 
-  // 履歷一頁一頁讀：more 接著目前的清單往更早讀，否則從最新一頁重讀。同一時間只有一筆在途，期間要求重讀就記下來。
+  // 履歷的第一頁也是常駐讀取：任務結束（取消、到點執行）時雲端推來新的第一頁，和重讀第一頁一樣換掉整份履歷。
+  // more 接著目前的履歷往更早讀，只讀一次；同一時間只有一筆在途，第一頁換新之後它的位置已經不對，整筆撤銷。
   // 失敗時保留已顯示的履歷，原因由 settleReply 提示。
   const getScheduleHistory = useCallback(
     (more) => {
       if (!scope?.current()) return;
       const { history } = session;
-      if (history.loading) {
-        if (!more) history.again = true;
-        return;
-      }
-      if (more && !history.cursor) return;
-      history.loading = {
+      const message = {
         action: ACTION_TYPES.BIZ3_SCHEDULE,
         userId: scope.account,
-        requestId: biz3utils.generateUUID(),
         companyID: session.companyID,
         op: 'getScheduleHistory',
-        ...(more && { cursor: history.cursor }),
       };
-      redraw({});
-      request(history.loading, (reply) => {
-        history.loading = null;
+      const show = (reply, older = []) => {
         if (!scope.current()) return;
         if (reply.success && Array.isArray(reply.data?.items)) {
-          history.items = more ? [...history.items, ...reply.data.items] : reply.data.items;
+          history.items = [...older, ...reply.data.items];
           history.cursor = reply.data.cursor ?? null;
           for (const item of reply.data.items) history.recent.delete(item.scheduleId);
         }
         redraw({});
-        if (history.again) {
-          history.again = false;
-          getScheduleHistory();
-        }
+      };
+      if (!more) {
+        session.release.history = read(message, (reply) => {
+          if (reply.success && history.loading) cancel(history.loading);
+          if (reply.success) history.loading = null;
+          show(reply);
+        });
+        return;
+      }
+      if (history.loading || !history.cursor) return;
+      history.loading = { ...message, requestId: biz3utils.generateUUID(), cursor: history.cursor };
+      redraw({});
+      request(history.loading, (reply) => {
+        history.loading = null;
+        show(reply, history.items);
       });
     },
-    [scope, session, request]
+    [scope, session, request, read, cancel]
   );
 
-  // 換帳號後由新的 session 重查，舊查詢整筆撤銷：不送、不計時、不留 callback。
+  // 換帳號、換空間後由新的 session 重讀：舊的常駐讀取放掉，在途的請求整筆撤銷，不送、不計時、不留 callback。
   useEffect(
     () => () => {
+      Object.values(session.release).forEach((release) => release());
       if (session.loading) cancel(session.loading);
       if (session.history.loading) cancel(session.history.loading);
     },
@@ -161,17 +132,19 @@ const useManageSchedule = (gStripe) => {
         op: 'cancelSchedule',
       };
       if (!scope?.current()) return refuse(message, cb, 'no_user');
-      if (session.pending.has(scheduleId) || session.changes.get(scheduleId) === null) return;
+      if (session.pending.has(scheduleId) || session.cancelled.has(scheduleId)) return;
       session.pending.add(scheduleId);
       publish();
       request(message, (reply) => {
         session.pending.delete(scheduleId);
         if (!scope.current()) return;
-        const cancelled = reply.success && reply.data?.ok;
         const { history } = session;
-        if (cancelled && reply.data.closed && !history.items.some((item) => item.scheduleId === scheduleId))
-          history.recent.set(scheduleId, reply.data.closed);
-        publish(cancelled ? { removed: scheduleId } : undefined);
+        if (reply.success && reply.data?.ok) {
+          session.cancelled.add(scheduleId);
+          if (reply.data.closed && !history.items.some((item) => item.scheduleId === scheduleId))
+            history.recent.set(scheduleId, reply.data.closed);
+        }
+        publish();
         // 伺服器說沒有這一筆：畫面上的清單是舊的，重查。
         if (reply.data?.reason === 'SCHEDULE_NOT_FOUND') getScheduleList();
         cb?.(reply);
@@ -189,26 +162,11 @@ const useManageSchedule = (gStripe) => {
   );
 
   const handleScheduleResponse = useCallback(
-    (message) => {
-      // 已結算（逾時）的查詢遲到的回包不再提示：畫面以在途那一筆為準。
-      const listId = message.op === 'getScheduleList' && (message.local ? message.request : message).requestId;
-      if (listId && listId !== session.loading?.requestId) return;
-      settleReply(message, `api/useManageSchedule.${message.op}`);
-    },
-    [session, settleReply]
+    (message) => settleReply(message, `api/useManageSchedule.${message.op}`),
+    [settleReply]
   );
 
   useWebSocket(ACTION_TYPES.BIZ3_SCHEDULE, handleScheduleResponse);
-
-  // 雲端通知任務變了，payload 是 { added } 或 { removed }。清單沒讀過、也不在讀取中就不處理。
-  useCloudChange('schedules', null, ({ payload }) => {
-    if ((!session.loaded && !session.loading) || !scope?.current()) return;
-    // 新增的任務是否屬於這間公司只有伺服器能判斷，公司空間收到就重查；沒帶內容的通知也重查。
-    if (!payload || (session.company && payload.added)) getScheduleList();
-    else publish(payload);
-    // 在別處取消的任務進了履歷。
-    if (payload?.removed) getScheduleHistory();
-  });
 
   return {
     schedules: session.schedules ?? EMPTY,
