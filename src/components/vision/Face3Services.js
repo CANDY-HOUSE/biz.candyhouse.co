@@ -187,12 +187,10 @@ const ServiceRow = ({
 
 /**
  * deviceUUID / onSave(deviceUUID, patch)：哪台设备、存设置的函数（Face3Provider 的 saveSettings）
- * onLoad(deviceUUID)：从云端重读这台的设置（Face3Provider 的 loadSettings），点开时调一次
  * aiOn / aiPending / aiStopping / aiQueued：这台 AI 会话的状态；onEndAi：让 AI 退出（关高级功能时用）
  */
 export default function Face3Services({
   deviceUUID,
-  onLoad,
   onSave,
   aiOn = false,
   aiPending = false,
@@ -285,10 +283,7 @@ export default function Face3Services({
       </Popover>
       <ButtonBase
         ref={buttonRef}
-        onClick={() => {
-          if (!open) onLoad?.(deviceUUID);
-          setOpen(!open);
-        }}
+        onClick={() => setOpen(!open)}
         aria-expanded={open}
         aria-label={t('face3.pro.title')}
         aria-pressed={pro || aiLive}

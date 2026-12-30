@@ -9,7 +9,7 @@ import { useSyncExternalStore } from 'react';
  *                没存过时云端按开给：点亮高级功能后默认就有
  *   canEdit      这个账号能不能改；loaded：这次打开后是否已从云端读到
  *
- * 这里只是这次打开期间各台设置在内存里的一份，不存本机：读、写云端在 Face3Provider（loadSettings / saveSettings），
+ * 这里只是这次打开期间各台设置在内存里的一份，不存本机：读、写云端在 Face3Provider（watchSettings / saveSettings），
  * 读到或改了就放进来，用到的组件按设备订阅。还没读到时按没点亮（总开关关着，其余的都不生效）。
  */
 const EMPTY = Object.freeze({ loaded: false, canEdit: false, pro: false, aiReception: false, textChat: true });

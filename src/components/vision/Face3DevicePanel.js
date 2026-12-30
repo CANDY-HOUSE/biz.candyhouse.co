@@ -264,6 +264,7 @@ function Face3DevicePanel({ deviceUUID: rawDeviceUUID, deviceName = '', keyLevel
               key={device.deviceUUID}
               device={device}
               listRecordings={face3.listFace3Recordings}
+              watchRecordings={face3.watchFace3}
               selectedRecId={playback.selected?.recId}
               onSelect={playRecording}
               removedRecIds={removedRecIds}

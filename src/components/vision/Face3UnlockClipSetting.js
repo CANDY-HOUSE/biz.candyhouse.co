@@ -13,7 +13,6 @@ import { GlobalStateContext } from '@/context/GlobalContextProvider';
 import { isGuestAppSession } from '@/services/appSession';
 import { failureMessage, failureReason, notifyOperationFailure } from '@/services/operationFailure';
 import { useFailureToast, useOperationFailed } from '@/hooks/useFailureToast';
-import { useCloudChange } from '@/api/useCloudChanges';
 import { ios } from '@/theme/appHomeStyle';
 import { pickText } from '@/utils/localText';
 import { sortByName } from './welcomeVidText';
@@ -24,7 +23,7 @@ import { sortByName } from './welcomeVidText';
  * （雲端按當前選擇取，關閉播放不影響）。
  * 片庫末尾的「+」上傳自己的作品（同擴展功能「我的作品」的上傳），轉碼審核通過後出現在片庫裡。
  *
- * 數據都從 Face3_qr 取（useFace3 的 getFace3Settings / listFace3WelcomeVids / setFace3WelcomeVid；當前選擇與設備的其他設置一起讀）。
+ * 數據都從 Face3_qr 取（useFace3 的 watchFace3('settingsGet') / listFace3WelcomeVids / setFace3WelcomeVid；當前選擇與設備的其他設置是同一筆常駐讀取）。
  * Face3 一律顯示這一行：打開設置頁先查當前選擇，查不到（網絡或雲端尚未支持）時行上顯示「未獲取」，
  * 仍可點開 —— 點開時再查一次，片庫加載失敗可點擊重試；能否保存由雲端按鑰匙級別判定。
  * 片庫打開時一頁頁取完，按名稱排序。默認那個（雲端回包的 defaultVid）就是固件出廠內置的那段，
@@ -113,7 +112,7 @@ export default function Face3UnlockClipSetting({ deviceUUID }) {
   const { t, i18n } = useTranslation();
   const { gFace3, gStripe, setSnackbarValue } = useContext(GlobalStateContext);
   const operationFailed = useOperationFailed();
-  const { getFace3Settings, listFace3WelcomeVids, setFace3WelcomeVid, listFace3Works } = gFace3;
+  const { watchFace3, listFace3WelcomeVids, setFace3WelcomeVid, listFace3Works } = gFace3;
 
   /* 当前选择：status 为 loading / ok / error；ok 时带 welcomeVid、canEdit、item（当前那项）、off（关着） */
   const [current, setCurrent] = useState({ status: 'loading' });
@@ -139,40 +138,33 @@ export default function Face3UnlockClipSetting({ deviceUUID }) {
   const theme = useTheme();
   const wide = useMediaQuery(theme.breakpoints.up('md'));
   const listAbortRef = useRef(null);
-  const getAbortRef = useRef(null);
   const worksAbortRef = useRef(null);
   /* 弹窗里用户点过卡片没有：没点过时，晚到的查询结果可以改选中项 */
   const pickTouchedRef = useRef(false);
 
-  /* 查当前选择。已查到过的不因为一次失败被冲掉。quiet：云端通知引起的重读，失败不提示 */
-  const refreshCurrent = useCallback(
-    (quiet) => {
-      getAbortRef.current?.abort();
-      const controller = new AbortController();
-      getAbortRef.current = controller;
-      getFace3Settings(deviceUUID, controller.signal).then((res) => {
-        if (controller.signal.aborted) return;
-        if (res?.success && res.data?.welcomeVid) {
-          const { welcomeVid, canEdit, item, welcomeVidOff } = res.data;
-          setCurrent({ status: 'ok', welcomeVid, canEdit: !!canEdit, item: item || null, off: !!welcomeVidOff });
-          if (res.data.defaultVid) setDefaultVid(res.data.defaultVid);
-          if (!pickTouchedRef.current) setPicked(welcomeVidOff ? OFF : welcomeVid);
-        } else {
-          setCurrent((prev) => (prev.status === 'ok' ? prev : { status: 'error' }));
-          if (!res?.success && !quiet) operationFailed('components/Face3UnlockClipSetting.refreshCurrent', res);
-        }
-      });
-    },
-    [deviceUUID, getFace3Settings, operationFailed]
-  );
-  /* 别的画面换了这台的视频：云端通知后重读 */
-  useCloudChange('face3WelcomeVid', deviceUUID, () => refreshCurrent(true));
+  /* 没查到时再查一次：换一个数，下面的常驻读取重新挂一次 */
+  const [attempt, setAttempt] = useState(0);
+  const refreshCurrent = () => setAttempt((n) => n + 1);
+  const shown = useRef(false);
 
+  /* 当前选择：这台的设置是常驻读取（和画面框是同一笔），别的画面换了这台的视频，云端把新的推过来。
+     已查到过的不因为之后的一次失败被冲掉，也不提示 */
   useEffect(() => {
+    shown.current = false;
     setCurrent({ status: 'loading' });
-    refreshCurrent();
-    return () => getAbortRef.current?.abort();
-  }, [refreshCurrent]);
+    return watchFace3('settingsGet', deviceUUID, undefined, (res) => {
+      if (res?.success && res.data?.welcomeVid) {
+        const { welcomeVid, canEdit, item, welcomeVidOff } = res.data;
+        shown.current = true;
+        setCurrent({ status: 'ok', welcomeVid, canEdit: !!canEdit, item: item || null, off: !!welcomeVidOff });
+        if (res.data.defaultVid) setDefaultVid(res.data.defaultVid);
+        if (!pickTouchedRef.current) setPicked(welcomeVidOff ? OFF : welcomeVid);
+      } else {
+        setCurrent((prev) => (prev.status === 'ok' ? prev : { status: 'error' }));
+        if (!res?.success && !shown.current) operationFailed('components/Face3UnlockClipSetting.refreshCurrent', res);
+      }
+    });
+  }, [deviceUUID, watchFace3, operationFailed, attempt]);
 
   useEffect(
     () => () => {

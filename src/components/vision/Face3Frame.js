@@ -15,7 +15,6 @@ import Face3AiChat from './Face3AiChat';
 import Face3Services, { TextChatLineIcon } from './Face3Services';
 import { isFace3ProOn, useFace3Settings } from './face3Pro';
 import useAppLayer from '@/hooks/useAppLayer';
-import { useCloudChange } from '@/api/useCloudChanges';
 
 /**
  * 点播放后的等待计时，精确到毫秒，叠在画面左上角（画质标签下面）。
@@ -101,7 +100,7 @@ export default function Face3Frame({ device, recording = null, onStartLive, chat
     toggleAi,
     beginAiChat,
     watchAiDevice,
-    loadSettings,
+    watchSettings,
     saveSettings,
     aiSessions,
     aiPending,
@@ -114,17 +113,8 @@ export default function Face3Frame({ device, recording = null, onStartLive, chat
   const deviceUUID = (device?.deviceUUID || '').toUpperCase();
   const settings = useFace3Settings(deviceUUID);
   useEffect(() => (deviceUUID ? watchAiDevice(deviceUUID) : undefined), [deviceUUID, watchAiDevice]);
-  /* 这台的高级功能设置：画面框一出现就从云端读一次；页面重新显示时再读（门铃上改过的在这里跟上） */
-  useEffect(() => {
-    loadSettings(deviceUUID);
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') loadSettings(deviceUUID, true);
-    };
-    document.addEventListener('visibilitychange', onVisible);
-    return () => document.removeEventListener('visibilitychange', onVisible);
-  }, [deviceUUID, loadSettings]);
-  /* 别的画面（另一台电脑、手机）改了这台的设置：云端通知后重读 */
-  useCloudChange('face3Settings', deviceUUID, () => loadSettings(deviceUUID, true));
+  /* 这台的高级功能设置：画面框挂着的期间常驻读取，别的画面、门铃上改了云端会把新的推过来 */
+  useEffect(() => watchSettings(deviceUUID), [deviceUUID, watchSettings]);
 
   /* 这台的实时会话（没在看时为 undefined）。同时在看别的台不影响这里 */
   const liveSession = deviceUUID ? liveSessions[deviceUUID] : undefined;
@@ -292,7 +282,6 @@ export default function Face3Frame({ device, recording = null, onStartLive, chat
             >
               <Face3Services
                 deviceUUID={deviceUUID}
-                onLoad={loadSettings}
                 onSave={saveSettings}
                 aiOn={isAiOn(deviceUUID) && !aiStopping}
                 aiPending={aiPending[deviceUUID]}

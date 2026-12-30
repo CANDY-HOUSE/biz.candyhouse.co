@@ -1,5 +1,6 @@
 import { ACTION_TYPES } from '@constants/messageConstants';
 import { sendMessage, useWebSocket } from '@hooks/useWebSocket.ts';
+import { inBackground, useCallbacks } from '@hooks/useCallbacks.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createEventRecordingRequests } from '../utils/eventRecordingRequests';
 import { localFailure } from '@/services/operationFailure';
@@ -24,6 +25,8 @@ import { localFailure } from '@/services/operationFailure';
  * Face3 设备列表不在这里：随公司设备列表（biz3ManageDevice getCompanyDevice）返回，
  * 由 face3Context 按机型 sesame_face_3 筛出（原 op:'list' 已去掉）。
  */
+const WATCHED = new Set(['settingsGet', 'aiPromptGet', 'eventRecList']);
+
 const useFace3 = () => {
   const [face3StreamStates, setFace3StreamStates] = useState({});
   /* 设备上报 streamState 时附带的原因（如 stopped 的 "doorbell" = 门铃挂断）。
@@ -50,6 +53,52 @@ const useFace3 = () => {
     );
   }
   useEffect(() => () => recordingRequests.current.dispose(), []);
+  /**
+   * 常駐讀取（hooks/useCallbacks 的 read）：畫面上常駐顯示的這三種資料用它，不帶 requestId。
+   *   settingsGet（這台的設定）、aiPromptGet（接待設定）、eventRecList（錄影清單最新的一頁，fields 給 { limit }）。
+   * 雲端（Face3_qr）把這一筆記成訂閱：別的畫面改了、門鈴自己改了、有了新錄影，雲端重跑同一個請求，把整份新回包推過來。
+   * watchFace3(op, deviceUUID, fields, listener)：listener 收到每一個回包（自己這一次的、之後推送的；成功或失敗），
+   *   照最後收到的那一個顯示就對。回傳 release()，畫面不看了一定要呼叫。
+   * 同一台、同一種讀取不管幾個畫面在看（清單上的畫面框、詳情頁的幾個設定列都要 settingsGet），雲端只有一筆：
+   *   後來的 listener 直接拿到已經讀到的那一個回包；最後一個 release 之後才放掉。上一個回包是失敗時，新來的 listener 會再讀一次。
+   * 失敗的提示由各畫面自己決定（已經有內容的照舊顯示、不提示），所以用背景請求發。
+   */
+  const { read, settleReply } = useCallbacks();
+  const watches = useRef(new Map()); // `<op> <大寫 UUID>` → { message, listeners, reply, release }
+  const watchFace3 = useCallback(
+    (op, deviceUUID, fields, listener) => {
+      const deviceId = deviceUUID.toUpperCase();
+      const key = `${op} ${deviceId}`;
+      const start = (watch) => {
+        watch.release?.();
+        watch.reply = null;
+        watch.message = { action: ACTION_TYPES.BIZ3_FACE3_QR, op, deviceId, ...fields };
+        const deliver = (reply) => {
+          watch.reply = reply;
+          [...watch.listeners].forEach((each) => each(reply));
+        };
+        watch.release = inBackground(() => read(watch.message, deliver, undefined, true));
+      };
+      let watch = watches.current.get(key);
+      if (!watch) {
+        watch = { listeners: new Set([listener]) };
+        watches.current.set(key, watch);
+        start(watch);
+      } else {
+        watch.listeners.add(listener);
+        if (watch.reply?.success) listener(watch.reply);
+        else if (watch.reply) start(watch);
+      }
+      return () => {
+        watch.listeners.delete(listener);
+        if (watch.listeners.size || watches.current.get(key) !== watch) return;
+        watches.current.delete(key);
+        watch.release();
+      };
+    },
+    [read]
+  );
+
   const listFace3Recordings = useCallback(
     (deviceUUID, { before, limit = 30, signal } = {}) =>
       recordingRequests.current.request(
@@ -78,7 +127,7 @@ const useFace3 = () => {
   /**
    * 这台设备的设置（Face3_qr，一台一份）：高级功能的开关和识别成功视频的选择。
    * 只有绑过这台设备的人能查；保存另要拥有者 / 管理员，访客回 no_permission。
-   * op:settingsGet 一次读全：{ canEdit, pro, aiReception, textChat, welcomeVid, welcomeVidOff, defaultVid, item, voice, voiceAt }（item 为当前那个视频）。
+   * op:settingsGet 一次读全（用 watchFace3 读，见上）：{ canEdit, pro, aiReception, textChat, welcomeVid, welcomeVidOff, defaultVid, item, voice, voiceAt }（item 为当前那个视频）。
    * op:premiumSet 存高级功能的开关，传要改的那几项 { pro?, aiReception?, textChat? }；
    * op:welcomeVidSet 存视频的选择、关闭，传要改的那几项 { welcomeVid?, welcomeVidOff? }；门口 AI 的数字人用当前选的视频做形象。
    *
@@ -96,11 +145,6 @@ const useFace3 = () => {
    * 审核通过的可以用到门铃（workId 就是 welcomeVid）、上架到市场（op:welcomeVidWorkShelf；定价见 useMarket）、
    * 改名称和简介（op:welcomeVidWorkEdit { workId, name, desc, lang } → { work }；只重新审文字，没通过回 rejected，作品不变）。
    */
-  const getFace3Settings = useCallback(
-    (deviceUUID, signal) =>
-      recordingRequests.current.request('settingsGet', { deviceId: deviceUUID.toUpperCase() }, signal),
-    []
-  );
   const setFace3Premium = useCallback(
     (deviceUUID, patch, signal) =>
       recordingRequests.current.request('premiumSet', { deviceId: deviceUUID.toUpperCase(), ...patch }, signal),
@@ -112,14 +156,9 @@ const useFace3 = () => {
     []
   );
   /**
-   * 接待設定以每台門鈴為單位。aiPromptGet 回傳 canEdit、instructions、greeting 和 maxBytes，僅可編輯者收到 editVersion。
+   * 接待設定以每台門鈴為單位。aiPromptGet（用 watchFace3 讀）回傳 canEdit、instructions、greeting 和 maxBytes，僅可編輯者收到 editVersion。
    * aiPromptSet 帶回編輯時讀到的 editVersion。雲端若已更新則回 memo_conflict，成功時回傳新版本。
    */
-  const getFace3AiPrompt = useCallback(
-    (deviceUUID, signal) =>
-      recordingRequests.current.request('aiPromptGet', { deviceId: deviceUUID.toUpperCase() }, signal),
-    []
-  );
   const setFace3AiPrompt = useCallback(
     (deviceUUID, { instructions, greeting, editVersion }, signal) =>
       recordingRequests.current.request(
@@ -319,6 +358,9 @@ const useFace3 = () => {
   const handleFace3Response = useCallback(
     (message) => {
       recordingRequests.current.handle(message);
+      /* 常駐讀取的回包與推送（不帶 requestId）交給請求層，由它找到 watchFace3 的那一筆 */
+      if (message.requestId === undefined && WATCHED.has(message.op))
+        settleReply(message, `api/useFace3.${message.op}`);
       const callbackDeviceId = message.data?.deviceId;
       /* AI 开关的唤醒带 requestId，由 recordingRequests 按请求对回包；不再分发给按 wake:<deviceId>
          等回包的实时画面回调，免得把别人的唤醒结果当成自己的。 */
@@ -352,7 +394,7 @@ const useFace3 = () => {
           break;
       }
     },
-    [invokeCallbacks]
+    [invokeCallbacks, settleReply]
   );
 
   useWebSocket(ACTION_TYPES.BIZ3_FACE3_QR, handleFace3Response);
@@ -360,10 +402,10 @@ const useFace3 = () => {
   return {
     face3StreamStates,
     face3StreamReasons,
+    watchFace3,
     listFace3Recordings,
     playFace3Recording,
     deleteFace3Recording,
-    getFace3Settings,
     setFace3Premium,
     listFace3WelcomeVids,
     listFace3Shop,
@@ -376,7 +418,6 @@ const useFace3 = () => {
     deleteFace3Work,
     shelfFace3Work,
     setFace3WelcomeVid,
-    getFace3AiPrompt,
     setFace3AiPrompt,
     setFace3Voice,
     uploadFace3Voice,

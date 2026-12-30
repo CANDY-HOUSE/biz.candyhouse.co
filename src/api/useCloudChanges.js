@@ -3,7 +3,7 @@ import { useWebSocket } from '@hooks/useWebSocket.ts';
 import { ACTION_TYPES } from '@constants/messageConstants.js';
 import { inBackground } from '@hooks/useCallbacks.js';
 
-/* 雲端「資料變了、請重讀」通知的接收處。只剩 Face3 的四種還用它（components/vision）。新功能不接這裡：內容固定的讀取用 hooks/useCallbacks 的 read（常駐讀取），
+/* 雲端「資料變了、請重讀」通知的接收處。已經沒有畫面用它。新功能不接這裡：內容固定的讀取用 hooks/useCallbacks 的 read（常駐讀取），
    資料變了雲端重跑原請求、把新回包直接推過來。
    訊息只有一種：action 'biz3Changed'，data 為 { kind, scope, id, payload }
    （hub3_report_op_result 的 publishChange）。scope 是 device / user / organization，id 是對應的那一個。

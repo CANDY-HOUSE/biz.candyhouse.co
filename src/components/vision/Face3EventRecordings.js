@@ -9,7 +9,6 @@ import { ReactComponent as VisionIcon } from '@assets/svg/vision.svg';
 import { ios } from '@/theme/appHomeStyle';
 import { useFailureToast } from '@/hooks/useFailureToast';
 import { failureReason } from '@/services/operationFailure';
-import { useCloudChange } from '@/api/useCloudChanges';
 
 export const recordingTime = (item) => Number(item.startTs) * 1000;
 
@@ -91,9 +90,16 @@ export const recordingErrorKey = (response, playing = false) => {
  *
  * 播放不在这里：点一张只回调 onSelect，详情页在画面框里播放，并把正在播的 recId 传回 selectedRecId。
  * removedRecIds：详情页刚删掉的录像，直接从列表里隐去，不重新拉列表。
- * listRecordings：取列表的函数（详情页从 Face3 环境传进来，本组件不订阅任何 context）。
+ * listRecordings：取更早一页的函数；watchRecordings：最新一页的常驻读取（useFace3 的 watchFace3）。都由详情页从 Face3 环境传进来，本组件不订阅任何 context。
  */
-export default function Face3EventRecordings({ device, listRecordings, selectedRecId, onSelect, removedRecIds }) {
+export default function Face3EventRecordings({
+  device,
+  listRecordings,
+  watchRecordings,
+  selectedRecId,
+  onSelect,
+  removedRecIds,
+}) {
   const { t, i18n } = useTranslation();
   /* 列表显示用的状态一起变，放一个 state：items 录像；next 下一页的游标；loading 正在取；error 失败的文案键 */
   const [list, setList] = useState({ items: [], next: null, loading: false, error: '' });
@@ -102,55 +108,74 @@ export default function Face3EventRecordings({ device, listRecordings, selectedR
   const requestRef = useRef({ generation: 0, busy: false, abort: null, failedBefore: null });
   const deviceId = device.deviceUUID;
 
+  const failed = (response) =>
+    setList((current) => ({
+      ...current,
+      loading: false,
+      error: recordingErrorKey(response),
+      reason: failureReason(response),
+    }));
+  const shown = (before, response) =>
+    setList((current) => {
+      const rows = before ? [...current.items, ...(response.data?.items || [])] : response.data?.items || [];
+      return {
+        items: [...new Map(rows.map((row) => [row.recId, row])).values()],
+        next: response.data?.next || null,
+        loading: false,
+        error: '',
+      };
+    });
+
+  /* 更早的一页（翻页）：问一次 */
   const load = useCallback(
-    /* quiet：云端通知引起的重读，不转圈；失败了原来的列表照旧，不提示 */
-    async (before = null, quiet = false) => {
+    async (before) => {
       const request = requestRef.current;
       if (request.busy) return;
       request.busy = true;
       const generation = ++request.generation;
-      if (!quiet) {
-        request.failedBefore = before;
-        setList((current) => ({ ...current, loading: true, error: '' }));
-      }
+      request.failedBefore = before;
+      setList((current) => ({ ...current, loading: true, error: '' }));
       request.abort = new AbortController();
       const response = await listRecordings(deviceId, { before, limit: 30, signal: request.abort.signal });
       if (generation !== request.generation) return;
       request.busy = false;
-      if (!response.success) {
-        if (quiet) return;
-        setList((current) => ({
-          ...current,
-          loading: false,
-          error: recordingErrorKey(response),
-          reason: failureReason(response),
-        }));
-        return;
-      }
-      setList((current) => {
-        const rows = before ? [...current.items, ...(response.data?.items || [])] : response.data?.items || [];
-        return {
-          items: [...new Map(rows.map((row) => [row.recId, row])).values()],
-          next: response.data?.next || null,
-          loading: false,
-          error: '',
-        };
-      });
+      if (response.success) shown(before, response);
+      else failed(response);
     },
     [deviceId, listRecordings]
   );
 
+  /* 最新的一页是常驻读取：别的画面删了这台的录像、或有了新录像，云端把新的一页推过来，列表从它重新开始（在路上的翻页作废）。
+     已经有列表之后的失败（换了连线重读没成）照旧显示、不提示。attempt：没读到时点重试，重新挂一次 */
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    load();
     const request = requestRef.current;
+    let loaded = false;
+    request.failedBefore = null;
+    setList((current) => ({ ...current, loading: true, error: '' }));
+    const release = watchRecordings('eventRecList', deviceId, { limit: 30 }, (response) => {
+      if (!response.success) {
+        if (!loaded) failed(response);
+        return;
+      }
+      loaded = true;
+      request.generation++;
+      request.busy = false;
+      request.abort?.abort();
+      shown(null, response);
+    });
     return () => {
+      release();
       request.generation++;
       request.busy = false;
       request.abort?.abort();
     };
-  }, [load]);
-  /* 别的画面删了这台的录像、或有了新录像：云端通知后从最新一页重读 */
-  useCloudChange('face3Recordings', deviceId, () => load(null, true));
+  }, [deviceId, watchRecordings, attempt]);
+  const retry = () => {
+    const { failedBefore } = requestRef.current;
+    if (failedBefore) load(failedBefore);
+    else setAttempt((n) => n + 1);
+  };
 
   const clock = (item) =>
     new Date(recordingTime(item)).toLocaleTimeString(i18n.language, { hour: '2-digit', minute: '2-digit' });
@@ -218,7 +243,7 @@ export default function Face3EventRecordings({ device, listRecordings, selectedR
 
   return (
     <Box component="section" aria-labelledby={titleId}>
-      {listError && <Button onClick={() => load(requestRef.current.failedBefore)}>{t('bizui.common.retry')}</Button>}
+      {listError && <Button onClick={retry}>{t('bizui.common.retry')}</Button>}
 
       <Box sx={{ position: 'relative' }}>
         {/* 小标题不单独占一行：压在录像带左上角，与日期同一行。带底色，日期滚到它下面时被它盖住 */}

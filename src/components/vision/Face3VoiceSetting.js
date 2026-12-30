@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Box } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { Sheet, SheetAction, SheetField, SheetLabel, SheetNote, sheetCardSx } from '@/components/Sheet';
@@ -6,7 +6,6 @@ import { CheckRow } from '@/components/biz/CheckTable';
 import { SettingsRow } from '../SettingsGroup';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
 import { useOperationFailed } from '@/hooks/useFailureToast';
-import { useCloudChange } from '@/api/useCloudChanges';
 import { formatDateTime } from '@/utils/dateTime';
 import { postUpload } from '@/utils/postUpload';
 import { MAX_SECONDS, recordVoice } from './voiceRecording';
@@ -116,44 +115,36 @@ export default function Face3VoiceSetting({ deviceUUID }) {
   const { t } = useTranslation();
   const { gFace3 } = useContext(GlobalStateContext);
   const operationFailed = useOperationFailed();
-  const { getFace3Settings, setFace3Voice } = gFace3;
+  const { watchFace3, setFace3Voice } = gFace3;
 
   /* status 为 loading / ok / error；ok 时带 voice（male / female / own）、voiceAt（录音的时刻，没有录音为 null）、canEdit */
   const [current, setCurrent] = useState({ status: 'loading' });
   const [open, setOpen] = useState(false);
   const [recording, setRecording] = useState(false);
   const [busy, setBusy] = useState(false);
-  const getAbortRef = useRef(null);
+  /* 没读到时点一下重读：换一个数，下面的常驻读取重新挂一次 */
+  const [attempt, setAttempt] = useState(0);
+  const refresh = () => setAttempt((n) => n + 1);
+  const shown = useRef(false);
 
-  /* quiet：云端通知引起的重读，失败时已读到的照旧显示，不提示 */
-  const refresh = useCallback(
-    (quiet) => {
-      getAbortRef.current?.abort();
-      const controller = new AbortController();
-      getAbortRef.current = controller;
-      getFace3Settings(deviceUUID, controller.signal).then((res) => {
-        if (controller.signal.aborted) return;
+  /* 这台的设置是常驻读取（和画面框是同一笔）：别处改了音色，云端把新的推过来。
+     已读到的不因为之后的一次失败被冲掉，也不提示 */
+  useEffect(
+    () =>
+      watchFace3('settingsGet', deviceUUID, undefined, (res) => {
         if (res?.success) {
           const { voice, voiceAt, canEdit } = res.data;
+          shown.current = true;
           setCurrent({ status: 'ok', voice, voiceAt, canEdit });
         } else {
           setCurrent((prev) => (prev.status === 'ok' ? prev : { status: 'error' }));
-          if (!quiet) operationFailed(`${LOG_SCOPE}.refresh`, res);
+          if (!shown.current) operationFailed(`${LOG_SCOPE}.refresh`, res);
         }
-      });
-    },
-    [deviceUUID, getFace3Settings, operationFailed]
+      }),
+    [deviceUUID, watchFace3, operationFailed, attempt]
   );
-  useCloudChange('face3Settings', deviceUUID, () => refresh(true));
-  useEffect(() => {
-    refresh();
-    return () => getAbortRef.current?.abort();
-  }, [refresh]);
 
-  const saved = ({ voice, voiceAt }) => {
-    getAbortRef.current?.abort();
-    setCurrent({ status: 'ok', canEdit: true, voice, voiceAt });
-  };
+  const saved = ({ voice, voiceAt }) => setCurrent({ status: 'ok', canEdit: true, voice, voiceAt });
   const choose = async (value) => {
     setBusy(true);
     const res = await setFace3Voice(deviceUUID, value);
@@ -178,7 +169,7 @@ export default function Face3VoiceSetting({ deviceUUID }) {
       <SettingsRow
         label={t('face3.voice.title')}
         value={status === 'ok' ? t(`face3.voice.${voice}`) : status === 'error' ? t('face3.voice.unavailable') : ''}
-        onClick={canEdit === false ? undefined : status === 'ok' ? () => setOpen(true) : () => refresh()}
+        onClick={canEdit === false ? undefined : status === 'ok' ? () => setOpen(true) : refresh}
       />
       <Sheet open={open} title={t('face3.voice.title')} busy={busy} onClose={() => setOpen(false)}>
         <Box role="radiogroup" sx={sheetCardSx}>

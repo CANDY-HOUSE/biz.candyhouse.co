@@ -1,11 +1,10 @@
-import { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { Box } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { Sheet, SheetAction, SheetField, SheetLabel, SheetNote, sheetCardSx } from '@/components/Sheet';
 import { SettingsRow } from '../SettingsGroup';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
 import { useOperationFailed } from '@/hooks/useFailureToast';
-import { useCloudChange } from '@/api/useCloudChanges';
 
 // 每台門鈴只編輯主人的接待安排和偏好。舊版獨立開場白保留原欄位，不改寫接待原文。
 const given = (text = '') => text.trim() !== '';
@@ -35,47 +34,39 @@ export default function Face3AiPromptSetting({ deviceUUID }) {
   const { t } = useTranslation();
   const { gFace3, setSnackbarValue } = useContext(GlobalStateContext);
   const operationFailed = useOperationFailed();
-  const { getFace3AiPrompt, setFace3AiPrompt } = gFace3;
+  const { watchFace3, setFace3AiPrompt } = gFace3;
 
   const [current, setCurrent] = useState({ status: 'loading' });
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(null);
   const [saving, setSaving] = useState(false);
-  const getAbortRef = useRef(null);
+  // 沒讀到時再讀一次：換一個數，下面的常駐讀取重新掛一次。
+  const [attempt, setAttempt] = useState(0);
+  const shown = useRef(false);
 
-  // quiet：雲端通知引起的重讀，失敗時已讀到的照舊顯示，不提示。
-  const refresh = useCallback(
-    (quiet) => {
-      getAbortRef.current?.abort();
-      const controller = new AbortController();
-      getAbortRef.current = controller;
-      getFace3AiPrompt(deviceUUID, controller.signal).then((res) => {
-        if (controller.signal.aborted) return;
-        if (res?.success && validPrompt(res.data)) {
-          const { canEdit, maxBytes } = res.data;
-          setCurrent({ status: 'ok', canEdit: !!canEdit, maxBytes, ...promptFields(res.data) });
-        } else if (quiet) {
-          setCurrent((prev) => (prev.status === 'ok' ? prev : { status: 'error' }));
-        } else {
-          setCurrent({ status: 'error' });
-          operationFailed('components/Face3AiPromptSetting.refresh', res?.success ? 'INVALID_AI_PROMPT' : res);
-        }
-      });
-    },
-    [deviceUUID, getFace3AiPrompt, operationFailed]
-  );
-  // 別處改了這台的接待設定：雲端通知後重讀。
-  useCloudChange('face3AiPrompt', deviceUUID, () => refresh(true));
-
+  // 接待設定是常駐讀取：別處改了這台的接待設定，雲端把新的一份推過來。
+  // 已讀到的不因為之後的一次失敗被沖掉，也不提示；讀到的內容不合格式照樣算失敗。
   useEffect(() => {
-    refresh();
-    return () => getAbortRef.current?.abort();
-  }, [refresh]);
+    shown.current = false;
+    setCurrent({ status: 'loading' });
+    return watchFace3('aiPromptGet', deviceUUID, undefined, (res) => {
+      if (res?.success && validPrompt(res.data)) {
+        const { canEdit, maxBytes } = res.data;
+        shown.current = true;
+        setCurrent({ status: 'ok', canEdit: !!canEdit, maxBytes, ...promptFields(res.data) });
+      } else if (shown.current && !res?.success) {
+        setCurrent((prev) => (prev.status === 'ok' ? prev : { status: 'error' }));
+      } else {
+        setCurrent({ status: 'error' });
+        operationFailed('components/Face3AiPromptSetting.refresh', res?.success ? 'INVALID_AI_PROMPT' : res);
+      }
+    });
+  }, [deviceUUID, watchFace3, operationFailed, attempt]);
 
+  // 內容是雲端最新的那一份，打開不用再讀；上一次沒讀到才再讀一次。
   const openSheet = () => {
     setDraft(null);
-    setCurrent({ status: 'loading' });
-    refresh();
+    if (current.status === 'error') setAttempt((n) => n + 1);
     setOpen(true);
   };
 
@@ -103,7 +94,6 @@ export default function Face3AiPromptSetting({ deviceUUID }) {
       );
       return;
     }
-    getAbortRef.current?.abort();
     setCurrent({ ...base, ...promptFields(res.data) });
     setSnackbarValue({ open: true, msg: t('face3.aiPrompt.saved') });
     setOpen(false);

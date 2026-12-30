@@ -29,7 +29,7 @@ export const untilAborted = (apply, signal, logScope) => (reply) => {
  * （success: false、local: true，code 为 offline / timeout / no_company 等），三者走同一条路回到 settleReply。
  *
  * request(message, callback)：发送；发不出去（code 是 WebSocketManager 给的原因，没有就是 offline）、带 callback 而 30 秒内没有回包，都合成失败回包。
- * read(message, callback, parts)：常駐讀取。雲端記成訂閱、資料變了會重跑的讀取用它發（雲端只答一次的讀取用 request）：和 request 一樣發送、
+ * read(message, callback, parts, each)：常駐讀取。雲端記成訂閱、資料變了會重跑的讀取用它發（雲端只答一次的讀取用 request）：和 request 一樣發送、
  *   一樣回到 callback；之後資料變了，雲端重跑同一個請求推過來的回包（services/replySettle 的 createStandingReads）也由 settleReply
  *   交給同一個 callback（reply.liveRequest 有值的就是推送）。推送不結算等待中的請求、不提示失敗；讀取失敗的、換了組織或群組之前那一筆的不收。
  *   callback 收到的順序：先是畫面自己這一次讀取的回包（成功或失敗），之後每一個都是整份新資料（推送、換了連線後重送的回包）。
@@ -39,6 +39,7 @@ export const untilAborted = (apply, signal, logScope) => (reply) => {
  *   callback 可以不給：回包只由該 action 的訊息處理收時，用 stalePush 判斷推送收不收。
  *   parts：雲端把這一筆請求拆成幾份、各份各自訂閱時（live 層的 part：清單裡每台裝置一份，哪一台變了只重跑、只推那一台），
  *   給各份的請求。請求還是只送 message 這一筆；推送帶的是那一份的原文，是其中任何一份的都收。沒拆的不用給。
+ *   each：同一種讀取同時看好幾個對象（畫面上每台門鈴各一筆設定）時給 true：內容不同的各自常駐、互不取代（見 createStandingReads 的 sent）。
  *   回傳 release()：畫面不看了（元件卸載、換了對象）就呼叫，之後的推送不收、換了連線不重送。元件給的 callback 一定要還；
  *   雲端沒有退訂，那邊的訂閱留到連線結束。
  *   雲端的訂閱記在連線上：換了連線，沒有送達新連線的常駐讀取（連線沒了之前送的、本地失敗的）在這裡各重送一次（背景請求），
@@ -129,10 +130,10 @@ export const useCallbacks = () => {
   );
 
   const read = useCallback(
-    (message, callback, parts) => {
+    (message, callback, parts, each) => {
       readGuard?.read(message, parts);
       request(message, callback);
-      standing.sent(message, callback, parts);
+      standing.sent(message, callback, parts, each);
       return () => standing.drop(message);
     },
     [standing, request]
