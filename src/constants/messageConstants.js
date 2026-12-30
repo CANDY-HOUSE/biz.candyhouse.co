@@ -13,7 +13,6 @@ export const ACTION_TYPES = {
   BIZ3_GET_DEVICEEMOLOYEEKEYS: 'biz3GetDeviceEmployeeKeys',
   BIZ3_GET_DEVICEHISTORY: 'biz3GetDeviceHistory',
   BIZ3_OPERATE_IOT: 'biz3OperateIoT',
-  BIZ3_CHANGED: 'biz3Changed',
   BIZ3_LIVE: 'biz3Live',
   BIZ3_LIVE_PIECE: 'biz3LivePiece',
   BIZ3_TRIGGER_LOCKER: 'biz3TriggerLocker',

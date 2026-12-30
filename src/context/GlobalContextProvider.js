@@ -22,7 +22,6 @@ import { useManageEmployee } from '../api/useManageEmployee';
 import useManageGroup from '../api/useManageGroup.js';
 import useManageSchedule from '../api/useManageSchedule.js';
 import useFace3 from '../api/useFace3.js';
-import { useCloudChanges } from '../api/useCloudChanges.js';
 import { useStripeInfo } from '../api/useStripeInfo';
 import WebSocketManager from '../websocket/WebSocketManager.ts';
 
@@ -51,7 +50,6 @@ const GlobalContextProvider = ({ children, location }) => {
   const gIot = useIotCtrl(gAuth, gStripe, gManageDevice);
   const gSchedule = useManageSchedule(gStripe);
   const gFace3 = useFace3();
-  useCloudChanges(gStripe);
   return (
     <GlobalStateContext.Provider
       value={{

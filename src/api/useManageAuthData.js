@@ -11,7 +11,6 @@ import { Buffer } from 'buffer';
 import i18n from '@/i18n';
 import { credentialCountKey, credentialLimit, credentialPrefix } from '@/services/peripheralSettings';
 import { isAppHome } from '@/services/deviceService';
-import { sameId } from './useCloudChanges.js';
 import { fromFirstPageSource } from '@/websocket/liveEnvelope.js';
 
 const PubedCardLinkedDeviceIDs = 'pubCardLinkedIDs';
@@ -36,6 +35,8 @@ const deviceCmd = (deviceUUID, op, bytes) => ({
   payload: Buffer.from(bytes).toString('base64'),
   op,
 });
+// 同一台裝置：UUID 不分大小寫
+const sameId = (a, b) => String(a ?? '').toLowerCase() === String(b ?? '').toLowerCase();
 const enrollKey = (kind, deviceUUID) => `${kind}|${String(deviceUUID).toUpperCase()}`;
 // 经 Hub 能改的两种（kind）：进出录入用的类型和 op、新增（只有暗证番号）和删除各自的 [指令, 回报的 op]、
 // 换名字 UUID 的 op（指令和回报同一个）、设备回报里的那一条和它的 ID。新增的回报用的是「变更」那个 op；卡片删除的回报是 Hub 自己的编号 '12'。
