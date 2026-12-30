@@ -19,7 +19,8 @@ export function useCloudReadable(deviceUUID) {
 // 常駐讀取：App 上傳了新的設定，雲端把整份新的推過來，開著的畫面跟著變。
 // 還沒讀到是 null；這台之前讀到過的，重讀期間照舊顯示。
 export function useBleSnapshot(deviceUUID) {
-  const { bleSnapshots, watchBleSnapshot } = useContext(GlobalStateContext).gManageDevice;
+  // The APP's offline device list renders before GlobalContextProvider is mounted.
+  const { bleSnapshots, watchBleSnapshot } = useContext(GlobalStateContext).gManageDevice ?? {};
   const allowed = useCloudReadable(deviceUUID);
   const id = deviceUUID && allowed ? deviceUUID.toUpperCase() : null;
   useEffect(() => {
