@@ -338,22 +338,14 @@ export default function AppHomeRuntime() {
         if (!sameAccount()) return;
         const response = await appOperation(
           'subscribePush',
-          {
-            action: 'subscribeToTopic',
-            topicName: 'app_announcements',
-            pushToken: data.pushToken,
-            appIdentifyId: data.appIdentifyId,
-            platform: data.platform,
-            env: data.env,
-          },
-          { account, language: data.language }
+          { pushToken: data.pushToken, platform: data.platform, env: data.env },
+          { account }
         );
-        const result = typeof response?.body === 'string' ? JSON.parse(response.body) : response;
-        if (!result?.success || !result.envId) throw new Error('Push subscription failed');
+        if (!response?.envId) throw new Error('Push subscription failed');
         if (!sameAccount()) return;
-        setEnvId(result.envId);
+        setEnvId(response.envId);
         current.current.context.gStripe.setCustomerInfo((previous) =>
-          previous.subUUID === account ? { ...previous, envId: result.envId } : previous
+          previous.subUUID === account ? { ...previous, envId: response.envId } : previous
         );
         attempts = 0;
       } catch (error) {

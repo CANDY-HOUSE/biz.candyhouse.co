@@ -44,11 +44,7 @@ function send(message, isCurrent) {
 
 // With no usable socket the request opens one and waits in the queue, at most until its own timeout (the
 // shells give up at 30 s); the queue never replays it under another account.
-export async function appOperation(op, body, { account, guestIdentityId, language, deviceUUID } = {}) {
-  // The legacy backend accepts language-region, without the Android script subtag.
-  const locale = language ? new Intl.Locale(language.replace(/_/g, '-')) : null;
-  const region = locale?.region || (locale?.script === 'Hant' ? 'TW' : locale?.script === 'Hans' ? 'CN' : '');
-  const requestLanguage = locale ? `${locale.language}${region ? `-${region}` : ''}` : undefined;
+export async function appOperation(op, body, { account, guestIdentityId, deviceUUID } = {}) {
   const session = await appRequestContext(account);
   return send(
     {
@@ -57,7 +53,6 @@ export async function appOperation(op, body, { account, guestIdentityId, languag
       account: session.subject,
       installationId: session.identityId,
       guestIdentityId,
-      language: requestLanguage,
       deviceUUID,
     },
     session.isCurrent

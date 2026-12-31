@@ -77,7 +77,7 @@ export default function AppBotScript() {
   const [retry, setRetry] = useState(0);
   const [editing, setEditing] = useState(null);
   const [rename, setRename] = useState(null);
-  const [pendingCloud, setPendingCloud] = useState(null);
+  const [pendingCloud, setPendingCloud] = useState(false);
   const alias = bot.scripts.find((row) => row.id === index)?.name || `🎬 ${index}`;
   useEffect(() => {
     if (bot.readOnly) setScript(bot.scriptData?.[index] ?? null);
@@ -112,12 +112,12 @@ export default function AppBotScript() {
     setSending(next);
     setError(false);
     try {
-      const { data } = await requestNative('botSettings', { deviceUUID, index, operation: 'write', ...next });
+      await requestNative('botSettings', { deviceUUID, index, operation: 'write', ...next });
       setScript(next);
       rememberBleSnapshot(deviceUUID, `script${index}`, { actions: next.actions });
-      setPendingCloud(data);
-      await bot.save(index, { ...data, isDefault: 1 });
-      setPendingCloud(null);
+      setPendingCloud(true);
+      await bot.save(index, { isDefault: 1 });
+      setPendingCloud(false);
     } catch (e) {
       setError(failureReason(e));
     } finally {
@@ -132,7 +132,7 @@ export default function AppBotScript() {
     });
   const label = (value) =>
     value === 255 ? t('botSettings.forever') : t('botSettings.seconds', { value: (value / 10).toFixed(1) });
-  const disabled = busy || !(bot.connected || bot.readOnly) || !script || !!pendingCloud;
+  const disabled = busy || !(bot.connected || bot.readOnly) || !script || pendingCloud;
   // Cloud actions are display-only while disconnected; edits always start from the script read from the device.
   const shown = sending ?? script ?? (bot.connected ? null : (bot.scriptData?.[index] ?? null));
   return (
@@ -186,8 +186,8 @@ export default function AppBotScript() {
             setBusy(true);
             setError(false);
             try {
-              await bot.save(index, { ...pendingCloud, isDefault: 1 });
-              setPendingCloud(null);
+              await bot.save(index, { isDefault: 1 });
+              setPendingCloud(false);
             } catch (e) {
               setError(failureReason(e));
             } finally {
