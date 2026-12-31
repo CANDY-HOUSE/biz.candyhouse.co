@@ -8,7 +8,7 @@ import { localFailure } from '@/services/operationFailure';
 /**
  * Face3 设备二维码绑定。
  *
- * 走的是与设备取码同一条 WebSocket 路由 biz3Face3Qr（云端函数 Face3_qr），
+ * 走的是与设备取码同一条 WebSocket 路由 visionDeviceControl（云端函数同名；云端没记下请求方路由名时，主动推送退回旧路由名 biz3Face3Qr，所以两个都收），
  * 靠 op 区分两端：
  *
  *     op: 'issue'    设备侧调用，签发一张券        —— 手机不会用到
@@ -49,14 +49,14 @@ const useFace3 = () => {
   if (!recordingRequests.current) {
     recordingRequests.current = createEventRecordingRequests(
       (message) => sendMessage(message, false),
-      ACTION_TYPES.BIZ3_FACE3_QR
+      ACTION_TYPES.VISION_DEVICE_CONTROL
     );
   }
   useEffect(() => () => recordingRequests.current.dispose(), []);
   /**
    * 常駐讀取（hooks/useCallbacks 的 read）：畫面上常駐顯示的這三種資料用它，不帶 requestId。
    *   settingsGet（這台的設定）、aiPromptGet（接待設定）、eventRecList（錄影清單最新的一頁，fields 給 { limit }）。
-   * 雲端（Face3_qr）把這一筆記成訂閱：別的畫面改了、門鈴自己改了、有了新錄影，雲端重跑同一個請求，把整份新回包推過來。
+   * 雲端（visionDeviceControl）把這一筆記成訂閱：別的畫面改了、門鈴自己改了、有了新錄影，雲端重跑同一個請求，把整份新回包推過來。
    * watchFace3(op, deviceUUID, fields, listener)：listener 收到每一個回包（自己這一次的、之後推送的；成功或失敗），
    *   照最後收到的那一個顯示就對。回傳 release()，畫面不看了一定要呼叫。
    * 同一台、同一種讀取不管幾個畫面在看（清單上的畫面框、詳情頁的幾個設定列都要 settingsGet），雲端只有一筆：
@@ -72,7 +72,7 @@ const useFace3 = () => {
       const start = (watch) => {
         watch.release?.();
         watch.reply = null;
-        watch.message = { action: ACTION_TYPES.BIZ3_FACE3_QR, op, deviceId, ...fields };
+        watch.message = { action: ACTION_TYPES.VISION_DEVICE_CONTROL, op, deviceId, ...fields };
         const deliver = (reply) => {
           watch.reply = reply;
           [...watch.listeners].forEach((each) => each(reply));
@@ -125,7 +125,7 @@ const useFace3 = () => {
   );
 
   /**
-   * 这台设备的设置（Face3_qr，一台一份）：高级功能的开关和识别成功视频的选择。
+   * 这台设备的设置（visionDeviceControl，一台一份）：高级功能的开关和识别成功视频的选择。
    * 只有绑过这台设备的人能查；保存另要拥有者 / 管理员，访客回 no_permission。
    * op:settingsGet 一次读全（用 watchFace3 读，见上）：{ canEdit, pro, aiReception, textChat, welcomeVid, welcomeVidOff, defaultVid, item, voice, voiceAt }（item 为当前那个视频）。
    * op:premiumSet 存高级功能的开关，传要改的那几项 { pro?, aiReception?, textChat? }；
@@ -169,7 +169,7 @@ const useFace3 = () => {
     []
   );
   /**
-   * 门铃说话的音色（Face3_qr 的 device/voice.mjs）：voice 是 male / female（自带的）或 own（自己录的一段），voiceAt 是录音的时刻，没有录音为 null。
+   * 门铃说话的音色（visionDeviceControl 的 device/voice.mjs）：voice 是 male / female（自带的）或 own（自己录的一段），voiceAt 是录音的时刻，没有录音为 null。
    * 现在的由 settingsGet 一起读到，下面除了 uploadFace3Voice 都回改完的 { voice, voiceAt }。
    * 录音：uploadFace3Voice 拿 { at, upload }（S3 表单）→ postUpload 传 WAV → finishFace3Voice 带着 at 和录音里念的话 text，从此用这段，以前录的删掉；
    * 文字和录音差太多的不收，message 是 text_mismatch。
@@ -268,7 +268,7 @@ const useFace3 = () => {
   }, []);
 
   /**
-   * 文字代聊的历史（Face3_qr op:aiChatHistory）：AI 会话里访客、AI、主人代说的对话文字，云端落库。
+   * 文字代聊的历史（visionDeviceControl op:aiChatHistory）：AI 会话里访客、AI、主人代说的对话文字，云端落库。
    * 回最近的一页 { messages（按时间正序）, next }，before 传上一页的 next 往前翻，next 为 null 表示没有更早的了。
    * 只有绑过这台设备的人能查。
    */
@@ -318,7 +318,7 @@ const useFace3 = () => {
       if (!deviceUUID) return;
       setFace3StreamStates((states) => ({ ...states, [deviceUUID]: null }));
       const messageData = {
-        action: ACTION_TYPES.BIZ3_FACE3_QR,
+        action: ACTION_TYPES.VISION_DEVICE_CONTROL,
         op: 'wake',
         deviceId: deviceUUID,
       };
@@ -328,7 +328,7 @@ const useFace3 = () => {
   );
 
   /**
-   * 取一台设备的观看端凭证（Face3_qr op:"viewer"）。mode 是想要的协议，云端按它签凭证，
+   * 取一台设备的观看端凭证（visionDeviceControl op:"viewer"）。mode 是想要的协议，云端按它签凭证，
    * 响应 data.mode 是实际签的那种（要 LiveKit 但签不出时云端退回 KVS），按它选 SDK：
    *
    *   'kvs'      KVS 直连：AssumeRole 签一组**只能连这一个频道**的临时凭证（15 分钟），
@@ -345,7 +345,7 @@ const useFace3 = () => {
     (deviceUUID, mode, cb) => {
       if (!deviceUUID) return;
       const messageData = {
-        action: ACTION_TYPES.BIZ3_FACE3_QR,
+        action: ACTION_TYPES.VISION_DEVICE_CONTROL,
         op: 'viewer',
         deviceId: deviceUUID,
         mode,
@@ -368,6 +368,7 @@ const useFace3 = () => {
         invokeCallbacks(`${message.op}:${callbackDeviceId}`, message);
       }
       switch (message.action) {
+        case ACTION_TYPES.VISION_DEVICE_CONTROL:
         case ACTION_TYPES.BIZ3_FACE3_QR:
           switch (message.op) {
             case 'streamState':
@@ -397,6 +398,7 @@ const useFace3 = () => {
     [invokeCallbacks, settleReply]
   );
 
+  useWebSocket(ACTION_TYPES.VISION_DEVICE_CONTROL, handleFace3Response);
   useWebSocket(ACTION_TYPES.BIZ3_FACE3_QR, handleFace3Response);
 
   return {
