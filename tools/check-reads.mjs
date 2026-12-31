@@ -5,13 +5,18 @@
 //      或 hooks/useWebSocket 的 sendOnce / sendWrite（自己對回包的請求層）。
 //   2. once / write / sendOnce / sendWrite 只能在發請求的地方直接呼叫，不能改名、當參數轉手（轉手後呼叫處看不出是哪一種）；
 //      放進物件只有一種情況可以：當場寫在 createEventRecordingRequests({ once: sendOnce, write: sendWrite }, …) 的第一個參數裡，鍵名是同一個字。
+//      只把參數原樣交下去的函式算同一種送法，但不能 export（別的檔案呼叫它時看不出是哪一種）。
 //   3. once 的呼叫處，同一行或緊挨著的上一行註解要寫「只問一次：原因」；等雲端接上 live() 就該改成 read 的寫「只問一次（Live: todo）：原因」。
 //   4. write 送的 op 名字是讀取（get / list / query / search / fetch 開頭，或 Get / List 結尾）就報錯。op 是常數的成員（OPS.GET_FOO）
 //      就查到常數的值（本檔案的，或 import 進來的 export const）；查不到值的（由參數帶進來、訊息由別的函式組出來、展開別的物件、
-//      鍵名用 [ ] 算出來、訊息是沒有 op 的變數）
+//      鍵名用 [ ] 算出來、
+//      訊息是宣告之後又被指定過的變數（m = …、m.op = …））
 //      要在同一行或緊挨著的上一行寫「寫入：原因」，每次報出筆數。
 //   5. useCallbacks() 的結果只能當場解構（const { read, once, write } = useCallbacks()）：存成物件、改名引入、...rest 都報錯；
 //      傳輸層以外不能出現 'sendMessage' 字串、不能用 [ ] 取 WebSocketManager 的成員；sendOnce / sendWrite 只能用引入的名字直接呼叫。
+//   6. createEventRecordingRequests(…) 的結果只能當場存進一個沒有 export 的名字（const 名字 = …、名字 = …、名字.current = …）；
+//      那個名字只能拿來取成員（名字.write(…)、名字.current.once(…)）、用 ! 看有沒有值：改名、解構、包在別的呼叫裡、交出去都報錯。
+//      請求層的 .once / .write 與 once / write 同一套規則（原因、op 名字）。
 // 看不出來的：名字不像讀取的讀取。由開發環境的檢查補
 // （services/replySettle 的 createReadGuard：雲端記成訂閱的請求沒用 read 送，主控台報錯）。
 import fs from 'node:fs';
@@ -127,10 +132,54 @@ export function checkReads(files) {
         );
     });
 
+    // 請求層只能當場存進一個沒有 export 的名字；layers 記的是那個名字的寫法（requests、requests.current）
+    const made = (value) => value && ts.isCallExpression(value) && value.expression.getText(source) === LAYER;
+    const holderOf = (target) =>
+      ts.isPropertyAccessExpression(target) && target.name.text === 'current' ? target.expression : target;
+    const exported = (declaration) => ts.getCombinedModifierFlags(declaration) & ts.ModifierFlags.Export;
+    const layers = new Set();
+    each((node) => {
+      if (!ts.isIdentifier(node) || node.text !== LAYER) return;
+      const { parent } = node;
+      if ((ts.isImportSpecifier(parent) && !parent.propertyName) || ts.isFunctionDeclaration(parent)) return;
+      const call = made(parent) && parent.expression === node && parent;
+      const kept = call && call.parent;
+      const target =
+        kept && ts.isVariableDeclaration(kept) && !exported(kept)
+          ? kept.name
+          : kept && ts.isBinaryExpression(kept) && kept.operatorToken.kind === ts.SyntaxKind.EqualsToken
+            ? kept.left
+            : undefined;
+      if (target && ts.isIdentifier(holderOf(target))) layers.add(target.getText(source));
+      else
+        fail(
+          node,
+          `${LAYER}() 的結果要當場存進一個沒有 export 的名字（const requests = ${LAYER}(…) 或 requests.current = ${LAYER}(…)），再用 requests.write(…) / requests.current.once(…) 呼叫（不能解構、不能包在別的呼叫裡、不能改名引入、不能 export）`
+        );
+    });
+    // 請求層的名字只能拿來取成員、用 ! 看有沒有值：改名、解構、交出去之後，呼叫處看不出是哪一種送法
+    const holders = new Map([...layers].map((layer) => [layer.split('.')[0], layer]));
+    each((node) => {
+      if (!ts.isIdentifier(node) || !holders.has(node.text)) return;
+      const { parent } = node;
+      if ((ts.isPropertyAccessExpression(parent) || ts.isPropertyAssignment(parent)) && parent.name === node) return;
+      if (ts.isVariableDeclaration(parent) && parent.name === node) return;
+      const layer = holders.get(node.text);
+      const whole = layer === node.text ? node : parent;
+      const at = whole.parent;
+      const member = ts.isPropertyAccessExpression(at) && at.expression === whole;
+      const stored = ts.isBinaryExpression(at) && at.left === whole && made(at.right);
+      const tested = ts.isPrefixUnaryExpression(at) && at.operator === ts.SyntaxKind.ExclamationToken;
+      if (whole.getText(source) !== layer || !(member || stored || tested))
+        fail(
+          node,
+          `${layer} 是請求層，只能拿來取成員（${layer}.once(…) / ${layer}.write(…)）：不能改名、解構、當參數或回傳值交出去（交出去後看不出這一筆是讀取還是寫入）`
+        );
+    });
+
     // 這個檔案裡各個名字是哪一種送法：useCallbacks() 解構出來的、從 useWebSocket 引入的、本檔案裡只把參數原樣交下去的函式
     const verbs = new Map();
     const bindings = new Set();
-    const layers = new Set();
     each((node) => {
       if (
         ts.isVariableDeclaration(node) &&
@@ -151,10 +200,6 @@ export function checkReads(files) {
         bindings.add(node.name);
         if (node.propertyName) bindings.add(node.propertyName);
       }
-      const made = (value) => value && ts.isCallExpression(value) && value.expression.getText(source) === LAYER;
-      if (ts.isVariableDeclaration(node) && made(node.initializer)) layers.add(node.name.getText(source));
-      if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken && made(node.right))
-        layers.add(node.left.getText(source));
     });
     // 呼叫的是哪一種送法：直接的名字，或請求層物件的 .once / .write
     const verbOf = (callee) => {
@@ -167,6 +212,33 @@ export function checkReads(files) {
         return callee.name.text;
       return undefined;
     };
+    // scope 裡這個名字（或它的成員）有沒有被重新指定：m = …、m.op = …、m[key] = …、m.count++
+    const assigned = (scope, name) => {
+      let found = false;
+      (function walk(node) {
+        if (ts.isIdentifier(node) && node.text === name) {
+          let whole = node;
+          while (
+            (ts.isPropertyAccessExpression(whole.parent) || ts.isElementAccessExpression(whole.parent)) &&
+            whole.parent.expression === whole
+          )
+            whole = whole.parent;
+          const at = whole.parent;
+          if (
+            (ts.isBinaryExpression(at) &&
+              at.left === whole &&
+              at.operatorToken.kind >= ts.SyntaxKind.FirstAssignment &&
+              at.operatorToken.kind <= ts.SyntaxKind.LastAssignment) ||
+            ((ts.isPrefixUnaryExpression(at) || ts.isPostfixUnaryExpression(at)) &&
+              [ts.SyntaxKind.PlusPlusToken, ts.SyntaxKind.MinusMinusToken].includes(at.operator)) ||
+            ts.isDeleteExpression(at)
+          )
+            found = true;
+        }
+        ts.forEachChild(node, walk);
+      })(scope);
+      return found;
+    };
     // 只把自己的第一個參數原樣交給 once / write 的函式（const f = (message, cb) => write(message, …)）：呼叫 f 就是那一種送法
     const passing = new Set();
     each((node) => {
@@ -176,11 +248,16 @@ export function checkReads(files) {
       let fn = node.parent;
       while (fn && !ts.isArrowFunction(fn) && !ts.isFunctionExpression(fn) && !ts.isFunctionDeclaration(fn))
         fn = fn.parent;
-      if (!fn || fn.parameters[0]?.name.getText(source) !== first.text) return;
+      if (!fn || fn.parameters[0]?.name.getText(source) !== first.text || assigned(fn, first.text)) return;
       let holder = fn.parent;
       if (ts.isCallExpression(holder) && holder.expression.getText(source) === 'useCallback') holder = holder.parent;
       const name = ts.isFunctionDeclaration(fn) ? fn.name : ts.isVariableDeclaration(holder) ? holder.name : undefined;
       if (!name || !ts.isIdentifier(name)) return;
+      if (exported(name.parent))
+        fail(
+          name,
+          `${name.text} 只是把訊息原樣交給 ${node.expression.getText(source)}()，不能 export：別的檔案呼叫它時看不出這一筆是讀取還是寫入，在發請求的地方直接呼叫 read() / once() / write()`
+        );
       verbs.set(name.text, verbOf(node.expression));
       bindings.add(name);
       passing.add(node);
@@ -207,7 +284,7 @@ export function checkReads(files) {
           node.name.getText(source) === identifier.text &&
           node.getStart(source) < identifier.getStart(source)
         )
-          found = node.initializer;
+          found = node;
         else if (!ts.isFunctionLike(node)) ts.forEachChild(node, look);
       };
       for (let scope = identifier.parent; scope && !found; scope = scope.parent) ts.forEachChild(scope, look);
@@ -217,14 +294,18 @@ export function checkReads(files) {
     const opsOf = (call) => {
       let [message] = call.arguments;
       if (message && ts.isStringLiteralLike(message)) return [message.text];
-      const named = message && ts.isIdentifier(message);
-      if (named) message = declared(message);
+      if (message && ts.isIdentifier(message)) {
+        // 訊息是變數：宣告之後沒有再被指定（整個換掉、改成員），才照宣告處寫的物件查
+        const declaration = declared(message);
+        const fixed = declaration && !assigned(declaration.parent.parent.parent, message.text);
+        message = fixed ? declaration.initializer : undefined;
+      }
       if (!message || !ts.isObjectLiteralExpression(message)) return undefined;
       // 鍵名比的是名字本身（op、'op' 是同一個鍵）；[ ] 算出來的鍵看不出是不是 op，當成查不到
       if (message.properties.some((one) => one.name && ts.isComputedPropertyName(one.name))) return undefined;
       const op = message.properties.find((one) => one.name?.text === 'op');
-      // 沒有 op：展開了別的物件，或訊息是變數（之後可以再補上 m.op = …），都當成查不到
-      if (!op) return named || message.properties.some(ts.isSpreadAssignment) ? undefined : [];
+      // 沒有 op：展開了別的物件就當成查不到
+      if (!op) return message.properties.some(ts.isSpreadAssignment) ? undefined : [];
       return ts.isPropertyAssignment(op) ? literal(op.initializer) : undefined;
     };
     // 同一行，或緊挨著的上一行起連續的註解行
