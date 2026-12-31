@@ -36,7 +36,7 @@ export const useDeveloper = (gStripe) => {
 
   const getIoTDeviceState = useCallback(
     async (device_id, cb) => {
-      // 只問一次（Live: todo）：biz3InvokeWebAPIs 這條路由雲端還沒接上 live()；按一次「狀態」問一次
+      // 只問一次：按一次「狀態」呼叫一次開發者自己的 Web API，每次呼叫都算進這把 API Key 的當月用量，回的是 IoT 裝置影子當下的內容（不在資料表裡）；雲端不留訂閱
       once(apiCall({ func: API.WEBAPI_DEVICE_STATE, query: { device_id } }), cb);
     },
     [apiCall, once]
@@ -44,7 +44,7 @@ export const useDeveloper = (gStripe) => {
 
   const getDeviceHistory = useCallback(
     async (device_id, cb) => {
-      // 只問一次（Live: todo）：biz3InvokeWebAPIs 這條路由雲端還沒接上 live()；按一次「履歷」問一次
+      // 只問一次：按一次「履歷」呼叫一次開發者自己的 Web API，每次呼叫都算進這把 API Key 的當月用量；雲端不留訂閱
       once(apiCall({ func: API.WEBAPI_DEVICE_HISTORY, query: { device_id, page: 0, lg: 5, isBiz: true } }), cb);
     },
     [apiCall, once]

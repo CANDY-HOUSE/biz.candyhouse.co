@@ -67,7 +67,8 @@ const MobileBatteryChart = ({ deviceUUID: userDeviceUUID }) => {
       pageSize: isAppHome ? 50 : 100,
       op: 'batch-get',
     };
-    // 只問一次（Live: todo）：biz3GetDeviceBatteryRecord 這條路由雲端還沒接上 live()
+    // 只問一次：電量記錄在 battery_voltage_record，這張表寫入量太大、雲端沒有接變更觀察者，新記錄進來雲端無從重跑
+    // （雲端對這條路由的讀取不留訂閱）；往左翻的舊頁本來也只要當下這一次的結果
     once(msgData, (reply) => {
       if (!reply.success) onFailed?.();
     });

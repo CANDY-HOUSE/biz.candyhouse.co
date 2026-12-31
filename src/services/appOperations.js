@@ -39,7 +39,7 @@ function send(message, isCurrent) {
       if (!WebSocketManager.isQueued(outgoing)) finish(localError('Connection changed', 'offline'));
     });
     timer = setTimeout(() => finish(localError('App operation timed out', 'timeout')), 28000);
-    // 只問一次（Live: todo）：biz3AppOperations 這條路由雲端還沒接上 live()；APP 的上傳與讀取（op 由呼叫處、APP 殼給）都經這裡，各只答一次
+    // 只問一次：APP 的上傳與讀取（op 由呼叫處、APP 殼給）都經這裡，各只答一次。三個讀取都沒有別處會改（活動已讀只有這台安裝自己改、自動解鎖地點只在設定頁開啟時取一次、韌體位址不在資料表），雲端這條路由標 Live: off
     sendOnce(outgoing).catch((error) => finish(localError(error.message, 'offline')));
   });
 }
