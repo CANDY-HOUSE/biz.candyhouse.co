@@ -21,7 +21,7 @@ import MarketItemCard, { gridSx } from './MarketItemCard';
 import WorkSale, { useSeller } from './WorkSale';
 import WorkTextSheet from './WorkTextSheet';
 import WorkUploadSheet, { megabytes } from './WorkUploadSheet';
-import { WORK_POLL_MS, listAllFace3Works, workProblemText } from './face3Works';
+import { WORK_POLL_MS, listAllFace3Works, watchAllFace3Works, workProblemText } from './face3Works';
 import { formatYen } from './price';
 
 const LOG_SCOPE = 'components/market/MarketWorks';
@@ -52,7 +52,7 @@ function Face3Works({ typeSwitch }) {
   const { t, i18n } = useTranslation();
   const back = usePageBack();
   const { gFace3, gStripe, gMediaType } = useContext(GlobalStateContext);
-  const { listFace3Works, editFace3Work, shelfFace3Work, deleteFace3Work } = gFace3;
+  const { listFace3Works, listFace3WorksOnce, editFace3Work, shelfFace3Work, deleteFace3Work } = gFace3;
   const { setPrice, getSeller } = useMarket();
   /* null：还没读到 */
   const [list, setList] = useState(null);
@@ -73,19 +73,20 @@ function Face3Works({ typeSwitch }) {
 
   const official = scope === 'official';
 
-  const load = useCallback(async () => {
+  /* 作品是常駐讀取：這次的回包、之後作品變了（審核完了、別的畫面改了）雲端推來的回包都走同一個 callback */
+  const load = useCallback(() => {
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
     setFailed(false);
-    const loaded = await listAllFace3Works(listFace3Works, controller.signal, official);
-    if (controller.signal.aborted) return;
-    if (!loaded.works) {
-      setFailed(failureReason(loaded.failure));
-      return;
-    }
-    setList(loaded.works);
-  }, [listFace3Works, official]);
+    watchAllFace3Works(
+      listFace3Works,
+      listFace3WorksOnce,
+      (loaded) => (loaded.works ? setList(loaded.works) : setFailed(failureReason(loaded.failure))),
+      controller.signal,
+      official
+    );
+  }, [listFace3Works, listFace3WorksOnce, official]);
 
   useEffect(() => {
     setList(null);
@@ -101,11 +102,22 @@ function Face3Works({ typeSwitch }) {
     (work) => work.workId === list.defaultVid
   );
   const processing = works.some((work) => stateOf(work) === 'processing');
+  /* 處理中的作品逾時算失敗，是雲端照時間算的，資料表沒有變更、等不到推送：有處理中的就隔一會兒問一次。
+     用只問一次的那種：常駐讀取留著不動（重發一次常駐讀取，雲端就要把同一筆訂閱重寫一次） */
   useEffect(() => {
     if (!processing) return undefined;
-    const timer = setTimeout(load, WORK_POLL_MS);
-    return () => clearTimeout(timer);
-  }, [processing, list, load]);
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      const loaded = await listAllFace3Works(listFace3WorksOnce, controller.signal, official);
+      if (controller.signal.aborted) return;
+      if (loaded.works) setList(loaded.works);
+      else setFailed(failureReason(loaded.failure));
+    }, WORK_POLL_MS);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [processing, list, listFace3WorksOnce, official]);
 
   const detail = works.find((work) => work.workId === detailId) || null;
   const nameOf = (work) => pickText(work.name, i18n.language);

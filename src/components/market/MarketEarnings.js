@@ -14,7 +14,7 @@ import { useFailureToast, useOperationFailed } from '@/hooks/useFailureToast';
 import { isAppShell, requestNative } from '@/services/appBridge';
 import { failureReason } from '@/services/operationFailure';
 import { hairline, ios } from '@/theme/appHomeStyle';
-import { listAllFace3Works } from './face3Works';
+import { watchAllFace3Works } from './face3Works';
 import { formatYen } from './price';
 
 const LOG_SCOPE = 'components/market/MarketEarnings';
@@ -36,7 +36,7 @@ export default function MarketEarnings() {
   const { t, i18n } = useTranslation();
   const back = usePageBack();
   const { gFace3, gMediaType, setSnackbarValue } = useContext(GlobalStateContext);
-  const { listFace3Works } = gFace3;
+  const { listFace3Works, listFace3WorksOnce } = gFace3;
   const { listIrWorks } = useIrWork();
   const { getSeller, onboardSeller, listSales, refundSale } = useMarket();
   /* undefined：还没读到；null：还没开通 */
@@ -55,7 +55,7 @@ export default function MarketEarnings() {
   useFailureToast(namesFailed, `${LOG_SCOPE}.works`, t('market.works.loadFailed'));
   const operationFailed = useOperationFailed();
 
-  /* 收款账户和卖出记录都读到才显示。卖出记录、红外码库的作品是常驻读取：这次的回包、之后资料变了云端推来的回包都走同一个 callback */
+  /* 收款帳戶和賣出記錄都讀到才顯示。賣出記錄、兩種作品是常駐讀取：這次的回包、之後資料變了雲端推來的回包都走同一個 callback */
   const load = useCallback(() => {
     abortRef.current?.abort();
     const controller = new AbortController();
@@ -73,13 +73,14 @@ export default function MarketEarnings() {
       else fail(account);
     });
     listSales((sold) => (Array.isArray(sold?.data?.items) ? setSales(sold.data.items) : fail(sold)), signal);
-    listAllFace3Works(listFace3Works, signal).then((face3) => {
-      if (signal.aborted) return;
-      if (face3.works) addNames(face3.works.items);
-      else setNamesFailed(failureReason(face3.failure));
-    });
+    watchAllFace3Works(
+      listFace3Works,
+      listFace3WorksOnce,
+      (face3) => (face3.works ? addNames(face3.works.items) : setNamesFailed(failureReason(face3.failure))),
+      signal
+    );
     listIrWorks((ir) => (ir?.success ? addNames(ir.data?.items || []) : setNamesFailed(failureReason(ir))), signal);
-  }, [getSeller, listSales, listFace3Works, listIrWorks]);
+  }, [getSeller, listSales, listFace3Works, listFace3WorksOnce, listIrWorks]);
 
   useEffect(() => {
     load();

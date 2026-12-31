@@ -1,6 +1,6 @@
 import { ACTION_TYPES } from '@constants/messageConstants';
 import { sendOnce, sendWrite, useWebSocket } from '@hooks/useWebSocket.ts';
-import { inBackground, useCallbacks } from '@hooks/useCallbacks.js';
+import { inBackground, untilAborted, useCallbacks } from '@hooks/useCallbacks.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createEventRecordingRequests } from '../utils/eventRecordingRequests';
 import { localFailure } from '@/services/operationFailure';
@@ -25,7 +25,15 @@ import { localFailure } from '@/services/operationFailure';
  * Face3 设备列表不在这里：随公司设备列表（biz3ManageDevice getCompanyDevice）返回，
  * 由 face3Context 按机型 sesame_face_3 筛出（原 op:'list' 已去掉）。
  */
-const WATCHED = new Set(['settingsGet', 'aiPromptGet', 'eventRecList']);
+const WATCHED = new Set([
+  'settingsGet',
+  'aiPromptGet',
+  'eventRecList',
+  'welcomeVidList',
+  'welcomeVidShop',
+  'welcomeVidItems',
+  'welcomeVidWorkList',
+]);
 
 const useFace3 = () => {
   const [face3StreamStates, setFace3StreamStates] = useState({});
@@ -54,25 +62,27 @@ const useFace3 = () => {
   }
   useEffect(() => () => recordingRequests.current.dispose(), []);
   /**
-   * 常駐讀取（hooks/useCallbacks 的 read）：畫面上常駐顯示的這三種資料用它，不帶 requestId。
-   *   settingsGet（這台的設定）、aiPromptGet（接待設定）、eventRecList（錄影清單最新的一頁，fields 給 { limit }）。
-   * 雲端（visionDeviceControl）把這一筆記成訂閱：別的畫面改了、門鈴自己改了、有了新錄影，雲端重跑同一個請求，把整份新回包推過來。
-   * watchFace3(op, deviceUUID, fields, listener)：listener 收到每一個回包（自己這一次的、之後推送的；成功或失敗），
+   * 常駐讀取（hooks/useCallbacks 的 read）：畫面上常駐顯示的資料（WATCHED 的那幾個 op）用它，不帶 requestId。
+   *   一台門鈴的：settingsGet（這台的設定）、aiPromptGet（接待設定）、eventRecList（錄影清單最新的一頁，fields 給 { limit }）、
+   *   welcomeVidList（這台能選的片庫的第一頁）；不分門鈴的：welcomeVidShop（貨架的第一頁）、welcomeVidItems、welcomeVidWorkList（作品的第一頁）。
+   * 雲端（visionDeviceControl）把這一筆記成訂閱：別的畫面改了、門鈴自己改了、有了新錄影、作品審核完了，雲端重跑同一個請求，把整份新回包推過來。
+   * watchRead(op, fields, listener)：listener 收到每一個回包（自己這一次的、之後推送的；成功或失敗），
    *   照最後收到的那一個顯示就對。回傳 release()，畫面不看了一定要呼叫。
-   * 同一台、同一種讀取不管幾個畫面在看（清單上的畫面框、詳情頁的幾個設定列都要 settingsGet），雲端只有一筆：
+   * 內容相同的讀取不管幾個畫面在看（清單上的畫面框、詳情頁的幾個設定列都要 settingsGet），雲端只有一筆：
    *   後來的 listener 直接拿到已經讀到的那一個回包；最後一個 release 之後才放掉。上一個回包是失敗時，新來的 listener 會再讀一次。
    * 失敗的提示由各畫面自己決定（已經有內容的照舊顯示、不提示），所以用背景請求發。
+   * watchFace3(op, deviceUUID, fields, listener)：一台門鈴的那幾種。
+   * standing(op, fields, apply, signal)：元件層的用法（和 api/useIrWork 的 standing 相同）：signal 中止（元件卸載、重新讀取）就放掉。
    */
   const { read, settleReply } = useCallbacks();
-  const watches = useRef(new Map()); // `<op> <大寫 UUID>` → { message, listeners, reply, release }
-  const watchFace3 = useCallback(
-    (op, deviceUUID, fields, listener) => {
-      const deviceId = deviceUUID.toUpperCase();
-      const key = `${op} ${deviceId}`;
+  const watches = useRef(new Map()); // 請求的內容（op 與各欄位）→ { message, listeners, reply, release }
+  const watchRead = useCallback(
+    (op, fields, listener) => {
+      const key = JSON.stringify({ op, ...fields });
       const start = (watch) => {
         watch.release?.();
         watch.reply = null;
-        watch.message = { action: ACTION_TYPES.VISION_DEVICE_CONTROL, op, deviceId, ...fields };
+        watch.message = { action: ACTION_TYPES.VISION_DEVICE_CONTROL, op, ...fields };
         const deliver = (reply) => {
           watch.reply = reply;
           [...watch.listeners].forEach((each) => each(reply));
@@ -97,6 +107,19 @@ const useFace3 = () => {
       };
     },
     [read]
+  );
+  const watchFace3 = useCallback(
+    (op, deviceUUID, fields, listener) => watchRead(op, { deviceId: deviceUUID.toUpperCase(), ...fields }, listener),
+    [watchRead]
+  );
+  const standing = useCallback(
+    (op, fields, apply, signal) => {
+      if (signal.aborted) return;
+      signal.addEventListener('abort', watchRead(op, fields, untilAborted(apply, signal, `api/useFace3.${op}`)), {
+        once: true,
+      });
+    },
+    [watchRead]
   );
 
   const listFace3Recordings = useCallback(
@@ -189,31 +212,34 @@ const useFace3 = () => {
       recordingRequests.current.write('voiceDone', { deviceId: deviceUUID.toUpperCase(), at, text }),
     []
   );
+  /* 片庫、貨架、作品的第一頁（不帶 cursor）與 welcomeVidItems 是常駐讀取：回包與之後資料變了雲端推來的回包都交給 apply。
+     後面各頁只問一次，接在第一頁後面；第一頁變了，畫面跟著把後面各頁重新取。 */
   const listFace3WelcomeVids = useCallback(
-    (deviceUUID, { cursor, limit = 12, signal } = {}) =>
-      // 只問一次（Live: todo）：visionDeviceControl 只有 watchFace3 的三種讀取接上了 live()，這一種雲端還沒接
-      recordingRequests.current.once(
-        'welcomeVidList',
-        { deviceId: deviceUUID.toUpperCase(), ...(cursor ? { cursor } : {}), limit },
-        signal
-      ),
+    (deviceUUID, limit, apply, signal) =>
+      standing('welcomeVidList', { deviceId: deviceUUID.toUpperCase(), limit }, apply, signal),
+    [standing]
+  );
+  const listFace3WelcomeVidsMore = useCallback(
+    (deviceUUID, cursor, limit, signal) =>
+      // 只問一次：往下接的頁，接在常駐的第一頁後面（雲端對帶 cursor 的宣告了 once()）
+      recordingRequests.current.once('welcomeVidList', { deviceId: deviceUUID.toUpperCase(), cursor, limit }, signal),
     []
   );
 
   const listFace3Shop = useCallback(
-    ({ source, cursor, limit = 12, signal } = {}) =>
-      // 只問一次（Live: todo）：visionDeviceControl 只有 watchFace3 的三種讀取接上了 live()，這一種雲端還沒接
-      recordingRequests.current.once(
-        'welcomeVidShop',
-        { ...(source ? { source } : {}), ...(cursor ? { cursor } : {}), limit },
-        signal
-      ),
+    (source, limit, apply, signal) =>
+      standing('welcomeVidShop', { ...(source ? { source } : {}), limit }, apply, signal),
+    [standing]
+  );
+  const listFace3ShopMore = useCallback(
+    (source, cursor, limit, signal) =>
+      // 只問一次：往下接的頁，接在常駐的第一頁後面（雲端對帶 cursor 的宣告了 once()）
+      recordingRequests.current.once('welcomeVidShop', { ...(source ? { source } : {}), cursor, limit }, signal),
     []
   );
   const getFace3Items = useCallback(
-    // 只問一次（Live: todo）：visionDeviceControl 只有 watchFace3 的三種讀取接上了 live()，這一種雲端還沒接
-    (ids, signal) => recordingRequests.current.once('welcomeVidItems', { ids }, signal),
-    []
+    (ids, apply, signal) => standing('welcomeVidItems', { ids }, apply, signal),
+    [standing]
   );
   const createFace3Work = useCallback((draft) => recordingRequests.current.write('welcomeVidWorkCreate', draft), []);
   const submitFace3Work = useCallback(
@@ -225,8 +251,12 @@ const useFace3 = () => {
     []
   );
   const listFace3Works = useCallback(
+    (apply, signal, official) => standing('welcomeVidWorkList', official ? { official: true } : {}, apply, signal),
+    [standing]
+  );
+  const listFace3WorksOnce = useCallback(
     (signal, { official, cursor } = {}) =>
-      // 只問一次（Live: todo）：visionDeviceControl 只有 watchFace3 的三種讀取接上了 live()，這一種雲端還沒接
+      // 只問一次：往下接的頁（接在常駐的第一頁後面，雲端對帶 cursor 的宣告了 once()）；按「+」時問一次還能不能傳；等轉碼結果時隔幾秒問一次（逾時是雲端照時間算的，資料表沒有變更，等不到推送）
       recordingRequests.current.once(
         'welcomeVidWorkList',
         { ...(official ? { official: true } : {}), ...(cursor ? { cursor } : {}) },
@@ -274,7 +304,7 @@ const useFace3 = () => {
    */
   const listFace3AiChat = useCallback(
     (deviceUUID, { before, limit = 50, signal } = {}) =>
-      // 只問一次（Live: todo）：visionDeviceControl 只有 watchFace3 的三種讀取接上了 live()，這一種雲端還沒接
+      // 只問一次（Live: todo）：雲端的 visionDeviceControl 是同步呼叫 ai_analysis_control 取對話，ai_analysis_control 還沒有標 Live: on，這個請求跟不進去、留不了訂閱（對話所在的表 face3-ai-control-dev 已經接了變更通知）；通話中的新句子由房間直接送來，通話開始、結束時畫面重讀
       recordingRequests.current.once(
         'aiChatHistory',
         { deviceId: deviceUUID.toUpperCase(), ...(before ? { before } : {}), limit },
@@ -360,7 +390,7 @@ const useFace3 = () => {
   const handleFace3Response = useCallback(
     (message) => {
       recordingRequests.current.handle(message);
-      /* 常駐讀取的回包與推送（不帶 requestId）交給請求層，由它找到 watchFace3 的那一筆 */
+      /* 常駐讀取的回包與推送（不帶 requestId）交給請求層，由它找到 watchRead 的那一筆 */
       if (message.requestId === undefined && WATCHED.has(message.op))
         settleReply(message, `api/useFace3.${message.op}`);
       const callbackDeviceId = message.data?.deviceId;
@@ -410,12 +440,15 @@ const useFace3 = () => {
     deleteFace3Recording,
     setFace3Premium,
     listFace3WelcomeVids,
+    listFace3WelcomeVidsMore,
     listFace3Shop,
+    listFace3ShopMore,
     getFace3Items,
     createFace3Work,
     replaceFace3Work,
     submitFace3Work,
     listFace3Works,
+    listFace3WorksOnce,
     editFace3Work,
     deleteFace3Work,
     shelfFace3Work,

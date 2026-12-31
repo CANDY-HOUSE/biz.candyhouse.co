@@ -43,7 +43,7 @@ export default function MarketOrders() {
   const [goodsFailed, setGoodsFailed] = useState(false);
   useFailureToast(goodsFailed, 'components/market/MarketOrders.items', t('market.orders.loadFailed'));
 
-  /* 購買記錄、紅外碼庫的商品是常駐讀取：這次的回包、之後資料變了雲端推來的回包都走同一個 callback。
+  /* 購買記錄、兩種商品是常駐讀取：這次的回包、之後資料變了雲端推來的回包都走同一個 callback。
      記錄變了，商品跟著重新取。 */
   const load = useCallback(() => {
     abortRef.current?.abort();
@@ -57,7 +57,7 @@ export default function MarketOrders() {
       const items = found?.data?.items || [];
       setGoods((prev) => ({ ...prev, ...Object.fromEntries(items.map((item) => [item[idField], item])) }));
     };
-    listOrders(async (res) => {
+    listOrders((res) => {
       if (!res?.success || !Array.isArray(res.data?.items)) {
         setFailed(failureReason(res));
         return;
@@ -70,11 +70,7 @@ export default function MarketOrders() {
         );
       };
       chunks(IR_WORK_TYPE).forEach((ids) => getIrItems(ids, addGoods('workId'), signal));
-      for (const ids of chunks('face3Anim')) {
-        const found = await getFace3Items(ids, signal);
-        if (signal.aborted) return;
-        addGoods('welcomeVid')(found);
-      }
+      chunks('face3Anim').forEach((ids) => getFace3Items(ids, addGoods('welcomeVid'), signal));
     }, signal);
   }, [listOrders, getFace3Items, getIrItems]);
 
