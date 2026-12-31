@@ -35,6 +35,8 @@ const infoCardSx = {
     fontWeight: 400,
     color: ios.secondaryLabel,
     textAlign: 'right',
+    // APP 裡整頁文字預設不能選（App.js）；值這一欄放開，長按就能選取、複製
+    userSelect: 'text',
   },
 };
 
@@ -217,6 +219,7 @@ const EmployeeItem = () => {
               color: ios.label,
               textAlign: 'center',
               wordBreak: 'break-all',
+              userSelect: 'text',
             }}
           >
             {data.employeeName}
