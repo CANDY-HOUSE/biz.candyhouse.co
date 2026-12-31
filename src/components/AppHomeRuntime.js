@@ -57,6 +57,15 @@ export default function AppHomeRuntime() {
     location.pathname !== PATHS.deviceSetting.credentials &&
     isPeripheralModel(settingModel);
   usePeripheralSettings(peripheralChild ? settingId : undefined, settingModel === 'wm_2');
+  // APP 整頁文字不能選（App.js），點在不能選的地方不會自己取消選取：點一下任何非輸入處就取消
+  useEffect(() => {
+    if (!isAppHome) return;
+    const clear = ({ target }) => {
+      if (!target.closest?.('input, textarea, [contenteditable]')) window.getSelection()?.removeAllRanges();
+    };
+    document.addEventListener('click', clear);
+    return () => document.removeEventListener('click', clear);
+  }, []);
   useEffect(() => {
     if (!isAppHome || background) return;
     appPromotion.clear();
