@@ -8,7 +8,7 @@ import { localFailure } from '@/services/operationFailure';
 /**
  * Face3 设备二维码绑定。
  *
- * 走的是与设备取码同一条 WebSocket 路由 visionDeviceControl（云端函数同名；云端没记下请求方路由名时，主动推送退回旧路由名 biz3Face3Qr，所以两个都收），
+ * 走的是与设备取码同一条 WebSocket 路由 visionDeviceControl（云端函数同名；回包和云端主动推送都用这个名字），
  * 靠 op 区分两端：
  *
  *     op: 'issue'    设备侧调用，签发一张券        —— 手机不会用到
@@ -369,7 +369,6 @@ const useFace3 = () => {
       }
       switch (message.action) {
         case ACTION_TYPES.VISION_DEVICE_CONTROL:
-        case ACTION_TYPES.BIZ3_FACE3_QR:
           switch (message.op) {
             case 'streamState':
               if (message.data?.deviceId) {
@@ -399,7 +398,6 @@ const useFace3 = () => {
   );
 
   useWebSocket(ACTION_TYPES.VISION_DEVICE_CONTROL, handleFace3Response);
-  useWebSocket(ACTION_TYPES.BIZ3_FACE3_QR, handleFace3Response);
 
   return {
     face3StreamStates,
