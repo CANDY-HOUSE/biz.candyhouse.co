@@ -23,7 +23,7 @@ const PAGE_SIZE = 20;
 export default function Face3AnimShelf({ market }) {
   const { t, i18n } = useTranslation();
   const { gFace3, gStripe, setSnackbarValue } = useContext(GlobalStateContext);
-  const { listFace3Shop, listFace3ShopMore } = gFace3;
+  const { listFace3Shop } = gFace3;
   const { createOrder, confirmOrder, setPrice } = market;
   /* null：还没读到 */
   const [items, setItems] = useState(null);
@@ -37,46 +37,41 @@ export default function Face3AnimShelf({ market }) {
   const [pricing, setPricing] = useState(false);
   const abortRef = useRef(null);
 
-  /* 平台上架的和使用者上架的在雲端是兩個貨架（source 不帶 / community），一頁最多 20 件：各自一頁頁取完，合成一個清單再篩選、排序。
-     每個貨架的第一頁是常駐讀取：這次的回包、之後貨架變了雲端推來的回包都走這裡，後面各頁跟著它重新取。
-     取到一半又來了新的第一頁：前一輪作廢（latest 記著最新的一輪）。兩個貨架都讀到才顯示 */
-  const load = useCallback(() => {
+  /* 平台上架的和用户上架的在云端是两个货架（source 不带 / community），一页最多 20 件：各自一页页取完，合成一个列表再筛选、排序 */
+  const load = useCallback(async () => {
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
-    const { signal } = controller;
     setItems(null);
     setFailed(false);
-    const shelves = {};
-    const readShelf = (name, source) => {
-      let latest;
-      listFace3Shop(
-        source,
-        PAGE_SIZE,
-        async (first) => {
-          latest = first;
-          const all = [];
-          for (let res = first; ; res = await listFace3ShopMore(source, res.data.nextCursor, PAGE_SIZE, signal)) {
-            if (signal.aborted || latest !== first) return;
-            if (!res?.success || !Array.isArray(res.data?.items)) {
-              setFailed(failureReason(res));
-              return;
-            }
-            /* 翻頁途中有動畫被撤掉時，伺服端會從頭再給一遍：按 id 去重 */
-            const seen = new Set(all.map((item) => item.welcomeVid));
-            all.push(...res.data.items.filter((item) => !seen.has(item.welcomeVid)));
-            if (!res.data.nextCursor) break;
-          }
-          shelves[name] = all;
-          if (!source) setDefaultVid(first.data.defaultVid);
-          if (shelves.official && shelves.community) setItems([...shelves.official, ...shelves.community]);
-        },
-        signal
-      );
+    const readShelf = async (source) => {
+      const all = [];
+      let page;
+      do {
+        const res = await listFace3Shop({
+          source,
+          cursor: page?.nextCursor,
+          limit: PAGE_SIZE,
+          signal: controller.signal,
+        });
+        if (controller.signal.aborted || !res?.success || !Array.isArray(res.data?.items)) return { failure: res };
+        page = res.data;
+        /* 翻页途中有动画被撤掉时，服务端会从头再给一遍：按 id 去重 */
+        const seen = new Set(all.map((item) => item.welcomeVid));
+        all.push(...page.items.filter((item) => !seen.has(item.welcomeVid)));
+      } while (page.nextCursor);
+      return { items: all, defaultVid: page.defaultVid };
     };
-    readShelf('official');
-    readShelf('community', 'community');
-  }, [listFace3Shop, listFace3ShopMore]);
+    const shelves = await Promise.all([readShelf(), readShelf('community')]);
+    if (controller.signal.aborted) return;
+    const unread = shelves.find((shelf) => !shelf.items);
+    if (unread) {
+      setFailed(failureReason(unread.failure));
+      return;
+    }
+    setDefaultVid(shelves[0].defaultVid);
+    setItems(shelves.flatMap((shelf) => shelf.items));
+  }, [listFace3Shop]);
 
   useEffect(() => {
     load();

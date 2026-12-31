@@ -112,7 +112,7 @@ export default function Face3UnlockClipSetting({ deviceUUID }) {
   const { t, i18n } = useTranslation();
   const { gFace3, gStripe, setSnackbarValue } = useContext(GlobalStateContext);
   const operationFailed = useOperationFailed();
-  const { watchFace3, listFace3WelcomeVids, listFace3WelcomeVidsMore, setFace3WelcomeVid, listFace3WorksOnce } = gFace3;
+  const { watchFace3, listFace3WelcomeVids, setFace3WelcomeVid, listFace3Works } = gFace3;
 
   /* 当前选择：status 为 loading / ok / error；ok 时带 welcomeVid、canEdit、item（当前那项）、off（关着） */
   const [current, setCurrent] = useState({ status: 'loading' });
@@ -174,45 +174,35 @@ export default function Face3UnlockClipSetting({ deviceUUID }) {
     []
   );
 
-  /* 片庫的第一頁是常駐讀取（彈窗開著的期間）：這次的回包、之後片庫變了（作品審核完了、買了新的）雲端推來的回包都走這裡，
-     後面各頁跟著它重新取。取到一半又來了新的第一頁：前一輪作廢（latest 記著最新的一輪） */
-  const loadList = useCallback(() => {
+  const loadList = useCallback(async () => {
     listAbortRef.current?.abort();
     const controller = new AbortController();
     listAbortRef.current = controller;
-    const { signal } = controller;
     setLoading(true);
     setListError(false);
-    let latest;
-    listFace3WelcomeVids(
-      deviceUUID,
-      PAGE_SIZE,
-      async (first) => {
-        latest = first;
-        const all = [];
-        for (
-          let res = first;
-          ;
-          res = await listFace3WelcomeVidsMore(deviceUUID, res.data.nextCursor, PAGE_SIZE, signal)
-        ) {
-          if (signal.aborted || latest !== first) return;
-          if (!res?.success || !Array.isArray(res.data?.items)) {
-            setLoading(false);
-            setListError(res?.success ? true : failureReason(res));
-            return;
-          }
-          /* 翻頁途中有影片被撤掉時，伺服端會從頭再給一遍：按 id 去重 */
-          const seen = new Set(all.map((i) => i.welcomeVid));
-          all.push(...res.data.items.filter((i) => !seen.has(i.welcomeVid)));
-          if (!res.data.nextCursor) break;
-        }
+    const all = [];
+    let page;
+    do {
+      const res = await listFace3WelcomeVids(deviceUUID, {
+        cursor: page?.nextCursor,
+        limit: PAGE_SIZE,
+        signal: controller.signal,
+      });
+      if (controller.signal.aborted) return;
+      if (!res?.success || !Array.isArray(res.data?.items)) {
         setLoading(false);
-        setItems(all);
-        if (first.data.defaultVid) setDefaultVid(first.data.defaultVid);
-      },
-      signal
-    );
-  }, [deviceUUID, listFace3WelcomeVids, listFace3WelcomeVidsMore]);
+        setListError(res?.success ? true : failureReason(res));
+        return;
+      }
+      page = res.data;
+      /* 翻页途中有视频被撤掉时，服务端会从头再给一遍：按 id 去重 */
+      const seen = new Set(all.map((i) => i.welcomeVid));
+      all.push(...page.items.filter((i) => !seen.has(i.welcomeVid)));
+    } while (page.nextCursor);
+    setLoading(false);
+    setItems(all);
+    if (page.defaultVid) setDefaultVid(page.defaultVid);
+  }, [deviceUUID, listFace3WelcomeVids]);
 
   const itemOf = (id) =>
     items.find((i) => i.welcomeVid === id) || (current?.item?.welcomeVid === id ? current.item : null);
@@ -315,7 +305,7 @@ export default function Face3UnlockClipSetting({ deviceUUID }) {
     const controller = new AbortController();
     worksAbortRef.current = controller;
     setCheckingWorks(true);
-    const loaded = await listAllFace3Works(listFace3WorksOnce, controller.signal);
+    const loaded = await listAllFace3Works(listFace3Works, controller.signal);
     if (controller.signal.aborted) return;
     setCheckingWorks(false);
     if (!loaded.works) {
@@ -335,7 +325,7 @@ export default function Face3UnlockClipSetting({ deviceUUID }) {
     if (!pendingWork) return undefined;
     const controller = new AbortController();
     const timer = setTimeout(async () => {
-      const loaded = await listAllFace3Works(listFace3WorksOnce, controller.signal);
+      const loaded = await listAllFace3Works(listFace3Works, controller.signal);
       if (controller.signal.aborted) return;
       if (!loaded.works) {
         setPendingWork(null);
@@ -366,7 +356,7 @@ export default function Face3UnlockClipSetting({ deviceUUID }) {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [pendingWork, open, loadList, listFace3WorksOnce, operationFailed, setSnackbarValue, t, i18n.language]);
+  }, [pendingWork, open, loadList, listFace3Works, operationFailed, setSnackbarValue, t, i18n.language]);
 
   /* 查到了且没有权限才不让点；还没查到时先放行，保存时由云端判定 */
   const editable = current.status !== 'ok' || current.canEdit;
