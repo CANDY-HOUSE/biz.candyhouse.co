@@ -34,7 +34,7 @@ const compact = (text: string) => text.replace(/-/g, '').toLowerCase();
 // 看不見的時候（背景分頁、App 在背景）不自己連線、不自己探測、不通知新連線；有請求在等才連。
 const holdsConnection = () => document.visibilityState === 'visible';
 
-// 開發環境（連的是雲端的 dev）才有：唯讀的請求沒用 read 送，收到回包時在主控台報錯（見 createReadGuard）。
+// 開發環境（連的是雲端的 dev）才有：雲端記成訂閱的請求沒用 read 送，收到回包時在主控台報錯（見 createReadGuard）。
 // 每一個回包都經過這裡，不經 useCallbacks 直接送的請求也查得到。正式環境沒有這一份，回包上也沒有那個標記。
 export const readGuard = envConfig.isDev ? createReadGuard() : undefined;
 
@@ -368,8 +368,9 @@ class WebSocketManager {
         console.log(`【WS 收到消息⬇${new Date().toLocaleString()}】`, message.action, logMessage(message));
       this.lastActiveTime = Date.now();
       const oneShot = readGuard?.missed(message);
-      // 用 request 送的唯讀請求，資料變了畫面不會自己更新
-      if (oneShot) console.error(`【WS】${oneShot} 是唯讀請求：改用 read()，或在雲端用 once() 宣告只要一次並寫明原因`);
+      // 用 once / write 送的請求雲端卻記成了訂閱：資料變了雲端會推，畫面不收
+      if (oneShot)
+        console.error(`【WS】${oneShot} 雲端記成了訂閱：改用 read()；真的只要一次，雲端也要用 once() 宣告並寫明原因`);
       this.notifySubscribers(message);
     };
     socket.onclose = (event) => {

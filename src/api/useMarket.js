@@ -1,5 +1,5 @@
 import { ACTION_TYPES } from '@constants/messageConstants';
-import { sendMessage, useWebSocket } from '@hooks/useWebSocket.ts';
+import { sendOnce, sendWrite, useWebSocket } from '@hooks/useWebSocket.ts';
 import { useCallback, useEffect, useRef } from 'react';
 import { createEventRecordingRequests } from '../utils/eventRecordingRequests';
 import { untilAborted, useCallbacks } from '../hooks/useCallbacks.js';
@@ -36,7 +36,7 @@ const useMarket = () => {
   const requests = useRef(null);
   if (!requests.current) {
     requests.current = createEventRecordingRequests(
-      (message) => sendMessage(message, false),
+      { once: sendOnce, write: sendWrite },
       ACTION_TYPES.BIZ3_MANAGE_PAYMENT
     );
   }
@@ -64,27 +64,29 @@ const useMarket = () => {
   );
 
   const createOrder = useCallback(
-    (itemId, signal) => requests.current.request('marketOrderCreate', { itemId }, signal),
+    (itemId, signal) => requests.current.write('marketOrderCreate', { itemId }, signal),
     []
   );
-  const confirmOrder = useCallback((itemId) => requests.current.request('marketOrderConfirm', { itemId }), []);
+  const confirmOrder = useCallback((itemId) => requests.current.write('marketOrderConfirm', { itemId }), []);
 
   const setPrice = useCallback(
-    (itemId, type, priceJpy) => requests.current.request('marketPriceSet', { itemId, type, priceJpy }),
+    (itemId, type, priceJpy) => requests.current.write('marketPriceSet', { itemId, type, priceJpy }),
     []
   );
 
   const listOrders = useCallback((apply, signal) => standing('marketOrderList', apply, signal), [standing]);
-  const getSeller = useCallback((signal) => requests.current.request('marketSellerStatus', {}, signal), []);
-  const onboardSeller = useCallback((returnUrl) => requests.current.request('marketSellerOnboard', { returnUrl }), []);
+  // 只問一次：收款賬戶的狀態每次由雲端當場向 Stripe 問（順手更新副本），不在資料表的變更裡
+  const getSeller = useCallback((signal) => requests.current.once('marketSellerStatus', {}, signal), []);
+  const onboardSeller = useCallback((returnUrl) => requests.current.write('marketSellerOnboard', { returnUrl }), []);
   const listSales = useCallback((apply, signal) => standing('marketSalesList', apply, signal), [standing]);
-  const refundSale = useCallback((saleId) => requests.current.request('marketRefund', { saleId }), []);
+  const refundSale = useCallback((saleId) => requests.current.write('marketRefund', { saleId }), []);
   const refundOfficialSale = useCallback(
-    (saleId, buyerId, itemId) => requests.current.request('marketRefund', { saleId, buyerId, itemId }),
+    (saleId, buyerId, itemId) => requests.current.write('marketRefund', { saleId, buyerId, itemId }),
     []
   );
   const getRevenue = useCallback(
-    (month, signal) => requests.current.request('marketRevenue', month ? { month } : {}, signal),
+    // 只問一次：報表掃整張表，雲端宣告了 once()（留訂閱的話每一筆變更都要重掃）
+    (month, signal) => requests.current.once('marketRevenue', month ? { month } : {}, signal),
     []
   );
 

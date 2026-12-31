@@ -9,7 +9,7 @@ const EMPTY = { count: 0, Items: [] };
 
 const useManageSchedule = (gStripe) => {
   const scope = useAccountScope(gStripe.customerInfo.subUUID);
-  const { request, read, refuse, cancel, settleReply } = useCallbacks();
+  const { write, once, read, refuse, cancel, settleReply } = useCallbacks();
   // 清單放在 session 上，這個 state 只用來重畫：遲到的舊 session 只寫得到自己那一份。
   const [, redraw] = useState(null);
   // 個人空間列出本人的任務，公司空間列出成員在公司設備上的任務：換空間就是換一份清單。
@@ -103,12 +103,13 @@ const useManageSchedule = (gStripe) => {
       if (history.loading || !history.cursor) return;
       history.loading = { ...message, requestId: biz3utils.generateUUID(), cursor: history.cursor };
       redraw({});
-      request(history.loading, (reply) => {
+      // 只問一次：更早的履歷接在常駐的第一頁後面（帶 cursor 的雲端宣告了 once()）
+      once(history.loading, (reply) => {
         history.loading = null;
         show(reply, history.items);
       });
     },
-    [scope, session, request, read, cancel]
+    [scope, session, once, read, cancel]
   );
 
   // 換帳號、換空間後由新的 session 重讀：舊的常駐讀取放掉，在途的請求整筆撤銷，不送、不計時、不留 callback。
@@ -135,7 +136,7 @@ const useManageSchedule = (gStripe) => {
       if (session.pending.has(scheduleId) || session.cancelled.has(scheduleId)) return;
       session.pending.add(scheduleId);
       publish();
-      request(message, (reply) => {
+      write(message, (reply) => {
         session.pending.delete(scheduleId);
         if (!scope.current()) return;
         const { history } = session;
@@ -150,15 +151,16 @@ const useManageSchedule = (gStripe) => {
         cb?.(reply);
       });
     },
-    [scope, session, request, refuse, publish, getScheduleList]
+    [scope, session, write, refuse, publish, getScheduleList]
   );
 
   // 客服的領収書・納品書一覽（components/cs/OrderDocumentSearch）：listOrderDocuments、openOrderDocument。
   // 和定時任務同一條路由；伺服器只認連線上的客服身分，比對和分頁都在伺服器。
   const requestOrderDocuments = useCallback(
     (op, fields, cb) =>
-      request({ action: ACTION_TYPES.BIZ3_SCHEDULE, requestId: biz3utils.generateUUID(), op, ...fields }, cb),
-    [request]
+      // 只問一次：客服按下搜尋、點開單據才查，雲端對這兩個 op 宣告了 once()
+      once({ action: ACTION_TYPES.BIZ3_SCHEDULE, requestId: biz3utils.generateUUID(), op, ...fields }, cb),
+    [once]
   );
 
   const handleScheduleResponse = useCallback(

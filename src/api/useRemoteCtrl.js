@@ -73,7 +73,7 @@ export const useRemoteCtrl = (gAuth, gStripe, setSnackbarValue) => {
 
   let defaultPageSize = 200;
 
-  const { request, read, refuse, cancel, awaits, settleReply } = useCallbacks();
+  const { write, once, read, refuse, cancel, awaits, settleReply } = useCallbacks();
 
   // 这个 hook 同时挂在多个页面 / 组件上，云端回包每个实例都会收到：只有还在等这个回包的那个实例结算、提示，别的实例不重复弹。
   // 雲端推送的回包（帶 liveRequest）沒有誰在等：交給 settleReply，由它交給這個實例的常駐讀取（按鍵連同按鍵順序）的 callback，別的實例不收。
@@ -367,7 +367,9 @@ export const useRemoteCtrl = (gAuth, gStripe, setSnackbarValue) => {
   useWebSocket(ACTION_TYPES.BIZ3_IR_REMOTE, handleRemoteResponse);
 
   // 发送消息给 Hub3WebSocket。每个请求都登记回调（没有就给空的）：等不到回包时一样按超时报失败。
-  const handleSendMessage = (message, cb) => request(message, typeof cb === 'function' ? cb : noReplyHandler);
+  const handleSendMessage = (message, cb) => write(message, typeof cb === 'function' ? cb : noReplyHandler);
+  // 只問一次的讀取（原因寫在各呼叫處）
+  const handleOnceMessage = (message, cb) => once(message, typeof cb === 'function' ? cb : noReplyHandler);
 
   // 常駐讀取（hooks/useCallbacks 的 read）：回包與之後資料變了雲端推來的回包都交給 cb。
   // 回傳 release()，畫面不看了（離開、換了遙控器）就呼叫：之後的推送不收，還沒回來的那一筆回包也不交。
@@ -413,9 +415,10 @@ export const useRemoteCtrl = (gAuth, gStripe, setSnackbarValue) => {
         },
       };
 
-      handleSendMessage(message, cb);
+      // 只問一次：內建的遙控器型錄，由資料版本號（getRemoteListVersion）把關，不隨使用者的資料變
+      handleOnceMessage(message, cb);
     },
-    [handleSendMessage, setSnackbarValue, gStripe.customerInfo.companyID]
+    [handleOnceMessage, setSnackbarValue, gStripe.customerInfo.companyID]
   );
 
   /**
@@ -433,9 +436,10 @@ export const useRemoteCtrl = (gAuth, gStripe, setSnackbarValue) => {
         companyID: gStripe.customerInfo.companyID,
         silent: true,
       };
-      handleSendMessage(message, cb);
+      // 只問一次：型錄的版本號，打開時比一次
+      handleOnceMessage(message, cb);
     },
-    [handleSendMessage, gStripe.customerInfo.companyID]
+    [handleOnceMessage, gStripe.customerInfo.companyID]
   );
 
   /**
@@ -474,9 +478,10 @@ export const useRemoteCtrl = (gAuth, gStripe, setSnackbarValue) => {
         },
       };
 
-      handleSendMessage(message, cb);
+      // 只問一次：照輸入的字搜尋型錄，每次輸入各問各的
+      handleOnceMessage(message, cb);
     },
-    [handleSendMessage, gStripe.customerInfo.companyID]
+    [handleOnceMessage, gStripe.customerInfo.companyID]
   );
 
   /**
@@ -699,6 +704,7 @@ export const useRemoteCtrl = (gAuth, gStripe, setSnackbarValue) => {
         ...payload,
         companyID: gStripe.customerInfo.companyID,
       };
+      // 寫入：op 由呼叫處給（IR_OPS 的 renameRemoteKey、deleteRemoteKey、storeRemoteKeys）
       handleSendMessage(message, cb);
     },
     [handleSendMessage, gStripe.customerInfo.companyID]
@@ -780,9 +786,10 @@ export const useRemoteCtrl = (gAuth, gStripe, setSnackbarValue) => {
         companyID: companyID,
       };
 
-      handleSendMessage(message, cb);
+      // 只問一次：值在 Hub 上，雲端當場去問 Hub；之後的變化由 subscribeIRMode 的推送送來
+      handleOnceMessage(message, cb);
     },
-    [handleSendMessage, gStripe.customerInfo.companyID]
+    [handleOnceMessage, gStripe.customerInfo.companyID]
   );
 
   /**
@@ -949,9 +956,10 @@ export const useRemoteCtrl = (gAuth, gStripe, setSnackbarValue) => {
         companyID: companyID,
       };
 
-      handleSendMessage(message, cb);
+      // 只問一次：拿剛收到的紅外線碼比對一次，結果不是存著的資料
+      handleOnceMessage(message, cb);
     },
-    [handleSendMessage, gStripe.customerInfo.companyID]
+    [handleOnceMessage, gStripe.customerInfo.companyID]
   );
 
   /**
@@ -973,9 +981,10 @@ export const useRemoteCtrl = (gAuth, gStripe, setSnackbarValue) => {
         companyID: companyID,
       };
 
-      handleSendMessage(message, cb);
+      // 只問一次：雲端轉給別的函式查，沒有留訂閱
+      handleOnceMessage(message, cb);
     },
-    [handleSendMessage, gStripe.customerInfo.companyID]
+    [handleOnceMessage, gStripe.customerInfo.companyID]
   );
 
   /**

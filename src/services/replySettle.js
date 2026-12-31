@@ -98,11 +98,12 @@ export function createStandingReads() {
   };
 }
 
-/* 開發環境的檢查：唯讀的請求有沒有用 read 送。用 request 送的唯讀請求只拿到這一次回包，之後資料變了畫面不會自己更新，也沒有任何錯誤。
+/* 開發環境的檢查：雲端記成訂閱的請求有沒有用 read 送（提交時的 tools/check-reads.mjs 看不到雲端，這裡補上）。
+   用 once / write 送的只拿到這一次回包，之後資料變了畫面不會自己更新，也沒有任何錯誤。
    雲端的 dev 別名（live 層）在成了訂閱的請求的回包標 live: true（唯讀、讀的表有人通知變更、沒有宣告 once）；
    這裡記用 read 送過的請求，標了卻對不上的就是漏了。同一筆請求用哪一種送，雲端看不出來，所以由頁面比。
    read(message, parts)：這一筆是用 read 送的。parts 是它拆出的各份（見 createStandingReads 的 sent）：雲端各份各自訂閱、
-                         推送交給這一筆的 callback，所以畫面之後再用 request 重讀其中一份（剛改完、不等推送）不算漏。
+                         推送交給這一筆的 callback，所以畫面之後再用 once 重讀其中一份（剛改完、不等推送）不算漏。
    missed(reply)：這個回包的請求成了訂閱、卻不是用 read 送的、也不是哪一筆 read 拆出的份：回那個請求的「action op」；其餘回 undefined。 */
 export function createReadGuard() {
   const reads = new Set();

@@ -1,5 +1,5 @@
 import { ACTION_TYPES } from '@constants/messageConstants';
-import { sendMessage, useWebSocket } from '@hooks/useWebSocket.ts';
+import { sendOnce, sendWrite, useWebSocket } from '@hooks/useWebSocket.ts';
 import { useCallback, useEffect, useRef } from 'react';
 import { createEventRecordingRequests } from '../utils/eventRecordingRequests';
 import { untilAborted, useCallbacks } from '../hooks/useCallbacks.js';
@@ -25,7 +25,7 @@ const STANDING_READS = ['irWorkList', 'irShop', 'irItems'];
  * op:irWorkInstall  装到一台 Hub 3 上：{ workId, hub3DeviceId, lang } → { remote }（与遥控器列表的一项相同）
  *
  * irWorkList、irShop 的第一頁（不帶 cursor）、irItems 是常駐讀取（hooks/useCallbacks 的 read，不帶編號）：
- * 回包與之後資料變了雲端推來的回包都交給 apply。irShop 後面各頁只問一次。
+ * 回包與之後資料變了雲端推來的回包都交給 apply。irShop 後面各頁只問一次（once）。
  *
  * work: { workId, lang, name, desc, category, keys, createdAt, listed, priceJpy, sold }
  * item: { workId, name, desc, category, keys, author, priceJpy, owned, mine }
@@ -35,7 +35,7 @@ const useIrWork = () => {
   const requests = useRef(null);
   if (!requests.current) {
     requests.current = createEventRecordingRequests(
-      (message) => sendMessage(message, false),
+      { once: sendOnce, write: sendWrite },
       ACTION_TYPES.BIZ3_IR_REMOTE,
       TIMEOUT_MS
     );
@@ -63,19 +63,20 @@ const useIrWork = () => {
     [read]
   );
 
-  const createIrWork = useCallback((fields) => requests.current.request('irWorkCreate', fields), []);
+  const createIrWork = useCallback((fields) => requests.current.write('irWorkCreate', fields), []);
   const listIrWorks = useCallback((apply, signal) => standing('irWorkList', {}, apply, signal), [standing]);
-  const editIrWork = useCallback((workId, fields) => requests.current.request('irWorkEdit', { workId, ...fields }), []);
-  const deleteIrWork = useCallback((workId) => requests.current.request('irWorkDelete', { workId }), []);
-  const shelfIrWork = useCallback((workId, listed) => requests.current.request('irWorkShelf', { workId, listed }), []);
+  const editIrWork = useCallback((workId, fields) => requests.current.write('irWorkEdit', { workId, ...fields }), []);
+  const deleteIrWork = useCallback((workId) => requests.current.write('irWorkDelete', { workId }), []);
+  const shelfIrWork = useCallback((workId, listed) => requests.current.write('irWorkShelf', { workId, listed }), []);
   const listIrShop = useCallback((limit, apply, signal) => standing('irShop', { limit }, apply, signal), [standing]);
   const listIrShopMore = useCallback(
-    (cursor, limit, signal) => requests.current.request('irShop', { cursor, limit }, signal),
+    // 只問一次：往下接的舊頁，接在常駐的第一頁後面（雲端對帶 cursor 的宣告了 once()）
+    (cursor, limit, signal) => requests.current.once('irShop', { cursor, limit }, signal),
     []
   );
   const getIrItems = useCallback((ids, apply, signal) => standing('irItems', { ids }, apply, signal), [standing]);
   const installIrWork = useCallback(
-    (workId, hub3DeviceId, lang) => requests.current.request('irWorkInstall', { workId, hub3DeviceId, lang }),
+    (workId, hub3DeviceId, lang) => requests.current.write('irWorkInstall', { workId, hub3DeviceId, lang }),
     []
   );
 

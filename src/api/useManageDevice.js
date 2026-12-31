@@ -46,7 +46,7 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
   );
   // 讀取一律用 read（常駐讀取；兩份清單、單一裝置的詳情、裝置地圖的座標、出廠資訊）：資料變了，雲端重跑原請求把新回包推過來（帶 liveRequest），
   // 和自己發的請求的回包走同一段處理。notifyList 例外，見 getDevicesNotifyStatus。
-  const { request, read, stalePush, refuse, settleReply } = useCallbacks();
+  const { write, once, read, stalePush, refuse, settleReply } = useCallbacks();
   // 分頁送來的清單：第 1 頁是誰送的（自己發的請求，或雲端推送的重跑）
   const firstPages = useRef(new Map());
   // A completed save may arrive after sign-out, an account switch, or unmount.
@@ -300,7 +300,7 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
       let message = { action: ACTION_TYPES.BIZ3_MANAGE_DEVICE, op: 'del', companyID, items };
       if (!companyID) return refuse(message, cb, 'no_company');
       // 删掉的当场从清单去掉：重新读的清单回来前，页面不该还画着它、替它发请求
-      request(message, (reply) => {
+      write(message, (reply) => {
         if (reply.success) {
           const removed = new Set(items.map((item) => item.deviceUUID.toUpperCase()));
           setCompanyDevices((devices) => devices.filter((device) => !removed.has(device.deviceUUID?.toUpperCase())));
@@ -308,7 +308,7 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
         cb(reply);
       });
     },
-    [gStripe.customerInfo.companyID, request, refuse]
+    [gStripe.customerInfo.companyID, write, refuse]
   );
 
   // 裝置地圖的座標：後端只回目前空間的裝置裡已有座標的那些。進地圖頁時讀；之後座標變了（別的連線在地圖上放了位置、
@@ -336,7 +336,7 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
           deviceUUID,
           ...(point && { deviceModel: productTypeOf(deviceModel), ...point }),
         };
-        request(message, (reply) => {
+        write(message, (reply) => {
           if (!reply.success) return reject(reply);
           setLocations((current) => ({
             ...current,
@@ -348,17 +348,15 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
           resolve();
         });
       }),
-    [gStripe.customerInfo.companyID, request]
+    [gStripe.customerInfo.companyID, write]
   );
 
   // 地圖搜尋框的地址查詢（api/usePlaceSearch）。回覆用 requestId 對上這一次請求。
   const geocode = useCallback(
     (text, cb) =>
-      request(
-        { action: ACTION_TYPES.BIZ3_MANAGE_DEVICE, requestId: biz3utils.generateUUID(), op: 'geocode', text },
-        cb
-      ),
-    [request]
+      // 只問一次：照輸入的字向外部的地址查詢服務問，不是資料表裡的資料
+      once({ action: ACTION_TYPES.BIZ3_MANAGE_DEVICE, requestId: biz3utils.generateUUID(), op: 'geocode', text }, cb),
+    [once]
   );
 
   const updateDeviceName = useCallback(
@@ -372,9 +370,9 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
         },
         op: 'updateName',
       };
-      request(messageData, cb);
+      write(messageData, cb);
     },
-    [request]
+    [write]
   );
 
   const addSesameDevicesToBiz3 = useCallback(
@@ -385,9 +383,9 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
         items,
         companyID: gStripe.customerInfo.companyID,
       };
-      request(message, cb);
+      write(message, cb);
     },
-    [gStripe.customerInfo.companyID, request]
+    [gStripe.customerInfo.companyID, write]
   );
 
   // Hub3 LTE 继电器使能：把 enable1/enable2 写入后台 hub3_status.relay_info
@@ -404,9 +402,9 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
         },
         op: 'updateRelayEnable',
       };
-      request(messageData, cb);
+      write(messageData, cb);
     },
-    [request]
+    [write]
   );
 
   const updateDeviceOrderKey = useCallback(
@@ -418,7 +416,7 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
         obj,
         op: 'updateDeviceOrderKey',
       };
-      request(message, (response) => {
+      write(message, (response) => {
         if (revision !== orderScope.current.revision || sessionRevision !== appSessionRevision()) return;
         if (response.success && orderedIds) {
           const positions = new Map(orderedIds.map((id, index) => [id, index]));
@@ -436,7 +434,7 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
         cb?.(response);
       });
     },
-    [gStripe.customerInfo.companyID, request, getCompanyDevices]
+    [gStripe.customerInfo.companyID, write, getCompanyDevices]
   );
 
   const getDevicesNotifyStatus = useCallback(
@@ -450,10 +448,10 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
         op: 'notifyList',
       };
       if (!companyID) return refuse(messageData, cb, 'no_company');
-      // 只問一次：每台的通知狀態是雲端當場向推播服務問來的，不在資料表裡，資料變了雲端也無從重跑（雲端對這個 op 不留訂閱）。
-      request(messageData, cb);
+      // 只問一次：每台的通知狀態是雲端當場向推播服務問來的，不在資料表裡，資料變了雲端也無從重跑（雲端對這個 op 宣告了 once()）。
+      once(messageData, cb);
     },
-    [gStripe.customerInfo.companyID, request, refuse]
+    [gStripe.customerInfo.companyID, once, refuse]
   );
 
   const switchDeviceNotify = useCallback(
@@ -468,9 +466,9 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
         op: 'notifyManage',
       };
       if (!companyID) return refuse(messageData, cb, 'no_company');
-      request(messageData, cb);
+      write(messageData, cb);
     },
-    [gStripe.customerInfo.companyID, request, refuse]
+    [gStripe.customerInfo.companyID, write, refuse]
   );
 
   const switchRechargebleBattery = useCallback(
@@ -481,9 +479,9 @@ export const useManageDevice = (gAuth, gStripe, setSnackbarValue) => {
         isRechargeBattery: isRechargeBattery ? 1 : 0,
         op: 'switchRecharge',
       };
-      request(messageData, cb);
+      write(messageData, cb);
     },
-    [request]
+    [write]
   );
 
   const getDeviceStatus = useCallback(

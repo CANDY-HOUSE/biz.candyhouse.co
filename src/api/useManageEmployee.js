@@ -30,7 +30,7 @@ export const useManageEmployee = (gAuth, gStripe) => {
   const [tags, setTags] = useState([]);
   const [tagsLoaded, setTagsLoaded] = useState(false);
   // 清單、群組、角色都用 read（常駐讀取）：資料變了雲端推來的回包由 settleReply 交給同一個 callback。
-  const { request, read, stalePush, refuse, settleReply } = useCallbacks();
+  const { write, once, read, stalePush, refuse, settleReply } = useCallbacks();
   // 成員名單分頁送來：第 1 頁是誰送的（自己發的請求，或雲端推送的重跑）
   const firstPages = useRef(new Map());
   const csChunk = useRef(null);
@@ -242,9 +242,9 @@ export const useManageEmployee = (gAuth, gStripe) => {
         op: 'update',
       };
       if (!companyID) return refuse(msgData, cb, 'no_company');
-      request(msgData, cb);
+      write(msgData, cb);
     },
-    [gStripe.customerInfo.companyID, request, refuse]
+    [gStripe.customerInfo.companyID, write, refuse]
   );
 
   // Keep only the current session's display profile across route unmounts.
@@ -268,16 +268,18 @@ export const useManageEmployee = (gAuth, gStripe) => {
         op: 'currentInfo',
         ...(excludeLogins ? { excludeLogins: true } : {}),
       };
-      return (excludeLogins ? request : read)(msgData, (response) => {
+      const settled = (response) => {
         if (revision !== orderScope.current.revision || session !== appSessionRevision()) return;
         if (response.success && response.data && version === profileVersion.current) {
           const { name, email } = response.data;
           setProfile({ scope: `${revision}:${session}`, data: { name, email } });
         }
         cb?.(response);
-      });
+      };
+      // 只問一次：excludeLogins 的只有名字、信箱，在帳號服務裡，雲端對它不留訂閱（原因見上）
+      return excludeLogins ? once(msgData, settled) : read(msgData, settled);
     },
-    [request, read]
+    [once, read]
   );
 
   const updateCurrentUserName = useCallback(
@@ -309,7 +311,7 @@ export const useManageEmployee = (gAuth, gStripe) => {
         op: 'delete',
       };
       return new Promise((resolve) => {
-        request(msgData, (res) => {
+        write(msgData, (res) => {
           if (res?.success) {
             const ids = new Set(items.map((item) => item.subUUID).filter(Boolean));
             const until = Date.now() + 10000;
@@ -328,7 +330,7 @@ export const useManageEmployee = (gAuth, gStripe) => {
         });
       });
     },
-    [request]
+    [write]
   );
 
   const addEmployeeGroup = useCallback(
@@ -343,9 +345,9 @@ export const useManageEmployee = (gAuth, gStripe) => {
         op: 'add',
       };
       if (!companyID) return refuse(messageData, cb, 'no_company');
-      request(messageData, cb);
+      write(messageData, cb);
     },
-    [gStripe.customerInfo.companyID, request, refuse]
+    [gStripe.customerInfo.companyID, write, refuse]
   );
 
   const postEmployeeGroupInfo = useCallback(
@@ -360,9 +362,9 @@ export const useManageEmployee = (gAuth, gStripe) => {
         op: 'update',
       };
       if (!companyID) return refuse(messageData, cb, 'no_company');
-      request(messageData, cb);
+      write(messageData, cb);
     },
-    [gStripe.customerInfo.companyID, request, refuse]
+    [gStripe.customerInfo.companyID, write, refuse]
   );
 
   const removeEmployeeGroups = useCallback(
@@ -378,9 +380,9 @@ export const useManageEmployee = (gAuth, gStripe) => {
         if (res.success) getEmployeeGroups();
       };
       if (!companyID) return refuse(messageData, done, 'no_company');
-      request(messageData, done);
+      write(messageData, done);
     },
-    [gStripe.customerInfo.companyID, request, refuse, getEmployeeGroups]
+    [gStripe.customerInfo.companyID, write, refuse, getEmployeeGroups]
   );
 
   const addEmployee = useCallback(
@@ -390,9 +392,9 @@ export const useManageEmployee = (gAuth, gStripe) => {
         items,
         op: 'add',
       };
-      request(messageData, cb);
+      write(messageData, cb);
     },
-    [request]
+    [write]
   );
 
   const reorderEmployees = useCallback(
@@ -404,7 +406,7 @@ export const useManageEmployee = (gAuth, gStripe) => {
         items,
         op: 'order',
       };
-      request(messageData, (response) => {
+      write(messageData, (response) => {
         if (revision !== orderScope.current.revision || sessionRevision !== appSessionRevision()) return;
         if (response.success) {
           const positions = new Map(items.map((item, index) => [item.friendUUID, index]));
@@ -422,7 +424,7 @@ export const useManageEmployee = (gAuth, gStripe) => {
         cb?.(response);
       });
     },
-    [request]
+    [write]
   );
 
   const postTag = useCallback(
@@ -435,9 +437,9 @@ export const useManageEmployee = (gAuth, gStripe) => {
         op: 'post',
       };
       if (!companyID) return refuse(messageData, cb, 'no_company');
-      request(messageData, cb);
+      write(messageData, cb);
     },
-    [gStripe.customerInfo.companyID, request, refuse]
+    [gStripe.customerInfo.companyID, write, refuse]
   );
 
   const removeTag = useCallback(
@@ -450,9 +452,9 @@ export const useManageEmployee = (gAuth, gStripe) => {
         op: 'delete',
       };
       if (!companyID) return refuse(messageData, cb, 'no_company');
-      request(messageData, cb);
+      write(messageData, cb);
     },
-    [gStripe.customerInfo.companyID, request, refuse]
+    [gStripe.customerInfo.companyID, write, refuse]
   );
 
   const getDeviceGroup = useCallback(
@@ -482,9 +484,9 @@ export const useManageEmployee = (gAuth, gStripe) => {
         op: 'addBindUser',
       };
       if (!companyID) return refuse(messageData, cb, 'no_company');
-      request(messageData, cb);
+      write(messageData, cb);
     },
-    [gStripe.customerInfo.companyID, request, refuse]
+    [gStripe.customerInfo.companyID, write, refuse]
   );
 
   const removeEmployeeInGroup = useCallback(
@@ -502,9 +504,9 @@ export const useManageEmployee = (gAuth, gStripe) => {
         op: 'removeBindUser',
       };
       if (!companyID) return refuse(messageData, cb, 'no_company');
-      request(messageData, cb);
+      write(messageData, cb);
     },
-    [gStripe.customerInfo.companyID, request, refuse]
+    [gStripe.customerInfo.companyID, write, refuse]
   );
 
   const removeDeviceGroup = useCallback(
@@ -517,9 +519,9 @@ export const useManageEmployee = (gAuth, gStripe) => {
         op: 'removeBindDeviceGroup',
       };
       if (!companyID) return refuse(messageData, cb, 'no_company');
-      request(messageData, cb);
+      write(messageData, cb);
     },
-    [gStripe.customerInfo.companyID, request, refuse]
+    [gStripe.customerInfo.companyID, write, refuse]
   );
 
   const queryByCS = useCallback(
@@ -539,11 +541,12 @@ export const useManageEmployee = (gAuth, gStripe) => {
         const isDone = page === totalPage;
         cb?.({ ...res, data: rowDatas, page, totalPage, totalCount, done: isDone });
       };
-      request(messageData, (res) => {
+      // 只問一次：客服照關鍵字向帳號服務搜尋，按一次查一次
+      once(messageData, (res) => {
         if (!res.success) cb?.(res);
       });
     },
-    [request]
+    [once]
   );
 
   const confirmQueryByCS = useCallback(
@@ -554,16 +557,30 @@ export const useManageEmployee = (gAuth, gStripe) => {
         email,
         op: 'confirmQueryByCS',
       };
-      request(messageData, cb);
+      write(messageData, cb);
     },
-    [request]
+    [write]
   );
 
-  // 客服的世界地圖（api/useWorldMap）：openWorldMap、getWorldMapDevices、closeWorldMap。
+  // 客服的世界地圖（api/useWorldMap）。openWorldMap、closeWorldMap 登記、取消這條連線的即時通知。
   const requestWorldMap = useCallback(
-    (op, cb, fields) =>
-      request({ action: ACTION_TYPES.BIZ3_MANAGE_EMPLOYEE, requestId: biz3utils.generateUUID(), op, ...fields }, cb),
-    [request]
+    // 寫入：op 由呼叫處給（openWorldMap、closeWorldMap：登記、取消這條連線的即時通知）
+    (op, cb) => write({ action: ACTION_TYPES.BIZ3_MANAGE_EMPLOYEE, requestId: biz3utils.generateUUID(), op }, cb),
+    [write]
+  );
+  const getWorldMapDevices = useCallback(
+    (fields, cb) =>
+      // 只問一次：客服查別的客戶的裝置，位置的表（device_gps）雲端沒有接變更通知、持有人的姓名在帳號服務裡；卡片上的即時變化由 openWorldMap 登記的通知送來
+      once(
+        {
+          action: ACTION_TYPES.BIZ3_MANAGE_EMPLOYEE,
+          requestId: biz3utils.generateUUID(),
+          op: 'getWorldMapDevices',
+          ...fields,
+        },
+        cb
+      ),
+    [once]
   );
 
   const getRepairAuthKey = useCallback(
@@ -572,9 +589,10 @@ export const useManageEmployee = (gAuth, gStripe) => {
         action: ACTION_TYPES.BIZ3_MANAGE_EMPLOYEE,
         op: 'getRepairAuthKey',
       };
-      request(messageData, cb);
+      // 只問一次：雲端回的是寫死的常數，沒有資料會變
+      once(messageData, cb);
     },
-    [request]
+    [once]
   );
 
   useEffect(() => {
@@ -626,6 +644,7 @@ export const useManageEmployee = (gAuth, gStripe) => {
     confirmQueryByCS,
     getRepairAuthKey,
     requestWorldMap,
+    getWorldMapDevices,
   };
 };
 //

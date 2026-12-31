@@ -1,7 +1,7 @@
 import { useMemo, useState, useEffect } from 'react';
 import { actionReply, wordOutcome } from '@/components/ai-assistant/useAiAssistant';
 import { ACTION_TYPES } from '@constants/messageConstants';
-import { sendMessage } from '@hooks/useWebSocket.ts';
+import { sendOnce } from '@hooks/useWebSocket.ts';
 import WebSocketManager, { WS_STATUS } from '@/websocket/WebSocketManager.ts';
 import { takeAssistantLink } from '@/services/assistantHandoff';
 import { reportFailure } from '@/services/operationFailure';
@@ -17,7 +17,8 @@ const requestError = (code, detail) => Object.assign(new Error(code), { code, de
 
 const send = (scope, message) => {
   if (!scope.current()) throw requestError('UNAUTHORIZED');
-  return sendMessage({ action: ACTION_TYPES.BIZ3_AI_CHAT, ...message }, false);
+  // 只問一次（Live: todo）：biz3AiChat 這條路由雲端還沒接上 live()；對話、對話紀錄（channels、history）、交接都經這裡，各只答一次
+  return sendOnce({ action: ACTION_TYPES.BIZ3_AI_CHAT, ...message }, false);
 };
 
 // 查詢依 requestId 配對。回前景時先讓連線完成探測或重連，等候和收件共用一次逾時。

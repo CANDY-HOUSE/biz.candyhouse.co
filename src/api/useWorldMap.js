@@ -96,22 +96,19 @@ const toDevice = ({ deviceID, deviceName, deviceModel, productType, ...device })
  *   devices 的每一台：{ deviceUUID, deviceName, deviceModel, stateInfo?, latitude?, longitude?, users, userCount? }
  */
 export function useWorldMapDevices(query) {
-  const { requestWorldMap } = useContext(GlobalStateContext).gManageEmployee;
+  const { getWorldMapDevices } = useContext(GlobalStateContext).gManageEmployee;
   const key = query && JSON.stringify(query);
   const [answer, setAnswer] = useState(null);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (!key) return;
-    requestWorldMap(
-      'getWorldMapDevices',
-      (reply) =>
-        setAnswer({
-          key,
-          ...(reply.success ? { ...reply.data, devices: reply.data.devices.map(toDevice) } : { failed: reply }),
-        }),
-      JSON.parse(key)
+    getWorldMapDevices(JSON.parse(key), (reply) =>
+      setAnswer({
+        key,
+        ...(reply.success ? { ...reply.data, devices: reply.data.devices.map(toDevice) } : { failed: reply }),
+      })
     );
-  }, [key, attempt, requestWorldMap]);
+  }, [key, attempt, getWorldMapDevices]);
   const retry = useCallback(() => {
     setAnswer(null);
     setAttempt((count) => count + 1);

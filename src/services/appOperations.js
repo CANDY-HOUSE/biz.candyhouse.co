@@ -1,4 +1,5 @@
 import WebSocketManager from '@/websocket/WebSocketManager.ts';
+import { sendOnce } from '@/hooks/useWebSocket.ts';
 import { appRequestContext } from './appSession';
 
 const action = 'biz3AppOperations';
@@ -38,7 +39,8 @@ function send(message, isCurrent) {
       if (!WebSocketManager.isQueued(outgoing)) finish(localError('Connection changed', 'offline'));
     });
     timer = setTimeout(() => finish(localError('App operation timed out', 'timeout')), 28000);
-    WebSocketManager.sendMessage(outgoing).catch((error) => finish(localError(error.message, 'offline')));
+    // 只問一次（Live: todo）：biz3AppOperations 這條路由雲端還沒接上 live()；APP 的上傳與讀取（op 由呼叫處、APP 殼給）都經這裡，各只答一次
+    sendOnce(outgoing).catch((error) => finish(localError(error.message, 'offline')));
   });
 }
 

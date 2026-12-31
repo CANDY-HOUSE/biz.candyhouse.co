@@ -23,7 +23,7 @@ const iotHistoryTag = (subUUID) =>
 
 export const useIotCtrl = (gAuth, gStripe, gManageDevice) => {
   const { sendCmd } = useOperateIoT();
-  const { request, settleReply } = useCallbacks();
+  const { write, settleReply } = useCallbacks();
 
   const handleTriggerResponse = useCallback(
     (message) => {
@@ -61,12 +61,13 @@ export const useIotCtrl = (gAuth, gStripe, gManageDevice) => {
       };
       reportCommandLocation(device_id, 'iot');
       const settled = new Promise((resolve, reject) =>
-        request(msgData, (reply) => (reply.success === false ? reject(reply) : resolve()), { allowQueue: false })
+        // 寫入：開關鎖的指令，這條路由沒有 op；展開的 auth 只有簽章
+        write(msgData, (reply) => (reply.success === false ? reject(reply) : resolve()), { allowQueue: false })
       );
       settled.catch(() => {});
       return { settled };
     },
-    [gStripe.customerInfo.subUUID, request]
+    [gStripe.customerInfo.subUUID, write]
   );
 
   const handleSesameItemOperation = useCallback((iotPayload, payloadArray) => {

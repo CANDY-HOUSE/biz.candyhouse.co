@@ -12,7 +12,7 @@ const API = {
 };
 
 export const useDeveloper = (gStripe) => {
-  const { request, settleReply } = useCallbacks();
+  const { write, once, settleReply } = useCallbacks();
 
   const handleAPIInfoResponse = useCallback(
     (message) => {
@@ -23,41 +23,31 @@ export const useDeveloper = (gStripe) => {
   );
 
   useWebSocket(ACTION_TYPES.BIZ3_INVOKE_WEBAPI, handleAPIInfoResponse);
-  const invokeAPI = useCallback(
-    async ({ func, query, body = {}, cb }) => {
-      let msgData = {
-        action: ACTION_TYPES.BIZ3_INVOKE_WEBAPI,
-        op: func,
-        apiKeyId: gStripe.apiKey.apiKeyId,
-        query,
-        body,
-      };
-      request(msgData, cb);
-    },
-    [gStripe.apiKey.apiKeyId, request]
+  const apiCall = useCallback(
+    ({ func, query, body = {} }) => ({
+      action: ACTION_TYPES.BIZ3_INVOKE_WEBAPI,
+      op: func,
+      apiKeyId: gStripe.apiKey.apiKeyId,
+      query,
+      body,
+    }),
+    [gStripe.apiKey.apiKeyId]
   );
 
   const getIoTDeviceState = useCallback(
     async (device_id, cb) => {
-      return invokeAPI({ func: API.WEBAPI_DEVICE_STATE, query: { device_id }, cb });
+      // 只問一次（Live: todo）：biz3InvokeWebAPIs 這條路由雲端還沒接上 live()；按一次「狀態」問一次
+      once(apiCall({ func: API.WEBAPI_DEVICE_STATE, query: { device_id } }), cb);
     },
-    [invokeAPI]
+    [apiCall, once]
   );
 
   const getDeviceHistory = useCallback(
     async (device_id, cb) => {
-      return invokeAPI({
-        func: API.WEBAPI_DEVICE_HISTORY,
-        query: {
-          device_id,
-          page: 0,
-          lg: 5,
-          isBiz: true,
-        },
-        cb,
-      });
+      // 只問一次（Live: todo）：biz3InvokeWebAPIs 這條路由雲端還沒接上 live()；按一次「履歷」問一次
+      once(apiCall({ func: API.WEBAPI_DEVICE_HISTORY, query: { device_id, page: 0, lg: 5, isBiz: true } }), cb);
     },
-    [invokeAPI]
+    [apiCall, once]
   );
 
   const triggerDevice = useCallback(
@@ -65,13 +55,10 @@ export const useDeveloper = (gStripe) => {
       let uuid = gStripe.customerInfo.subUUID;
       const history = biz3utils.uuidBuffer(uuid);
       const sign = await signCommand(sescretKey);
-      return invokeAPI({
-        func: API.WEBAPI_DEVICE_TRIGGER,
-        body: { cmd, history, sign, device_id },
-        cb,
-      });
+      // 寫入：op 由 apiCall 填成 API.WEBAPI_DEVICE_TRIGGER（webapi_cmd_send，對裝置下指令）
+      write(apiCall({ func: API.WEBAPI_DEVICE_TRIGGER, body: { cmd, history, sign, device_id } }), cb);
     },
-    [invokeAPI, gStripe.customerInfo.subUUID]
+    [apiCall, write, gStripe.customerInfo.subUUID]
   );
 
   return {

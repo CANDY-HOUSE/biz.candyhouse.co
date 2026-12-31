@@ -1,6 +1,5 @@
-import WebSocketManager from '@/websocket/WebSocketManager.ts';
 import { useCallback } from 'react';
-import { useWebSocket } from './useWebSocket.ts';
+import { sendWrite, useWebSocket } from './useWebSocket.ts';
 import { ACTION_TYPES } from '@constants/messageConstants.js';
 import { getIotCallbacks, rejectIotRequests } from './useIotCallbackRegistry.js';
 import { reportFailure, reportUnlessTold } from '@/services/operationFailure';
@@ -54,7 +53,8 @@ const useOperateIoT = () => {
     };
     // topic 是「三個字的前綴 + 裝置編號 + cmd」
     if (typeof cmd.topic === 'string') reportCommandLocation(cmd.topic.slice(3, -3), 'iot');
-    await WebSocketManager.sendMessage(message, false);
+    // 寫入：對裝置下的指令，內容（topic、cmd）由呼叫處給，這條路由沒有 op
+    await sendWrite(message, false);
   };
 
   return {

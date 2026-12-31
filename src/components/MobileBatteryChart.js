@@ -28,7 +28,7 @@ const MobileBatteryChart = ({ deviceUUID: userDeviceUUID }) => {
   const back = useSettingsBack();
   const { t } = useTranslation();
   const isSettingPush = Boolean(searchParams.get('setting')) === true;
-  const { request, settleReply } = useCallbacks();
+  const { write, once, settleReply } = useCallbacks();
 
   const device = useDevice(deviceUUID) || gManageDevice.deviceStatus;
 
@@ -67,7 +67,8 @@ const MobileBatteryChart = ({ deviceUUID: userDeviceUUID }) => {
       pageSize: isAppHome ? 50 : 100,
       op: 'batch-get',
     };
-    request(msgData, (reply) => {
+    // 只問一次（Live: todo）：biz3GetDeviceBatteryRecord 這條路由雲端還沒接上 live()
+    once(msgData, (reply) => {
       if (!reply.success) onFailed?.();
     });
   };
@@ -80,7 +81,7 @@ const MobileBatteryChart = ({ deviceUUID: userDeviceUUID }) => {
       timestamp_second,
       op: 'makeInvisible',
     };
-    request(msgData, (reply) => {
+    write(msgData, (reply) => {
       if (reply.success) setChartData((prevData) => prevData.filter((item) => item.timestamp !== timestamp_second));
     });
   };

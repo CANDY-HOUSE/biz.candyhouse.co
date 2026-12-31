@@ -100,7 +100,7 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
   // 每台设备的清单的第 1 页是谁送的（见 handleDeviceCardData）
   const firstPages = useRef(new Map());
   const { sendCmd } = useOperateIoT();
-  const { request, read, stalePush, refuse, settleReply } = useCallbacks();
+  const { write, once, read, stalePush, refuse, settleReply } = useCallbacks();
   // 整份清单读过没有（整份清单那一笔请求自己有了成功的回包），按 op 记。
   const [cardsRead, setCardsRead] = useState(false);
   const [passcodesRead, setPasscodesRead] = useState(false);
@@ -163,11 +163,11 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
   // 沒給：讀整份清單（readWholeList）。
   const fetchList = useCallback(
     (op, deviceIds) => {
-      // 带回调才会计时：30 秒没有回包按失败处理。
-      if (deviceIds.length > 0) request(listRequest(op, deviceIds), () => {});
+      // 只問一次：這幾台是 readWholeList 那一筆常駐讀取拆出的份，之後的變化照常由它的推送收。带回调才会计时：30 秒没有回包按失败处理。
+      if (deviceIds.length > 0) once(listRequest(op, deviceIds), () => {});
       else readWholeList(op);
     },
-    [request, readWholeList]
+    [once, readWholeList]
   );
   const fetchNfcCards = useCallback((deviceIds = []) => fetchList(AuthDataOpType.getCards, deviceIds), [fetchList]);
   const fetchPasscodes = useCallback(
@@ -382,9 +382,9 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
         refuse(message, cb, 'no_device');
         return;
       }
-      request(message, cb);
+      write(message, cb);
     },
-    [request, refuse]
+    [write, refuse]
   );
 
   const clearPasswords = useCallback(
@@ -400,9 +400,9 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
         refuse(message, cb, 'no_device');
         return;
       }
-      request(message, cb);
+      write(message, cb);
     },
-    [request, refuse]
+    [write, refuse]
   );
 
   const handlePutCardName = useCallback(
@@ -414,9 +414,10 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
         },
         op,
       };
-      request(message, cb);
+      // 寫入：op 由呼叫處給（updateCardOwner、updateCardName、updatePasscodeName 這類改名）
+      write(message, cb);
     },
-    [request]
+    [write]
   );
 
   const updateCardOwner = useCallback(
@@ -438,7 +439,7 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
       items,
       op: 'delCards',
     };
-    await cloudCallback((cb) => request(message, cb));
+    await cloudCallback((cb) => write(message, cb));
   }, []);
 
   const deletePasscodes = useCallback(async (items) => {
@@ -450,7 +451,7 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
       items,
       op: 'delPasscodes',
     };
-    await cloudCallback((cb) => request(message, cb));
+    await cloudCallback((cb) => write(message, cb));
   }, []);
 
   const postCards = useCallback(
@@ -465,9 +466,9 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
         refuse(message, cb, 'empty_list');
         return;
       }
-      request(message, cb);
+      write(message, cb);
     },
-    [request, refuse]
+    [write, refuse]
   );
 
   const postPasscodes = useCallback(
@@ -482,9 +483,9 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
         refuse(message, cb, 'empty_list');
         return;
       }
-      request(message, cb);
+      write(message, cb);
     },
-    [request, refuse]
+    [write, refuse]
   );
 
   // 发指令并等这个 op 的回报，直到 parse 认出要的那一条（返回它解析出的结果），别的就接着等。
@@ -899,9 +900,10 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
         refuse(message, cb, 'no_device');
         return;
       }
-      request(message, cb);
+      // 只問一次：結果是匯出檔的一頁，雲端宣告了 once()
+      once(message, cb);
     },
-    [request, refuse]
+    [once, refuse]
   );
 
   // 一次性按键密码（OTP）：签发与签发记录都只走云端，不经过蓝牙或 Hub。
@@ -935,7 +937,7 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
       otpWaiting.current.push({ message, isMine, cb });
       // 清單是常駐讀取：號碼被用掉、別處簽發、改名之後，雲端重跑這一筆、把整份新清單推過來。
       const standing = op === AuthDataOpType.getOtps;
-      return (standing ? read : request)(message, (response) => {
+      const settled = (response) => {
         // 推送只會交給內容相同的那一筆讀取，所以就是這一筆的
         if (response.liveRequest) {
           cb?.(response);
@@ -947,9 +949,11 @@ export const useManageAuthData = (gManageDevice, gStripe) => {
           : claim((it) => it.message.op === op && it.isMine(response));
         // 換了連線後重送的常駐讀取沒有人在等：回包是這一筆的、而且成功才交給它（背景重送的失敗不提示）
         (waiter ?? (standing && response.code === 200 && isMine(response) ? { cb } : null))?.cb?.(response);
-      });
+      };
+      // 寫入：op 由呼叫處給；issueOtp、renameOtp 走 write，getOtps 走 read
+      return standing ? read(message, settled) : write(message, settled);
     },
-    [gStripe.customerInfo.companyID, request, read, refuse]
+    [gStripe.customerInfo.companyID, write, read, refuse]
   );
 
   // 持有鑰匙的人（owner / manager）讀一台裝置的憑證，五種都有；雲端照 user_devices 核對。都是常駐讀取：

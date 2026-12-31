@@ -28,9 +28,15 @@ export const untilAborted = (apply, signal, logScope) => (reply) => {
 /* 接口层（src/api）发请求、收回包的统一出口。任何请求都有结果：成功、云端回的失败，或本地合成的失败回包
  * （success: false、local: true，code 为 offline / timeout / no_company 等），三者走同一条路回到 settleReply。
  *
- * request(message, callback)：发送；发不出去（code 是 WebSocketManager 给的原因，没有就是 offline）、带 callback 而 30 秒内没有回包，都合成失败回包。
- * read(message, callback, parts, each)：常駐讀取。雲端記成訂閱、資料變了會重跑的讀取用它發（雲端只答一次的讀取用 request）：和 request 一樣發送、
- *   一樣回到 callback；之後資料變了，雲端重跑同一個請求推過來的回包（services/replySettle 的 createStandingReads）也由 settleReply
+ * 發請求只有三個函式，每一個呼叫處用哪一個就是宣告這一筆是什麼（提交時 tools/check-reads.mjs 檢查，見 AGENTS.md）：
+ * read(message, callback, parts, each)：讀資料。常駐讀取：雲端記成訂閱，資料變了重跑同一個請求、把新回包推過來，畫面自己更新。讀取一律先用它。
+ * once(message, callback, options)：只問一次的讀取。雲端對這一筆不留訂閱（雲端宣告了 once()、資料不在資料表裡、那條路由還沒接上 live()），
+ *   或畫面只要當下這一次的結果（匯出、往下翻的舊頁）。同一行或緊挨著的上一行要用註解寫「只問一次：原因」；
+ *   等雲端接上就該改成 read 的寫「只問一次（Live: todo）：原因」，檢查每次報出筆數。
+ * write(message, callback, options)：改資料、下指令。
+ * 不經這個 hook、自己對回包的那幾層用 hooks/useWebSocket 的 sendOnce / sendWrite，宣告與規則相同；常駐讀取只有這裡的 read。
+ * once 與 write 送法相同：发送；发不出去（code 是 WebSocketManager 给的原因，没有就是 offline）、带 callback 而 30 秒内没有回包，都合成失败回包。
+ * read 和它們一樣發送、一樣回到 callback；之後資料變了，雲端重跑同一個請求推過來的回包（services/replySettle 的 createStandingReads）也由 settleReply
  *   交給同一個 callback（reply.liveRequest 有值的就是推送）。推送不結算等待中的請求、不提示失敗；讀取失敗的、換了組織或群組之前那一筆的不收。
  *   callback 收到的順序：先是畫面自己這一次讀取的回包（成功或失敗），之後每一個都是整份新資料（推送、換了連線後重送的回包）。
  *   畫面照最後收到的那一個回包顯示就對。雲端答過（成功或失敗）的讀取，重送沒送達（又斷線、逾時）不交給任何人，下一條連線再送：
@@ -44,7 +50,7 @@ export const untilAborted = (apply, signal, logScope) => (reply) => {
  *   雲端沒有退訂，那邊的訂閱留到連線結束。
  *   雲端的訂閱記在連線上：換了連線，沒有送達新連線的常駐讀取（連線沒了之前送的、本地失敗的）在這裡各重送一次（背景請求），
  *   各 hook 不用自己重讀。
- *   唯讀的請求用 request 送了，開發環境收到回包時主控台會報錯、寫明是哪個 op（services/replySettle 的 createReadGuard）。
+ *   雲端記成訂閱的請求沒用 read 送，開發環境收到回包時主控台會報錯、寫明是哪個 op（services/replySettle 的 createReadGuard）。
  * stalePush(reply, op)：這個推送的回包該丟（見 createStandingReads 的 stale）。分頁送的清單，每一頁用原請求的 op 問。
  * refuse(message, callback, code)：条件不够、根本不发的请求，同样合成失败回包，不让页面一直等。
  * cancel(message)：不再需要結果的請求整筆撤銷，之後不會有回包。
@@ -110,7 +116,7 @@ export const useCallbacks = () => {
 
   const awaits = useCallback((reply) => pending.current.some(waitsFor(reply)), []);
 
-  const request = useCallback(
+  const send = useCallback(
     (message, callback, { allowQueue = true, timeoutMs = REPLY_TIMEOUT_MS } = {}) => {
       own.current.add(message);
       const tracked = typeof callback === 'function';
@@ -132,11 +138,11 @@ export const useCallbacks = () => {
   const read = useCallback(
     (message, callback, parts, each) => {
       readGuard?.read(message, parts);
-      request(message, callback);
+      send(message, callback);
       standing.sent(message, callback, parts, each);
       return () => standing.drop(message);
     },
-    [standing, request]
+    [standing, send]
   );
 
   useEffect(
@@ -175,5 +181,5 @@ export const useCallbacks = () => {
     [standing]
   );
 
-  return { request, read, stalePush: standing.stale, refuse, cancel, awaits, settleReply };
+  return { read, once: send, write: send, stalePush: standing.stale, refuse, cancel, awaits, settleReply };
 };

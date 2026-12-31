@@ -23,7 +23,8 @@ Biz 负责浏览器和 Android / iOS Web APP 的 UI、业务逻辑、状态、�
 
 - 业务代码不区分平台。平台差异集中在 `appBridge.js` 的 `appShells`。新增变量和注释用 APP 级命名，不写 Android / iOS，不顺手改已有标识符。
 - 页面路径用 `src/routes/manifest.js` 的 `PATHS`。新增路由在该文件登记，在 `routes.js` 映射组件。
-- 云端请求经 `hooks/useCallbacks.js`：读取用 `read()`（数据变了页面自己更新），写入用 `request()`。只读的请求用了 `request()`，连开发环境（`REACT_APP_BIZ_ENV=dev`）的页面收到回包时控制台报错并写明 op。
+- 云端请求只有三种发法（`hooks/useCallbacks.js`）：读取用 `read()`（数据变了页面自己更新）；只问一次的读取用 `once()`，上一行注释写「只問一次：原因」（等云端接入 `live()` 的写「只問一次（Live: todo）：原因」）；写入、指令用 `write()`，op 写成字面值或常量的成员；查不到值的（由参数带进来）上一行注释写「寫入：原因」。`useCallbacks()` 的结果当场解构。不经这个 hook 的请求层用 `hooks/useWebSocket` 的 `sendOnce` / `sendWrite`（规则相同；放进对象只能写在 `createEventRecordingRequests({ once: sendOnce, write: sendWrite }, …)` 的第一个参数里）。
+- 提交时 `tools/check-reads.mjs` 核对发法并给出改法；云端记成订阅却没用 `read()` 发的，连开发环境（`REACT_APP_BIZ_ENV=dev`）的页面收到回包时控制台报错并写明 op。
 - 界面文案走 i18n，四语同步维护 `src/i18n/<lang>/<命名空间>.json`，每个文件只放同名顶层命名空间。权限 ID、内置角色名等数据只在显示时翻译。
 - 蓝牙设置项只按机型能力决定是否显示，未连接或未读到值也保留。APP 蓝牙未连接时控件设为 `disabled`，由页顶 `BleStatusBar` 统一说明原因。
 - 沿用 `theme/appHomeStyle.js` 的 `ios` 和 `components/SettingsGroup.js` 的分组灰底、圆角卡片、列表和开关。排查页面时同步修正任务范围内的风格偏差。
@@ -69,6 +70,6 @@ Biz 负责浏览器和 Android / iOS Web APP 的 UI、业务逻辑、状态、�
 ## 验证
 
 - 测试写在 `qa/<业务>/<名称>.test.mjs`，自动进入 `yarn verify` 和按需测试，不用登记。共用的辅助放 `qa/support/`。`tools/` 只放提交时运行的 `check-*.mjs`，放错位置无法提交。
-- 运行 `yarn verify`（ESLint、Prettier、i18n、路由、测试位置和 Node 测试）。既有例外见 `.eslintrc.js` 的 `overrides`，新文件不加豁免，不逐行关闭规则。
+- 运行 `yarn verify`（ESLint、Prettier、i18n、路由、请求发法、测试位置和 Node 测试）。既有例外见 `.eslintrc.js` 的 `overrides`，新文件不加豁免，不逐行关闭规则。
 - 共用组件同时检查浏览器和 APP 布局。APP 预览（`/?appHome=1&fromType=app`）可辅助排查，无 Bridge。
 - 浅色、深色下逐页检查 `ja`、`en`、`zh-CN`、`zh-TW`，确认翻译、排版和长文案。BLE、扫码、NFC 等用真机验证。

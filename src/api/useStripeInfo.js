@@ -26,7 +26,7 @@ export const useStripeInfo = (gAuth) => {
   const [cardList, setCardList] = useState([]);
   const [quotas, setQuotasInfo] = useState({});
   const [companies, setCompanies] = useState([]);
-  const { request, read, stalePush, refuse, settleReply } = useCallbacks();
+  const { write, once, read, stalePush, refuse, settleReply } = useCallbacks();
 
   // Helper function to process tags and set access permissions
   const newTags = useCallback((res) => {
@@ -100,13 +100,13 @@ export const useStripeInfo = (gAuth) => {
   // 上报 web 环境信息，后端据此维护账户的 envId 与最近登录列表（仅正式域名）
   const reportEnv = useCallback(async () => {
     if (isAppHome || !isEnvReportEnabled()) return;
-    request({
+    write({
       action: ACTION_TYPES.BIZ3_MANAGE_EMPLOYEE,
       op: 'reportEnv',
       appIdentifyId: await ensureIdentifyId(),
       env: collectEnvInfo(),
     });
-  }, [request]);
+  }, [write]);
 
   // 处理从 AWS API Gateway Hub3WebSocketAPI 响应的消息
   const handleBiz3GetCustomerInfoResponse = useCallback(
@@ -144,8 +144,9 @@ export const useStripeInfo = (gAuth) => {
       customerId,
       op: 'getPaymentMethods',
     };
-    request(msgData);
-  }, [priorityCompanyId, request]);
+    // 只問一次：卡片都在 Stripe，不在資料表裡，雲端宣告了 once()
+    once(msgData);
+  }, [priorityCompanyId, once]);
 
   const handlePaymentResponse = useCallback(
     (message) => {
@@ -287,9 +288,9 @@ export const useStripeInfo = (gAuth) => {
         op: 'payUpdateLevel',
       };
       if (!customerId) return refuse(msgData, cb, 'no_company');
-      request(msgData, cb);
+      write(msgData, cb);
     },
-    [priorityCompany, request, refuse]
+    [priorityCompany, write, refuse]
   );
 
   const getClientSecret = useCallback(
@@ -302,9 +303,10 @@ export const useStripeInfo = (gAuth) => {
         op: 'getClientSecret',
       };
       if (!customerId) return refuse(msgData, cb, 'no_company');
-      request(msgData, cb);
+      // 只問一次：每次由雲端向 Stripe 新開一筆，回的是當場發的短時效密鑰
+      once(msgData, cb);
     },
-    [priorityCompany, request, refuse]
+    [priorityCompany, once, refuse]
   );
 
   const changeDefaultPay = useCallback(
@@ -317,9 +319,9 @@ export const useStripeInfo = (gAuth) => {
         op: 'changeDefaultPayment',
       };
       if (!customerId) return refuse(msgData, cb, 'no_company');
-      request(msgData, cb);
+      write(msgData, cb);
     },
-    [priorityCompany, request, refuse]
+    [priorityCompany, write, refuse]
   );
 
   const delCard = useCallback(
@@ -332,9 +334,9 @@ export const useStripeInfo = (gAuth) => {
         op: 'removePayment',
       };
       if (!customerId) return refuse(msgData, cb, 'no_company');
-      request(msgData, cb);
+      write(msgData, cb);
     },
-    [priorityCompany, request, refuse]
+    [priorityCompany, write, refuse]
   );
 
   const getCustomerInfo = useCallback(
@@ -360,10 +362,11 @@ export const useStripeInfo = (gAuth) => {
         return;
       }
       // 只讀不換金鑰的是常駐讀取：資料變了雲端重跑並推來新內容
-      if (isUpdate) request(msgData, cb);
+      // 只問一次：update 為 true 是換一把新金鑰（op 沿用雲端的 getDevApiInfo），回包就是新金鑰；之後的變化由常駐的那一筆收
+      if (isUpdate) once(msgData, cb);
       else read(msgData, cb);
     },
-    [priorityCompanyId, customerInfo.employeeEmail, request, read, refuse]
+    [priorityCompanyId, customerInfo.employeeEmail, once, read, refuse]
   );
 
   // 编辑 webhook URL（仅オーナー），url 为空即删除配置
@@ -377,9 +380,9 @@ export const useStripeInfo = (gAuth) => {
         op: 'updateWebhook',
       };
       if (!customerId) return refuse(msgData, cb, 'no_company');
-      request(msgData, cb);
+      write(msgData, cb);
     },
-    [priorityCompanyId, request, refuse]
+    [priorityCompanyId, write, refuse]
   );
 
   const updateCompanyName = useCallback(
@@ -390,9 +393,9 @@ export const useStripeInfo = (gAuth) => {
         obj: { companyID, name },
         op: 'updateName',
       };
-      request(message, cb);
+      write(message, cb);
     },
-    [request, priorityCompanyId]
+    [write, priorityCompanyId]
   );
 
   const addCompany = useCallback(
@@ -404,9 +407,9 @@ export const useStripeInfo = (gAuth) => {
         subUUID,
         op: 'add',
       };
-      request(message, cb);
+      write(message, cb);
     },
-    [request]
+    [write]
   );
 
   const deleteCompany = useCallback(
@@ -416,9 +419,9 @@ export const useStripeInfo = (gAuth) => {
         companyID: priorityCompanyId,
         op: 'delete',
       };
-      request(message, cb);
+      write(message, cb);
     },
-    [request, priorityCompanyId]
+    [write, priorityCompanyId]
   );
 
   const getLevelConfig = useCallback(
@@ -429,9 +432,10 @@ export const useStripeInfo = (gAuth) => {
         companyID: customerId,
         op: 'getPaymentConfig',
       };
-      request(message, cb);
+      // 只問一次：資料在 Stripe，雲端沒有可跟的表
+      once(message, cb);
     },
-    [priorityCompanyId, request]
+    [priorityCompanyId, once]
   );
 
   const reset = () => {

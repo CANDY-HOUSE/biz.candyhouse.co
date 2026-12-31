@@ -1,5 +1,5 @@
 import { ACTION_TYPES } from '@constants/messageConstants';
-import { sendMessage, useWebSocket } from '@hooks/useWebSocket.ts';
+import { sendOnce, sendWrite, useWebSocket } from '@hooks/useWebSocket.ts';
 import { inBackground, useCallbacks } from '@hooks/useCallbacks.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createEventRecordingRequests } from '../utils/eventRecordingRequests';
@@ -48,7 +48,7 @@ const useFace3 = () => {
   const recordingRequests = useRef(null);
   if (!recordingRequests.current) {
     recordingRequests.current = createEventRecordingRequests(
-      (message) => sendMessage(message, false),
+      { once: sendOnce, write: sendWrite },
       ACTION_TYPES.VISION_DEVICE_CONTROL
     );
   }
@@ -101,7 +101,8 @@ const useFace3 = () => {
 
   const listFace3Recordings = useCallback(
     (deviceUUID, { before, limit = 30, signal } = {}) =>
-      recordingRequests.current.request(
+      // 只問一次：往下接的舊頁，接在常駐的最新一頁（watchFace3）後面；帶編號的雲端不留訂閱
+      recordingRequests.current.once(
         'eventRecList',
         {
           deviceId: deviceUUID.toUpperCase(),
@@ -114,13 +115,14 @@ const useFace3 = () => {
   );
   const playFace3Recording = useCallback(
     (deviceUUID, recId, signal) =>
-      recordingRequests.current.request('eventRecPlay', { deviceId: deviceUUID.toUpperCase(), recId }, signal),
+      // 只問一次：回的是當場簽的短時效播放位址
+      recordingRequests.current.once('eventRecPlay', { deviceId: deviceUUID.toUpperCase(), recId }, signal),
     []
   );
   /** 删一段录像（云端记录和 S3 文件）。只有拥有者 / 管理员能删，访客回 no_permission。 */
   const deleteFace3Recording = useCallback(
     (deviceUUID, recId, signal) =>
-      recordingRequests.current.request('eventRecDelete', { deviceId: deviceUUID.toUpperCase(), recId }, signal),
+      recordingRequests.current.write('eventRecDelete', { deviceId: deviceUUID.toUpperCase(), recId }, signal),
     []
   );
 
@@ -147,12 +149,12 @@ const useFace3 = () => {
    */
   const setFace3Premium = useCallback(
     (deviceUUID, patch, signal) =>
-      recordingRequests.current.request('premiumSet', { deviceId: deviceUUID.toUpperCase(), ...patch }, signal),
+      recordingRequests.current.write('premiumSet', { deviceId: deviceUUID.toUpperCase(), ...patch }, signal),
     []
   );
   const setFace3WelcomeVid = useCallback(
     (deviceUUID, patch, signal) =>
-      recordingRequests.current.request('welcomeVidSet', { deviceId: deviceUUID.toUpperCase(), ...patch }, signal),
+      recordingRequests.current.write('welcomeVidSet', { deviceId: deviceUUID.toUpperCase(), ...patch }, signal),
     []
   );
   /**
@@ -161,7 +163,7 @@ const useFace3 = () => {
    */
   const setFace3AiPrompt = useCallback(
     (deviceUUID, { instructions, greeting, editVersion }, signal) =>
-      recordingRequests.current.request(
+      recordingRequests.current.write(
         'aiPromptSet',
         { deviceId: deviceUUID.toUpperCase(), instructions, greeting, editVersion },
         signal
@@ -175,21 +177,22 @@ const useFace3 = () => {
    * 文字和录音差太多的不收，message 是 text_mismatch。
    */
   const setFace3Voice = useCallback(
-    (deviceUUID, voice) => recordingRequests.current.request('voiceSet', { deviceId: deviceUUID.toUpperCase(), voice }),
+    (deviceUUID, voice) => recordingRequests.current.write('voiceSet', { deviceId: deviceUUID.toUpperCase(), voice }),
     []
   );
   const uploadFace3Voice = useCallback(
-    (deviceUUID) => recordingRequests.current.request('voiceUpload', { deviceId: deviceUUID.toUpperCase() }),
+    (deviceUUID) => recordingRequests.current.write('voiceUpload', { deviceId: deviceUUID.toUpperCase() }),
     []
   );
   const finishFace3Voice = useCallback(
     (deviceUUID, { at, text }) =>
-      recordingRequests.current.request('voiceDone', { deviceId: deviceUUID.toUpperCase(), at, text }),
+      recordingRequests.current.write('voiceDone', { deviceId: deviceUUID.toUpperCase(), at, text }),
     []
   );
   const listFace3WelcomeVids = useCallback(
     (deviceUUID, { cursor, limit = 12, signal } = {}) =>
-      recordingRequests.current.request(
+      // 只問一次（Live: todo）：visionDeviceControl 只有 watchFace3 的三種讀取接上了 live()，這一種雲端還沒接
+      recordingRequests.current.once(
         'welcomeVidList',
         { deviceId: deviceUUID.toUpperCase(), ...(cursor ? { cursor } : {}), limit },
         signal
@@ -199,7 +202,8 @@ const useFace3 = () => {
 
   const listFace3Shop = useCallback(
     ({ source, cursor, limit = 12, signal } = {}) =>
-      recordingRequests.current.request(
+      // 只問一次（Live: todo）：visionDeviceControl 只有 watchFace3 的三種讀取接上了 live()，這一種雲端還沒接
+      recordingRequests.current.once(
         'welcomeVidShop',
         { ...(source ? { source } : {}), ...(cursor ? { cursor } : {}), limit },
         signal
@@ -207,21 +211,23 @@ const useFace3 = () => {
     []
   );
   const getFace3Items = useCallback(
-    (ids, signal) => recordingRequests.current.request('welcomeVidItems', { ids }, signal),
+    // 只問一次（Live: todo）：visionDeviceControl 只有 watchFace3 的三種讀取接上了 live()，這一種雲端還沒接
+    (ids, signal) => recordingRequests.current.once('welcomeVidItems', { ids }, signal),
     []
   );
-  const createFace3Work = useCallback((draft) => recordingRequests.current.request('welcomeVidWorkCreate', draft), []);
+  const createFace3Work = useCallback((draft) => recordingRequests.current.write('welcomeVidWorkCreate', draft), []);
   const submitFace3Work = useCallback(
-    (workId) => recordingRequests.current.request('welcomeVidWorkSubmit', { workId }),
+    (workId) => recordingRequests.current.write('welcomeVidWorkSubmit', { workId }),
     []
   );
   const replaceFace3Work = useCallback(
-    (workId, size) => recordingRequests.current.request('welcomeVidWorkReplace', { workId, size }),
+    (workId, size) => recordingRequests.current.write('welcomeVidWorkReplace', { workId, size }),
     []
   );
   const listFace3Works = useCallback(
     (signal, { official, cursor } = {}) =>
-      recordingRequests.current.request(
+      // 只問一次（Live: todo）：visionDeviceControl 只有 watchFace3 的三種讀取接上了 live()，這一種雲端還沒接
+      recordingRequests.current.once(
         'welcomeVidWorkList',
         { ...(official ? { official: true } : {}), ...(cursor ? { cursor } : {}) },
         signal
@@ -229,15 +235,15 @@ const useFace3 = () => {
     []
   );
   const editFace3Work = useCallback(
-    (workId, fields) => recordingRequests.current.request('welcomeVidWorkEdit', { workId, ...fields }),
+    (workId, fields) => recordingRequests.current.write('welcomeVidWorkEdit', { workId, ...fields }),
     []
   );
   const deleteFace3Work = useCallback(
-    (workId) => recordingRequests.current.request('welcomeVidWorkDelete', { workId }),
+    (workId) => recordingRequests.current.write('welcomeVidWorkDelete', { workId }),
     []
   );
   const shelfFace3Work = useCallback(
-    (workId, listed) => recordingRequests.current.request('welcomeVidWorkShelf', { workId, listed }),
+    (workId, listed) => recordingRequests.current.write('welcomeVidWorkShelf', { workId, listed }),
     []
   );
 
@@ -251,20 +257,14 @@ const useFace3 = () => {
   /* Biz 远程触发门铃 OTA（Face3#22）：门铃须醒着（WS 连着），回 200 只代表命令已送达门铃；
    * device_asleep / no_permission / not_bound 由调用方提示。 */
   const requestFace3Ota = useCallback(
-    (deviceUUID, signal) =>
-      recordingRequests.current.request('otaStart', { deviceId: deviceUUID.toUpperCase() }, signal),
+    (deviceUUID, signal) => recordingRequests.current.write('otaStart', { deviceId: deviceUUID.toUpperCase() }, signal),
     []
   );
 
   const requestAiSession = useCallback((deviceId, operation, fields, signal) => {
     // start 由云端同时唤醒设备，和 wake 一样先清掉上一次的推流状态
     if (operation === 'start') setFace3StreamStates((states) => ({ ...states, [deviceId]: null }));
-    return recordingRequests.current.request(
-      'aiSession',
-      { deviceId, operation, ...fields },
-      signal,
-      'clientRequestId'
-    );
+    return recordingRequests.current.write('aiSession', { deviceId, operation, ...fields }, signal, 'clientRequestId');
   }, []);
 
   /**
@@ -274,7 +274,8 @@ const useFace3 = () => {
    */
   const listFace3AiChat = useCallback(
     (deviceUUID, { before, limit = 50, signal } = {}) =>
-      recordingRequests.current.request(
+      // 只問一次（Live: todo）：visionDeviceControl 只有 watchFace3 的三種讀取接上了 live()，這一種雲端還沒接
+      recordingRequests.current.once(
         'aiChatHistory',
         { deviceId: deviceUUID.toUpperCase(), ...(before ? { before } : {}), limit },
         signal
@@ -284,16 +285,16 @@ const useFace3 = () => {
 
   const wakeFace3ForAi = useCallback((deviceId, signal) => {
     setFace3StreamStates((states) => ({ ...states, [deviceId]: null }));
-    return recordingRequests.current.request('wake', { deviceId }, signal);
+    return recordingRequests.current.write('wake', { deviceId }, signal);
   }, []);
 
   /**
-   * 唤醒、取观看凭证这类请求只在连接可用时发送，不进断线队列：
+   * 唤醒、取观看凭证这类请求只在连接可用时发送（sent 是 sendWrite / sendOnce(messageData, false) 的结果），不进断线队列：
    * 页面关掉后才重连补发，会把设备白白唤醒一次。断线时立即回调一条本地的失败回包（code: offline）。
    */
   const sendWithoutQueue = useCallback(
-    (messageData, callbackKey, cb) => {
-      sendMessage(messageData, false).then(
+    (sent, messageData, callbackKey, cb) => {
+      sent.then(
         () => registerCallback(callbackKey, cb),
         (error) => cb?.({ ...localFailure(messageData, 'offline'), message: error?.message })
       );
@@ -322,7 +323,7 @@ const useFace3 = () => {
         op: 'wake',
         deviceId: deviceUUID,
       };
-      sendWithoutQueue(messageData, `${messageData.op}:${deviceUUID}`, cb);
+      sendWithoutQueue(sendWrite(messageData, false), messageData, `${messageData.op}:${deviceUUID}`, cb);
     },
     [sendWithoutQueue]
   );
@@ -350,7 +351,8 @@ const useFace3 = () => {
         deviceId: deviceUUID,
         mode,
       };
-      sendWithoutQueue(messageData, `${messageData.op}:${deviceUUID}`, cb);
+      // 只問一次：回的是當場簽的觀看憑證（15 分鐘有效）
+      sendWithoutQueue(sendOnce(messageData, false), messageData, `${messageData.op}:${deviceUUID}`, cb);
     },
     [sendWithoutQueue]
   );

@@ -10,7 +10,7 @@ const useManageGroup = (gStripe) => {
   const [deviceGroups, setDeviceGroups] = useState(init);
   const [deviceGroupsLoaded, setDeviceGroupsLoaded] = useState(false);
   // 讀取一律用 read（常駐讀取；getGroups、getBindUserGroup、getDeviceEmployeeKeys、一位成員持有的鑰匙、履歷的第一頁）：資料變了雲端推來的回包由 settleReply 交給同一個 callback。
-  const { request, read, refuse, settleReply } = useCallbacks();
+  const { write, once, read, refuse, settleReply } = useCallbacks();
 
   const getDeviceGroups = useCallback(() => {
     const companyID = gStripe.customerInfo.companyID;
@@ -81,9 +81,9 @@ const useManageGroup = (gStripe) => {
         if (res.success) getDeviceGroups();
       };
       if (!companyID) return refuse(message, done, 'no_company');
-      request(message, done);
+      write(message, done);
     },
-    [gStripe.customerInfo.companyID, request, refuse, getDeviceGroups]
+    [gStripe.customerInfo.companyID, write, refuse, getDeviceGroups]
   );
 
   const addDeviceGroup = useCallback(
@@ -100,9 +100,9 @@ const useManageGroup = (gStripe) => {
         op: 'add',
       };
       if (!companyID) return refuse(messageData, cb, 'no_company');
-      request(messageData, cb);
+      write(messageData, cb);
     },
-    [gStripe.customerInfo.companyID, request, refuse]
+    [gStripe.customerInfo.companyID, write, refuse]
   );
 
   useWebSocket(ACTION_TYPES.BIZ3_MANAGE_EMPLOYEE_DEVICE, handleDeviceToEmployeeResponse);
@@ -116,9 +116,9 @@ const useManageGroup = (gStripe) => {
         op: 'add',
       };
       if (!companyID) return refuse(messageData, cb, 'no_company');
-      request(messageData, cb);
+      write(messageData, cb);
     },
-    [gStripe.customerInfo.companyID, request, refuse]
+    [gStripe.customerInfo.companyID, write, refuse]
   );
 
   const shareDeviceGroupKeysToEmployeeGroup = useCallback(
@@ -131,9 +131,9 @@ const useManageGroup = (gStripe) => {
         op: 'group',
       };
       if (!companyID) return refuse(messageData, cb, 'no_company');
-      request(messageData, cb);
+      write(messageData, cb);
     },
-    [gStripe.customerInfo.companyID, request, refuse]
+    [gStripe.customerInfo.companyID, write, refuse]
   );
 
   // 回傳 release，畫面卸載時呼叫。
@@ -156,9 +156,9 @@ const useManageGroup = (gStripe) => {
         ...data,
         op: 'del',
       };
-      request(messageData, cb);
+      write(messageData, cb);
     },
-    [request]
+    [write]
   );
 
   const updateGuestKeyTag = useCallback(
@@ -168,9 +168,9 @@ const useManageGroup = (gStripe) => {
         ...data,
         op: 'updateGuestTag',
       };
-      request(messageData, cb);
+      write(messageData, cb);
     },
-    [request]
+    [write]
   );
 
   const generateQRToken = useCallback(
@@ -180,9 +180,9 @@ const useManageGroup = (gStripe) => {
         ...data,
         op: 'generateQRToken',
       };
-      request(messageData, cb);
+      write(messageData, cb);
     },
-    [request]
+    [write]
   );
 
   const redeemQRToken = useCallback(
@@ -192,9 +192,9 @@ const useManageGroup = (gStripe) => {
         qrToken,
         op: 'redeemQRToken',
       };
-      request(messageData, cb);
+      write(messageData, cb);
     },
-    [request]
+    [write]
   );
 
   const getEmployeeGroup = useCallback(
@@ -222,9 +222,9 @@ const useManageGroup = (gStripe) => {
         op: 'removeBindUserGroup',
       };
       if (!companyID) return refuse(msgData, cb, 'no_company');
-      request(msgData, cb);
+      write(msgData, cb);
     },
-    [gStripe.customerInfo.companyID, request, refuse]
+    [gStripe.customerInfo.companyID, write, refuse]
   );
 
   const removeDeviceInGroup = useCallback(
@@ -243,9 +243,9 @@ const useManageGroup = (gStripe) => {
         op: 'removeBindDevice',
       };
       if (!companyID) return refuse(msgData, cb, 'no_company');
-      request(msgData, cb);
+      write(msgData, cb);
     },
-    [gStripe.customerInfo.companyID, request, refuse]
+    [gStripe.customerInfo.companyID, write, refuse]
   );
 
   const addDeviceInGroup = useCallback(
@@ -260,9 +260,9 @@ const useManageGroup = (gStripe) => {
         op: 'addBindDevice',
       };
       if (!companyID) return refuse(msgData, cb, 'no_company');
-      request(msgData, cb);
+      write(msgData, cb);
     },
-    [gStripe.customerInfo.companyID, request, refuse]
+    [gStripe.customerInfo.companyID, write, refuse]
   );
 
   useWebSocket(ACTION_TYPES.BIZ3_GET_DEVICEEMOLOYEEKEYS, handleDeviceResponse);
@@ -304,7 +304,7 @@ const useManageGroup = (gStripe) => {
     [gStripe.customerInfo.companyID, read, refuse]
   );
 
-  // 往下接的舊紀錄（list 裡帶 lastKey）、匯出的各頁：雲端只答一次
+  // 往下接的舊紀錄（list 裡帶 lastKey）、匯出的各頁
   const getDeviceHistory = useCallback(
     (list, cb, pageSize = null) => {
       const companyID = gStripe.customerInfo.companyID;
@@ -318,9 +318,10 @@ const useManageGroup = (gStripe) => {
         op: 'getHistory',
       };
       if (!companyID) return refuse(msgData, cb, 'no_company');
-      request(msgData, cb);
+      // 只問一次：舊頁接在常駐的第一頁（watchDeviceHistory）後面，匯出只要當下的內容；帶編號或 lastKey 的雲端宣告了 once()
+      once(msgData, cb);
     },
-    [gStripe.customerInfo.companyID, request, refuse]
+    [gStripe.customerInfo.companyID, once, refuse]
   );
 
   const makeInvisibleHistory = useCallback(
@@ -331,9 +332,9 @@ const useManageGroup = (gStripe) => {
         timestamp,
         op: 'makeInvisible',
       };
-      request(msgData, cb);
+      write(msgData, cb);
     },
-    [request]
+    [write]
   );
 
   const getHistoryEnv = useCallback(
@@ -344,9 +345,10 @@ const useManageGroup = (gStripe) => {
         timestamp,
         op: 'getEnv',
       };
-      request(msgData, cb);
+      // 只問一次：一筆紀錄當時的環境快照，過去的事不會變（雲端宣告了 once()）
+      once(msgData, cb);
     },
-    [request]
+    [once]
   );
 
   // 响应未带 op 时按 'get' 分发，回调按 action + op 注册
@@ -360,7 +362,7 @@ const useManageGroup = (gStripe) => {
   useWebSocket(ACTION_TYPES.BIZ3_GET_HUB3_PRO_DIAG, handleHub3ProLogResponse);
 
   // 发送 Hub3 Pro 分页查询，省略未设置的可选参数
-  // 第一頁（沒有 lastKey）是常駐讀取，回傳 release；往下接的舊紀錄雲端只答一次，用 request
+  // 第一頁（沒有 lastKey）是常駐讀取，回傳 release
   const sendHub3ProLogQuery = useCallback(
     (action, { deviceUUID, ...optional }, cb) => {
       const companyID = gStripe.customerInfo.companyID;
@@ -369,9 +371,10 @@ const useManageGroup = (gStripe) => {
       Object.entries(optional).forEach(([key, value]) => {
         if (value) msgData[key] = value;
       });
-      return msgData.lastKey ? request(msgData, cb) : read(msgData, cb);
+      // 只問一次：往下接的舊紀錄，接在常駐的第一頁後面（帶 lastKey 的雲端宣告了 once()）
+      return msgData.lastKey ? once(msgData, cb) : read(msgData, cb);
     },
-    [gStripe.customerInfo.companyID, request, read, refuse]
+    [gStripe.customerInfo.companyID, once, read, refuse]
   );
 
   // 查询 Hub3 Pro 设备诊断事件，按时间倒序分页；type 为空表示全部类型
@@ -393,9 +396,9 @@ const useManageGroup = (gStripe) => {
         op: 'update',
       };
       if (!companyID) return refuse(messageData, cb, 'no_company');
-      request(messageData, cb);
+      write(messageData, cb);
     },
-    [gStripe.customerInfo.companyID, request, refuse]
+    [gStripe.customerInfo.companyID, write, refuse]
   );
 
   return {
