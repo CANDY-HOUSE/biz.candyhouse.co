@@ -227,6 +227,7 @@ const DayChart = memo(function DayChart({ stats, metric, by, deviceNames, onDayC
                   axisLine={false}
                 />
                 <Tooltip cursor={{ fill: ios.fill }} content={tooltip(text)} />
+                {/* 不放動畫：滑桿每動一格、每換一種看法，整張圖都會從頭再長一次，手機上拖滑桿會卡住 */}
                 {series.map((one) =>
                   line ? (
                     <Line
@@ -236,7 +237,7 @@ const DayChart = memo(function DayChart({ stats, metric, by, deviceNames, onDayC
                       stroke={one.color}
                       strokeWidth={2}
                       dot={{ r: 2.5, fill: one.color, strokeWidth: 0 }}
-                      animationDuration={400}
+                      isAnimationActive={false}
                     />
                   ) : (
                     <Bar
@@ -246,7 +247,7 @@ const DayChart = memo(function DayChart({ stats, metric, by, deviceNames, onDayC
                       stackId="one"
                       fill={one.color}
                       maxBarSize={28}
-                      animationDuration={400}
+                      isAnimationActive={false}
                     />
                   )
                 )}
