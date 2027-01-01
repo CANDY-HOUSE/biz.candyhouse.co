@@ -8,6 +8,7 @@ import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { Avatar, Box, ButtonBase, Switch, Typography } from '@mui/material';
 import KeyboardArrowRightIcon from '@mui/icons-material/KeyboardArrowRight';
 import EventNoteRoundedIcon from '@mui/icons-material/EventNoteRounded';
+import HistoryRoundedIcon from '@mui/icons-material/HistoryRounded';
 import ExtensionRoundedIcon from '@mui/icons-material/ExtensionRounded';
 import NotificationsRoundedIcon from '@mui/icons-material/NotificationsRounded';
 import PersonOutlineIcon from '@mui/icons-material/PersonOutline';
@@ -309,8 +310,8 @@ const MobileMyHomepage = () => {
             </Box>
           )}
         </ButtonBase>
-        {/* What the user set up comes first (schedules), then how the APP behaves (notifications, shop, appearance).
-            Schedules belong to an account, so a guest has none and gets no row. */}
+        {/* What the user set up comes first (schedules, then what happened on the devices), then how the APP behaves (notifications, shop, appearance).
+            Both belong to an account, so a guest has none and gets no rows. */}
         {!anonymous && (
           <Box sx={{ ...appCardSx, mt: '24px' }}>
             <AppRow
@@ -318,6 +319,12 @@ const MobileMyHomepage = () => {
               iconBg="#FF9500"
               title={t('access.scheduleList')}
               onClick={() => appEvent('app-navigate', PATHS.scheduleList)}
+            />
+            <AppRow
+              icon={<HistoryRoundedIcon />}
+              iconBg="#007AFF"
+              title={t('access.historys')}
+              onClick={() => appEvent('app-navigate', PATHS.history.index)}
             />
             {marketEntryVisible && (
               <AppRow
