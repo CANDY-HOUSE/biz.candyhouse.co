@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { useSettingsBack, useSettingsSearchParams } from '@/components/settingsSubPage';
 import SettingsGroup, { settingsPageSx } from '@/components/SettingsGroup';
-import { Reading } from '@/components/deferredComponent';
+import { DeferredLoading, FailureRetry } from '@/components/deferredComponent';
 import { ios } from '@/theme/appHomeStyle';
 import { isAppHome } from '@/services/deviceService';
 
@@ -53,48 +53,45 @@ const FactoryInfoDetail = () => {
     <Box sx={{ ...settingsPageSx, pt: 0 }}>
       {!isAppHome && <PageHeader onBack={back} title={searchParams.get('deviceName')} />}
 
-      <Reading
-        failed={failed && reply}
-        loaded={!!reply}
-        onRetry={load}
-        empty={
-          <Box sx={{ p: 3 }}>
-            <Typography variant="body2" sx={{ color: ios.secondaryLabel }}>
-              {t('envSnapshot.noData', 'No Data')}
-            </Typography>
-          </Box>
-        }
-      >
-        {rows?.length > 0 && (
-          <SettingsGroup sx={{ pt: '16px' }}>
-            <List disablePadding>
-              {rows.map((row, index) => (
-                <React.Fragment key={`${row.key}-${index}`}>
-                  <ListItem
-                    sx={{
-                      display: 'flex',
-                      alignItems: 'flex-start',
-                      justifyContent: 'space-between',
-                      py: '14px',
-                      px: 2,
-                    }}
+      {rows?.length > 0 ? (
+        <SettingsGroup sx={{ pt: '16px' }}>
+          <List disablePadding>
+            {rows.map((row, index) => (
+              <React.Fragment key={`${row.key}-${index}`}>
+                <ListItem
+                  sx={{
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    justifyContent: 'space-between',
+                    py: '14px',
+                    px: 2,
+                  }}
+                >
+                  <Typography sx={{ fontSize: 17, color: ios.label, mr: 2, flexShrink: 0 }}>
+                    {t(`factoryInfo.${row.key}`, row.key)}
+                  </Typography>
+                  <Typography
+                    sx={{ fontSize: 17, color: ios.secondaryLabel, textAlign: 'right', wordBreak: 'break-all' }}
                   >
-                    <Typography sx={{ fontSize: 17, color: ios.label, mr: 2, flexShrink: 0 }}>
-                      {t(`factoryInfo.${row.key}`, row.key)}
-                    </Typography>
-                    <Typography
-                      sx={{ fontSize: 17, color: ios.secondaryLabel, textAlign: 'right', wordBreak: 'break-all' }}
-                    >
-                      {row.value}
-                    </Typography>
-                  </ListItem>
-                  <Divider variant="middle" sx={{ opacity: 0.4 }} />
-                </React.Fragment>
-              ))}
-            </List>
-          </SettingsGroup>
-        )}
-      </Reading>
+                    {row.value}
+                  </Typography>
+                </ListItem>
+                <Divider variant="middle" sx={{ opacity: 0.4 }} />
+              </React.Fragment>
+            ))}
+          </List>
+        </SettingsGroup>
+      ) : failed ? (
+        <FailureRetry error={reply} onRetry={load} />
+      ) : !reply ? (
+        <DeferredLoading />
+      ) : (
+        <Box sx={{ p: 3 }}>
+          <Typography variant="body2" sx={{ color: ios.secondaryLabel }}>
+            {t('envSnapshot.noData', 'No Data')}
+          </Typography>
+        </Box>
+      )}
     </Box>
   );
 };

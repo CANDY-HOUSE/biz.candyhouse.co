@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import { Box, IconButton } from '@mui/material';
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
 import BarChartRoundedIcon from '@mui/icons-material/BarChartRounded';
@@ -10,17 +10,19 @@ import { ios, toolButtonSx } from '@/theme/appHomeStyle';
 
 /* 履歷的分析（按天的統計圖）。全部裝置的履歷頁、單台裝置的履歷分頁共用這一份。
    targets 與履歷清單的相同；deviceNames：Map（裝置 → 名稱），依門分時的圖例用。
-   佔滿外層（直排的 flex）給的高度。問不到就不顯示並叫 onFailed（原因由請求層照常顯示）。
+   佔滿外層（直排的 flex）給的高度。問不到時圖的位置顯示原因與「重試」。
    onDayClick(day)：長按某一天並確認了，外層把清單帶到那一天（useDeviceHistory 的 startAt 給 day.to，上面放 HistoryDayChip）。 */
-export default function HistoryAnalytics({ targets, deviceNames, onDayClick, onFailed }) {
-  const { stats, loadEarlier } = useHistoryStats(targets);
-  const failed = stats === null;
-  useEffect(() => {
-    if (failed) onFailed();
-  }, [failed, onFailed]);
-  if (failed) return null;
+export default function HistoryAnalytics({ targets, deviceNames, onDayClick }) {
+  const { stats, failed, retry, loadEarlier } = useHistoryStats(targets);
   return (
-    <HistoryStatsChart stats={stats} deviceNames={deviceNames} onDayClick={onDayClick} onLoadEarlier={loadEarlier} />
+    <HistoryStatsChart
+      stats={stats}
+      failed={failed}
+      onRetry={retry}
+      deviceNames={deviceNames}
+      onDayClick={onDayClick}
+      onLoadEarlier={loadEarlier}
+    />
   );
 }
 

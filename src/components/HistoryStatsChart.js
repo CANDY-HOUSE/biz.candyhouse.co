@@ -9,6 +9,7 @@ import Segmented from '@/components/Segmented';
 import ActionMenu, { ActionMenuItem } from '@/components/ActionMenu';
 import { CmHistoryExt } from '@/components/biz/device/CmHistoryExt';
 import { formatNumericDate, formatWeekdayDate } from '@/utils/dateTime';
+import { DeferredLoading, FailureRetry } from '@/components/deferredComponent';
 import { ios, hairline } from '@/theme/appHomeStyle';
 
 // 圖例第幾個就用第幾個顏色（第一個是品牌色），「其他」固定灰色
@@ -96,8 +97,8 @@ const tooltip =
     ) : null;
 
 /* 一張圖：一天一格。metric 是看什麼（METRICS 的 key），by 是依什麼分（'door'、'person'、'method'）。
-   次數、時間長度、台數是疊起來的長條；時刻是折線。stats 還沒到時留同樣大小的空白。下面的滑桿決定看哪幾天。 */
-const DayChart = memo(function DayChart({ stats, metric, by, deviceNames, onDayClick }) {
+   次數、時間長度、台數是疊起來的長條；時刻是折線。stats 還沒到時圖的位置是現成零件：問不到（failed）→ FailureRetry，還沒答 → DeferredLoading。下面的滑桿決定看哪幾天。 */
+const DayChart = memo(function DayChart({ stats, failed, onRetry, metric, by, deviceNames, onDayClick }) {
   const { t } = useTranslation();
   // 長按圖上的某一天 → 從底部滑出選單（ActionMenu），選了「看這一天的履歷」才叫 onDayClick。點一下只看數字（提示框），不跳走。
   // hovered：指標（手指）正指著哪一天，圖自己算好的
@@ -200,7 +201,7 @@ const DayChart = memo(function DayChart({ stats, metric, by, deviceNames, onDayC
           WebkitTouchCallout: 'none',
         }}
       >
-        {stats && (
+        {stats ? (
           <Box
             sx={{ position: 'absolute', inset: 0 }}
             {...longPress}
@@ -274,6 +275,10 @@ const DayChart = memo(function DayChart({ stats, metric, by, deviceNames, onDayC
               </ComposedChart>
             </ResponsiveContainer>
           </Box>
+        ) : failed ? (
+          <FailureRetry error={failed} onRetry={onRetry} />
+        ) : (
+          <DeferredLoading />
         )}
       </Box>
       <ActionMenu
@@ -297,7 +302,7 @@ const DayChart = memo(function DayChart({ stats, metric, by, deviceNames, onDayC
 /* 履歷的分析：上面選「看什麼」（次數、最早開鎖、最晚操作、開著多久、動過的台數）和「依什麼分」（門、人、方式），下面一張圖，
    佔滿外層（外層是直排的 flex）剩下的高度。數是雲端算好的（hooks/useHistoryStats 的 stats），這裡只畫。deviceNames：Map（裝置 → 名稱）。
    onDayClick(day)：長按某一天、在選單選了看那一天的履歷；onLoadEarlier(done)：再往前讀，done(failed)；更早沒有紀錄時（stats.hasEarlier 是 false）按鈕不能按，與電池曲線相同。 */
-export default function HistoryStatsChart({ stats, deviceNames, onDayClick, onLoadEarlier }) {
+export default function HistoryStatsChart({ stats, failed, onRetry, deviceNames, onDayClick, onLoadEarlier }) {
   const { t } = useTranslation();
   const [loadingEarlier, setLoadingEarlier] = useState(false);
   const [metric, setMetric] = useState('count');
@@ -316,7 +321,15 @@ export default function HistoryStatsChart({ stats, deviceNames, onDayClick, onLo
         <Segmented fill value={metric} options={options('metric', Object.keys(METRICS))} onChange={setMetric} />
         <Segmented fill value={by} options={options('by', ['door', 'person', 'method'])} onChange={setBy} />
       </Box>
-      <DayChart stats={stats} metric={metric} by={by} deviceNames={deviceNames} onDayClick={onDayClick} />
+      <DayChart
+        stats={stats}
+        failed={failed}
+        onRetry={onRetry}
+        metric={metric}
+        by={by}
+        deviceNames={deviceNames}
+        onDayClick={onDayClick}
+      />
       {stats && (
         <LoadingButton
           loading={loadingEarlier}

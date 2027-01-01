@@ -7,7 +7,7 @@ import FullscreenRoundedIcon from '@mui/icons-material/FullscreenRounded';
 import { useTranslation } from 'react-i18next';
 import L from 'leaflet';
 import useWorldMap, { useDeviceOperated, useWorldMapDevices, useWorldMapStats } from '@/api/useWorldMap';
-import { Reading } from '@/components/deferredComponent';
+import { DeferredLoading, FailureRetry, PageLoading } from '@/components/deferredComponent';
 import { ViewedDevice } from '@/hooks/useDevice';
 import { useFailureToast, useOperationFailed } from '@/hooks/useFailureToast';
 import DeviceDetailPanel from '@/components/DeviceDetailPanel';
@@ -252,27 +252,26 @@ function WorldMapContent({ os2, os1, userCounts }) {
             )
           }
         >
-          <Reading
-            failed={failed}
-            loaded={!!devices}
-            onRetry={retry}
-            empty={<Box sx={emptyNoteSx}>{t('cs.userSearch.noResults')}</Box>}
-          >
-            {devices?.length > 0 && (
-              <>
-                {/* 和裝置清單、裝置地圖同一張裝置卡片。客服沒有這些裝置的鑰匙：開關只顯示狀態（localOnly）。 */}
-                <SesameDeviceCards
-                  devices={devices}
-                  localOnly
-                  callRowClick={({ deviceUUID }) =>
-                    open({ pathname: PATHS.worldMap, search: createSearchParams({ deviceUUID }).toString() })
-                  }
-                  sx={{ p: 0, '& > :last-child': { mb: 0 } }}
-                />
-                {more && <LoadMore onMore={loadMore} />}
-              </>
-            )}
-          </Reading>
+          {devices?.length > 0 ? (
+            <>
+              {/* 和裝置清單、裝置地圖同一張裝置卡片。客服沒有這些裝置的鑰匙：開關只顯示狀態（localOnly）。 */}
+              <SesameDeviceCards
+                devices={devices}
+                localOnly
+                callRowClick={({ deviceUUID }) =>
+                  open({ pathname: PATHS.worldMap, search: createSearchParams({ deviceUUID }).toString() })
+                }
+                sx={{ p: 0, '& > :last-child': { mb: 0 } }}
+              />
+              {more && <LoadMore onMore={loadMore} />}
+            </>
+          ) : failed ? (
+            <FailureRetry error={failed} onRetry={retry} />
+          ) : !devices ? (
+            <DeferredLoading />
+          ) : (
+            <Box sx={emptyNoteSx}>{t('cs.userSearch.noResults')}</Box>
+          )}
         </MapCard>
       )}
     </MapPage>
@@ -339,9 +338,5 @@ export default function WorldMap() {
   // 已經有地圖時（每小時重讀）失敗只提示，地圖留著。
   useFailureToast(loaded && failed, 'pages/biz/world-map');
   if (loaded) return <WorldMapContent {...data} />;
-  return (
-    <PcPage>
-      <Reading page failed={failed} onRetry={retry} />
-    </PcPage>
-  );
+  return <PcPage>{failed ? <FailureRetry error={failed} onRetry={retry} /> : <PageLoading />}</PcPage>;
 }

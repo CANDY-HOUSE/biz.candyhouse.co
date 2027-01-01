@@ -19,7 +19,7 @@ import { MoreHoriz } from '@mui/icons-material';
 import DisclosureChevron from './DisclosureChevron';
 import { DataSearch } from '@components/biz/device/DataSearch';
 import { emptyNoteSx, groupCardSx } from '@/components/SettingsGroup';
-import { Reading } from './deferredComponent';
+import { DeferredLoading, FailureRetry } from './deferredComponent';
 import { useTranslation } from 'react-i18next';
 import useSearch from '@/hooks/useSearch';
 import { SvgArrow } from '@/assets/svg/svgLock';
@@ -173,6 +173,15 @@ const MobileDeviceUsers = ({
     setDrawerOpen(false);
   };
 
+  // 還沒有持有人可畫時放的現成零件，管理清單與頭像列共用：失敗 → 未答 → 答了且空
+  const waiting = failed ? (
+    <FailureRetry error={failed} onRetry={onRetry} />
+  ) : !loaded ? (
+    <DeferredLoading />
+  ) : (
+    <Box sx={emptyNoteSx}>{t(query ? 'bizui.table.noMatch' : 'bizui.table.empty')}</Box>
+  );
+
   if (isManage || defaultManageMode) {
     // As a page of its own the list is one card on the grouped background (search box on the ground above it);
     // as the users tab of the PC detail panel (defaultManageMode) it lies flat on the panel.
@@ -183,118 +192,113 @@ const MobileDeviceUsers = ({
         <Box sx={{ p: 2, pb: 1, display: 'flex' }}>
           <DataSearch callSearch={setQuery} placeholder={t('search.users')} onAdd={onAddClickHandler} />
         </Box>
-        <Reading
-          failed={failed}
-          loaded={loaded}
-          onRetry={onRetry}
-          empty={<Box sx={emptyNoteSx}>{t(query ? 'bizui.table.noMatch' : 'bizui.table.empty')}</Box>}
-        >
-          {displayList.length > 0 && (
-            <List sx={{ pt: 0, ...(inset && { ...groupCardSx, mx: '16px', py: '4px' }) }}>
-              {displayList.map((user, _index) => (
-                <Box key={user.subUUID || user.guestKeyId}>
-                  <ListItem
-                    sx={{ py: 0 }}
-                    onClick={() => {
-                      if (parseInt(user.keyLevel) < parseInt(me?.keyLevel) || me?.subUUID === user.subUUID) return;
-                      setSelectedUser(user);
-                      setDrawerOpen(true);
-                    }}
-                  >
-                    <ListItemAvatar>
-                      <Avatar variant="circular" sx={{ bgcolor: 'info.light' }}>
-                        {user.employeeName?.charAt(0)?.toUpperCase() ?? ''}
-                      </Avatar>
-                    </ListItemAvatar>
-                    <ListItemText
-                      primary={
-                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                          <span>{user.employeeName}</span>
-                          <Chip
-                            label={
-                              parseInt(user.keyLevel) === 0
-                                ? t('deviceMember.role.owner')
-                                : parseInt(user.keyLevel) === 1
-                                  ? t('deviceMember.role.manager')
-                                  : t('deviceMember.role.guest')
-                            }
-                            size="small"
-                            variant="filled"
-                            color="primary.main"
-                            sx={{ fontSize: '0.6rem', height: '1.2rem' }}
-                          />
-                        </Box>
-                      }
-                      secondary={
-                        <>
-                          {user.employeeEmail && (
-                            <Typography component="span" sx={{ color: 'text.secondary', fontSize: '0.7rem' }}>
-                              {user.employeeEmail}
-                            </Typography>
-                          )}
-                          {user.msgdata && (
-                            <Typography component="span" sx={{ color: 'text.secondary', fontSize: '0.7rem' }}>
-                              {user.msgdata}
-                            </Typography>
-                          )}
-                        </>
-                      }
-                    />
-                    {user.guestKeyId?.length > 0 && (
-                      <IconButton
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          toggleExpand(user.guestKeyId);
-                        }}
-                        sx={{ mr: 0, color: user.items?.length > 0 ? 'title.main' : 'info.light' }}
-                      >
-                        <DisclosureChevron open={expandedItems.has(user.guestKeyId)} />
-                      </IconButton>
-                    )}
-                  </ListItem>
-                  {user.items && (
-                    <Collapse in={expandedItems.has(user.guestKeyId)} timeout="none">
-                      {user.items.map((subUser) => (
-                        <ListItem
-                          key={subUser.subUUID || subUser.guestKeyId}
-                          onClick={() => {
-                            if (parseInt(subUser.keyLevel) < parseInt(me.keyLevel) || me.subUUID === subUser.subUUID)
-                              return;
-                            setSelectedUser(subUser);
-                            setDrawerOpen(true);
-                          }}
-                          sx={{ pl: 4, py: 0 }}
-                        >
-                          <ListItemAvatar>
-                            <Avatar variant="circular" sx={{ bgcolor: 'info.light' }}>
-                              {subUser.employeeName?.charAt(0)?.toUpperCase() ?? ''}
-                            </Avatar>
-                          </ListItemAvatar>
-                          <ListItemText
-                            primary={
-                              <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                                <span>{subUser.employeeName}</span>
-                              </Box>
-                            }
-                            secondary={
-                              <>
-                                {subUser.employeeEmail && (
-                                  <Typography component="span" sx={{ color: 'text.secondary', fontSize: '0.7rem' }}>
-                                    {subUser.employeeEmail}
-                                  </Typography>
-                                )}
-                              </>
-                            }
-                          />
-                        </ListItem>
-                      ))}
-                    </Collapse>
+        {displayList.length > 0 ? (
+          <List sx={{ pt: 0, ...(inset && { ...groupCardSx, mx: '16px', py: '4px' }) }}>
+            {displayList.map((user, _index) => (
+              <Box key={user.subUUID || user.guestKeyId}>
+                <ListItem
+                  sx={{ py: 0 }}
+                  onClick={() => {
+                    if (parseInt(user.keyLevel) < parseInt(me?.keyLevel) || me?.subUUID === user.subUUID) return;
+                    setSelectedUser(user);
+                    setDrawerOpen(true);
+                  }}
+                >
+                  <ListItemAvatar>
+                    <Avatar variant="circular" sx={{ bgcolor: 'info.light' }}>
+                      {user.employeeName?.charAt(0)?.toUpperCase() ?? ''}
+                    </Avatar>
+                  </ListItemAvatar>
+                  <ListItemText
+                    primary={
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                        <span>{user.employeeName}</span>
+                        <Chip
+                          label={
+                            parseInt(user.keyLevel) === 0
+                              ? t('deviceMember.role.owner')
+                              : parseInt(user.keyLevel) === 1
+                                ? t('deviceMember.role.manager')
+                                : t('deviceMember.role.guest')
+                          }
+                          size="small"
+                          variant="filled"
+                          color="primary.main"
+                          sx={{ fontSize: '0.6rem', height: '1.2rem' }}
+                        />
+                      </Box>
+                    }
+                    secondary={
+                      <>
+                        {user.employeeEmail && (
+                          <Typography component="span" sx={{ color: 'text.secondary', fontSize: '0.7rem' }}>
+                            {user.employeeEmail}
+                          </Typography>
+                        )}
+                        {user.msgdata && (
+                          <Typography component="span" sx={{ color: 'text.secondary', fontSize: '0.7rem' }}>
+                            {user.msgdata}
+                          </Typography>
+                        )}
+                      </>
+                    }
+                  />
+                  {user.guestKeyId?.length > 0 && (
+                    <IconButton
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleExpand(user.guestKeyId);
+                      }}
+                      sx={{ mr: 0, color: user.items?.length > 0 ? 'title.main' : 'info.light' }}
+                    >
+                      <DisclosureChevron open={expandedItems.has(user.guestKeyId)} />
+                    </IconButton>
                   )}
-                </Box>
-              ))}
-            </List>
-          )}
-        </Reading>
+                </ListItem>
+                {user.items && (
+                  <Collapse in={expandedItems.has(user.guestKeyId)} timeout="none">
+                    {user.items.map((subUser) => (
+                      <ListItem
+                        key={subUser.subUUID || subUser.guestKeyId}
+                        onClick={() => {
+                          if (parseInt(subUser.keyLevel) < parseInt(me.keyLevel) || me.subUUID === subUser.subUUID)
+                            return;
+                          setSelectedUser(subUser);
+                          setDrawerOpen(true);
+                        }}
+                        sx={{ pl: 4, py: 0 }}
+                      >
+                        <ListItemAvatar>
+                          <Avatar variant="circular" sx={{ bgcolor: 'info.light' }}>
+                            {subUser.employeeName?.charAt(0)?.toUpperCase() ?? ''}
+                          </Avatar>
+                        </ListItemAvatar>
+                        <ListItemText
+                          primary={
+                            <Box sx={{ display: 'flex', alignItems: 'center' }}>
+                              <span>{subUser.employeeName}</span>
+                            </Box>
+                          }
+                          secondary={
+                            <>
+                              {subUser.employeeEmail && (
+                                <Typography component="span" sx={{ color: 'text.secondary', fontSize: '0.7rem' }}>
+                                  {subUser.employeeEmail}
+                                </Typography>
+                              )}
+                            </>
+                          }
+                        />
+                      </ListItem>
+                    ))}
+                  </Collapse>
+                )}
+              </Box>
+            ))}
+          </List>
+        ) : (
+          waiting
+        )}
         <ActionMenu open={drawerOpen} title={selectedUser.employeeName} onClose={() => setDrawerOpen(false)}>
           {selectedUser.guestKeyId?.length > 0 && (
             <>
@@ -335,6 +339,8 @@ const MobileDeviceUsers = ({
       </Box>
     );
   }
+  // 失敗畫面有自己的「重試」，不放進整列可點的這一列；轉圈與空說明放在同一列裡，雲端答了之後版面不跳
+  if (failed && displayList.length < 1) return waiting;
   return (
     <Box
       sx={{
@@ -348,40 +354,44 @@ const MobileDeviceUsers = ({
       }}
       onClick={handleOpenPage}
     >
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flex: 1, minWidth: 0, overflow: 'hidden' }}>
-        {displayList.map((user) => (
-          <Avatar
-            key={user.subUUID || user.guestKeyId}
-            sx={{
-              flex: '1 1 0',
-              minWidth: 0,
-              maxWidth: 48,
-              height: 'auto',
-              aspectRatio: '1 / 1',
-              background: 'linear-gradient(180deg, #A5ABB8 0%, #858994 100%)',
-              fontWeight: 600,
-            }}
-          >
-            {user.employeeName?.charAt(0)?.toUpperCase() ?? ''}
-          </Avatar>
-        ))}
-        {hasMore && (
-          <Avatar
-            sx={{
-              flex: '1 1 0',
-              minWidth: 0,
-              maxWidth: 48,
-              height: 'auto',
-              aspectRatio: '1 / 1',
-              background: 'linear-gradient(180deg, #A5ABB8 0%, #858994 100%)',
-              fontWeight: 600,
-            }}
-          >
-            <MoreHoriz />
-          </Avatar>
-        )}
-      </Box>
-      {displayList.length > 0 && <SvgIcon component={SvgArrow} />}
+      {displayList.length < 1 ? (
+        <Box sx={{ flex: 1, minWidth: 0 }}>{waiting}</Box>
+      ) : (
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flex: 1, minWidth: 0, overflow: 'hidden' }}>
+          {displayList.map((user) => (
+            <Avatar
+              key={user.subUUID || user.guestKeyId}
+              sx={{
+                flex: '1 1 0',
+                minWidth: 0,
+                maxWidth: 48,
+                height: 'auto',
+                aspectRatio: '1 / 1',
+                background: 'linear-gradient(180deg, #A5ABB8 0%, #858994 100%)',
+                fontWeight: 600,
+              }}
+            >
+              {user.employeeName?.charAt(0)?.toUpperCase() ?? ''}
+            </Avatar>
+          ))}
+          {hasMore && (
+            <Avatar
+              sx={{
+                flex: '1 1 0',
+                minWidth: 0,
+                maxWidth: 48,
+                height: 'auto',
+                aspectRatio: '1 / 1',
+                background: 'linear-gradient(180deg, #A5ABB8 0%, #858994 100%)',
+                fontWeight: 600,
+              }}
+            >
+              <MoreHoriz />
+            </Avatar>
+          )}
+        </Box>
+      )}
+      <SvgIcon component={SvgArrow} />
     </Box>
   );
 };

@@ -7,7 +7,7 @@ import { Box, Divider, List, ListItem, ListItemText, Switch, Typography } from '
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
 import { useTranslation } from 'react-i18next';
 import { useOperationFailed } from '@/hooks/useFailureToast';
-import { Reading } from './deferredComponent';
+import { DeferredLoading, FailureRetry } from './deferredComponent';
 import { ios } from '@/theme/appHomeStyle';
 import SettingsGroup, { settingsPageSx } from './SettingsGroup';
 
@@ -79,41 +79,43 @@ const MobileDeviceNotifyCenter = () => {
 
   return (
     <Box sx={{ width: '100%', ...settingsPageSx }}>
-      <Reading failed={failed} loaded={!loading} onRetry={() => setAttempt(attempt + 1)}>
-        {devices.length > 0 && (
-          <SettingsGroup
-            header={
-              <Typography
-                onClick={handleOpenSystemNotificationSettings}
-                sx={{ fontSize: 15, color: ios.tint, cursor: 'pointer' }}
-              >
-                {t('pages.sesameAccessControlDevice.index.NotifyCenterHint')}
-              </Typography>
-            }
-          >
-            <List disablePadding>
-              {devices.map((device, index) => (
-                <React.Fragment key={device.deviceUUID}>
-                  <ListItem ref={device === selected ? row : undefined}>
-                    <ListItemText primary={device.deviceName} sx={{ flex: 1 }} />
-                    <Switch
-                      edge="end"
-                      checked={device.enablePush}
-                      disabled={!!device.writing}
-                      onChange={(event) =>
-                        handleEnablePush(device, event.target.checked).catch((error) =>
-                          operationFailed('components/MobileDeviceNotifyCenter.handleEnablePush', error)
-                        )
-                      }
-                    />
-                  </ListItem>
-                  {index < devices.length - 1 && <Divider light variant="middle" />}
-                </React.Fragment>
-              ))}
-            </List>
-          </SettingsGroup>
-        )}
-      </Reading>
+      {devices.length > 0 ? (
+        <SettingsGroup
+          header={
+            <Typography
+              onClick={handleOpenSystemNotificationSettings}
+              sx={{ fontSize: 15, color: ios.tint, cursor: 'pointer' }}
+            >
+              {t('pages.sesameAccessControlDevice.index.NotifyCenterHint')}
+            </Typography>
+          }
+        >
+          <List disablePadding>
+            {devices.map((device, index) => (
+              <React.Fragment key={device.deviceUUID}>
+                <ListItem ref={device === selected ? row : undefined}>
+                  <ListItemText primary={device.deviceName} sx={{ flex: 1 }} />
+                  <Switch
+                    edge="end"
+                    checked={device.enablePush}
+                    disabled={!!device.writing}
+                    onChange={(event) =>
+                      handleEnablePush(device, event.target.checked).catch((error) =>
+                        operationFailed('components/MobileDeviceNotifyCenter.handleEnablePush', error)
+                      )
+                    }
+                  />
+                </ListItem>
+                {index < devices.length - 1 && <Divider light variant="middle" />}
+              </React.Fragment>
+            ))}
+          </List>
+        </SettingsGroup>
+      ) : failed ? (
+        <FailureRetry error={failed} onRetry={() => setAttempt(attempt + 1)} />
+      ) : loading ? (
+        <DeferredLoading />
+      ) : null}
     </Box>
   );
 };

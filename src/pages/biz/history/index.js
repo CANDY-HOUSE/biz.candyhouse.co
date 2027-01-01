@@ -6,7 +6,7 @@ import OpenInFullRoundedIcon from '@mui/icons-material/OpenInFullRounded';
 import CloseFullscreenRoundedIcon from '@mui/icons-material/CloseFullscreenRounded';
 import { PcPage, PcSection } from '@/components/PcGrouped';
 import { emptyNoteSx } from '@/components/SettingsGroup';
-import { Reading } from '@/components/deferredComponent';
+import { DeferredLoading, FailureRetry } from '@/components/deferredComponent';
 import { useNavigate } from 'react-router-dom';
 import { biz3utils } from '@/utils/biz3utils';
 import { Buffer } from 'buffer';
@@ -61,14 +61,8 @@ const HistoryPage = ({ devices, selectedDeviceId, selectDevice, enlarged, setEnl
   // devices 每次裝置狀態更新都是新陣列：名稱沒變就不重排整份清單
   const names = JSON.stringify(devices.map((device) => [device.deviceUUID, device.deviceName]));
   const nameOf = useMemo(() => new Map(JSON.parse(names)), [names]);
-  // 分析問不到：這一塊不顯示，放大著的話縮回（不然畫面上什麼都沒有）；標題旁的按鈕可以再叫一次
-  const [failed, setFailed] = useState(false);
-  const hideAnalytics = useCallback(() => {
-    setFailed(true);
-    setEnlarged(false);
-  }, [setEnlarged]);
   // 顯示分析：放大了，或清單旁邊放得下；沒有裝置就沒有可問的
-  const analytics = targets.length > 0 && !failed && (enlarged || roomy);
+  const analytics = targets.length > 0 && (enlarged || roomy);
 
   return (
     <PcPage
@@ -76,16 +70,9 @@ const HistoryPage = ({ devices, selectedDeviceId, selectDevice, enlarged, setEnl
       action={
         <>
           <CmDropdownSelect value={selectedDeviceId} callSelect={selectDevice} itemsSelect={devices} />
-          {/* 並排放不下時分析與清單換著看：這顆按鈕一直在（與單台裝置的履歷分頁是同一顆）。
-              並排時問不到分析，也從這裡再叫一次 */}
-          {targets.length > 0 && (!roomy || failed) && (
-            <HistoryAnalyticsButton
-              on={enlarged}
-              onClick={() => {
-                setFailed(false);
-                setEnlarged(!enlarged);
-              }}
-            />
+          {/* 並排放不下時分析與清單換著看：這顆按鈕一直在（與單台裝置的履歷分頁是同一顆） */}
+          {targets.length > 0 && !roomy && (
+            <HistoryAnalyticsButton on={enlarged} onClick={() => setEnlarged(!enlarged)} />
           )}
         </>
       }
@@ -138,7 +125,7 @@ const HistoryPage = ({ devices, selectedDeviceId, selectDevice, enlarged, setEnl
             }}
             cardSx={{ flex: '1 0 auto', display: 'flex', flexDirection: 'column' }}
           >
-            <HistoryAnalytics targets={targets} deviceNames={nameOf} onDayClick={showDay} onFailed={hideAnalytics} />
+            <HistoryAnalytics targets={targets} deviceNames={nameOf} onDayClick={showDay} />
           </PcSection>
         )}
       </Box>
@@ -187,22 +174,21 @@ const HistoryRows = ({ targets, nameOf, hasDevices, day, setDay, beside }) => {
         sx={fill && { flex: 1, minHeight: 0, mb: 0, display: 'flex', flexDirection: 'column' }}
         cardSx={fill && { flex: 1, minHeight: 0 }}
       >
-        <Reading
-          failed={failed}
-          loaded={!reading}
-          onRetry={retry}
-          empty={<Box sx={emptyNoteSx}>{t('bizui.table.empty')}</Box>}
-        >
-          {fill && (
-            <MobileDeviceHistory
-              histories={deviceHistory}
-              hasMore={hasMore}
-              onLoadMore={loadMore}
-              onHide={hide}
-              onItemClick={handleItemClick}
-            />
-          )}
-        </Reading>
+        {fill ? (
+          <MobileDeviceHistory
+            histories={deviceHistory}
+            hasMore={hasMore}
+            onLoadMore={loadMore}
+            onHide={hide}
+            onItemClick={handleItemClick}
+          />
+        ) : failed ? (
+          <FailureRetry error={failed} onRetry={retry} />
+        ) : reading ? (
+          <DeferredLoading />
+        ) : (
+          <Box sx={emptyNoteSx}>{t('bizui.table.empty')}</Box>
+        )}
       </PcSection>
     </Box>
   );

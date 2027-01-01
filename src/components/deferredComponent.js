@@ -34,16 +34,6 @@ export function FailureRetry({ error, onRetry }) {
   );
 }
 
-/* 讀取的出口，每個要等雲端的畫面共用：children 是內容，還沒有內容時呼叫處傳 null / false。
-   有內容就畫內容（讀取中、失敗都不蓋掉已經在畫面上的）；沒有內容時，failed（失敗的回包）→ FailureRetry，
-   雲端還沒答（loaded 為假）→ 轉圈（page：整頁置中），答了 → empty（空清單的說明，只在雲端說是空的之後出現）。 */
-export function Reading({ failed, loaded, onRetry, page, empty = null, children }) {
-  if (children) return children;
-  if (failed) return <FailureRetry error={failed} onRetry={onRetry} />;
-  if (!loaded) return page ? <PageLoading /> : <DeferredLoading />;
-  return empty;
-}
-
 // Without a boundary, a page whose code cannot be fetched (offline, a file replaced by a release) blanks the whole app.
 class DeferredBoundary extends Component {
   state = { failed: false };

@@ -6,7 +6,7 @@ import { ACTION_TYPES } from '@constants/messageConstants';
 import { useWebSocket } from '@hooks/useWebSocket.ts';
 import { useCallbacks } from '@/hooks/useCallbacks';
 import { useDevice } from '@/hooks/useDevice';
-import deferredComponent, { Reading } from './deferredComponent';
+import deferredComponent, { FailureRetry } from './deferredComponent';
 import { useTranslation } from 'react-i18next';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
 import { gUtils } from '@/utils/gUtils';
@@ -166,14 +166,11 @@ const MobileBatteryChart = ({ deviceUUID: userDeviceUUID }) => {
       {!isAppHome && isSettingPush && <PageHeader onBack={back} />}
       <Box sx={{ p: '16px' }}>
         {/* 圖框一直在：讀取中、雲端說沒有記錄都畫空的圖框，版面不跳；第一頁失敗而且沒有記錄才換成 FailureRetry */}
-        <Reading
-          failed={firstReply?.success === false && firstReply}
-          loaded
-          onRetry={() => getBatteryRecord()}
-          empty={chart}
-        >
-          {chartData.length > 0 && chart}
-        </Reading>
+        {firstReply?.success === false && chartData.length < 1 ? (
+          <FailureRetry error={firstReply} onRetry={() => getBatteryRecord()} />
+        ) : (
+          chart
+        )}
         {showRechargeableSwitch && (
           <List disablePadding>
             <ListItem disablePadding>

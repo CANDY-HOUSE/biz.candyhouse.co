@@ -8,7 +8,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import MobileDeviceHistory from './MobileDeviceHistory';
 import ExportMenu from './ExportMenu';
 import BlurOverlay from './BlurOverlay';
-import { Reading } from './deferredComponent';
+import { DeferredLoading, FailureRetry } from './deferredComponent';
 import { emptyNoteSx } from './SettingsGroup';
 import { isAppHome } from '@/services/deviceService';
 import { useTranslation } from 'react-i18next';
@@ -38,7 +38,6 @@ function HistoryRows({ deviceUUID, keyLevel, toolbar }) {
     setDay(picked);
     setAnalytics(false);
   }, []);
-  const closeAnalytics = useCallback(() => setAnalytics(false), []);
   // 分析裡按門那張圖的圖例：這一台的名稱
   const deviceName = useDevice(deviceUUID)?.deviceName;
   const deviceNames = useMemo(() => new Map([[deviceUUID, deviceName]]), [deviceUUID, deviceName]);
@@ -130,37 +129,32 @@ function HistoryRows({ deviceUUID, keyLevel, toolbar }) {
               }))}
             />
           )}
-          <HistoryAnalyticsButton on={analytics} onClick={() => setAnalytics(!analytics)} />
+          {/* 沒有裝置就沒有可問的：不放分析的按鈕（與全部裝置的履歷頁相同） */}
+          {targets.length > 0 && <HistoryAnalyticsButton on={analytics} onClick={() => setAnalytics(!analytics)} />}
           {day && !analytics && <HistoryDayChip day={day} onClose={() => setDay(null)} />}
         </Box>
         {analytics ? (
           <Box sx={{ flex: 1, minHeight: 0, overflow: 'auto', mt: 1, display: 'flex', flexDirection: 'column' }}>
-            <HistoryAnalytics
-              targets={targets}
-              deviceNames={deviceNames}
-              onDayClick={showDay}
-              onFailed={closeAnalytics}
-            />
+            <HistoryAnalytics targets={targets} deviceNames={deviceNames} onDayClick={showDay} />
           </Box>
         ) : (
           <Box sx={{ flex: 1, minHeight: 0, overflow: 'auto', mt: 1 }}>
-            <Reading
-              failed={failed}
-              loaded={!isLoading}
-              onRetry={retry}
-              empty={<Box sx={emptyNoteSx}>{t('bizui.table.empty')}</Box>}
-            >
-              {deviceHistory.length > 0 && (
-                <MobileDeviceHistory
-                  inset={noToolBar}
-                  histories={deviceHistory}
-                  hasMore={hasMore}
-                  onLoadMore={loadMore}
-                  onHide={hide}
-                  onItemClick={handleItemClick}
-                />
-              )}
-            </Reading>
+            {deviceHistory.length > 0 ? (
+              <MobileDeviceHistory
+                inset={noToolBar}
+                histories={deviceHistory}
+                hasMore={hasMore}
+                onLoadMore={loadMore}
+                onHide={hide}
+                onItemClick={handleItemClick}
+              />
+            ) : failed ? (
+              <FailureRetry error={failed} onRetry={retry} />
+            ) : isLoading ? (
+              <DeferredLoading />
+            ) : (
+              <Box sx={emptyNoteSx}>{t('bizui.table.empty')}</Box>
+            )}
           </Box>
         )}
       </Box>
