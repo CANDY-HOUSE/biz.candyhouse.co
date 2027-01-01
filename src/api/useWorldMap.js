@@ -76,8 +76,8 @@ export default function useWorldMap() {
   return { ...data, retry };
 }
 
-// 一次最多問這麼多台（後端的上限）。
-export const DEVICE_LIMIT = 20;
+// 裝置一頁這麼多台（與雲端的一頁相同）。
+const DEVICE_PAGE = 20;
 
 // 回覆裡的一台裝置換成 Biz 裝置的形狀（裝置清單的卡片讀的那一種），頁面拿到就交給同一張卡片。
 // 沒有名稱的裝置用裝置 ID 當名稱。型號在持有人的那一行上；沒有人持有時用 device_gps 的型號編號（productType）對出來。
@@ -90,36 +90,56 @@ const toDevice = ({ deviceID, deviceName, deviceModel, productType, ...device })
 });
 
 /**
- * 卡片和搜尋共用的一次查詢：裝置名稱、狀態、使用者、e-mail、鑰匙等級，SESAME OS1 和 OS2 / OS3 都是這一支。
- * @param {{ deviceIDs: string[] } | { keyword: string } | null} query null 就是不查
- * @returns {{ devices?: object[], truncated?: boolean, failed?: object, retry: () => void }} 還沒有回覆時 devices 和 failed 都沒有；
- *   devices 的每一台：{ deviceUUID, deviceName, deviceModel, stateInfo?, latitude?, longitude?, users, userCount? }
+ * 卡片和搜尋共用的查詢：裝置名稱、狀態、使用者、e-mail、鑰匙等級，SESAME OS1 和 OS2 / OS3 都是這一支。一頁 DEVICE_PAGE 台，loadMore() 把下一頁接在後面。
+ * @param {{ deviceIDs: string[] } | { keyword: string } | null} query null 就是不查；deviceIDs 給全部，這裡一頁一頁送
+ * @returns {{ devices?: object[], more?: boolean, loadMore: () => void, failed?: object, retry: () => void }} 還沒有回覆時 devices 和 failed 都沒有；
+ *   more：還有下一頁。devices 的每一台：{ deviceUUID, deviceName, deviceModel, stateInfo?, latitude?, longitude?, users, userCount? }
  */
 export function useWorldMapDevices(query) {
   const { getWorldMapDevices } = useContext(GlobalStateContext).gManageEmployee;
   const key = query && JSON.stringify(query);
   const [answer, setAnswer] = useState(null);
   const [attempt, setAttempt] = useState(0);
+  // 正在讀哪一個查詢的下一頁：哨兵一直在畫面上時不重複問
+  const loading = useRef(null);
+  // 從第 from 台起讀一頁，接在 had 後面。deviceIDs：這裡切出一頁送，回覆的 next 是那一頁裡的位置；keyword：雲端從 from 起找，next 是全部裡的位置
+  const ask = useCallback(
+    (key, from, had) => {
+      const { deviceIDs, keyword } = JSON.parse(key);
+      const ids = deviceIDs?.slice(from, from + DEVICE_PAGE);
+      loading.current = key;
+      getWorldMapDevices(ids ? { deviceIDs: ids } : { keyword, from }, (reply) => {
+        loading.current = null;
+        if (!reply.success) return setAnswer({ key, failed: reply });
+        const next = ids ? from + (reply.data.next ?? ids.length) : reply.data.next;
+        setAnswer({
+          key,
+          devices: [...had, ...reply.data.devices.map(toDevice)],
+          next,
+          more: ids ? next < deviceIDs.length : next !== undefined,
+        });
+      });
+    },
+    [getWorldMapDevices]
+  );
   useEffect(() => {
-    if (!key) return;
-    getWorldMapDevices(JSON.parse(key), (reply) =>
-      setAnswer({
-        key,
-        ...(reply.success ? { ...reply.data, devices: reply.data.devices.map(toDevice) } : { failed: reply }),
-      })
-    );
-  }, [key, attempt, getWorldMapDevices]);
+    if (key) ask(key, 0, []);
+  }, [key, attempt, ask]);
+  const current = answer?.key === key ? answer : null;
+  const loadMore = useCallback(() => {
+    if (current?.more && loading.current !== key) ask(key, current.next, current.devices);
+  }, [current, key, ask]);
   const retry = useCallback(() => {
     setAnswer(null);
     setAttempt((count) => count + 1);
   }, []);
-  return { ...(answer?.key === key && answer), retry };
+  return { ...current, loadMore, retry };
 }
 
 /**
  * 「分析」的數（components/WorldMapStats）：雲端每小時數好一次。on：分析打開了沒有，第一次打開才問，問到的留著（卡片換成裝置再換回來不重問）。
  * @returns {{ stats?: object, failed?: object, retry: () => void, loadMore: (list: string) => void }} loadMore(list)：把那一份排名（users、devices、usedUsers、usedDevices）
- *   的下一頁接在後面，還有沒有下一頁看 stats.ranked[list]（一共幾名）。stats：{ at, totals: { users, devices, keys }, buckets: [[最少台數, 最多台數（沒有上限是 null）, 人數], …],
+ *   的下一頁接在後面，還有沒有下一頁看 stats.ranked[list]（一共幾名）。stats：{ at, totals: { users, devices, keys }, buckets: [[最少台數, 最多台數, 人數], …],
  *   models: [[型號, 台數], …], users: [{ subUUID, name, email, keys }], devices: [{ deviceID, deviceName, deviceModel, keys }] }，
  *   keys 是 [オーナー, マネージャー, ゲスト] 各幾把；operations（最近幾天誰用得多）：{ from, to, total, hours: [日本時間 0～23 點各幾次], methods: [[操作方法, 次數], …],
  *   users、devices 同上面兩份排名，keys 是 [次數] }。還沒有回覆時 stats 和 failed 都沒有
@@ -148,7 +168,7 @@ export function useWorldMapStats(on) {
       loading.current.add(list);
       getWorldMapStats({ list, from: rankingOf(answer.stats, list).length }, (reply) => {
         loading.current.delete(list);
-        if (!reply.success) return;
+        if (!reply.success) return setAnswer({ failed: reply });
         setAnswer(({ stats }) => {
           // 統計檔每小時換一份，名次可能挪動：已經有的那幾名不重複接
           const had = new Set(rankingOf(stats, list).map((row) => row.subUUID ?? row.deviceID));

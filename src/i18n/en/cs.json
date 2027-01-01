@@ -52,7 +52,6 @@
       "title": "World Map",
       "activeUsers": "{{name}} active users: {{value}}",
       "totalUsers": "TOTAL: {{value}}",
-      "firstShown": "Showing the first {{count}} devices",
       "viewOnly": "View only: you have no key for this device",
       "search": "email UUID name address coordinates",
       "stats": {
@@ -64,7 +63,6 @@
         "peopleCount": "{{value}}",
         "exact": "{{low}}",
         "range": "{{low}}–{{high}}",
-        "orMore": "{{low}} or more",
         "summary": "{{users}} users, {{devices}} devices (as of {{at}})",
         "open": "Analytics",
         "owned": "Ownership",

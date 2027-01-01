@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createSearchParams } from 'react-router-dom';
-import { Box, CircularProgress, IconButton, Typography } from '@mui/material';
+import { Box, CircularProgress, IconButton } from '@mui/material';
 import BarChartRoundedIcon from '@mui/icons-material/BarChartRounded';
 import FullscreenExitRoundedIcon from '@mui/icons-material/FullscreenExitRounded';
 import FullscreenRoundedIcon from '@mui/icons-material/FullscreenRounded';
 import { useTranslation } from 'react-i18next';
 import L from 'leaflet';
-import useWorldMap, { DEVICE_LIMIT, useDeviceOperated, useWorldMapDevices, useWorldMapStats } from '@/api/useWorldMap';
+import useWorldMap, { useDeviceOperated, useWorldMapDevices, useWorldMapStats } from '@/api/useWorldMap';
 import { FailureRetry, PageLoading } from '@/components/deferredComponent';
 import { ViewedDevice } from '@/hooks/useDevice';
 import { useFailureToast, useOperationFailed } from '@/hooks/useFailureToast';
@@ -15,8 +15,9 @@ import DotsLayer from '@/components/DotsLayer';
 import MapPage, { MapCard, fitBesideCard, panBesideCard, pulseAt, useMapDetail } from '@/components/MapPage';
 import { PcPage } from '@/components/PcGrouped';
 import { SesameDeviceCards } from '@/components/personal/SesameDeviceList';
+import LoadMore from '@/components/LoadMore';
 import WorldMapStats from '@/components/WorldMapStats';
-import { emptyNoteSx, groupLabelSx } from '@/components/SettingsGroup';
+import { emptyNoteSx } from '@/components/SettingsGroup';
 import { PATHS } from '@/routes/manifest';
 import { ios } from '@/theme/appHomeStyle';
 import WebSocketManager from '@/websocket/WebSocketManager.ts';
@@ -95,9 +96,9 @@ function WorldMapContent({ os2, os1, userCounts }) {
   const map = useRef(null);
   const card = useRef(null);
   const dotsLayer = useRef(null);
-  // 卡片現在顯示的查詢：點了一個點（at 是那個點在地圖上的位置、total 是那裡有幾台）或搜尋；null 就是沒有卡片。
+  // 卡片現在顯示的查詢：點了一個點（at 是那個點在地圖上的位置）或搜尋；null 就是沒有卡片。
   const [selection, setSelection] = useState(null);
-  const { devices, truncated, failed, retry } = useWorldMapDevices(selection?.query ?? null);
+  const { devices, more, loadMore, failed, retry } = useWorldMapDevices(selection?.query ?? null);
   // 點裝置卡片：不離開地圖，網址只帶上是哪一台，卡片換成詳情面板（和裝置地圖同一套）。
   // 面板顯示的名稱、型號是卡片查到的這一筆（ViewOnly 交給面板）；客服沒有鑰匙，所以沒有鑰匙等級。
   const { detailUUID, open, close: closeDetail } = useMapDetail();
@@ -148,9 +149,8 @@ function WorldMapContent({ os2, os1, userCounts }) {
       const here = ([latitude, longitude]) => latitude === device[0] && longitude === device[1];
       const ids = [...os2, ...os1].filter(here).map(([, , deviceID]) => deviceID);
       setSelection({
-        query: { deviceIDs: ids.slice(0, DEVICE_LIMIT) },
+        query: { deviceIDs: ids },
         at: copyNear(device, latlng.lng),
-        total: ids.length,
       });
     };
     const hover = ({ latlng }) => {
@@ -271,11 +271,7 @@ function WorldMapContent({ os2, os1, userCounts }) {
                 }
                 sx={{ p: 0, '& > :last-child': { mb: 0 } }}
               />
-              {(truncated || selection.total > DEVICE_LIMIT) && (
-                <Typography sx={{ ...groupLabelSx, pt: '12px' }}>
-                  {t('cs.worldMap.firstShown', { count: DEVICE_LIMIT })}
-                </Typography>
-              )}
+              {more && <LoadMore onMore={loadMore} />}
             </>
           )}
         </MapCard>

@@ -1,7 +1,8 @@
-import { useEffect, useRef } from 'react';
+import { useCallback } from 'react';
 import { Box, ButtonBase, CircularProgress } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { rankingOf } from '@/api/useWorldMap';
+import LoadMore from '@/components/LoadMore';
 import { FailureRetry } from '@/components/deferredComponent';
 import { COLORS, methodLabel } from '@/components/HistoryStatsChart';
 import Segmented from '@/components/Segmented';
@@ -58,15 +59,9 @@ function Bars({ rows, count }) {
    onPick(query)：點了排名上的一個人或一台裝置，query 交給卡片的查詢（useWorldMapDevices），地圖移到那些裝置。 */
 export default function WorldMapStats({ stats, failed, retry, loadMore, view, onView, onPick }) {
   const { t } = useTranslation();
-  // 排名還有下一頁時，清單最後的哨兵捲進畫面就往下讀一頁（與履歷清單相同的做法）
+  // 排名還有下一頁時，清單最後放 LoadMore，捲到就往下讀一頁
   const more = stats && stats.ranked?.[view] > rankingOf(stats, view)?.length;
-  const sentinel = useRef(null);
-  useEffect(() => {
-    if (!more || !sentinel.current) return undefined;
-    const observer = new IntersectionObserver(([entry]) => entry.isIntersecting && loadMore(view));
-    observer.observe(sentinel.current);
-    return () => observer.disconnect();
-  }, [more, view, loadMore]);
+  const onMore = useCallback(() => loadMore(view), [loadMore, view]);
   if (failed) return <FailureRetry error={failed} onRetry={retry} />;
   if (!stats)
     return (
@@ -103,7 +98,7 @@ export default function WorldMapStats({ stats, failed, retry, loadMore, view, on
       count: peopleCount,
       rows: stats.buckets.map(([low, high, people]) => ({
         key: low,
-        label: text(high === null ? 'orMore' : low === high ? 'exact' : 'range', { low, high }),
+        label: text(low === high ? 'exact' : 'range', { low, high }),
         parts: [people],
       })),
     },
@@ -177,11 +172,7 @@ export default function WorldMapStats({ stats, failed, retry, loadMore, view, on
           ))}
       </Box>
       <Bars {...views[view]} />
-      {more && (
-        <Box ref={sentinel} sx={{ display: 'flex', justifyContent: 'center', py: '8px' }}>
-          <CircularProgress size={18} />
-        </Box>
-      )}
+      {more && <LoadMore onMore={onMore} />}
     </>
   );
 }
