@@ -27,12 +27,18 @@ const duration = (hours) => {
 const add = (a, b) => a + b;
 /* value(格)：畫的數，沒有是 undefined；fold：幾個 key 併成「其他」時怎麼合（沒有 fold 的不併，不畫「其他」）；
    line(by)：畫成折線（時刻疊起來沒有意義；台數依人或方式分時，同一台會算在好幾個 key 上，疊起來、加起來都不對）；
-   text：數寫成文字；decimals：軸的刻度可以有小數 */
+   text：數寫成文字；decimals：軸的刻度可以有小數；rank：哪幾個 key 各有一種顏色，照名單的哪一欄由多到少排（沒寫是次數 total） */
 const METRICS = {
   count: { value: (cell) => cell.count || undefined, fold: add, text: String },
   firstUnlock: { value: (cell) => minuteOfDay(cell.firstUnlock), fold: Math.min, line: () => true, text: clock },
   last: { value: (cell) => minuteOfDay(cell.last), fold: Math.max, line: () => true, text: clock },
-  open: { value: (cell) => (cell.open ? cell.open / 3600 : undefined), fold: add, text: duration, decimals: true },
+  open: {
+    value: (cell) => (cell.open ? cell.open / 3600 : undefined),
+    fold: add,
+    text: duration,
+    decimals: true,
+    rank: 'open',
+  },
   doors: {
     value: (cell) => cell.doors || undefined,
     fold: (by) => (by === 'door' ? add : undefined),
@@ -96,8 +102,9 @@ const DayChart = memo(function DayChart({ stats, metric, by, deviceNames, onDayC
       if (by === 'method') return METHOD_LABELS[entry.key] ?? t(`bizui.history.method.${entry.key}`);
       return entry.name ?? ((entry.type !== null && CmHistoryExt.ManualContent({ type: entry.type })) || entry.key);
     };
-    // 次數最多的幾個各一種顏色，其餘合成「其他」
-    const all = stats?.[LISTS[by]] ?? [];
+    // 看的那個數最多的幾個各一種顏色，其餘合成「其他」。同數時照 key 排：每讀一段，顏色不會無故對調
+    const rank = METRICS[metric].rank ?? 'total';
+    const all = [...(stats?.[LISTS[by]] ?? [])].sort((a, b) => b[rank] - a[rank] || (a.key < b.key ? -1 : 1));
     const top = all.slice(0, COLORS.length);
     const shown = all.length > COLORS.length && fold ? [...top, { key: 'others' }] : top;
     return shown.map((entry, index) => ({

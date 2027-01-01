@@ -29,15 +29,14 @@ const readDays = ({ days, devices, people, methods }) =>
     },
   }));
 
-// 各段期間的門／人／方式照 key 併成一份、次數相加，多的在前
+// 各段期間的門／人／方式照 key 併成一份：次數 total、開著的秒數 open 各自相加。哪幾個畫在前面由圖照看的那個數排
 const sumByKey = (entries) => {
   const byKey = new Map();
   entries.forEach((entry) => {
     const had = byKey.get(entry.key);
-    byKey.set(entry.key, had ? { ...had, total: had.total + entry.total } : entry);
+    byKey.set(entry.key, had ? { ...had, total: had.total + entry.total, open: had.open + entry.open } : entry);
   });
-  // 同次數時照 key 排：每讀一段，顏色不會無故對調
-  return [...byKey.values()].sort((a, b) => b.total - a.total || (a.key < b.key ? -1 : 1));
+  return [...byKey.values()];
 };
 
 /* 履歷按天的統計（履歷的分析，components/HistoryAnalytics）。targets 與履歷清單的相同；每一天的數由雲端算好（api/useManageGroup 的 getHistoryStats）。
