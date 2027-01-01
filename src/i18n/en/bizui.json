@@ -107,7 +107,7 @@
       "chart": "Enlarge analytics",
       "others": "Others",
       "backToLatest": "Back to latest",
-      "showDay": "Show the history of this day?"
+      "showDay": "Show this day's history"
     },
     "deviceUser": {
       "selectUsers": "Select users",
