@@ -6,7 +6,7 @@ import OpenInFullRoundedIcon from '@mui/icons-material/OpenInFullRounded';
 import CloseFullscreenRoundedIcon from '@mui/icons-material/CloseFullscreenRounded';
 import { PcPage, PcSection } from '@/components/PcGrouped';
 import { emptyNoteSx } from '@/components/SettingsGroup';
-import { DeferredLoading } from '@/components/deferredComponent';
+import { Reading } from '@/components/deferredComponent';
 import { useNavigate } from 'react-router-dom';
 import { biz3utils } from '@/utils/biz3utils';
 import { Buffer } from 'buffer';
@@ -152,7 +152,7 @@ const HistoryRows = ({ targets, nameOf, hasDevices, day, setDay, beside }) => {
   const navigate = useNavigate();
   const { t } = useTranslation();
   // loaded: the first page has arrived
-  const { items, loaded, hasMore, loadMore, hide } = useDeviceHistory(targets, day?.to);
+  const { items, loaded, failed, retry, hasMore, loadMore, hide } = useDeviceHistory(targets, day?.to);
   const deviceHistory = useMemo(
     () => items.map((item) => ({ ...item, deviceName: nameOf.get(item.device_id) })),
     [items, nameOf]
@@ -187,21 +187,22 @@ const HistoryRows = ({ targets, nameOf, hasDevices, day, setDay, beside }) => {
         sx={fill && { flex: 1, minHeight: 0, mb: 0, display: 'flex', flexDirection: 'column' }}
         cardSx={fill && { flex: 1, minHeight: 0 }}
       >
-        {!fill ? (
-          reading ? (
-            <DeferredLoading />
-          ) : (
-            <Box sx={emptyNoteSx}>{t('bizui.table.empty')}</Box>
-          )
-        ) : (
-          <MobileDeviceHistory
-            histories={deviceHistory}
-            hasMore={hasMore}
-            onLoadMore={loadMore}
-            onHide={hide}
-            onItemClick={handleItemClick}
-          />
-        )}
+        <Reading
+          failed={failed}
+          loaded={!reading}
+          onRetry={retry}
+          empty={<Box sx={emptyNoteSx}>{t('bizui.table.empty')}</Box>}
+        >
+          {fill && (
+            <MobileDeviceHistory
+              histories={deviceHistory}
+              hasMore={hasMore}
+              onLoadMore={loadMore}
+              onHide={hide}
+              onItemClick={handleItemClick}
+            />
+          )}
+        </Reading>
       </PcSection>
     </Box>
   );

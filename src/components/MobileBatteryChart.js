@@ -6,7 +6,7 @@ import { ACTION_TYPES } from '@constants/messageConstants';
 import { useWebSocket } from '@hooks/useWebSocket.ts';
 import { useCallbacks } from '@/hooks/useCallbacks';
 import { useDevice } from '@/hooks/useDevice';
-import deferredComponent from './deferredComponent';
+import deferredComponent, { Reading } from './deferredComponent';
 import { useTranslation } from 'react-i18next';
 import { GlobalStateContext } from '@/context/GlobalContextProvider';
 import { gUtils } from '@/utils/gUtils';
@@ -21,6 +21,8 @@ const MobileBatteryChart = ({ deviceUUID: userDeviceUUID }) => {
   const { gManageDevice, gMediaType } = useContext(GlobalStateContext);
   const [chartData, setChartData] = useState([]);
   const [lastKey, setLastKey] = useState(null);
+  // 第一頁最後收到的回包：還沒答是 null，失敗的留著給畫面顯示原因
+  const [firstReply, setFirstReply] = useState(null);
   const [isRechargeableBattery, setIsRechargeableBattery] = useState(false);
   const [menuState, setMenuState] = useState({ open: false, selectedPoint: null });
   const [searchParams] = useSettingsSearchParams();
@@ -67,9 +69,11 @@ const MobileBatteryChart = ({ deviceUUID: userDeviceUUID }) => {
       pageSize: isAppHome ? 50 : 100,
       op: 'batch-get',
     };
+    if (!lastKey) setFirstReply(null);
     // 只問一次：電量記錄在 battery_voltage_record，這張表寫入量太大、雲端沒有接變更觀察者，新記錄進來雲端無從重跑
     // （雲端對這條路由的讀取不留訂閱）；往左翻的舊頁本來也只要當下這一次的結果
     once(msgData, (reply) => {
+      if (!lastKey) setFirstReply(reply);
       if (!reply.success) onFailed?.();
     });
   };
@@ -140,24 +144,36 @@ const MobileBatteryChart = ({ deviceUUID: userDeviceUUID }) => {
     handleCloseMenu();
   };
 
+  const chart = (
+    <MobileBatteryTrendChart
+      showDeleteButton={gMediaType.isMobile}
+      chartData={chartData}
+      lastKey={lastKey}
+      onLoadMore={(onFailed) => {
+        lastKey && getBatteryRecord(lastKey, onFailed);
+      }}
+      height={isAppHome ? 300 : 400}
+      onDeleteItemPress={({ payload }) => {
+        setMenuState({ open: true, selectedPoint: payload });
+      }}
+      isMenuOpen={menuState.open}
+      enablePressDeleteTrigger={!gMediaType.isMobile && !isAppHome}
+    />
+  );
+
   return (
     <>
       {!isAppHome && isSettingPush && <PageHeader onBack={back} />}
       <Box sx={{ p: '16px' }}>
-        <MobileBatteryTrendChart
-          showDeleteButton={gMediaType.isMobile}
-          chartData={chartData}
-          lastKey={lastKey}
-          onLoadMore={(onFailed) => {
-            lastKey && getBatteryRecord(lastKey, onFailed);
-          }}
-          height={isAppHome ? 300 : 400}
-          onDeleteItemPress={({ payload }) => {
-            setMenuState({ open: true, selectedPoint: payload });
-          }}
-          isMenuOpen={menuState.open}
-          enablePressDeleteTrigger={!gMediaType.isMobile && !isAppHome}
-        />
+        {/* 圖框一直在：讀取中、雲端說沒有記錄都畫空的圖框，版面不跳；第一頁失敗而且沒有記錄才換成 FailureRetry */}
+        <Reading
+          failed={firstReply?.success === false && firstReply}
+          loaded
+          onRetry={() => getBatteryRecord()}
+          empty={chart}
+        >
+          {chartData.length > 0 && chart}
+        </Reading>
         {showRechargeableSwitch && (
           <List disablePadding>
             <ListItem disablePadding>

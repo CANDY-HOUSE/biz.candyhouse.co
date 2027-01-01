@@ -1,9 +1,9 @@
 import { useCallback } from 'react';
-import { Box, ButtonBase, CircularProgress } from '@mui/material';
+import { Box, ButtonBase } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { rankingOf } from '@/api/useWorldMap';
 import LoadMore from '@/components/LoadMore';
-import { FailureRetry } from '@/components/deferredComponent';
+import { DeferredLoading, FailureRetry } from '@/components/deferredComponent';
 import { COLORS, methodLabel } from '@/components/HistoryStatsChart';
 import Segmented from '@/components/Segmented';
 import { deviceModelDisplayName } from '@/constants/sesameDeviceModel';
@@ -63,12 +63,7 @@ export default function WorldMapStats({ stats, failed, retry, loadMore, view, on
   const more = stats && stats.ranked?.[view] > rankingOf(stats, view)?.length;
   const onMore = useCallback(() => loadMore(view), [loadMore, view]);
   if (failed) return <FailureRetry error={failed} onRetry={retry} />;
-  if (!stats)
-    return (
-      <Box sx={{ display: 'flex', justifyContent: 'center', p: 3 }}>
-        <CircularProgress size={22} />
-      </Box>
-    );
+  if (!stats) return <DeferredLoading />;
   const text = (key, options) => t(`cs.worldMap.stats.${key}`, options);
   const devicesCount = (value) => text('devicesCount', { value: value.toLocaleString() });
   const peopleCount = (value) => text('peopleCount', { value: value.toLocaleString() });

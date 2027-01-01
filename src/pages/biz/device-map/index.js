@@ -8,7 +8,7 @@ import ActionMenu, { ActionMenuItem } from '@/components/ActionMenu';
 import DeviceDetailPanel from '@/components/DeviceDetailPanel';
 import { DetailPanelContext } from '@/components/detailPanelContext';
 import MapPage, { MapCard, fitBesideCard, panBesideCard, pulseAt, useMapDetail } from '@/components/MapPage';
-import { FailureRetry, PageLoading } from '@/components/deferredComponent';
+import { Reading } from '@/components/deferredComponent';
 import { PcPage, PcSection } from '@/components/PcGrouped';
 import { SesameDeviceCards, getDeviceLockState } from '@/components/personal/SesameDeviceList';
 import { emptyNoteSx } from '@/components/SettingsGroup';
@@ -463,15 +463,17 @@ export default function DeviceMap() {
     );
   return (
     <PcPage>
-      {locationsFailed ? (
-        <FailureRetry error={locationsFailed} onRetry={getDeviceLocations} />
-      ) : devicesLoaded && locationsLoaded ? (
-        <PcSection>
-          <Box sx={emptyNoteSx}>{t('bizui.table.empty')}</Box>
-        </PcSection>
-      ) : (
-        <PageLoading />
-      )}
+      <Reading
+        page
+        failed={locationsFailed}
+        loaded={devicesLoaded && locationsLoaded}
+        onRetry={getDeviceLocations}
+        empty={
+          <PcSection>
+            <Box sx={emptyNoteSx}>{t('bizui.table.empty')}</Box>
+          </PcSection>
+        }
+      />
     </PcPage>
   );
 }

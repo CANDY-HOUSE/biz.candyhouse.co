@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Box, CircularProgress, IconButton, Typography } from '@mui/material';
+import { Box, IconButton, Typography } from '@mui/material';
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
 import { keyframes } from '@mui/system';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
@@ -8,7 +8,7 @@ import L from 'leaflet';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import usePlaceSearch from '@/api/usePlaceSearch';
 import MapView from '@/components/MapView';
-import { FailureRetry } from '@/components/deferredComponent';
+import { DeferredLoading, FailureRetry } from '@/components/deferredComponent';
 import { emptyNoteSx } from '@/components/SettingsGroup';
 import { DataSearch } from '@/components/biz/device/DataSearch';
 import { usePageBack } from '@/hooks/usePageBack';
@@ -306,9 +306,7 @@ export default function MapPage({
   const note = !asked ? null : failed ? (
     <FailureRetry error={failed} onRetry={retry} />
   ) : place === undefined ? (
-    <Box sx={{ display: 'flex', justifyContent: 'center', p: 3 }}>
-      <CircularProgress size={22} />
-    </Box>
+    <DeferredLoading />
   ) : place === null ? (
     <Box sx={emptyNoteSx}>{t('bizui.map.notFound')}</Box>
   ) : (

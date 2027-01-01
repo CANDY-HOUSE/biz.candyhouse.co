@@ -78,6 +78,8 @@ const EmployeeItem = () => {
   const { gManageEmployee, gStripe, gManageGroup, gManageDevice, setCustomModalOpen, setModalContent } =
     useContext(GlobalStateContext);
   const [rawEmployeeKeys, setRawEmployeeKeys] = useState([]);
+  // 鑰匙清單最後收到的回包：還沒答是 null，失敗的留著給畫面顯示原因。清單要對上裝置名稱才畫得出來，裝置也讀到了才算讀完
+  const [keysReply, setKeysReply] = useState(null);
   const [searchParams] = useSearchParams();
   const back = usePageBack();
   const panel = useContext(DetailPanelContext);
@@ -121,6 +123,7 @@ const EmployeeItem = () => {
 
   const fetchEmployeeDeviceKeys = () =>
     gManageGroup.getEmployeeDeviceKeys(uid, (res) => {
+      setKeysReply(res);
       if (res.success) {
         let nresult = res.data.map((item) => {
           let data = '';
@@ -267,6 +270,12 @@ const EmployeeItem = () => {
       <MobileUserDevices
         onAddButtonClickHandler={onAddButtonClickHandler}
         deviceKeys={employeeKeys}
+        loaded={!!keysReply && gManageDevice.devicesLoaded}
+        failed={keysReply?.success === false && keysReply}
+        onRetry={() => {
+          setKeysReply(null);
+          fetchEmployeeDeviceKeys();
+        }}
         onRemoveUser={
           gStripe.customerInfo.isSesameApp
             ? (cb) => {

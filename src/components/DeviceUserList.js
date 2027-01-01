@@ -25,6 +25,8 @@ export default function DeviceUserList({ deviceUUID: propDeviceUUID, defaultMana
   const { gManageGroup, gStripe, setCustomModalOpen, setModalContent, gManageEmployee, gManageDevice } =
     useContext(GlobalStateContext);
   const [users, setUsers] = useState([]);
+  // 清單最後收到的回包：還沒答是 null，失敗的留著給畫面顯示原因
+  const [reply, setReply] = useState(null);
   const [searchParams] = useSettingsSearchParams();
   const searchDeviceUUID = searchParams.get('deviceUUID');
   const deviceUUID = propDeviceUUID || searchDeviceUUID;
@@ -39,6 +41,7 @@ export default function DeviceUserList({ deviceUUID: propDeviceUUID, defaultMana
   const getDeviceUser = (deviceUUID, limit) => {
     shown.current = { limit };
     gManageGroup.getDeviceEmployeeKeys({ deviceUUID, limit }, (resp) => {
+      setReply(resp);
       if (!resp.success) return;
       setHasMore(resp.hasMore);
       let userList = resp.data.map((item) => {
@@ -209,6 +212,12 @@ export default function DeviceUserList({ deviceUUID: propDeviceUUID, defaultMana
       <MobileDeviceUsers
         gStrip={gStripe}
         users={users}
+        loaded={!!reply}
+        failed={reply?.success === false && reply}
+        onRetry={() => {
+          setReply(null);
+          reloadKeys();
+        }}
         fetchUserAndDevices={fetchCanSelectUsers}
         onAddClickHandler={onAddButtonClickHandler}
         onRemoveUser={onRemoveUser}

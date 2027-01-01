@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createSearchParams } from 'react-router-dom';
-import { Box, CircularProgress, IconButton } from '@mui/material';
+import { Box, IconButton } from '@mui/material';
 import BarChartRoundedIcon from '@mui/icons-material/BarChartRounded';
 import FullscreenExitRoundedIcon from '@mui/icons-material/FullscreenExitRounded';
 import FullscreenRoundedIcon from '@mui/icons-material/FullscreenRounded';
 import { useTranslation } from 'react-i18next';
 import L from 'leaflet';
 import useWorldMap, { useDeviceOperated, useWorldMapDevices, useWorldMapStats } from '@/api/useWorldMap';
-import { FailureRetry, PageLoading } from '@/components/deferredComponent';
+import { Reading } from '@/components/deferredComponent';
 import { ViewedDevice } from '@/hooks/useDevice';
 import { useFailureToast, useOperationFailed } from '@/hooks/useFailureToast';
 import DeviceDetailPanel from '@/components/DeviceDetailPanel';
@@ -252,28 +252,27 @@ function WorldMapContent({ os2, os1, userCounts }) {
             )
           }
         >
-          {failed ? (
-            <FailureRetry error={failed} onRetry={retry} />
-          ) : !devices ? (
-            <Box sx={{ display: 'flex', justifyContent: 'center', p: 3 }}>
-              <CircularProgress size={22} />
-            </Box>
-          ) : devices.length === 0 ? (
-            <Box sx={emptyNoteSx}>{t('cs.userSearch.noResults')}</Box>
-          ) : (
-            <>
-              {/* 和裝置清單、裝置地圖同一張裝置卡片。客服沒有這些裝置的鑰匙：開關只顯示狀態（localOnly）。 */}
-              <SesameDeviceCards
-                devices={devices}
-                localOnly
-                callRowClick={({ deviceUUID }) =>
-                  open({ pathname: PATHS.worldMap, search: createSearchParams({ deviceUUID }).toString() })
-                }
-                sx={{ p: 0, '& > :last-child': { mb: 0 } }}
-              />
-              {more && <LoadMore onMore={loadMore} />}
-            </>
-          )}
+          <Reading
+            failed={failed}
+            loaded={!!devices}
+            onRetry={retry}
+            empty={<Box sx={emptyNoteSx}>{t('cs.userSearch.noResults')}</Box>}
+          >
+            {devices?.length > 0 && (
+              <>
+                {/* 和裝置清單、裝置地圖同一張裝置卡片。客服沒有這些裝置的鑰匙：開關只顯示狀態（localOnly）。 */}
+                <SesameDeviceCards
+                  devices={devices}
+                  localOnly
+                  callRowClick={({ deviceUUID }) =>
+                    open({ pathname: PATHS.worldMap, search: createSearchParams({ deviceUUID }).toString() })
+                  }
+                  sx={{ p: 0, '& > :last-child': { mb: 0 } }}
+                />
+                {more && <LoadMore onMore={loadMore} />}
+              </>
+            )}
+          </Reading>
         </MapCard>
       )}
     </MapPage>
@@ -340,5 +339,9 @@ export default function WorldMap() {
   // 已經有地圖時（每小時重讀）失敗只提示，地圖留著。
   useFailureToast(loaded && failed, 'pages/biz/world-map');
   if (loaded) return <WorldMapContent {...data} />;
-  return <PcPage>{failed ? <FailureRetry error={failed} onRetry={retry} /> : <PageLoading />}</PcPage>;
+  return (
+    <PcPage>
+      <Reading page failed={failed} onRetry={retry} />
+    </PcPage>
+  );
 }

@@ -8,6 +8,8 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import MobileDeviceHistory from './MobileDeviceHistory';
 import ExportMenu from './ExportMenu';
 import BlurOverlay from './BlurOverlay';
+import { Reading } from './deferredComponent';
+import { emptyNoteSx } from './SettingsGroup';
 import { isAppHome } from '@/services/deviceService';
 import { useTranslation } from 'react-i18next';
 import { hub3HistoryTargetLabel } from '@/utils/hub3HistoryTarget';
@@ -40,8 +42,8 @@ function HistoryRows({ deviceUUID, keyLevel, toolbar }) {
   // 分析裡按門那張圖的圖例：這一台的名稱
   const deviceName = useDevice(deviceUUID)?.deviceName;
   const deviceNames = useMemo(() => new Map([[deviceUUID, deviceName]]), [deviceUUID, deviceName]);
-  const { items: deviceHistory, loaded, hasMore, loadMore, hide } = useDeviceHistory(targets, day?.to);
-  // 只在第一頁還沒到時置中轉圈，往下接沿用清單頂端的觸發
+  const { items: deviceHistory, loaded, failed, retry, hasMore, loadMore, hide } = useDeviceHistory(targets, day?.to);
+  // 只在第一頁還沒到時轉圈，往下接沿用清單頂端的觸發
   const isLoading = Boolean(deviceUUID) && !loaded;
   const [isDownloading, setIsDownloading] = useState(false);
   const noToolBar = isAppHome || !toolbar;
@@ -142,15 +144,23 @@ function HistoryRows({ deviceUUID, keyLevel, toolbar }) {
           </Box>
         ) : (
           <Box sx={{ flex: 1, minHeight: 0, overflow: 'auto', mt: 1 }}>
-            <MobileDeviceHistory
-              inset={noToolBar}
-              histories={deviceHistory}
-              loading={isLoading}
-              hasMore={hasMore}
-              onLoadMore={loadMore}
-              onHide={hide}
-              onItemClick={handleItemClick}
-            />
+            <Reading
+              failed={failed}
+              loaded={!isLoading}
+              onRetry={retry}
+              empty={<Box sx={emptyNoteSx}>{t('bizui.table.empty')}</Box>}
+            >
+              {deviceHistory.length > 0 && (
+                <MobileDeviceHistory
+                  inset={noToolBar}
+                  histories={deviceHistory}
+                  hasMore={hasMore}
+                  onLoadMore={loadMore}
+                  onHide={hide}
+                  onItemClick={handleItemClick}
+                />
+              )}
+            </Reading>
           </Box>
         )}
       </Box>

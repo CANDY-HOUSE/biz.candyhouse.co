@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { PcPage, PcRow, PcSection } from '@/components/PcGrouped';
 import { ios, hairline } from '@/theme/appHomeStyle';
 import { emptyNoteSx } from '@/components/SettingsGroup';
-import { FailureRetry, PageLoading } from '@/components/deferredComponent';
+import { Reading } from '@/components/deferredComponent';
 import CircularProgress from '@mui/material/CircularProgress';
 import { useCallback, useContext, useEffect } from 'react';
 import { useOperationFailed } from '@/hooks/useFailureToast';
@@ -89,36 +89,40 @@ const ScheduleList = () => {
 
   return (
     <PcPage title={t('access.scheduleList')}>
-      {items.length > 0 ? (
-        <PcSection>
-          {items.map((item) => (
-            <ScheduleRow key={item.scheduleId} item={item} notes={[booked(item)]}>
-              <Tooltip title={t('bizui.schedule.cancel')}>
-                {item.isCancelling ? (
-                  <CircularProgress size={18} sx={{ m: '7px' }} />
-                ) : (
-                  <IconButton
-                    size="small"
-                    aria-label={t('bizui.schedule.cancel')}
-                    sx={{ mr: '-6px' }}
-                    onClick={() => handleCancelSchedule(item.scheduleId)}
-                  >
-                    <ClearIcon sx={{ fontSize: 20 }} />
-                  </IconButton>
-                )}
-              </Tooltip>
-            </ScheduleRow>
-          ))}
-        </PcSection>
-      ) : gSchedule.schedulesFailed ? (
-        <FailureRetry error={gSchedule.schedulesFailed} onRetry={getScheduleList} />
-      ) : gSchedule.schedulesLoaded ? (
-        <PcSection>
-          <Box sx={emptyNoteSx}>{t('bizui.table.empty')}</Box>
-        </PcSection>
-      ) : (
-        <PageLoading />
-      )}
+      <Reading
+        page
+        failed={gSchedule.schedulesFailed}
+        loaded={gSchedule.schedulesLoaded}
+        onRetry={getScheduleList}
+        empty={
+          <PcSection>
+            <Box sx={emptyNoteSx}>{t('bizui.table.empty')}</Box>
+          </PcSection>
+        }
+      >
+        {items.length > 0 && (
+          <PcSection>
+            {items.map((item) => (
+              <ScheduleRow key={item.scheduleId} item={item} notes={[booked(item)]}>
+                <Tooltip title={t('bizui.schedule.cancel')}>
+                  {item.isCancelling ? (
+                    <CircularProgress size={18} sx={{ m: '7px' }} />
+                  ) : (
+                    <IconButton
+                      size="small"
+                      aria-label={t('bizui.schedule.cancel')}
+                      sx={{ mr: '-6px' }}
+                      onClick={() => handleCancelSchedule(item.scheduleId)}
+                    >
+                      <ClearIcon sx={{ fontSize: 20 }} />
+                    </IconButton>
+                  )}
+                </Tooltip>
+              </ScheduleRow>
+            ))}
+          </PcSection>
+        )}
+      </Reading>
       {history.Items.length > 0 && (
         <PcSection title={t('bizui.schedule.history')}>
           {history.Items.map((item) => (

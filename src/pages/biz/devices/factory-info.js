@@ -1,11 +1,11 @@
 import PageHeader from '@/components/PageHeader';
 import React, { useContext, useEffect, useState } from 'react';
-import { Box, Button, Divider, List, ListItem, Typography } from '@mui/material';
+import { Box, Divider, List, ListItem, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { useSettingsBack, useSettingsSearchParams } from '@/components/settingsSubPage';
 import SettingsGroup, { settingsPageSx } from '@/components/SettingsGroup';
-import { DeferredLoading } from '@/components/deferredComponent';
+import { Reading } from '@/components/deferredComponent';
 import { ios } from '@/theme/appHomeStyle';
 import { isAppHome } from '@/services/deviceService';
 
@@ -53,47 +53,48 @@ const FactoryInfoDetail = () => {
     <Box sx={{ ...settingsPageSx, pt: 0 }}>
       {!isAppHome && <PageHeader onBack={back} title={searchParams.get('deviceName')} />}
 
-      {failed ? (
-        <Box sx={{ display: 'flex', justifyContent: 'center', p: 3 }}>
-          <Button onClick={() => load()}>{t('bizui.common.retry')}</Button>
-        </Box>
-      ) : !rows ? (
-        <DeferredLoading />
-      ) : rows.length === 0 ? (
-        <Box sx={{ p: 3 }}>
-          <Typography variant="body2" sx={{ color: ios.secondaryLabel }}>
-            {t('envSnapshot.noData', 'No Data')}
-          </Typography>
-        </Box>
-      ) : (
-        <SettingsGroup sx={{ pt: '16px' }}>
-          <List disablePadding>
-            {rows.map((row, index) => (
-              <React.Fragment key={`${row.key}-${index}`}>
-                <ListItem
-                  sx={{
-                    display: 'flex',
-                    alignItems: 'flex-start',
-                    justifyContent: 'space-between',
-                    py: '14px',
-                    px: 2,
-                  }}
-                >
-                  <Typography sx={{ fontSize: 17, color: ios.label, mr: 2, flexShrink: 0 }}>
-                    {t(`factoryInfo.${row.key}`, row.key)}
-                  </Typography>
-                  <Typography
-                    sx={{ fontSize: 17, color: ios.secondaryLabel, textAlign: 'right', wordBreak: 'break-all' }}
+      <Reading
+        failed={failed && reply}
+        loaded={!!reply}
+        onRetry={load}
+        empty={
+          <Box sx={{ p: 3 }}>
+            <Typography variant="body2" sx={{ color: ios.secondaryLabel }}>
+              {t('envSnapshot.noData', 'No Data')}
+            </Typography>
+          </Box>
+        }
+      >
+        {rows?.length > 0 && (
+          <SettingsGroup sx={{ pt: '16px' }}>
+            <List disablePadding>
+              {rows.map((row, index) => (
+                <React.Fragment key={`${row.key}-${index}`}>
+                  <ListItem
+                    sx={{
+                      display: 'flex',
+                      alignItems: 'flex-start',
+                      justifyContent: 'space-between',
+                      py: '14px',
+                      px: 2,
+                    }}
                   >
-                    {row.value}
-                  </Typography>
-                </ListItem>
-                <Divider variant="middle" sx={{ opacity: 0.4 }} />
-              </React.Fragment>
-            ))}
-          </List>
-        </SettingsGroup>
-      )}
+                    <Typography sx={{ fontSize: 17, color: ios.label, mr: 2, flexShrink: 0 }}>
+                      {t(`factoryInfo.${row.key}`, row.key)}
+                    </Typography>
+                    <Typography
+                      sx={{ fontSize: 17, color: ios.secondaryLabel, textAlign: 'right', wordBreak: 'break-all' }}
+                    >
+                      {row.value}
+                    </Typography>
+                  </ListItem>
+                  <Divider variant="middle" sx={{ opacity: 0.4 }} />
+                </React.Fragment>
+              ))}
+            </List>
+          </SettingsGroup>
+        )}
+      </Reading>
     </Box>
   );
 };

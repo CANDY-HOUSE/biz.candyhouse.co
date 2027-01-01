@@ -12,17 +12,22 @@ const pageOf = (data, [{ deviceUUID }]) => {
 /* 履歷清單（單台履歷畫面、全部裝置的履歷頁共用）。targets：要看的裝置，單台 [{ deviceUUID }]、全部裝置 [{ deviceId }, …]。
    第一頁是常駐讀取：別處開關鎖多了一筆、紀錄被隱藏、卡片改了名，雲端把新的第一頁推過來，已經往下接的舊紀錄留著（hooks/usePagedLog）。
    startAt（可不給）：從這個時間點往舊的看（在履歷的分析長按某一天並確認了）。第一頁改成只問一次的舊頁（每台裝置的 lastKey 都是 startAt），不常駐。
-   回傳 { items, loaded, hasMore, loadMore, hide }：loaded 是第一頁答過了；loadMore(done) 往下接一頁舊紀錄，done(failed)；
+   回傳 { items, loaded, failed, retry, hasMore, loadMore, hide }：loaded 是第一頁答過了；failed 是第一頁失敗的回包（成功是 null），retry() 重讀第一頁；loadMore(done) 往下接一頁舊紀錄，done(failed)；
    hide(item) 請雲端把一筆隱藏，成功了從畫面拿掉。 */
 export function useDeviceHistory(targets, startAt) {
   const { watchDeviceHistory, getDeviceHistory, makeInvisibleHistory } = useContext(GlobalStateContext).gManageGroup;
   const [loaded, setLoaded] = useState(false);
+  const [failed, setFailed] = useState(null);
   const text = JSON.stringify(targets);
 
   const query = useCallback(
     (lastKey, cb) => {
       const list = JSON.parse(text);
-      const got = (resp) => cb(resp.success ? { ...resp, data: pageOf(resp.data, list) } : resp);
+      const got = (resp) => {
+        // 第一頁的回包（含推送）：失敗的留著給畫面顯示原因
+        if (!lastKey) setFailed(resp.success ? null : resp);
+        cb(resp.success ? { ...resp, data: pageOf(resp.data, list) } : resp);
+      };
       if (!lastKey && !startAt) return watchDeviceHistory(list, got);
       const from = (target) => ({
         ...target,
@@ -34,12 +39,15 @@ export function useDeviceHistory(targets, startAt) {
   );
   const { items, lastKey, load, remove } = usePagedLog(query);
 
-  useEffect(() => {
-    if (text === '[]') return;
-    // 換了起點就是另一份清單：它的第一頁答了才算讀到
+  // 換了起點就是另一份清單：它的第一頁答了才算讀到
+  const readFirst = useCallback(() => {
     setLoaded(false);
+    setFailed(null);
     load(null, () => setLoaded(true));
-  }, [text, load]);
+  }, [load]);
+  useEffect(() => {
+    if (text !== '[]') readFirst();
+  }, [text, readFirst]);
 
   const hide = useCallback(
     (item) =>
@@ -49,5 +57,13 @@ export function useDeviceHistory(targets, startAt) {
     [makeInvisibleHistory, remove]
   );
 
-  return { items, loaded, hasMore: Boolean(lastKey), loadMore: (done) => load(lastKey, done), hide };
+  return {
+    items,
+    loaded,
+    failed,
+    retry: readFirst,
+    hasMore: Boolean(lastKey),
+    loadMore: (done) => load(lastKey, done),
+    hide,
+  };
 }

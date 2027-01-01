@@ -1,5 +1,5 @@
 import React, { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Box, CircularProgress, List, ListItem, ListItemIcon, ListItemText, SvgIcon, Typography } from '@mui/material';
+import { Box, List, ListItem, ListItemIcon, ListItemText, SvgIcon, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { SvgArrow } from '@/assets/svg/svgLock';
 import ActionMenu, { ActionMenuItem } from './ActionMenu';
@@ -27,15 +27,7 @@ const stuckCornersSx = {
   '&::after': { ...corner('0 100%'), right: 16 },
 };
 
-const MobileDeviceHistory = ({
-  histories,
-  loading = false,
-  hasMore = false,
-  onLoadMore,
-  onHide,
-  onItemClick,
-  inset = false,
-}) => {
+const MobileDeviceHistory = ({ histories, hasMore = false, onLoadMore, onHide, onItemClick, inset = false }) => {
   const [groupedHistories, setGroupedHistories] = useState([]);
   const [isInitialLoad, setIsInitialLoad] = useState(true);
   const scrollRef = useRef(null);
@@ -226,20 +218,6 @@ const MobileDeviceHistory = ({
         position: 'relative',
       }}
     >
-      {loading && (
-        <Box
-          sx={{
-            position: 'absolute',
-            inset: 0,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            pointerEvents: 'none',
-          }}
-        >
-          <CircularProgress />
-        </Box>
-      )}
       <Box
         ref={scrollRef}
         sx={{
