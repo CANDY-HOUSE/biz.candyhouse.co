@@ -90,10 +90,10 @@ const toDevice = ({ deviceID, deviceName, deviceModel, productType, ...device })
 });
 
 /**
- * 卡片和搜尋共用的查詢：裝置名稱、狀態、使用者、e-mail、鑰匙等級，SESAME OS1 和 OS2 / OS3 都是這一支。一頁 DEVICE_PAGE 台，loadMore() 把下一頁接在後面。
+ * 卡片和搜尋共用的查詢：裝置名稱、型號、狀態、位置（持有人由詳情面板自己讀），SESAME OS1 和 OS2 / OS3 都是這一支。一頁 DEVICE_PAGE 台，loadMore() 把下一頁接在後面。
  * @param {{ deviceIDs: string[] } | { keyword: string } | null} query null 就是不查；deviceIDs 給全部，這裡一頁一頁送
  * @returns {{ devices?: object[], more?: boolean, loadMore: () => void, failed?: object, retry: () => void }} 還沒有回覆時 devices 和 failed 都沒有；
- *   more：還有下一頁。devices 的每一台：{ deviceUUID, deviceName, deviceModel, stateInfo?, latitude?, longitude?, users, userCount? }
+ *   more：還有下一頁。devices 的每一台：{ deviceUUID, deviceName, deviceModel, stateInfo?, latitude?, longitude? }
  */
 export function useWorldMapDevices(query) {
   const { getWorldMapDevices } = useContext(GlobalStateContext).gManageEmployee;
