@@ -84,7 +84,13 @@
       "time": "Time"
     },
     "history": {
-      "all": "All history"
+      "all": "All history",
+      "perDay": "Operations per day",
+      "byDoor": "Door",
+      "byPerson": "User",
+      "chart": "Enlarge analytics",
+      "others": "Others",
+      "backToLatest": "Back to latest"
     },
     "deviceUser": {
       "selectUsers": "Select users",

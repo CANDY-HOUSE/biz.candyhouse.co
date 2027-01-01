@@ -84,7 +84,13 @@
       "time": "时间"
     },
     "history": {
-      "all": "全部历史"
+      "all": "全部历史",
+      "perDay": "每日操作次数",
+      "byDoor": "门",
+      "byPerson": "用户",
+      "chart": "放大分析",
+      "others": "其他",
+      "backToLatest": "回到最新"
     },
     "deviceUser": {
       "selectUsers": "选择用户",

@@ -84,7 +84,13 @@
       "time": "時間"
     },
     "history": {
-      "all": "全体履歴"
+      "all": "全体履歴",
+      "perDay": "1日あたりの操作回数",
+      "byDoor": "ドア",
+      "byPerson": "ユーザー",
+      "chart": "分析を拡大",
+      "others": "その他",
+      "backToLatest": "最新に戻る"
     },
     "deviceUser": {
       "selectUsers": "ユーザーを選択",

@@ -1,7 +1,10 @@
 import React, { useCallback, useContext, useMemo, useState } from 'react';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { useTranslation } from 'react-i18next';
-import { Box } from '@mui/material';
+import { Box, IconButton, useMediaQuery } from '@mui/material';
+import BarChartRoundedIcon from '@mui/icons-material/BarChartRounded';
+import OpenInFullRoundedIcon from '@mui/icons-material/OpenInFullRounded';
+import CloseFullscreenRoundedIcon from '@mui/icons-material/CloseFullscreenRounded';
 import { PcPage, PcSection } from '@/components/PcGrouped';
 import { emptyNoteSx } from '@/components/SettingsGroup';
 import { DeferredLoading } from '@/components/deferredComponent';
@@ -10,7 +13,9 @@ import { biz3utils } from '@/utils/biz3utils';
 import { Buffer } from 'buffer';
 import CmDropdownSelect from '@components/biz/device/CmDropdownSelect';
 import MobileDeviceHistory from '@components/MobileDeviceHistory';
+import HistoryAnalytics, { HistoryDayChip } from '@components/HistoryAnalytics';
 import { useDeviceHistory } from '@/hooks/useDeviceHistory';
+import { ios, toolButtonSx } from '@/theme/appHomeStyle';
 
 export default function HistoryList() {
   const { i18n } = useTranslation();
@@ -18,20 +23,34 @@ export default function HistoryList() {
   const devices = gManageDevice.filteredSsmDevices || [];
   const [selection, selectDevice] = useState('0');
   const selectedDeviceId = devices.some((device) => device.deviceUUID === selection) ? selection : '0';
+  // 分析放大成整頁（清單不顯示）；每次進來都沒放大。放在這一層：換裝置時（下面整個重來）留在同一個畫面
+  const [enlarged, setEnlarged] = useState(false);
   return (
-    <HistoryRows
+    <HistoryPage
       key={`${selectedDeviceId}:${i18n.language}:${devices.length}`}
       devices={devices}
       selectedDeviceId={selectedDeviceId}
       selectDevice={selectDevice}
+      enlarged={enlarged}
+      setEnlarged={setEnlarged}
     />
   );
 }
 
-const HistoryRows = ({ devices, selectedDeviceId, selectDevice }) => {
-  const { gManageGroup, gManageDevice } = useContext(GlobalStateContext);
-  const navigate = useNavigate();
+/* 寬畫面：左邊清單、右邊分析並排，放大後只剩分析。窄畫面並排放不下：平常只有清單，放大才有分析（也才問次數）。 */
+const HistoryPage = ({ devices, selectedDeviceId, selectDevice, enlarged, setEnlarged }) => {
   const { t } = useTranslation();
+  // 兩欄並排要這麼寬：再窄，分析那一欄的長條細到看不清
+  const roomy = useMediaQuery((theme) => theme.breakpoints.up('lg'));
+  // 點了圖表的某一天：清單從那一天的最後往舊的看；沒點是最新的
+  const [day, setDay] = useState(null);
+  const showDay = useCallback(
+    (picked) => {
+      setDay(picked);
+      setEnlarged(false);
+    },
+    [setEnlarged]
+  );
   // 選了一台就看那一台，否則看全部裝置
   const targets = useMemo(
     () =>
@@ -40,14 +59,105 @@ const HistoryRows = ({ devices, selectedDeviceId, selectDevice }) => {
         : [{ deviceUUID: selectedDeviceId }],
     [selectedDeviceId, devices]
   );
-  // loaded: the first page has arrived
-  const { items, loaded, hasMore, loadMore } = useDeviceHistory(targets);
   // devices 每次裝置狀態更新都是新陣列：名稱沒變就不重排整份清單
   const names = JSON.stringify(devices.map((device) => [device.deviceUUID, device.deviceName]));
-  const deviceHistory = useMemo(() => {
-    const nameOf = new Map(JSON.parse(names));
-    return items.map((item) => ({ ...item, deviceName: nameOf.get(item.device_id) }));
-  }, [items, names]);
+  const nameOf = useMemo(() => new Map(JSON.parse(names)), [names]);
+  // 分析問不到：這一塊不顯示，放大著的話縮回（不然畫面上什麼都沒有）；標題旁的按鈕可以再叫一次
+  const [failed, setFailed] = useState(false);
+  const hideAnalytics = useCallback(() => {
+    setFailed(true);
+    setEnlarged(false);
+  }, [setEnlarged]);
+  // 顯示分析：放大了，或清單旁邊放得下；沒有裝置就沒有可問的
+  const analytics = targets.length > 0 && !failed && (enlarged || roomy);
+
+  return (
+    <PcPage
+      title={t('access.historys')}
+      action={
+        <>
+          <CmDropdownSelect value={selectedDeviceId} callSelect={selectDevice} itemsSelect={devices} />
+          {/* 並排放不下、分析不在畫面上時，從這裡叫出來 */}
+          {!analytics && targets.length > 0 && (
+            <IconButton
+              aria-label={t('bizui.history.chart')}
+              onClick={() => {
+                setFailed(false);
+                setEnlarged(true);
+              }}
+              sx={toolButtonSx}
+            >
+              <BarChartRoundedIcon />
+            </IconButton>
+          )}
+        </>
+      }
+      sx={{
+        [enlarged ? 'minHeight' : 'height']: 'var(--page-viewport-height)',
+        display: 'flex',
+        flexDirection: 'column',
+        pb: '16px',
+      }}
+    >
+      {/* 兩欄各自在頁面高度裡捲；放大時沒有清單，頁面跟著圖長高、整頁捲。分析不顯示時清單佔滿整排 */}
+      <Box sx={{ flex: 1, minHeight: enlarged ? 'auto' : 0, display: 'flex', gap: '16px' }}>
+        {!enlarged && (
+          <HistoryRows
+            targets={targets}
+            nameOf={nameOf}
+            hasDevices={devices.length > 0}
+            day={day}
+            setDay={setDay}
+            beside={analytics}
+          />
+        )}
+        {/* 放大／縮回的按鈕在分析這一塊自己的右上角。並排時放不下兩張圖的最小高度，這一欄自己捲 */}
+        {analytics && (
+          <PcSection
+            title={t('bizui.history.perDay')}
+            action={
+              <IconButton
+                aria-label={t('bizui.history.chart')}
+                aria-pressed={enlarged}
+                onClick={() => setEnlarged(!enlarged)}
+                sx={{ p: '4px', color: ios.secondaryLabel }}
+              >
+                {enlarged ? (
+                  <CloseFullscreenRoundedIcon sx={{ fontSize: 18 }} />
+                ) : (
+                  <OpenInFullRoundedIcon sx={{ fontSize: 18 }} />
+                )}
+              </IconButton>
+            }
+            sx={{
+              flex: '3 1 0',
+              minWidth: 0,
+              mb: 0,
+              display: 'flex',
+              flexDirection: 'column',
+              ...(!enlarged && { minHeight: 0, overflowY: 'auto' }),
+            }}
+            cardSx={{ flex: '1 0 auto', display: 'flex', flexDirection: 'column' }}
+          >
+            <HistoryAnalytics targets={targets} deviceNames={nameOf} onDayClick={showDay} onFailed={hideAnalytics} />
+          </PcSection>
+        )}
+      </Box>
+    </PcPage>
+  );
+};
+
+// beside：旁邊並排著分析
+const HistoryRows = ({ targets, nameOf, hasDevices, day, setDay, beside }) => {
+  const { gManageGroup, gManageDevice } = useContext(GlobalStateContext);
+  const navigate = useNavigate();
+  const { t } = useTranslation();
+  // loaded: the first page has arrived
+  const { items, loaded, hasMore, loadMore } = useDeviceHistory(targets, day?.to);
+  const deviceHistory = useMemo(
+    () => items.map((item) => ({ ...item, deviceName: nameOf.get(item.device_id) })),
+    [items, nameOf]
+  );
 
   const handleItemClick = useCallback(
     (item) => {
@@ -64,14 +174,16 @@ const HistoryRows = ({ devices, selectedDeviceId, selectDevice }) => {
   // The card fills the page only when it has rows to scroll. Until the first reply it holds the spinner, and with
   // nothing to list (no device to ask about, or no history) one line, as every empty card does.
   const fill = deviceHistory.length > 0;
-  const reading = devices.length ? !loaded : !gManageDevice.devicesLoaded;
+  const reading = hasDevices ? !loaded : !gManageDevice.devicesLoaded;
 
   return (
-    <PcPage
-      title={t('access.historys')}
-      action={<CmDropdownSelect value={selectedDeviceId} callSelect={selectDevice} itemsSelect={devices} />}
-      sx={fill && { height: 'var(--page-viewport-height)', display: 'flex', flexDirection: 'column', pb: '16px' }}
-    >
+    <Box sx={{ flex: '2 1 0', minWidth: beside ? 360 : 0, display: 'flex', flexDirection: 'column' }}>
+      {/* 這一排與 PcSection 的標題列同高：並排時就算沒選日期也留著，兩邊的卡片上緣對齊 */}
+      {(day || beside) && (
+        <Box sx={{ flexShrink: 0, display: 'flex', alignItems: 'center', minHeight: 28, pb: '6px', px: '4px' }}>
+          {day && <HistoryDayChip day={day} onClose={() => setDay(null)} />}
+        </Box>
+      )}
       <PcSection
         sx={fill && { flex: 1, minHeight: 0, mb: 0, display: 'flex', flexDirection: 'column' }}
         cardSx={fill && { flex: 1, minHeight: 0 }}
@@ -91,6 +203,6 @@ const HistoryRows = ({ devices, selectedDeviceId, selectDevice }) => {
           />
         )}
       </PcSection>
-    </PcPage>
+    </Box>
   );
 };

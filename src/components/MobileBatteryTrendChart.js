@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Box, IconButton, Popper } from '@mui/material';
 import Segmented from '@/components/Segmented';
+import RechartsStyle from '@/components/RechartsStyle';
 import { LoadingButton } from '@mui/lab';
 import DeleteIcon from '@mui/icons-material/Delete';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Brush } from 'recharts';
@@ -367,59 +368,7 @@ const MobileBatteryTrendChart = ({
 
   return (
     <>
-      <style>
-        {`
-        .recharts-surface {
-          user-select: none;
-          outline: none;
-        }
-        .recharts-surface g[tabindex] {
-          user-select: none;
-          outline: none;
-        }
-        .recharts-cartesian-grid line {
-          stroke: var(--ios-separator);
-        }
-        .recharts-cartesian-axis-tick-value {
-          fill: var(--ios-secondaryLabel);
-        }
-        .recharts-layer.recharts-brush > rect:first-child {
-          stroke: none;
-          fill: var(--ios-fill);
-          rx: 8px;
-        }
-        .recharts-layer.recharts-brush .recharts-brush-slide {
-          fill: #28AEB1;
-          fill-opacity: 0.18;
-        }
-        .recharts-layer.recharts-brush .recharts-brush-traveller rect {
-          rx: 4px;
-        }
-        .recharts-layer.recharts-brush .recharts-brush-traveller {
-          stroke-width: 1;
-          user-select: none;
-          outline: none;
-          -webkit-tap-highlight-color: transparent;
-        }
-        .recharts-layer .recharts-brush-texts text {
-          font-size: 10px;
-          fill: var(--ios-secondaryLabel);
-        }
-        .recharts-layer .recharts-brush-texts text:first-child {
-          transform: translate(55px, -24px);
-        }
-        .recharts-layer .recharts-brush-texts text:last-child {
-          transform: translate(-55px, -24px);
-        }
-        .recharts-wrapper {
-          user-select: none;
-          -webkit-user-select: none;
-          -moz-user-select: none;
-          -ms-user-select: none;
-          -webkit-touch-callout: none;
-        }
-        `}
-      </style>
+      <RechartsStyle />
       <ChartHeader />
       <div ref={containerRef} style={{ touchAction: 'pan-y', position: 'relative' }}>
         {onLoadMore && (

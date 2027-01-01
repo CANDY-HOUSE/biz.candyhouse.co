@@ -324,6 +324,28 @@ const useManageGroup = (gStripe) => {
     [gStripe.customerInfo.companyID, once, refuse]
   );
 
+  // 每天的操作次數（履歷的分析）：雲端照 tz 的當地日期把 [from, to) 的紀錄按門、按人算好，頁面只畫
+  const getHistoryStats = useCallback(
+    ({ list, from, to, tz }, cb) => {
+      const companyID = gStripe.customerInfo.companyID;
+      const msgData = {
+        action: ACTION_TYPES.BIZ3_GET_DEVICEHISTORY,
+        op: 'getStats',
+        companyID,
+        list,
+        from,
+        to,
+        tz,
+        lang: i18n.language,
+        requestId: biz3utils.generateUUID(),
+      };
+      if (!companyID) return refuse(msgData, cb, 'no_company');
+      // 只問一次：雲端宣告了 once()，常駐讀取的話每多一筆紀錄就要把整段期間重讀一遍
+      once(msgData, cb);
+    },
+    [gStripe.customerInfo.companyID, once, refuse]
+  );
+
   const makeInvisibleHistory = useCallback(
     ({ deviceUUID, timestamp }, cb) => {
       const msgData = {
@@ -417,6 +439,7 @@ const useManageGroup = (gStripe) => {
     getDeviceEmployeeKeys,
     watchDeviceHistory,
     getDeviceHistory,
+    getHistoryStats,
     getEmployeeDeviceKeys,
     removeEmployeeDeviceKey,
     updateGuestKeyTag,
