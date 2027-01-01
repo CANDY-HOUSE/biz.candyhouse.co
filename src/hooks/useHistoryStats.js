@@ -10,7 +10,26 @@ const dayStart = (at, offset) => {
   return new Date(day.getFullYear(), day.getMonth(), day.getDate() + offset).getTime();
 };
 
-// 各段期間的門／人照 key 併成一份、次數相加，多的在前
+// 回包的一格是短陣列 [次數, 台數, 最晚一行, 最早開鎖, 開著]（時刻是當天 0 點起算的秒數、沒有是 null，開著是秒），
+// key 是它在那一份名單（devices / people / methods）裡的位置：換成 { key: { count, doors, last, firstUnlock, open } }，
+// 各段期間的名單順序不同，換成 key 之後才接得起來
+const cellOf = ([count, doors, last, firstUnlock, open]) => ({ count, doors, last, firstUnlock, open });
+const keyed = (cells, list) =>
+  Object.fromEntries(Object.entries(cells).map(([at, cell]) => [list[at].key, cellOf(cell)]));
+const readDays = ({ days, devices, people, methods }) =>
+  days.map(({ day, from, to, by }) => ({
+    day,
+    from,
+    to,
+    by: {
+      door: keyed(by.door, devices),
+      person: keyed(by.person, people),
+      method: keyed(by.method, methods),
+      ...(by.all && { all: cellOf(by.all) }),
+    },
+  }));
+
+// 各段期間的門／人／方式照 key 併成一份、次數相加，多的在前
 const sumByKey = (entries) => {
   const byKey = new Map();
   entries.forEach((entry) => {
@@ -21,10 +40,10 @@ const sumByKey = (entries) => {
   return [...byKey.values()].sort((a, b) => b.total - a.total || (a.key < b.key ? -1 : 1));
 };
 
-/* 每天的操作次數（履歷的分析，components/HistoryAnalytics）。targets 與履歷清單的相同；次數由雲端數好（api/useManageGroup 的 getHistoryStats）。
+/* 履歷按天的統計（履歷的分析，components/HistoryAnalytics）。targets 與履歷清單的相同；每一天的數由雲端算好（api/useManageGroup 的 getHistoryStats）。
    與清單、電池曲線一樣一段一段讀：先問最近 30 個當地日（到明天 0 點為止），loadEarlier(done) 再問更早的 30 天接在前面，done(failed)，沒有天數上限。
    targets 或語言換了就重問。
-   回傳 { stats, loadEarlier }：stats 是 { from, hasEarlier, days, devices, people }，第一個回包還沒到是 undefined，失敗是 null；
+   回傳 { stats, loadEarlier }：stats 是 { from, hasEarlier, days, devices, people, methods }（days 的每一天帶 by：各種分法的每個 key 那一天的一格），第一個回包還沒到是 undefined，失敗是 null；
    hasEarlier 是雲端說更早還有沒有紀錄（沒有時按鈕不能按）。 */
 export function useHistoryStats(targets) {
   const { getHistoryStats } = useContext(GlobalStateContext).gManageGroup;
@@ -42,13 +61,14 @@ export function useHistoryStats(targets) {
       getHistoryStats({ list: JSON.parse(text), from, to, tz }, (resp) => {
         if (asked !== run.current) return done?.(true);
         if (resp.success) {
-          const { days, devices, people, hasEarlier } = resp.data;
+          const { devices, people, methods, hasEarlier } = resp.data;
           setStats((prev) => ({
             from,
             hasEarlier,
-            days: [...days, ...(prev?.days ?? [])],
+            days: [...readDays(resp.data), ...(prev?.days ?? [])],
             devices: sumByKey([...devices, ...(prev?.devices ?? [])]),
             people: sumByKey([...people, ...(prev?.people ?? [])]),
+            methods: sumByKey([...methods, ...(prev?.methods ?? [])]),
           }));
         } else {
           console.error('[history stats]', resp);

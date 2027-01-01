@@ -30,7 +30,7 @@ function HistoryRows({ deviceUUID, keyLevel, toolbar }) {
   const { gManageGroup, gManageDevice } = useContext(GlobalStateContext);
   const navigate = useNavigate();
   const targets = useMemo(() => (deviceUUID ? [{ deviceUUID }] : []), [deviceUUID]);
-  // 分析（每天的操作次數）與清單換著看；點了分析的某一天，回到清單、從那一天往舊的看
+  // 分析與清單換著看；點了分析的某一天，回到清單、從那一天往舊的看
   const [analytics, setAnalytics] = useState(false);
   const [day, setDay] = useState(null);
   const showDay = useCallback((picked) => {

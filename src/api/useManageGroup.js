@@ -324,7 +324,7 @@ const useManageGroup = (gStripe) => {
     [gStripe.customerInfo.companyID, once, refuse]
   );
 
-  // 每天的操作次數（履歷的分析）：雲端照 tz 的當地日期把 [from, to) 的紀錄按門、按人算好，頁面只畫
+  // 履歷按天的統計（履歷的分析）：雲端照 tz 的當地日期把 [from, to) 的紀錄按門、人、方式算好，頁面只畫
   const getHistoryStats = useCallback(
     ({ list, from, to, tz }, cb) => {
       const companyID = gStripe.customerInfo.companyID;

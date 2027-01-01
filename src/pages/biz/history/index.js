@@ -108,10 +108,10 @@ const HistoryPage = ({ devices, selectedDeviceId, selectDevice, enlarged, setEnl
             beside={analytics}
           />
         )}
-        {/* 並排時，放大／縮回的按鈕在分析這一塊自己的右上角（放不下並排時用標題旁的那一顆）。並排時放不下兩張圖的最小高度，這一欄自己捲 */}
+        {/* 並排時，放大／縮回的按鈕在分析這一塊自己的右上角（放不下並排時用標題旁的那一顆）。並排時放不下圖的最小高度，這一欄自己捲 */}
         {analytics && (
           <PcSection
-            title={t('bizui.history.perDay')}
+            title={t('bizui.history.analytics')}
             action={
               roomy && (
                 <IconButton

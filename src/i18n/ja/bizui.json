@@ -85,9 +85,25 @@
     },
     "history": {
       "all": "全体履歴",
-      "perDay": "1日あたりの操作回数",
-      "byDoor": "ドア",
-      "byPerson": "ユーザー",
+      "analytics": "分析",
+      "metric": {
+        "count": "回数",
+        "firstUnlock": "初回解錠",
+        "last": "最終操作",
+        "open": "解錠時間",
+        "doors": "台数"
+      },
+      "by": {
+        "door": "ドア",
+        "person": "ユーザー",
+        "method": "操作方法",
+        "all": "合計"
+      },
+      "method": {
+        "manual": "手動",
+        "auto": "オートロック",
+        "other": "その他"
+      },
       "chart": "分析を拡大",
       "others": "その他",
       "backToLatest": "最新に戻る"

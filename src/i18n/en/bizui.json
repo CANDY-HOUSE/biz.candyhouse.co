@@ -85,9 +85,25 @@
     },
     "history": {
       "all": "All history",
-      "perDay": "Operations per day",
-      "byDoor": "Door",
-      "byPerson": "User",
+      "analytics": "Analytics",
+      "metric": {
+        "count": "Count",
+        "firstUnlock": "First unlock",
+        "last": "Last operation",
+        "open": "Unlocked time",
+        "doors": "Devices"
+      },
+      "by": {
+        "door": "Door",
+        "person": "User",
+        "method": "Method",
+        "all": "Total"
+      },
+      "method": {
+        "manual": "Manual",
+        "auto": "Auto-lock",
+        "other": "Other"
+      },
       "chart": "Enlarge analytics",
       "others": "Others",
       "backToLatest": "Back to latest"

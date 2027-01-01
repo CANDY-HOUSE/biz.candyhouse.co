@@ -85,9 +85,25 @@
     },
     "history": {
       "all": "全部历史",
-      "perDay": "每日操作次数",
-      "byDoor": "门",
-      "byPerson": "用户",
+      "analytics": "分析",
+      "metric": {
+        "count": "次数",
+        "firstUnlock": "最早开锁",
+        "last": "最晚操作",
+        "open": "开着多久",
+        "doors": "台数"
+      },
+      "by": {
+        "door": "门",
+        "person": "用户",
+        "method": "操作方式",
+        "all": "合计"
+      },
+      "method": {
+        "manual": "手动",
+        "auto": "自动上锁",
+        "other": "其他"
+      },
       "chart": "放大分析",
       "others": "其他",
       "backToLatest": "回到最新"
