@@ -66,7 +66,16 @@
         "range": "{{low}}–{{high}} 台",
         "orMore": "{{low}} 台以上",
         "summary": "使用者 {{users}} 人・裝置 {{devices}} 台（{{at}} 整理）",
-        "open": "分析"
+        "open": "分析",
+        "owned": "擁有",
+        "used": "使用",
+        "usedUsers": "使用者",
+        "usedDevices": "裝置",
+        "hours": "時段",
+        "methods": "操作方法",
+        "timesCount": "{{value}} 次",
+        "hour": "{{hour}} 點",
+        "usedSummary": "{{from}}～{{to}} 的操作 {{total}} 次（時段是日本時間，使用者是各擁有者的合計）"
       }
     }
   }

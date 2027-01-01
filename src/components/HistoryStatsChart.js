@@ -63,6 +63,8 @@ const METRICS = {
 const LISTS = { door: 'devices', person: 'people', method: 'methods' };
 // 連線方式的名稱：各語言相同的專有名詞直接寫，其餘走翻譯
 const METHOD_LABELS = { bluetooth: 'Bluetooth', wifi: 'Wi-Fi', web: 'Web' };
+// 操作方法（雲端給的 key）的名稱。世界地圖的分析 components/WorldMapStats 也用
+export const methodLabel = (t, key) => METHOD_LABELS[key] ?? t(`bizui.history.method.${key}`);
 
 const tooltip =
   (text) =>
@@ -116,7 +118,7 @@ const DayChart = memo(function DayChart({ stats, metric, by, deviceNames, onDayC
     const label = (entry) => {
       if (entry.key === 'others') return t('bizui.history.others');
       if (by === 'door') return deviceNames.get(entry.key) ?? entry.key;
-      if (by === 'method') return METHOD_LABELS[entry.key] ?? t(`bizui.history.method.${entry.key}`);
+      if (by === 'method') return methodLabel(t, entry.key);
       return entry.name ?? ((entry.type !== null && CmHistoryExt.ManualContent({ type: entry.type })) || entry.key);
     };
     // 看的那個數最多的幾個各一種顏色，其餘合成「其他」。同數時照 key 排：每讀一段，顏色不會無故對調

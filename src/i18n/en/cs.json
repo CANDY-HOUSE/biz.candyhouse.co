@@ -66,7 +66,16 @@
         "range": "{{low}}–{{high}}",
         "orMore": "{{low}} or more",
         "summary": "{{users}} users, {{devices}} devices (as of {{at}})",
-        "open": "Analytics"
+        "open": "Analytics",
+        "owned": "Ownership",
+        "used": "Usage",
+        "usedUsers": "Users",
+        "usedDevices": "Devices",
+        "hours": "Hours",
+        "methods": "Methods",
+        "timesCount": "{{value}}",
+        "hour": "{{hour}}:00",
+        "usedSummary": "{{total}} operations, {{from}} – {{to}} (hours in Japan time; users are totals per owner)"
       }
     }
   }

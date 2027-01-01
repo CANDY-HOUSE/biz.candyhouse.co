@@ -1,14 +1,19 @@
 import { Box, ButtonBase, CircularProgress } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { FailureRetry } from '@/components/deferredComponent';
-import { COLORS } from '@/components/HistoryStatsChart';
+import { COLORS, methodLabel } from '@/components/HistoryStatsChart';
 import Segmented from '@/components/Segmented';
 import { deviceModelDisplayName } from '@/constants/sesameDeviceModel';
 import { ios } from '@/theme/appHomeStyle';
-import { formatMonthDayTime } from '@/utils/dateTime';
+import { formatMonthDayTime, formatNumericDate } from '@/utils/dateTime';
 
 // 鑰匙的三種等級（オーナー、マネージャー、ゲスト），橫條照這個順序疊
 const LEVELS = ['owner', 'manager', 'guest'];
+// 看法分兩組：owned 是誰有幾台（鑰匙表），used 是誰用得多（最近幾天的履歷）。每一組的第一種是換到那一組時先看的
+const GROUPS = {
+  owned: ['users', 'devices', 'spread', 'models'],
+  used: ['usedUsers', 'usedDevices', 'hours', 'methods'],
+};
 
 /* 一列橫條：上面是名稱和合計，下面的橫條長度是合計佔最大那一列的比例，parts 有好幾個數時各一種顏色疊起來。
    rows: [{ key, label, note?, parts: [數, …], onClick? }]，count(合計) 把合計寫成文字 */
@@ -45,7 +50,8 @@ function Bars({ rows, count }) {
   ));
 }
 
-/* 世界地圖的「分析」（天眼視角，客服專用）：誰有幾台、一台裝置有幾把鑰匙的排名，一個人有幾台的分布，各型號的台數。
+/* 世界地圖的「分析」（天眼視角，客服專用）。誰有幾台：誰有幾台、一台裝置有幾把鑰匙的排名，一個人有幾台的分布，各型號的台數；
+   誰用得多（stats.operations，最近幾天）：オーナー名下的裝置被操作幾次、哪台被操作幾次的排名，日本時間 24 小時各幾次，各種操作方法幾次。
    數是雲端每小時數好的（api/useWorldMap 的 useWorldMapStats，由頁面問好交進來：stats、failed、retry），這裡只畫。view / onView：看哪一種，由頁面記著。
    onPick(query)：點了排名上的一個人或一台裝置，query 交給卡片的查詢（useWorldMapDevices），地圖移到那些裝置。 */
 export default function WorldMapStats({ stats, failed, retry, view, onView, onPick }) {
@@ -60,27 +66,28 @@ export default function WorldMapStats({ stats, failed, retry, view, onView, onPi
   const text = (key, options) => t(`cs.worldMap.stats.${key}`, options);
   const devicesCount = (value) => text('devicesCount', { value: value.toLocaleString() });
   const peopleCount = (value) => text('peopleCount', { value: value.toLocaleString() });
+  const timesCount = (value) => text('timesCount', { value: value.toLocaleString() });
+  const used = stats.operations;
+  // 排名上的一個人、一台裝置各是一列（兩組的排名共用）
+  const userRows = (users) =>
+    users.map(({ subUUID, name, email, keys }) => ({
+      key: subUUID,
+      label: name || email || subUUID,
+      note: name && email,
+      parts: keys,
+      onClick: () => onPick({ keyword: subUUID }),
+    }));
+  const deviceRows = (devices) =>
+    devices.map(({ deviceID, deviceName, deviceModel, keys }) => ({
+      key: deviceID,
+      label: deviceName || deviceID,
+      note: deviceModel && deviceModelDisplayName(deviceModel),
+      parts: keys,
+      onClick: () => onPick({ deviceIDs: [deviceID] }),
+    }));
   const views = {
-    users: {
-      count: devicesCount,
-      rows: stats.users.map(({ subUUID, name, email, keys }) => ({
-        key: subUUID,
-        label: name || email || subUUID,
-        note: name && email,
-        parts: keys,
-        onClick: () => onPick({ keyword: subUUID }),
-      })),
-    },
-    devices: {
-      count: peopleCount,
-      rows: stats.devices.map(({ deviceID, deviceName, deviceModel, keys }) => ({
-        key: deviceID,
-        label: deviceName || deviceID,
-        note: deviceModel && deviceModelDisplayName(deviceModel),
-        parts: keys,
-        onClick: () => onPick({ deviceIDs: [deviceID] }),
-      })),
-    },
+    users: { count: devicesCount, rows: userRows(stats.users) },
+    devices: { count: peopleCount, rows: deviceRows(stats.devices) },
     spread: {
       count: peopleCount,
       rows: stats.buckets.map(([low, high, people]) => ({
@@ -97,23 +104,48 @@ export default function WorldMapStats({ stats, failed, retry, view, onView, onPi
         parts: [devices],
       })),
     },
+    usedUsers: { count: timesCount, rows: userRows(used.users) },
+    usedDevices: { count: timesCount, rows: deviceRows(used.devices) },
+    hours: {
+      count: timesCount,
+      rows: used.hours.map((times, hour) => ({ key: hour, label: text('hour', { hour }), parts: [times] })),
+    },
+    methods: {
+      count: timesCount,
+      rows: used.methods.map(([method, times]) => ({ key: method, label: methodLabel(t, method), parts: [times] })),
+    },
   };
+  const group = Object.keys(GROUPS).find((name) => GROUPS[name].includes(view));
   const leveled = view === 'users' || view === 'devices';
   return (
     <>
       <Box sx={{ fontSize: 12, color: ios.secondaryLabel, px: '4px', pb: '8px' }}>
-        {text('summary', {
-          users: stats.totals.users.toLocaleString(),
-          devices: stats.totals.devices.toLocaleString(),
-          at: formatMonthDayTime(stats.at),
-        })}
+        {group === 'owned'
+          ? text('summary', {
+              users: stats.totals.users.toLocaleString(),
+              devices: stats.totals.devices.toLocaleString(),
+              at: formatMonthDayTime(stats.at),
+            })
+          : text('usedSummary', {
+              total: used.total.toLocaleString(),
+              from: used.from && formatNumericDate(used.from),
+              to: used.to && formatNumericDate(used.to),
+            })}
       </Box>
-      <Segmented
-        fill
-        value={view}
-        options={Object.keys(views).map((value) => ({ value, label: text(value) }))}
-        onChange={onView}
-      />
+      <Box sx={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+        <Segmented
+          fill
+          value={group}
+          options={Object.keys(GROUPS).map((value) => ({ value, label: text(value) }))}
+          onChange={(name) => onView(GROUPS[name][0])}
+        />
+        <Segmented
+          fill
+          value={view}
+          options={GROUPS[group].map((value) => ({ value, label: text(value) }))}
+          onChange={onView}
+        />
+      </Box>
       <Box
         sx={{
           display: 'flex',
