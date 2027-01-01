@@ -1,11 +1,12 @@
 import React, { useEffect } from 'react';
 import { Box, IconButton } from '@mui/material';
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
+import BarChartRoundedIcon from '@mui/icons-material/BarChartRounded';
 import { useTranslation } from 'react-i18next';
 import HistoryStatsChart from '@/components/HistoryStatsChart';
 import { useHistoryStats } from '@/hooks/useHistoryStats';
 import { formatWeekdayDate } from '@/utils/dateTime';
-import { ios } from '@/theme/appHomeStyle';
+import { ios, toolButtonSx } from '@/theme/appHomeStyle';
 
 /* 履歷的分析：每天的操作次數。全部裝置的履歷頁、單台裝置的履歷分頁共用這一份。
    targets 與履歷清單的相同；deviceNames：Map（裝置 → 名稱），按門那張圖的圖例用。
@@ -20,6 +21,21 @@ export default function HistoryAnalytics({ targets, deviceNames, onDayClick, onF
   if (failed) return null;
   return (
     <HistoryStatsChart stats={stats} deviceNames={deviceNames} onDayClick={onDayClick} onLoadEarlier={loadEarlier} />
+  );
+}
+
+// 分析與清單換著看的按鈕：一直在，按一下開、再按一下關，開著時是品牌色
+export function HistoryAnalyticsButton({ on, onClick }) {
+  const { t } = useTranslation();
+  return (
+    <IconButton
+      aria-label={t('bizui.history.perDay')}
+      aria-pressed={on}
+      onClick={onClick}
+      sx={{ ...toolButtonSx, ...(on && { color: ios.tint }) }}
+    >
+      <BarChartRoundedIcon />
+    </IconButton>
   );
 }
 

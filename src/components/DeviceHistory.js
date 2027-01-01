@@ -1,8 +1,7 @@
 import ActionMenu, { ActionMenuItem } from './ActionMenu';
 import React, { useCallback, useContext, useMemo, useState } from 'react';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
-import { CircularProgress, Backdrop, Box, IconButton } from '@mui/material';
-import BarChartRoundedIcon from '@mui/icons-material/BarChartRounded';
+import { CircularProgress, Backdrop, Box } from '@mui/material';
 import { gUtils } from '@/utils/gUtils';
 import { biz3utils } from '@/utils/biz3utils';
 import { Buffer } from 'buffer';
@@ -15,8 +14,7 @@ import { useTranslation } from 'react-i18next';
 import { hub3HistoryTargetLabel } from '@/utils/hub3HistoryTarget';
 import { useDeviceHistory } from '@/hooks/useDeviceHistory';
 import { useDevice } from '@/hooks/useDevice';
-import HistoryAnalytics, { HistoryDayChip } from './HistoryAnalytics';
-import { ios, toolButtonSx } from '@/theme/appHomeStyle';
+import HistoryAnalytics, { HistoryAnalyticsButton, HistoryDayChip } from './HistoryAnalytics';
 
 export default function DeviceHistory({ deviceUUID, toolbar = false }) {
   const { i18n } = useTranslation();
@@ -153,14 +151,7 @@ function HistoryRows({ deviceUUID, keyLevel, toolbar }) {
               }))}
             />
           )}
-          <IconButton
-            aria-label={t('bizui.history.perDay')}
-            aria-pressed={analytics}
-            onClick={() => setAnalytics(!analytics)}
-            sx={{ ...toolButtonSx, ...(analytics && { color: ios.tint }) }}
-          >
-            <BarChartRoundedIcon />
-          </IconButton>
+          <HistoryAnalyticsButton on={analytics} onClick={() => setAnalytics(!analytics)} />
           {day && !analytics && <HistoryDayChip day={day} onClose={() => setDay(null)} />}
         </Box>
         {analytics ? (

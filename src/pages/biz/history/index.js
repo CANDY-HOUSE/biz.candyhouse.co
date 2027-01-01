@@ -2,7 +2,6 @@ import React, { useCallback, useContext, useMemo, useState } from 'react';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { useTranslation } from 'react-i18next';
 import { Box, IconButton, useMediaQuery } from '@mui/material';
-import BarChartRoundedIcon from '@mui/icons-material/BarChartRounded';
 import OpenInFullRoundedIcon from '@mui/icons-material/OpenInFullRounded';
 import CloseFullscreenRoundedIcon from '@mui/icons-material/CloseFullscreenRounded';
 import { PcPage, PcSection } from '@/components/PcGrouped';
@@ -13,9 +12,9 @@ import { biz3utils } from '@/utils/biz3utils';
 import { Buffer } from 'buffer';
 import CmDropdownSelect from '@components/biz/device/CmDropdownSelect';
 import MobileDeviceHistory from '@components/MobileDeviceHistory';
-import HistoryAnalytics, { HistoryDayChip } from '@components/HistoryAnalytics';
+import HistoryAnalytics, { HistoryAnalyticsButton, HistoryDayChip } from '@components/HistoryAnalytics';
 import { useDeviceHistory } from '@/hooks/useDeviceHistory';
-import { ios, toolButtonSx } from '@/theme/appHomeStyle';
+import { ios } from '@/theme/appHomeStyle';
 
 export default function HistoryList() {
   const { i18n } = useTranslation();
@@ -77,18 +76,16 @@ const HistoryPage = ({ devices, selectedDeviceId, selectDevice, enlarged, setEnl
       action={
         <>
           <CmDropdownSelect value={selectedDeviceId} callSelect={selectDevice} itemsSelect={devices} />
-          {/* 並排放不下、分析不在畫面上時，從這裡叫出來 */}
-          {!analytics && targets.length > 0 && (
-            <IconButton
-              aria-label={t('bizui.history.chart')}
+          {/* 並排放不下時分析與清單換著看：這顆按鈕一直在（與單台裝置的履歷分頁是同一顆）。
+              並排時問不到分析，也從這裡再叫一次 */}
+          {targets.length > 0 && (!roomy || failed) && (
+            <HistoryAnalyticsButton
+              on={enlarged}
               onClick={() => {
                 setFailed(false);
-                setEnlarged(true);
+                setEnlarged(!enlarged);
               }}
-              sx={toolButtonSx}
-            >
-              <BarChartRoundedIcon />
-            </IconButton>
+            />
           )}
         </>
       }
@@ -111,23 +108,25 @@ const HistoryPage = ({ devices, selectedDeviceId, selectDevice, enlarged, setEnl
             beside={analytics}
           />
         )}
-        {/* 放大／縮回的按鈕在分析這一塊自己的右上角。並排時放不下兩張圖的最小高度，這一欄自己捲 */}
+        {/* 並排時，放大／縮回的按鈕在分析這一塊自己的右上角（放不下並排時用標題旁的那一顆）。並排時放不下兩張圖的最小高度，這一欄自己捲 */}
         {analytics && (
           <PcSection
             title={t('bizui.history.perDay')}
             action={
-              <IconButton
-                aria-label={t('bizui.history.chart')}
-                aria-pressed={enlarged}
-                onClick={() => setEnlarged(!enlarged)}
-                sx={{ p: '4px', color: ios.secondaryLabel }}
-              >
-                {enlarged ? (
-                  <CloseFullscreenRoundedIcon sx={{ fontSize: 18 }} />
-                ) : (
-                  <OpenInFullRoundedIcon sx={{ fontSize: 18 }} />
-                )}
-              </IconButton>
+              roomy && (
+                <IconButton
+                  aria-label={t('bizui.history.chart')}
+                  aria-pressed={enlarged}
+                  onClick={() => setEnlarged(!enlarged)}
+                  sx={{ p: '4px', color: ios.secondaryLabel }}
+                >
+                  {enlarged ? (
+                    <CloseFullscreenRoundedIcon sx={{ fontSize: 18 }} />
+                  ) : (
+                    <OpenInFullRoundedIcon sx={{ fontSize: 18 }} />
+                  )}
+                </IconButton>
+              )
             }
             sx={{
               flex: '3 1 0',
