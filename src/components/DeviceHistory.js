@@ -1,4 +1,3 @@
-import ActionMenu, { ActionMenuItem } from './ActionMenu';
 import React, { useCallback, useContext, useMemo, useState } from 'react';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { CircularProgress, Backdrop, Box } from '@mui/material';
@@ -46,7 +45,6 @@ function HistoryRows({ deviceUUID, keyLevel, toolbar }) {
   const isLoading = Boolean(deviceUUID) && !loaded;
   const [isDownloading, setIsDownloading] = useState(false);
   const noToolBar = isAppHome || !toolbar;
-  const [menuState, setMenuState] = useState({ open: false, item: null });
   const { t } = useTranslation();
 
   const downloadDeviceHistory = async (isCsv) => {
@@ -102,15 +100,6 @@ function HistoryRows({ deviceUUID, keyLevel, toolbar }) {
     return parseInt(keyLevel) === 2;
   }, [keyLevel]);
 
-  const handleItemLongPress = (item, event) => {
-    event.preventDefault();
-    setMenuState({ open: true, item });
-  };
-
-  const handleCloseMenu = () => {
-    setMenuState({ open: false, item: null });
-  };
-
   const handleItemClick = useCallback(
     (item) => {
       gManageGroup.getHistoryEnv({ deviceUUID: item.device_id, timestamp: item.timestamp }, (resp) => {
@@ -122,18 +111,6 @@ function HistoryRows({ deviceUUID, keyLevel, toolbar }) {
     },
     [gManageGroup, navigate]
   );
-
-  const handleItemDetails = useCallback(() => {
-    if (!menuState.item) {
-      handleCloseMenu();
-      return;
-    }
-    const item = menuState.item;
-    gManageGroup.makeInvisibleHistory({ deviceUUID: item.device_id, timestamp: item.timestamp }, (res) => {
-      res.success && hide(item);
-    });
-    handleCloseMenu();
-  }, [menuState]);
 
   // 上面一排按鈕（有工具列時多一顆匯出），下面是清單或分析。沒有工具列的版面（手機寬度、APP）清單是 inset 的樣子，按鈕跟著內縮
   const content = (
@@ -171,7 +148,7 @@ function HistoryRows({ deviceUUID, keyLevel, toolbar }) {
               loading={isLoading}
               hasMore={hasMore}
               onLoadMore={loadMore}
-              onItemLongPress={handleItemLongPress}
+              onHide={hide}
               onItemClick={handleItemClick}
             />
           </Box>
@@ -200,11 +177,6 @@ function HistoryRows({ deviceUUID, keyLevel, toolbar }) {
       <BlurOverlay enabled={disableInteraction} style={{ height: 'var(--page-viewport-height)' }}>
         {content}
       </BlurOverlay>
-      <ActionMenu open={menuState.open} onClose={handleCloseMenu}>
-        <ActionMenuItem danger onClick={handleItemDetails}>
-          {t('pages.ir.remote.delete')}
-        </ActionMenuItem>
-      </ActionMenu>
     </>
   );
 }

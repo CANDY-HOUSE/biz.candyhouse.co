@@ -13,9 +13,9 @@ const pageOf = (data, [{ deviceUUID }]) => {
    第一頁是常駐讀取：別處開關鎖多了一筆、紀錄被隱藏、卡片改了名，雲端把新的第一頁推過來，已經往下接的舊紀錄留著（hooks/usePagedLog）。
    startAt（可不給）：從這個時間點往舊的看（在履歷的分析長按某一天並確認了）。第一頁改成只問一次的舊頁（每台裝置的 lastKey 都是 startAt），不常駐。
    回傳 { items, loaded, hasMore, loadMore, hide }：loaded 是第一頁答過了；loadMore(done) 往下接一頁舊紀錄，done(failed)；
-   hide(item) 把一筆從畫面拿掉。 */
+   hide(item) 請雲端把一筆隱藏，成功了從畫面拿掉。 */
 export function useDeviceHistory(targets, startAt) {
-  const { watchDeviceHistory, getDeviceHistory } = useContext(GlobalStateContext).gManageGroup;
+  const { watchDeviceHistory, getDeviceHistory, makeInvisibleHistory } = useContext(GlobalStateContext).gManageGroup;
   const [loaded, setLoaded] = useState(false);
   const text = JSON.stringify(targets);
 
@@ -41,5 +41,13 @@ export function useDeviceHistory(targets, startAt) {
     load(null, () => setLoaded(true));
   }, [text, load]);
 
-  return { items, loaded, hasMore: Boolean(lastKey), loadMore: (done) => load(lastKey, done), hide: remove };
+  const hide = useCallback(
+    (item) =>
+      makeInvisibleHistory({ deviceUUID: item.device_id, timestamp: item.timestamp }, (resp) => {
+        if (resp.success) remove(item);
+      }),
+    [makeInvisibleHistory, remove]
+  );
+
+  return { items, loaded, hasMore: Boolean(lastKey), loadMore: (done) => load(lastKey, done), hide };
 }

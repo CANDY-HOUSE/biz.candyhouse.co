@@ -1,6 +1,8 @@
 import React, { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Box, CircularProgress, List, ListItem, ListItemIcon, ListItemText, SvgIcon, Typography } from '@mui/material';
+import { useTranslation } from 'react-i18next';
 import { SvgArrow } from '@/assets/svg/svgLock';
+import ActionMenu, { ActionMenuItem } from './ActionMenu';
 import { CmHistoryExt } from './biz/device/CmHistoryExt';
 import { Buffer } from 'buffer';
 import { formatTime, formatWeekdayDate } from '@/utils/dateTime';
@@ -30,7 +32,7 @@ const MobileDeviceHistory = ({
   loading = false,
   hasMore = false,
   onLoadMore,
-  onItemLongPress,
+  onHide,
   onItemClick,
   inset = false,
 }) => {
@@ -46,6 +48,9 @@ const MobileDeviceHistory = ({
   const longPressTimer = useRef(null);
   const longPressFired = useRef(false);
   const longPressThreshold = 500;
+  // 長按的那一筆：從底部滑出選單，選刪除就叫 onHide(那一筆)。有給 onHide 的清單才能長按刪除
+  const [picked, setPicked] = useState(null);
+  const { t } = useTranslation();
   const { gManageDevice } = useContext(GlobalStateContext);
   // Hub3 Pro 的记录在时间后面标出操作的是哪一路（继电器 1 / JEM-A 门锁 2 …）
   const hub3ProIds = useMemo(
@@ -157,8 +162,9 @@ const MobileDeviceHistory = ({
     longPressFired.current = false;
     longPressTimer.current = setTimeout(() => {
       longPressFired.current = true;
-      if (onItemLongPress) {
-        onItemLongPress(item, e);
+      if (onHide) {
+        e.preventDefault();
+        setPicked(item);
       }
     }, longPressThreshold);
   };
@@ -339,6 +345,17 @@ const MobileDeviceHistory = ({
           </Box>
         ))}
       </Box>
+      <ActionMenu open={Boolean(picked)} onClose={() => setPicked(null)}>
+        <ActionMenuItem
+          danger
+          onClick={() => {
+            onHide(picked);
+            setPicked(null);
+          }}
+        >
+          {t('pages.ir.remote.delete')}
+        </ActionMenuItem>
+      </ActionMenu>
     </Box>
   );
 };

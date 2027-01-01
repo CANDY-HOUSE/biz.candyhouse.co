@@ -152,7 +152,7 @@ const HistoryRows = ({ targets, nameOf, hasDevices, day, setDay, beside }) => {
   const navigate = useNavigate();
   const { t } = useTranslation();
   // loaded: the first page has arrived
-  const { items, loaded, hasMore, loadMore } = useDeviceHistory(targets, day?.to);
+  const { items, loaded, hasMore, loadMore, hide } = useDeviceHistory(targets, day?.to);
   const deviceHistory = useMemo(
     () => items.map((item) => ({ ...item, deviceName: nameOf.get(item.device_id) })),
     [items, nameOf]
@@ -198,6 +198,7 @@ const HistoryRows = ({ targets, nameOf, hasDevices, day, setDay, beside }) => {
             histories={deviceHistory}
             hasMore={hasMore}
             onLoadMore={loadMore}
+            onHide={hide}
             onItemClick={handleItemClick}
           />
         )}
