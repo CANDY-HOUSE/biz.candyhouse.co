@@ -96,8 +96,7 @@
       "by": {
         "door": "門",
         "person": "使用者",
-        "method": "操作方式",
-        "all": "合計"
+        "method": "操作方式"
       },
       "method": {
         "manual": "手動",

@@ -25,7 +25,6 @@ const readDays = ({ days, devices, people, methods }) =>
       door: keyed(by.door, devices),
       person: keyed(by.person, people),
       method: keyed(by.method, methods),
-      ...(by.all && { all: cellOf(by.all) }),
     },
   }));
 

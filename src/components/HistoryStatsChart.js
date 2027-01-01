@@ -59,7 +59,7 @@ const METRICS = {
     text: String,
   },
 };
-// 依什麼分 → 雲端回的全部 key 放在 stats 的哪一欄（不分沒有 key）
+// 依什麼分 → 雲端回的全部 key 放在 stats 的哪一欄
 const LISTS = { door: 'devices', person: 'people', method: 'methods' };
 // 連線方式的名稱：各語言相同的專有名詞直接寫，其餘走翻譯
 const METHOD_LABELS = { bluetooth: 'Bluetooth', wifi: 'Wi-Fi', web: 'Web' };
@@ -93,7 +93,7 @@ const tooltip =
       </Box>
     ) : null;
 
-/* 一張圖：一天一格。metric 是看什麼（METRICS 的 key），by 是依什麼分（'door'、'person'、'method'、'all'）。
+/* 一張圖：一天一格。metric 是看什麼（METRICS 的 key），by 是依什麼分（'door'、'person'、'method'）。
    次數、時間長度、台數是疊起來的長條；時刻是折線。stats 還沒到時留同樣大小的空白。下面的滑桿決定看哪幾天。 */
 const DayChart = memo(function DayChart({ stats, metric, by, deviceNames, onDayClick }) {
   const { t } = useTranslation();
@@ -113,7 +113,6 @@ const DayChart = memo(function DayChart({ stats, metric, by, deviceNames, onDayC
   const [range, setRange] = useState();
 
   const series = useMemo(() => {
-    if (by === 'all') return [{ key: 'all', label: t(`bizui.history.metric.${metric}`), color: COLORS[0] }];
     const label = (entry) => {
       if (entry.key === 'others') return t('bizui.history.others');
       if (by === 'door') return deviceNames.get(entry.key) ?? entry.key;
@@ -137,8 +136,7 @@ const DayChart = memo(function DayChart({ stats, metric, by, deviceNames, onDayC
     const shown = new Set(series.map((one) => one.key));
     return (stats?.days ?? []).map((day) => {
       const values = {};
-      const cells = by === 'all' ? { all: day.by.all } : day.by[by];
-      Object.entries(cells).forEach(([key, cell]) => {
+      Object.entries(day.by[by]).forEach(([key, cell]) => {
         const at = shown.has(key) ? key : 'others';
         const one = cell && shown.has(at) ? value(cell) : undefined;
         if (one !== undefined) values[at] = values[at] === undefined ? one : fold(values[at], one);
@@ -294,7 +292,7 @@ const DayChart = memo(function DayChart({ stats, metric, by, deviceNames, onDayC
   );
 });
 
-/* 履歷的分析：上面選「看什麼」（次數、最早開鎖、最晚操作、開著多久、動過的台數）和「依什麼分」（門、人、方式、不分），下面一張圖，
+/* 履歷的分析：上面選「看什麼」（次數、最早開鎖、最晚操作、開著多久、動過的台數）和「依什麼分」（門、人、方式），下面一張圖，
    佔滿外層（外層是直排的 flex）剩下的高度。數是雲端算好的（hooks/useHistoryStats 的 stats），這裡只畫。deviceNames：Map（裝置 → 名稱）。
    onDayClick(day)：長按某一天、在選單選了看那一天的履歷；onLoadEarlier(done)：再往前讀，done(failed)；更早沒有紀錄時（stats.hasEarlier 是 false）按鈕不能按，與電池曲線相同。 */
 export default function HistoryStatsChart({ stats, deviceNames, onDayClick, onLoadEarlier }) {
@@ -314,7 +312,7 @@ export default function HistoryStatsChart({ stats, deviceNames, onDayClick, onLo
       {stats && <RechartsStyle />}
       <Box sx={{ flexShrink: 0, display: 'flex', flexDirection: 'column', gap: '8px', pt: '4px', pb: '6px' }}>
         <Segmented fill value={metric} options={options('metric', Object.keys(METRICS))} onChange={setMetric} />
-        <Segmented fill value={by} options={options('by', ['door', 'person', 'method', 'all'])} onChange={setBy} />
+        <Segmented fill value={by} options={options('by', ['door', 'person', 'method'])} onChange={setBy} />
       </Box>
       <DayChart stats={stats} metric={metric} by={by} deviceNames={deviceNames} onDayClick={onDayClick} />
       {stats && (

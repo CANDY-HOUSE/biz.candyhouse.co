@@ -96,8 +96,7 @@
       "by": {
         "door": "Door",
         "person": "User",
-        "method": "Method",
-        "all": "Total"
+        "method": "Method"
       },
       "method": {
         "manual": "Manual",
