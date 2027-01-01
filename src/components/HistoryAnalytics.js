@@ -11,7 +11,7 @@ import { ios, toolButtonSx } from '@/theme/appHomeStyle';
 /* 履歷的分析（按天的統計圖）。全部裝置的履歷頁、單台裝置的履歷分頁共用這一份。
    targets 與履歷清單的相同；deviceNames：Map（裝置 → 名稱），依門分時的圖例用。
    佔滿外層（直排的 flex）給的高度。問不到就不顯示並叫 onFailed（原因由請求層照常顯示）。
-   onDayClick(day)：點了某一天，外層把清單帶到那一天（useDeviceHistory 的 startAt 給 day.to，上面放 HistoryDayChip）。 */
+   onDayClick(day)：長按某一天並確認了，外層把清單帶到那一天（useDeviceHistory 的 startAt 給 day.to，上面放 HistoryDayChip）。 */
 export default function HistoryAnalytics({ targets, deviceNames, onDayClick, onFailed }) {
   const { stats, loadEarlier } = useHistoryStats(targets);
   const failed = stats === null;

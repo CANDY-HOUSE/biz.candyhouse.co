@@ -106,7 +106,8 @@
       },
       "chart": "放大分析",
       "others": "其他",
-      "backToLatest": "回到最新"
+      "backToLatest": "回到最新",
+      "showDay": "要看這一天的履歷嗎？"
     },
     "deviceUser": {
       "selectUsers": "選擇使用者",

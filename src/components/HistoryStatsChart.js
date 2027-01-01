@@ -3,10 +3,12 @@ import { Box } from '@mui/material';
 import { LoadingButton } from '@mui/lab';
 import { ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Brush } from 'recharts';
 import { useTranslation } from 'react-i18next';
+import { useLongPress } from '@/hooks/useLongPress';
 import RechartsStyle from '@/components/RechartsStyle';
 import Segmented from '@/components/Segmented';
+import { Sheet, SheetText } from '@/components/Sheet';
 import { CmHistoryExt } from '@/components/biz/device/CmHistoryExt';
-import { formatNumericDate } from '@/utils/dateTime';
+import { formatNumericDate, formatWeekdayDate } from '@/utils/dateTime';
 import { ios, hairline } from '@/theme/appHomeStyle';
 
 // 圖例第幾個就用第幾個顏色（第一個是品牌色），「其他」固定灰色
@@ -84,8 +86,13 @@ const tooltip =
    次數、時間長度、台數是疊起來的長條；時刻是折線。stats 還沒到時留同樣大小的空白。下面的滑桿決定看哪幾天。 */
 const DayChart = memo(function DayChart({ stats, metric, by, deviceNames, onDayClick }) {
   const { t } = useTranslation();
-  // 這一次按下是不是從滑桿開始的：拖完滑桿放開時瀏覽器也會送 click，不算點了某一天
-  const fromSlider = useRef(false);
+  // 長按圖上的某一天 → 先問要不要看那一天的履歷，按了確認才叫 onDayClick。點一下只看數字（提示框），不跳走。
+  // hovered：指標（手指）正指著哪一天，圖自己算好的
+  const hovered = useRef();
+  const [asking, setAsking] = useState(null);
+  const point = (state) => {
+    hovered.current = state?.activeLabel;
+  };
   const { value, text, decimals } = METRICS[metric];
   const line = Boolean(METRICS[metric].line?.(by));
   // 時刻：時鐘上的分鐘數（軸的刻度落在整點）
@@ -128,6 +135,7 @@ const DayChart = memo(function DayChart({ stats, metric, by, deviceNames, onDayC
       return { ...day, label: formatNumericDate(day.from), values };
     });
   }, [stats, by, series, value, fold]);
+  const longPress = useLongPress(() => setAsking(rows.find((row) => row.label === hovered.current) ?? null));
   // 時刻的軸：刻度落在整點，最多六格
   const hours = useMemo(() => {
     const all = rows.flatMap((row) => Object.values(row.values));
@@ -176,26 +184,26 @@ const DayChart = memo(function DayChart({ stats, metric, by, deviceNames, onDayC
           flex: `1 1 ${height}px`,
           minHeight: height,
           touchAction: 'pan-y',
+          // 長按不選字、不跳出系統選單
+          userSelect: 'none',
+          WebkitTouchCallout: 'none',
         }}
       >
         {stats && (
           <Box
             sx={{ position: 'absolute', inset: 0 }}
-            onPointerDownCapture={(event) => {
-              fromSlider.current = Boolean(event.target.closest('.recharts-brush'));
-            }}
+            {...longPress}
+            // 滑桿上的按住是在拖範圍
+            onPointerDown={(event) => event.target.closest('.recharts-brush') || longPress.onPointerDown(event)}
           >
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart
                 key={rows.length}
                 data={rows}
                 margin={{ left: 20, right: 0, top: 6, bottom: 0 }}
-                style={{ cursor: 'pointer' }}
-                onClick={(state) => {
-                  if (fromSlider.current) return;
-                  const day = rows.find((row) => row.label === state?.activeLabel);
-                  if (day) onDayClick(day);
-                }}
+                onMouseMove={point}
+                onTouchStart={point}
+                onTouchMove={point}
               >
                 <CartesianGrid vertical={false} />
                 <XAxis
@@ -256,13 +264,25 @@ const DayChart = memo(function DayChart({ stats, metric, by, deviceNames, onDayC
           </Box>
         )}
       </Box>
+      <Sheet
+        open={Boolean(asking)}
+        title={asking ? formatWeekdayDate(asking.from) : ''}
+        confirmLabel={t('bizui.common.confirm')}
+        onClose={() => setAsking(null)}
+        onConfirm={() => {
+          onDayClick(asking);
+          setAsking(null);
+        }}
+      >
+        <SheetText>{t('bizui.history.showDay')}</SheetText>
+      </Sheet>
     </>
   );
 });
 
 /* 履歷的分析：上面選「看什麼」（次數、最早開鎖、最晚操作、開著多久、動過的台數）和「依什麼分」（門、人、方式、不分），下面一張圖，
    佔滿外層（外層是直排的 flex）剩下的高度。數是雲端算好的（hooks/useHistoryStats 的 stats），這裡只畫。deviceNames：Map（裝置 → 名稱）。
-   onDayClick(day)：點了某一天；onLoadEarlier(done)：再往前讀，done(failed)；更早沒有紀錄時（stats.hasEarlier 是 false）按鈕不能按，與電池曲線相同。 */
+   onDayClick(day)：長按某一天、在確認彈窗按了確認；onLoadEarlier(done)：再往前讀，done(failed)；更早沒有紀錄時（stats.hasEarlier 是 false）按鈕不能按，與電池曲線相同。 */
 export default function HistoryStatsChart({ stats, deviceNames, onDayClick, onLoadEarlier }) {
   const { t } = useTranslation();
   const [loadingEarlier, setLoadingEarlier] = useState(false);

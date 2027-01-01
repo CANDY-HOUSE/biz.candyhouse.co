@@ -41,7 +41,7 @@ const HistoryPage = ({ devices, selectedDeviceId, selectDevice, enlarged, setEnl
   const { t } = useTranslation();
   // 兩欄並排要這麼寬：再窄，分析那一欄的長條細到看不清
   const roomy = useMediaQuery((theme) => theme.breakpoints.up('lg'));
-  // 點了圖表的某一天：清單從那一天的最後往舊的看；沒點是最新的
+  // 在分析長按某一天並確認了：清單從那一天的最後往舊的看；沒選是最新的
   const [day, setDay] = useState(null);
   const showDay = useCallback(
     (picked) => {

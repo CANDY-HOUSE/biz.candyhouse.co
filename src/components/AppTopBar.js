@@ -5,38 +5,12 @@ import { useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import BackButton from '@/components/BackButton';
 import { circleButtonSx, ios } from '@/theme/appHomeStyle';
+import { useLongPress } from '@/hooks/useLongPress';
 import { usePageBack } from '@/hooks/usePageBack';
 import { appEvent, appRouteInfo, appTabHeaderSx, appTabTopBarHeight, appTopBarHeight } from '@/services/appNavigation';
 import { ContactIcon, CubeIcon, ScanIcon } from './appIcons';
 import AppPlusMenu from './AppPlusMenu';
 import { PATHS } from '@/routes/manifest';
-
-/** Long press, as on the former native toolbar; a move or early release cancels it. */
-function useLongPress(action, delay = 500) {
-  const timer = useRef(null);
-  const start = useRef(null);
-  const cancel = () => {
-    clearTimeout(timer.current);
-    timer.current = null;
-  };
-  return {
-    onPointerDown: (event) => {
-      start.current = { x: event.clientX, y: event.clientY };
-      cancel();
-      timer.current = setTimeout(() => {
-        timer.current = null;
-        action();
-      }, delay);
-    },
-    onPointerMove: (event) => {
-      if (start.current && Math.hypot(event.clientX - start.current.x, event.clientY - start.current.y) > 10) cancel();
-    },
-    onPointerUp: cancel,
-    onPointerCancel: cancel,
-    onPointerLeave: cancel,
-    onContextMenu: (event) => event.preventDefault(),
-  };
-}
 
 /** App header row: + menu on tab pages, back on child pages without their own header. */
 export default function AppTopBar() {

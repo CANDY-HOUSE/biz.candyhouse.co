@@ -11,7 +11,7 @@ const pageOf = (data, [{ deviceUUID }]) => {
 
 /* 履歷清單（單台履歷畫面、全部裝置的履歷頁共用）。targets：要看的裝置，單台 [{ deviceUUID }]、全部裝置 [{ deviceId }, …]。
    第一頁是常駐讀取：別處開關鎖多了一筆、紀錄被隱藏、卡片改了名，雲端把新的第一頁推過來，已經往下接的舊紀錄留著（hooks/usePagedLog）。
-   startAt（可不給）：從這個時間點往舊的看（履歷頁點了圖表的某一天）。第一頁改成只問一次的舊頁（每台裝置的 lastKey 都是 startAt），不常駐。
+   startAt（可不給）：從這個時間點往舊的看（在履歷的分析長按某一天並確認了）。第一頁改成只問一次的舊頁（每台裝置的 lastKey 都是 startAt），不常駐。
    回傳 { items, loaded, hasMore, loadMore, hide }：loaded 是第一頁答過了；loadMore(done) 往下接一頁舊紀錄，done(failed)；
    hide(item) 把一筆從畫面拿掉。 */
 export function useDeviceHistory(targets, startAt) {

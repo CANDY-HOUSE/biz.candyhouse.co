@@ -106,7 +106,8 @@
       },
       "chart": "分析を拡大",
       "others": "その他",
-      "backToLatest": "最新に戻る"
+      "backToLatest": "最新に戻る",
+      "showDay": "この日の履歴を表示しますか？"
     },
     "deviceUser": {
       "selectUsers": "ユーザーを選択",

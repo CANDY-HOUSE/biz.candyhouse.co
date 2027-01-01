@@ -106,7 +106,8 @@
       },
       "chart": "Enlarge analytics",
       "others": "Others",
-      "backToLatest": "Back to latest"
+      "backToLatest": "Back to latest",
+      "showDay": "Show the history of this day?"
     },
     "deviceUser": {
       "selectUsers": "Select users",
