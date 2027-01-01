@@ -584,10 +584,16 @@ export const useManageEmployee = (gAuth, gStripe) => {
   );
 
   const getWorldMapStats = useCallback(
-    (cb) =>
+    // page：{ list, from }，只要某一份排名的下一頁；不給是全部內容
+    (page, cb) =>
       // 只問一次：數是雲端每小時整理一次的檔案，沒有變更通知
       once(
-        { action: ACTION_TYPES.BIZ3_MANAGE_EMPLOYEE, requestId: biz3utils.generateUUID(), op: 'getWorldMapStats' },
+        {
+          action: ACTION_TYPES.BIZ3_MANAGE_EMPLOYEE,
+          requestId: biz3utils.generateUUID(),
+          op: 'getWorldMapStats',
+          ...page,
+        },
         cb
       ),
     [once]

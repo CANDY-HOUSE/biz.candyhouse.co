@@ -1,5 +1,7 @@
+import { useEffect, useRef } from 'react';
 import { Box, ButtonBase, CircularProgress } from '@mui/material';
 import { useTranslation } from 'react-i18next';
+import { rankingOf } from '@/api/useWorldMap';
 import { FailureRetry } from '@/components/deferredComponent';
 import { COLORS, methodLabel } from '@/components/HistoryStatsChart';
 import Segmented from '@/components/Segmented';
@@ -52,10 +54,19 @@ function Bars({ rows, count }) {
 
 /* 世界地圖的「分析」（天眼視角，客服專用）。誰有幾台：誰有幾台、一台裝置有幾把鑰匙的排名，一個人有幾台的分布，各型號的台數；
    誰用得多（stats.operations，最近幾天）：オーナー名下的裝置被操作幾次、哪台被操作幾次的排名，日本時間 24 小時各幾次，各種操作方法幾次。
-   數是雲端每小時數好的（api/useWorldMap 的 useWorldMapStats，由頁面問好交進來：stats、failed、retry），這裡只畫。view / onView：看哪一種，由頁面記著。
+   數是雲端每小時數好的（api/useWorldMap 的 useWorldMapStats，由頁面問好交進來：stats、failed、retry、loadMore），這裡只畫。view / onView：看哪一種，由頁面記著。
    onPick(query)：點了排名上的一個人或一台裝置，query 交給卡片的查詢（useWorldMapDevices），地圖移到那些裝置。 */
-export default function WorldMapStats({ stats, failed, retry, view, onView, onPick }) {
+export default function WorldMapStats({ stats, failed, retry, loadMore, view, onView, onPick }) {
   const { t } = useTranslation();
+  // 排名還有下一頁時，清單最後的哨兵捲進畫面就往下讀一頁（與履歷清單相同的做法）
+  const more = stats && stats.ranked?.[view] > rankingOf(stats, view)?.length;
+  const sentinel = useRef(null);
+  useEffect(() => {
+    if (!more || !sentinel.current) return undefined;
+    const observer = new IntersectionObserver(([entry]) => entry.isIntersecting && loadMore(view));
+    observer.observe(sentinel.current);
+    return () => observer.disconnect();
+  }, [more, view, loadMore]);
   if (failed) return <FailureRetry error={failed} onRetry={retry} />;
   if (!stats)
     return (
@@ -166,6 +177,11 @@ export default function WorldMapStats({ stats, failed, retry, view, onView, onPi
           ))}
       </Box>
       <Bars {...views[view]} />
+      {more && (
+        <Box ref={sentinel} sx={{ display: 'flex', justifyContent: 'center', py: '8px' }}>
+          <CircularProgress size={18} />
+        </Box>
+      )}
     </>
   );
 }

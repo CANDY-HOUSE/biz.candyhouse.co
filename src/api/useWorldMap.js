@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useState } from 'react';
+import { useCallback, useContext, useEffect, useState, useRef } from 'react';
 import { ACTION_TYPES } from '@constants/messageConstants';
 import { modelNameByProductType } from '@/constants/sesameDeviceModel';
 import { GlobalStateContext } from '@context/GlobalContextProvider';
@@ -118,11 +118,17 @@ export function useWorldMapDevices(query) {
 
 /**
  * 「分析」的數（components/WorldMapStats）：雲端每小時數好一次。on：分析打開了沒有，第一次打開才問，問到的留著（卡片換成裝置再換回來不重問）。
- * @returns {{ stats?: object, failed?: object, retry: () => void }} stats：{ at, totals: { users, devices, keys }, buckets: [[最少台數, 最多台數（沒有上限是 null）, 人數], …],
+ * @returns {{ stats?: object, failed?: object, retry: () => void, loadMore: (list: string) => void }} loadMore(list)：把那一份排名（users、devices、usedUsers、usedDevices）
+ *   的下一頁接在後面，還有沒有下一頁看 stats.ranked[list]（一共幾名）。stats：{ at, totals: { users, devices, keys }, buckets: [[最少台數, 最多台數（沒有上限是 null）, 人數], …],
  *   models: [[型號, 台數], …], users: [{ subUUID, name, email, keys }], devices: [{ deviceID, deviceName, deviceModel, keys }] }，
  *   keys 是 [オーナー, マネージャー, ゲスト] 各幾把；operations（最近幾天誰用得多）：{ from, to, total, hours: [日本時間 0～23 點各幾次], methods: [[操作方法, 次數], …],
  *   users、devices 同上面兩份排名，keys 是 [次數] }。還沒有回覆時 stats 和 failed 都沒有
  */
+// 四份排名（users、devices、usedUsers、usedDevices）在 stats 裡的位置；不是排名的看法（分布、型號…）沒有
+const LIST_FIELDS = { users: 'users', devices: 'devices', usedUsers: 'users', usedDevices: 'devices' };
+export const rankingOf = (stats, list) =>
+  LIST_FIELDS[list] && (list.startsWith('used') ? stats.operations : stats)[LIST_FIELDS[list]];
+
 export function useWorldMapStats(on) {
   const { getWorldMapStats } = useContext(GlobalStateContext).gManageEmployee;
   const [answer, setAnswer] = useState({});
@@ -131,10 +137,37 @@ export function useWorldMapStats(on) {
   useEffect(() => {
     if (!asked) return;
     setAnswer({});
-    getWorldMapStats((reply) => setAnswer(reply.success ? { stats: reply.data } : { failed: reply }));
+    getWorldMapStats(undefined, (reply) => setAnswer(reply.success ? { stats: reply.data } : { failed: reply }));
   }, [asked, attempt, getWorldMapStats]);
   const retry = useCallback(() => setAttempt((count) => count + 1), []);
-  return { ...answer, retry };
+  // 正在讀下一頁的排名：哨兵一直在畫面上時不重複問
+  const loading = useRef(new Set());
+  const loadMore = useCallback(
+    (list) => {
+      if (loading.current.has(list)) return;
+      loading.current.add(list);
+      getWorldMapStats({ list, from: rankingOf(answer.stats, list).length }, (reply) => {
+        loading.current.delete(list);
+        if (!reply.success) return;
+        setAnswer(({ stats }) => {
+          // 統計檔每小時換一份，名次可能挪動：已經有的那幾名不重複接
+          const had = new Set(rankingOf(stats, list).map((row) => row.subUUID ?? row.deviceID));
+          const rows = [
+            ...rankingOf(stats, list),
+            ...reply.data.rows.filter((row) => !had.has(row.subUUID ?? row.deviceID)),
+          ];
+          const field = { [LIST_FIELDS[list]]: rows };
+          return {
+            stats: list.startsWith('used')
+              ? { ...stats, operations: { ...stats.operations, ...field } }
+              : { ...stats, ...field },
+          };
+        });
+      });
+    },
+    [answer.stats, getWorldMapStats]
+  );
+  return { ...answer, retry, loadMore };
 }
 
 /** 裝置被操作時，逐台呼叫 callback(裝置 ID)。 */
