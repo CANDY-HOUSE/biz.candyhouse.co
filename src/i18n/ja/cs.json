@@ -54,7 +54,20 @@
       "totalUsers": "TOTAL {{value}} 人",
       "firstShown": "最初の {{count}} 台を表示しています",
       "viewOnly": "このデバイスの鍵がないため、閲覧のみです",
-      "search": "メール UUID デバイス名 住所 座標"
+      "search": "メール UUID デバイス名 住所 座標",
+      "stats": {
+        "users": "所有台数",
+        "devices": "共有人数",
+        "spread": "分布",
+        "models": "機種",
+        "devicesCount": "{{value}} 台",
+        "peopleCount": "{{value}} 人",
+        "exact": "{{low}} 台",
+        "range": "{{low}}〜{{high}} 台",
+        "orMore": "{{low}} 台以上",
+        "summary": "ユーザー {{users}} 人・デバイス {{devices}} 台（{{at}} 時点）",
+        "open": "分析"
+      }
     }
   }
 }

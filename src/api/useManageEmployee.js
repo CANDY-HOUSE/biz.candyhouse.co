@@ -583,6 +583,16 @@ export const useManageEmployee = (gAuth, gStripe) => {
     [once]
   );
 
+  const getWorldMapStats = useCallback(
+    (cb) =>
+      // 只問一次：數是雲端每小時整理一次的檔案，沒有變更通知
+      once(
+        { action: ACTION_TYPES.BIZ3_MANAGE_EMPLOYEE, requestId: biz3utils.generateUUID(), op: 'getWorldMapStats' },
+        cb
+      ),
+    [once]
+  );
+
   const getRepairAuthKey = useCallback(
     (cb) => {
       const messageData = {
@@ -645,6 +655,7 @@ export const useManageEmployee = (gAuth, gStripe) => {
     getRepairAuthKey,
     requestWorldMap,
     getWorldMapDevices,
+    getWorldMapStats,
   };
 };
 //

@@ -12,7 +12,18 @@ import { formatNumericDate, formatWeekdayDate } from '@/utils/dateTime';
 import { ios, hairline } from '@/theme/appHomeStyle';
 
 // 圖例第幾個就用第幾個顏色（第一個是品牌色），「其他」固定灰色
-const COLORS = [ios.tint, '#F2A33A', '#5B8DEF', '#E5646E', '#8E6FD8', '#5FBF6B', '#D98AC0', '#B59A5B', '#8ED8DA'];
+// 各序列的顏色（世界地圖的分析 components/WorldMapStats 也用這一組）
+export const COLORS = [
+  ios.tint,
+  '#F2A33A',
+  '#5B8DEF',
+  '#E5646E',
+  '#8E6FD8',
+  '#5FBF6B',
+  '#D98AC0',
+  '#B59A5B',
+  '#8ED8DA',
+];
 const LEGEND_HEIGHT = 28;
 const CHART_HEIGHT = 200;
 const BRUSH_HEIGHT = 30;

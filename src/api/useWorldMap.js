@@ -5,7 +5,7 @@ import { GlobalStateContext } from '@context/GlobalContextProvider';
 import { useWebSocket } from '@hooks/useWebSocket.ts';
 import WebSocketManager, { WS_STATUS } from '@/websocket/WebSocketManager.ts';
 
-// 客服世界地圖唯一的資料來源：三個操作（openWorldMap、getWorldMapDevices、closeWorldMap）和一個推播（pubDeviceOperated），
+// 客服世界地圖唯一的資料來源：四個操作（openWorldMap、getWorldMapDevices、getWorldMapStats、closeWorldMap）和一個推播（pubDeviceOperated），
 // 都走 Biz 的 WebSocket；地圖和卡片不另外呼叫別的 API（詳情面板的請求和自己的裝置相同）。
 
 // 後端每小時整理一次全部座標；頁面一直開著時，也每小時重讀一次，新裝置才會出現。
@@ -114,6 +114,26 @@ export function useWorldMapDevices(query) {
     setAttempt((count) => count + 1);
   }, []);
   return { ...(answer?.key === key && answer), retry };
+}
+
+/**
+ * 「分析」的數（components/WorldMapStats）：雲端每小時數好一次。on：分析打開了沒有，第一次打開才問，問到的留著（卡片換成裝置再換回來不重問）。
+ * @returns {{ stats?: object, failed?: object, retry: () => void }} stats：{ at, totals: { users, devices, keys }, buckets: [[最少台數, 最多台數（沒有上限是 null）, 人數], …],
+ *   models: [[型號, 台數], …], users: [{ subUUID, name, email, keys }], devices: [{ deviceID, deviceName, deviceModel, keys }] }，
+ *   keys 是 [オーナー, マネージャー, ゲスト] 各幾把。還沒有回覆時 stats 和 failed 都沒有
+ */
+export function useWorldMapStats(on) {
+  const { getWorldMapStats } = useContext(GlobalStateContext).gManageEmployee;
+  const [answer, setAnswer] = useState({});
+  const [attempt, setAttempt] = useState(0);
+  const asked = on || Boolean(answer.stats);
+  useEffect(() => {
+    if (!asked) return;
+    setAnswer({});
+    getWorldMapStats((reply) => setAnswer(reply.success ? { stats: reply.data } : { failed: reply }));
+  }, [asked, attempt, getWorldMapStats]);
+  const retry = useCallback(() => setAttempt((count) => count + 1), []);
+  return { ...answer, retry };
 }
 
 /** 裝置被操作時，逐台呼叫 callback(裝置 ID)。 */

@@ -1,0 +1,139 @@
+import { Box, ButtonBase, CircularProgress } from '@mui/material';
+import { useTranslation } from 'react-i18next';
+import { FailureRetry } from '@/components/deferredComponent';
+import { COLORS } from '@/components/HistoryStatsChart';
+import Segmented from '@/components/Segmented';
+import { deviceModelDisplayName } from '@/constants/sesameDeviceModel';
+import { ios } from '@/theme/appHomeStyle';
+import { formatMonthDayTime } from '@/utils/dateTime';
+
+// 鑰匙的三種等級（オーナー、マネージャー、ゲスト），橫條照這個順序疊
+const LEVELS = ['owner', 'manager', 'guest'];
+
+/* 一列橫條：上面是名稱和合計，下面的橫條長度是合計佔最大那一列的比例，parts 有好幾個數時各一種顏色疊起來。
+   rows: [{ key, label, note?, parts: [數, …], onClick? }]，count(合計) 把合計寫成文字 */
+function Bars({ rows, count }) {
+  const total = ({ parts }) => parts.reduce((sum, part) => sum + part, 0);
+  const most = Math.max(1, ...rows.map(total));
+  return rows.map((row) => (
+    <ButtonBase
+      key={row.key}
+      disabled={!row.onClick}
+      onClick={row.onClick}
+      sx={{ display: 'block', width: '100%', py: '6px', px: '4px', borderRadius: '8px', textAlign: 'left' }}
+    >
+      <Box sx={{ display: 'flex', alignItems: 'baseline', gap: '8px', fontSize: 14, color: ios.label }}>
+        <Box sx={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          {row.label}
+          {row.note && (
+            <Box component="span" sx={{ ml: '6px', fontSize: 12, color: ios.secondaryLabel }}>
+              {row.note}
+            </Box>
+          )}
+        </Box>
+        <Box sx={{ flexShrink: 0, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{count(total(row))}</Box>
+      </Box>
+      <Box sx={{ display: 'flex', height: 6, mt: '4px', width: `${(total(row) / most) * 100}%`, minWidth: 2 }}>
+        {row.parts.map((part, index) => (
+          <Box
+            key={index}
+            sx={{ flexGrow: part, bgcolor: COLORS[index], '&:first-of-type': { borderRadius: '3px 0 0 3px' } }}
+          />
+        ))}
+      </Box>
+    </ButtonBase>
+  ));
+}
+
+/* 世界地圖的「分析」（天眼視角，客服專用）：誰有幾台、一台裝置有幾把鑰匙的排名，一個人有幾台的分布，各型號的台數。
+   數是雲端每小時數好的（api/useWorldMap 的 useWorldMapStats，由頁面問好交進來：stats、failed、retry），這裡只畫。view / onView：看哪一種，由頁面記著。
+   onPick(query)：點了排名上的一個人或一台裝置，query 交給卡片的查詢（useWorldMapDevices），地圖移到那些裝置。 */
+export default function WorldMapStats({ stats, failed, retry, view, onView, onPick }) {
+  const { t } = useTranslation();
+  if (failed) return <FailureRetry error={failed} onRetry={retry} />;
+  if (!stats)
+    return (
+      <Box sx={{ display: 'flex', justifyContent: 'center', p: 3 }}>
+        <CircularProgress size={22} />
+      </Box>
+    );
+  const text = (key, options) => t(`cs.worldMap.stats.${key}`, options);
+  const devicesCount = (value) => text('devicesCount', { value: value.toLocaleString() });
+  const peopleCount = (value) => text('peopleCount', { value: value.toLocaleString() });
+  const views = {
+    users: {
+      count: devicesCount,
+      rows: stats.users.map(({ subUUID, name, email, keys }) => ({
+        key: subUUID,
+        label: name || email || subUUID,
+        note: name && email,
+        parts: keys,
+        onClick: () => onPick({ keyword: subUUID }),
+      })),
+    },
+    devices: {
+      count: peopleCount,
+      rows: stats.devices.map(({ deviceID, deviceName, deviceModel, keys }) => ({
+        key: deviceID,
+        label: deviceName || deviceID,
+        note: deviceModel && deviceModelDisplayName(deviceModel),
+        parts: keys,
+        onClick: () => onPick({ deviceIDs: [deviceID] }),
+      })),
+    },
+    spread: {
+      count: peopleCount,
+      rows: stats.buckets.map(([low, high, people]) => ({
+        key: low,
+        label: text(high === null ? 'orMore' : low === high ? 'exact' : 'range', { low, high }),
+        parts: [people],
+      })),
+    },
+    models: {
+      count: devicesCount,
+      rows: stats.models.map(([model, devices]) => ({
+        key: model,
+        label: deviceModelDisplayName(model),
+        parts: [devices],
+      })),
+    },
+  };
+  const leveled = view === 'users' || view === 'devices';
+  return (
+    <>
+      <Box sx={{ fontSize: 12, color: ios.secondaryLabel, px: '4px', pb: '8px' }}>
+        {text('summary', {
+          users: stats.totals.users.toLocaleString(),
+          devices: stats.totals.devices.toLocaleString(),
+          at: formatMonthDayTime(stats.at),
+        })}
+      </Box>
+      <Segmented
+        fill
+        value={view}
+        options={Object.keys(views).map((value) => ({ value, label: text(value) }))}
+        onChange={onView}
+      />
+      <Box
+        sx={{
+          display: 'flex',
+          gap: '12px',
+          minHeight: 28,
+          alignItems: 'center',
+          px: '4px',
+          fontSize: 12,
+          color: ios.secondaryLabel,
+        }}
+      >
+        {leveled &&
+          LEVELS.map((level, index) => (
+            <Box key={level} sx={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: COLORS[index] }} />
+              {t(`deviceMember.role.${level}`)}
+            </Box>
+          ))}
+      </Box>
+      <Bars {...views[view]} />
+    </>
+  );
+}

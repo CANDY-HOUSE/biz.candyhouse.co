@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createSearchParams } from 'react-router-dom';
 import { Box, CircularProgress, IconButton, Typography } from '@mui/material';
+import BarChartRoundedIcon from '@mui/icons-material/BarChartRounded';
 import FullscreenExitRoundedIcon from '@mui/icons-material/FullscreenExitRounded';
 import FullscreenRoundedIcon from '@mui/icons-material/FullscreenRounded';
 import { useTranslation } from 'react-i18next';
 import L from 'leaflet';
-import useWorldMap, { DEVICE_LIMIT, useDeviceOperated, useWorldMapDevices } from '@/api/useWorldMap';
+import useWorldMap, { DEVICE_LIMIT, useDeviceOperated, useWorldMapDevices, useWorldMapStats } from '@/api/useWorldMap';
 import { FailureRetry, PageLoading } from '@/components/deferredComponent';
 import { ViewedDevice } from '@/hooks/useDevice';
 import { useFailureToast, useOperationFailed } from '@/hooks/useFailureToast';
@@ -14,6 +15,7 @@ import DotsLayer from '@/components/DotsLayer';
 import MapPage, { MapCard, fitBesideCard, panBesideCard, pulseAt, useMapDetail } from '@/components/MapPage';
 import { PcPage } from '@/components/PcGrouped';
 import { SesameDeviceCards } from '@/components/personal/SesameDeviceList';
+import WorldMapStats from '@/components/WorldMapStats';
 import { emptyNoteSx, groupLabelSx } from '@/components/SettingsGroup';
 import { PATHS } from '@/routes/manifest';
 import { ios } from '@/theme/appHomeStyle';
@@ -104,7 +106,12 @@ function WorldMapContent({ os2, os1, userCounts }) {
   useEffect(() => {
     if (detailUUID && !detail) setSelection({ query: { deviceIDs: [detailUUID] } });
   }, [detailUUID]);
-  // 關掉卡片，詳情面板開著就一起收掉。
+  // 「分析」開著沒有：卡片沒有在顯示裝置時顯示分析（WorldMapStats）。在分析裡點了一個人或一台裝置，卡片換成那些裝置，關掉再回到分析。
+  // 分析的數和看的是哪一種記在這裡：卡片換成裝置再換回來，不重問、不跳回第一種。
+  const [stats, setStats] = useState(false);
+  const statsAnswer = useWorldMapStats(stats);
+  const [statsView, setStatsView] = useState('users');
+  // 關掉裝置的卡片，詳情面板開著就一起收掉。
   const close = () => {
     closeDetail.current();
     setSelection(null);
@@ -215,6 +222,24 @@ function WorldMapContent({ os2, os1, userCounts }) {
     >
       <Counters {...userCounts} />
       <FullscreenButton full={full} />
+      <IconButton
+        aria-label={t('cs.worldMap.stats.open')}
+        aria-pressed={stats}
+        onClick={() => setStats(!stats)}
+        sx={{ ...mapButtonSx, top: 124, ...(stats && { color: ios.tint }) }}
+      >
+        <BarChartRoundedIcon />
+      </IconButton>
+      {stats && !(selection && !unmatched) && (
+        <MapCard cardRef={card} onClose={() => setStats(false)}>
+          <WorldMapStats
+            {...statsAnswer}
+            view={statsView}
+            onView={setStatsView}
+            onPick={(query) => setSelection({ query })}
+          />
+        </MapCard>
+      )}
       {selection && !unmatched && (
         <MapCard
           cardRef={card}
@@ -262,6 +287,20 @@ function WorldMapContent({ os2, os1, userCounts }) {
 // 全畫面時地圖（卡片和人數一起）蓋滿整個視窗：在側欄和助理按鈕上面，失敗提示（z-index 9999）下面。
 const fullSx = { position: 'fixed', inset: 0, zIndex: 'modal', height: 'auto', borderRadius: 0 };
 
+// 地圖右上角「＋ / －」下面的按鈕（全畫面、分析）：和「＋ / －」同一個外觀，top 由各個按鈕給。
+const mapButtonSx = {
+  position: 'absolute',
+  right: 10,
+  width: 34,
+  height: 34,
+  p: 0,
+  borderRadius: '4px',
+  border: '2px solid rgba(0,0,0,0.2)',
+  bgcolor: 'common.white',
+  color: '#333', // 和 Leaflet 的「＋ / －」同一組固定色
+  '&:hover': { bgcolor: '#f4f4f4' },
+};
+
 // 全畫面按鈕：在「＋ / －」下面，同一個外觀。進全畫面的是整份文件，失敗提示照樣看得到；再按一次或按 Esc 回來。
 function FullscreenButton({ full }) {
   const { t } = useTranslation();
@@ -277,20 +316,7 @@ function FullscreenButton({ full }) {
     <IconButton
       aria-label={t(full ? 'face3.exitFullscreen' : 'face3.fullscreen')}
       onClick={toggle}
-      sx={{
-        position: 'absolute',
-        top: 82,
-        display: { xs: 'none', sm: 'inline-flex' },
-        right: 10,
-        width: 34,
-        height: 34,
-        p: 0,
-        borderRadius: '4px',
-        border: '2px solid rgba(0,0,0,0.2)',
-        bgcolor: 'common.white',
-        color: '#333', // 和 Leaflet 的「＋ / －」同一組固定色
-        '&:hover': { bgcolor: '#f4f4f4' },
-      }}
+      sx={{ ...mapButtonSx, top: 82, display: { xs: 'none', sm: 'inline-flex' } }}
     >
       {full ? <FullscreenExitRoundedIcon /> : <FullscreenRoundedIcon />}
     </IconButton>
