@@ -25,9 +25,9 @@ const MobileContactAdd = () => {
           if (!res.success) {
             return;
           }
-          // refresh
-          const uid = res.data.Attributes.find((it) => it.Name === 'sub')?.Value;
-          const email = res.data.Attributes.find((it) => it.Name === 'email')?.Value;
+          // 回覆是對方在好友名單上的那一份資料 { subUUID, name, shown }
+          const uid = res.data.subUUID;
+          const email = res.data.shown;
           const newSearchParams = new URLSearchParams(new URLSearchParams(window.location.search));
           newSearchParams.set('uid', uid);
           newSearchParams.set('email', email);
