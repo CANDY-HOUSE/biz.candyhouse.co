@@ -517,10 +517,11 @@ export default function AppHomeRuntime() {
   const signedIn = context.gStripe.customerInfo.isAnonymous === false && !isGuestAppSession();
   const profile = context.gManageEmployee.currentUserProfile;
   const profileLoaded = !!(profile?.name || profile?.email);
+  const { wantCurrentUserProfile } = context.gManageEmployee;
   useEffect(() => {
     // OS2 BLE history tags carry the account name, so load the profile once for signed-in users.
-    if (isAppHome && signedIn && !profileLoaded) context.gManageEmployee.getCurrentUserInfo(undefined, true);
-  }, [signedIn, profileLoaded, context.gStripe.customerInfo.subUUID]);
+    if (isAppHome) wantCurrentUserProfile();
+  }, [wantCurrentUserProfile]);
   // Same as the native app: account name, otherwise the "unlogin user" tag; omitted until a signed-in profile loads.
   const historyName = signedIn
     ? profileLoaded

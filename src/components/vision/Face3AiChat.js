@@ -351,34 +351,17 @@ export default function Face3AiChat({
   deviceUUID,
 }) {
   const { t, i18n } = useTranslation();
-  /* 主人头像用账号名字（没读到资料时用登录邮箱）的首字母；匿名或都取不到时用人形图标 */
-  const { gManageEmployee, gStripe, gAuth } = useContext(GlobalStateContext);
+  /* 主人头像用账号名字（没有名字时用邮箱）的首字母，资料由云端给；匿名或都取不到时用人形图标 */
+  const { gManageEmployee, gStripe } = useContext(GlobalStateContext);
   const anonymous = Boolean(gStripe?.customerInfo?.isAnonymous);
   const profile = gManageEmployee?.currentUserProfile || {};
-  const profileName = profile.name || profile.email || '';
-  const [loginEmail, setLoginEmail] = useState('');
-  const askedLogin = useRef(false);
-  const mounted = useRef(false);
+  const wantProfile = gManageEmployee?.wantCurrentUserProfile;
   useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
-  useEffect(() => {
-    /* 每次挂载最多问一次登录信息，取不到就一直用人形图标 */
-    if (anonymous || profileName || askedLogin.current || !gAuth?.currentUserInfo) return;
-    askedLogin.current = true;
-    gAuth
-      .currentUserInfo()
-      .then((info) => {
-        if (mounted.current) setLoginEmail(info?.attributes?.email || '');
-      })
-      .catch(() => {});
-  }, [anonymous, profileName, gAuth]);
+    wantProfile?.();
+  }, [wantProfile]);
   const ownerInitial = anonymous
     ? ''
-    : String(profileName || loginEmail)
+    : String(profile.name || profile.email || '')
         .charAt(0)
         .toUpperCase();
   const [draft, setDraft] = useState('');

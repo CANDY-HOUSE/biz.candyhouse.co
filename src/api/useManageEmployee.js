@@ -1,4 +1,4 @@
-import { appSessionRevision } from '@/services/appSession';
+import { appSessionRevision, isGuestAppSession } from '@/services/appSession';
 import { createListRefresh } from '@/services/listRefresh';
 import { useTranslation } from 'react-i18next';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -281,6 +281,16 @@ export const useManageEmployee = (gAuth, gStripe) => {
     },
     [once, read]
   );
+
+  // 畫面只要名字、信箱時呼叫 wantCurrentUserProfile：登入後資料還是空的就向雲端問一次，幾個畫面同時要也只發一筆。
+  const [profileWanted, setProfileWanted] = useState(false);
+  const wantCurrentUserProfile = useCallback(() => setProfileWanted(true), []);
+  const { subUUID, isAnonymous } = gStripe.customerInfo;
+  const signedIn = !!subUUID && isAnonymous !== true && !isGuestAppSession();
+  const profileLoaded = !!(currentUserProfile.name || currentUserProfile.email);
+  useEffect(() => {
+    if (profileWanted && signedIn && !profileLoaded) getCurrentUserInfo(undefined, true);
+  }, [profileWanted, signedIn, profileLoaded, subUUID, getCurrentUserInfo]);
 
   const updateCurrentUserName = useCallback(
     (name, cb) => {
@@ -652,6 +662,7 @@ export const useManageEmployee = (gAuth, gStripe) => {
     postEmployeeInfo,
     getCurrentUserInfo,
     currentUserProfile,
+    wantCurrentUserProfile,
     updateCurrentUserName,
     postEmployeeGroupInfo,
     findEmployeeById,

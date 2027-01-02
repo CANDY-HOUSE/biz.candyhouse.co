@@ -249,11 +249,6 @@ export const useAuthState = () => {
     }, 0);
   };
 
-  const currentUserInfo = async () => {
-    const res = await Auth.currentUserInfo();
-    return res;
-  };
-
   return {
     autoLogin,
     loginState,
@@ -262,6 +257,5 @@ export const useAuthState = () => {
     handleSign,
     handleChallenge,
     handleSignout: (cb) => handleSignout(cb, true),
-    currentUserInfo,
   };
 };
