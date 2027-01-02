@@ -3,11 +3,18 @@
     "search": "Search",
     "userSearch": {
       "title": "User Search",
-      "placeholder": "email subUUID deviceUUID deviceName",
+      "placeholder": "name email phone alias subUUID deviceUUID deviceName",
       "noResults": "No information found",
       "filterPlaceholder": "Search in results",
       "resultCount": "Showing {{shown}} / Total {{total}}",
-      "autoLogin": "Auto Login"
+      "autoLogin": "Auto Login",
+      "email": "Email",
+      "phone": "Phone",
+      "alias": "Alias",
+      "name": "Name",
+      "oldAppName": "Old app username",
+      "verified": "verified",
+      "unverified": "not verified"
     },
     "repair": {
       "title": "Repair CSV",

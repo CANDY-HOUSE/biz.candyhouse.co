@@ -112,9 +112,11 @@ export function useWorldMapDevices(query) {
         loading.current = null;
         if (!reply.success) return setAnswer({ key, failed: reply });
         const next = ids ? from + (reply.data.next ?? ids.length) : reply.data.next;
+        // 同一台設備可能被不同的搜尋頁各給一次（雲端每頁各自找人）：已經接上的 deviceID 不再接
+        const hadIDs = new Set(had.map((device) => device.deviceUUID));
         setAnswer({
           key,
-          devices: [...had, ...reply.data.devices.map(toDevice)],
+          devices: [...had, ...reply.data.devices.map(toDevice).filter((device) => !hadIDs.has(device.deviceUUID))],
           next,
           more: ids ? next < deviceIDs.length : next !== undefined,
         });

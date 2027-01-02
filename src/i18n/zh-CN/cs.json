@@ -3,11 +3,18 @@
     "search": "搜索",
     "userSearch": {
       "title": "用户搜索",
-      "placeholder": "邮箱 subUUID deviceUUID 设备名称",
+      "placeholder": "姓名 邮箱 电话 别名 subUUID deviceUUID 设备名称",
       "noResults": "未找到相关信息",
       "filterPlaceholder": "在结果中搜索",
       "resultCount": "显示 {{shown}} 条 / 共 {{total}} 条",
-      "autoLogin": "自动登录"
+      "autoLogin": "自动登录",
+      "email": "邮箱",
+      "phone": "电话",
+      "alias": "别名",
+      "name": "姓名",
+      "oldAppName": "旧版 APP 的用户名",
+      "verified": "已验证",
+      "unverified": "未验证"
     },
     "repair": {
       "title": "维修 CSV",

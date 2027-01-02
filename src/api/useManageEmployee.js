@@ -33,7 +33,6 @@ export const useManageEmployee = (gAuth, gStripe) => {
   const { write, once, read, stalePush, refuse, settleReply } = useCallbacks();
   // 成員名單分頁送來：第 1 頁是誰送的（自己發的請求，或雲端推送的重跑）
   const firstPages = useRef(new Map());
-  const csChunk = useRef(null);
   // A completed save may arrive after sign-out, an account switch, or unmount.
   const orderScope = useRef({ key: null, revision: 0 });
   const orderScopeKey = JSON.stringify([
@@ -138,9 +137,6 @@ export const useManageEmployee = (gAuth, gStripe) => {
           if (message.data?.environmentId) {
             setEnvId(message.data.environmentId);
           }
-          break;
-        case 'pubQueryByCS':
-          csChunk.current?.(message);
           break;
         case PubedEmployees:
           const {
@@ -257,7 +253,7 @@ export const useManageEmployee = (gAuth, gStripe) => {
   const currentUserProfile = profile.scope === profileScope ? profile.data : {};
 
   // 帶登入紀錄的那一種是常駐讀取（登入紀錄在資料表裡，多了一筆雲端會推過來），回傳 release，畫面卸載時呼叫。
-  // excludeLogins 的只問一次：名字、信箱在帳號服務裡，不在資料表裡，變了雲端無從重跑（雲端對它不留訂閱）。
+  // excludeLogins 的只問一次：雲端對它還不留訂閱（名字、信箱現在都讀資料表，雲端可以改成留訂閱，還沒改）。
   const getCurrentUserInfo = useCallback(
     (cb, excludeLogins = false) => {
       const revision = orderScope.current.revision;
@@ -276,7 +272,7 @@ export const useManageEmployee = (gAuth, gStripe) => {
         }
         cb?.(response);
       };
-      // 只問一次：excludeLogins 的只有名字、信箱，在帳號服務裡，雲端對它不留訂閱（原因見上）
+      // 只問一次（Live: todo）：excludeLogins 的只有名字、信箱，雲端對它還不留訂閱（原因見上）
       return excludeLogins ? once(msgData, settled) : read(msgData, settled);
     },
     [once, read]
@@ -535,26 +531,11 @@ export const useManageEmployee = (gAuth, gStripe) => {
   );
 
   const queryByCS = useCallback(
-    (keyword, cb) => {
+    (keyword, cursor, cb) => {
       if (!keyword) return;
-      const messageData = {
-        action: ACTION_TYPES.BIZ3_MANAGE_EMPLOYEE,
-        keyword,
-        op: 'queryByCS',
-      };
-      let rowDatas = [];
-      csChunk.current = (res) => {
-        const { data = {}, totalPage } = res.data ?? {};
-        const { totalCount = 0 } = res.data ?? {};
-        const { list = [], page = 1 } = data;
-        rowDatas = [...rowDatas, ...list];
-        const isDone = page === totalPage;
-        cb?.({ ...res, data: rowDatas, page, totalPage, totalCount, done: isDone });
-      };
-      // 只問一次：客服照關鍵字向帳號服務搜尋，按一次查一次
-      once(messageData, (res) => {
-        if (!res.success) cb?.(res);
-      });
+      // 一次回一頁 { rows, cursor? }：有 cursor 就是還有，原樣帶著再問是下一頁。
+      // 只問一次：客服照關鍵字搜尋帳號與裝置（雲端讀自己的資料表），查到的是別的客戶的資料，變了不用推給客服
+      once({ action: ACTION_TYPES.BIZ3_MANAGE_EMPLOYEE, keyword, ...(cursor && { cursor }), op: 'queryByCS' }, cb);
     },
     [once]
   );

@@ -3,11 +3,18 @@
     "search": "搜尋",
     "userSearch": {
       "title": "使用者搜尋",
-      "placeholder": "電子郵件 subUUID deviceUUID 裝置名稱",
+      "placeholder": "姓名 電子郵件 電話 別名 subUUID deviceUUID 裝置名稱",
       "noResults": "找不到相關資訊",
       "filterPlaceholder": "在結果中搜尋",
       "resultCount": "顯示 {{shown}} 筆 / 共 {{total}} 筆",
-      "autoLogin": "自動登入"
+      "autoLogin": "自動登入",
+      "email": "電子郵件",
+      "phone": "電話",
+      "alias": "別名",
+      "name": "姓名",
+      "oldAppName": "舊版 APP 的使用者名稱",
+      "verified": "已驗證",
+      "unverified": "未驗證"
     },
     "repair": {
       "title": "維修 CSV",

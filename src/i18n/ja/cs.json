@@ -3,11 +3,18 @@
     "search": "検索",
     "userSearch": {
       "title": "ユーザー検索",
-      "placeholder": "メールアドレス subUUID deviceUUID デバイス名",
+      "placeholder": "名前 メール 電話 別名 subUUID deviceUUID デバイス名",
       "noResults": "該当する情報がありません",
       "filterPlaceholder": "結果内を検索",
       "resultCount": "表示 {{shown}} 件 / 全 {{total}} 件",
-      "autoLogin": "自動ログイン"
+      "autoLogin": "自動ログイン",
+      "email": "メール",
+      "phone": "電話",
+      "alias": "別名",
+      "name": "名前",
+      "oldAppName": "旧アプリのユーザー名",
+      "verified": "確認済み",
+      "unverified": "未確認"
     },
     "repair": {
       "title": "修理CSV",
